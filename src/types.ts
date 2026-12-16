@@ -1,0 +1,367 @@
+import type { Timestamp } from 'firebase/firestore';
+
+export type UserRole = 'admin' | 'staff';
+export type LangCode = 'bn' | 'en';
+
+export type PartType =
+  | 'Full Display'
+  | 'Touch Glass'
+  | 'Touch Digitizer'
+  | 'Flex & Sub-Board'
+  | 'Frame / Housing'
+  | 'OCA & Tools';
+
+export type QualityGrade =
+  | 'Service Pack'
+  | 'Soft OLED'
+  | 'Hard OLED'
+  | 'OG / Diamond'
+  | 'Incell'
+  | 'TFT / Crown'
+  | 'Touch Only';
+
+export type DealerTier = 'District Wholesale' | 'Sub-Dealer' | 'Technician';
+
+export type PaymentMethod =
+  | 'Cash'
+  | 'bKash'
+  | 'Nagad'
+  | 'Rocket'
+  | 'Bank Transfer'
+  | 'Card'
+  | 'Due / Credit'
+  | 'Mixed';
+
+export type LedgerPaymentMethod =
+  | 'Cash'
+  | 'bKash'
+  | 'Nagad'
+  | 'Rocket'
+  | 'Bank Transfer'
+  | 'Courier Condition';
+
+export type ShippingMode = 'Air Express' | 'Air Cargo' | 'Sea Freight' | 'Hand Carry';
+export type ShipmentStatus = 'ordered' | 'in_transit' | 'customs' | 'received';
+
+export type RmaIssueType =
+  | 'Touch Not Working'
+  | 'No Display / Black'
+  | 'Line / Spot on LCD'
+  | 'Flickering'
+  | 'Transit Broken'
+  | 'Wrong Model';
+
+export type RmaResolution = 'pending' | 'replaced' | 'credited' | 'china_return' | 'rejected';
+
+export type ShopPlan = 'owner_lifetime' | 'yearly_pro' | 'trial';
+export type ShopStatus = 'pending' | 'active' | 'expired' | 'suspended';
+export type LicenseStatus = 'unused' | 'used' | 'revoked';
+
+export interface ShopTenant {
+  shopId: string;
+  shopName: string;
+  ownerUid: string;
+  ownerName: string;
+  ownerEmail: string;
+  phone: string;
+  district: string;
+  address?: string;
+  plan: ShopPlan;
+  status: ShopStatus;
+  licenseKey?: string;
+  paymentMethod?: string;
+  paymentTrxId?: string;
+  annualFeeBdt: number;
+  activatedAt?: Timestamp;
+  expiresAt: Timestamp;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface LicenseKey {
+  keyCode: string;
+  durationDays: number;
+  plan: 'yearly_pro' | 'trial';
+  status: LicenseStatus;
+  priceBdt: number;
+  issuedNote?: string;
+  redeemedByOrgId?: string;
+  redeemedByUid?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  redeemedAt?: Timestamp;
+}
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName: string;
+  role: UserRole;
+  designation?: string;
+  active: boolean;
+  orgId: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface StaffInvite {
+  id: string;
+  orgId: string;
+  email: string;
+  role: UserRole;
+  designation?: string;
+  invitedBy: string;
+  createdAt?: Timestamp;
+}
+
+export interface StoreSettings {
+  orgId: string;
+  shopName: string;
+  shopNameBn?: string;
+  tagline?: string;
+  address: string;
+  phone: string;
+  tradeLicense?: string;
+  defaultRmbRate: number;
+  warrantyNotice?: string;
+  nextMemoSeq: number;
+  updatedBy: string;
+  updatedAt?: Timestamp;
+}
+
+export interface Product {
+  id: string;
+  orgId: string;
+  sku: string;
+  barcode: string;
+  brand: string;
+  modelName: string;
+  partType: PartType;
+  qualityGrade: QualityGrade;
+  colorVariant?: string;
+  rackLocation?: string;
+  chinaPriceRmb: number;
+  landedCostBdt: number;
+  wholesalePrice: number;
+  dealerMinPrice?: number;
+  retailPrice: number;
+  stockQty: number;
+  damagedQty: number;
+  reorderLevel: number;
+  warrantyDays: number;
+  supplierName?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface Dealer {
+  id: string;
+  orgId: string;
+  name: string;
+  shopName: string;
+  phone: string;
+  district: string;
+  address?: string;
+  preferredCourier?: string;
+  tier: DealerTier;
+  creditLimit: number;
+  currentDue: number;
+  totalPurchased: number;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface SaleMemoItem {
+  productId: string;
+  sku: string;
+  barcode: string;
+  modelName: string;
+  brand: string;
+  qualityGrade: QualityGrade;
+  partType: PartType;
+  qty: number;
+  unitPrice: number;
+  landedCost: number;
+  lineTotal: number;
+  warrantyDays: number;
+}
+
+export interface SaleMemo {
+  id: string;
+  orgId: string;
+  memoNo: string;
+  saleType: 'wholesale' | 'retail';
+  customerId?: string;
+  customerName: string;
+  customerShop?: string;
+  customerPhone?: string;
+  district?: string;
+  courierName?: string;
+  courierSlipNo?: string;
+  cartonCount?: number;
+  courierConditionAmount?: number;
+  items: SaleMemoItem[];
+  subtotal: number;
+  discount: number;
+  courierCharge: number;
+  previousDue: number;
+  grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
+  totalLandedCost: number;
+  paymentMethod: PaymentMethod;
+  paymentStatus: 'paid' | 'partial' | 'due';
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ShipmentItem {
+  productId: string;
+  sku: string;
+  modelName: string;
+  qualityGrade: QualityGrade;
+  qtyOrdered: number;
+  qtyReceived: number;
+  qtyDamaged: number;
+  unitRmb: number;
+  allocatedCostBdt: number;
+}
+
+export interface ChinaShipment {
+  id: string;
+  orgId: string;
+  shipmentNo: string;
+  supplierName: string;
+  supplierCity?: string;
+  shippingMode: ShippingMode;
+  cargoAgent?: string;
+  rmbRate: number;
+  weightKg: number;
+  freightCostBdt: number;
+  customsOtherBdt: number;
+  totalGoodsRmb: number;
+  totalLandedBdt: number;
+  status: ShipmentStatus;
+  items: ShipmentItem[];
+  notes?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface RmaClaim {
+  id: string;
+  orgId: string;
+  claimNo: string;
+  memoNo?: string;
+  dealerId?: string;
+  customerName: string;
+  productId: string;
+  productName: string;
+  sku?: string;
+  qty: number;
+  issueType: RmaIssueType;
+  sealIntact: boolean;
+  notPasted: boolean;
+  resolution: RmaResolution;
+  notes?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface LedgerTransaction {
+  id: string;
+  orgId: string;
+  entryType: 'dealer_payment' | 'expense' | 'cash_adjustment';
+  dealerId?: string;
+  dealerName?: string;
+  category: string;
+  amount: number;
+  paymentMethod: LedgerPaymentMethod;
+  referenceNo?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export const BRANDS = [
+  'Samsung',
+  'Apple',
+  'Xiaomi',
+  'Redmi',
+  'Vivo',
+  'Oppo',
+  'Realme',
+  'Tecno',
+  'Infinix',
+  'Itel',
+  'OnePlus',
+  'Motorola',
+  'Symphony',
+  'Walton',
+] as const;
+
+export const PART_TYPES: PartType[] = [
+  'Full Display',
+  'Touch Glass',
+  'Touch Digitizer',
+  'Flex & Sub-Board',
+  'Frame / Housing',
+  'OCA & Tools',
+];
+
+export const QUALITY_GRADES: QualityGrade[] = [
+  'Service Pack',
+  'Soft OLED',
+  'Hard OLED',
+  'OG / Diamond',
+  'Incell',
+  'TFT / Crown',
+  'Touch Only',
+];
+
+export const COURIERS = [
+  'Sundarban Courier',
+  'SA Paribahan',
+  'Steadfast Courier',
+  'RedX Logistics',
+  'Pathao Parcel',
+  'Janani Express',
+  'Korotoa Courier',
+  'A.R. Enterprise',
+  'Direct Bus / Transport',
+  'Shop Pickup',
+] as const;
+
+export const BANGLADESH_DISTRICTS = [
+  'Dhaka', 'Chattogram', 'Bogura', 'Sylhet', 'Rajshahi', 'Khulna', 'Cumilla',
+  'Rangpur', 'Mymensingh', 'Barishal', 'Gazipur', 'Narayanganj', 'Tangail',
+  'Jashore', 'Dinajpur', 'Noakhali', 'Feni', 'Brahmanbaria', 'Narsingdi',
+  'Sirajganj', 'Pabna', 'Kushtia', 'Faridpur', 'Cox\'s Bazar', 'Chandpur',
+  'Jamalpur', 'Kishoreganj', 'Naogaon', 'Natore', 'Satkhira', 'Patuakhali',
+  'Bhola', 'Habiganj', 'Moulvibazar', 'Sunamganj', 'Savar', 'Munshiganj',
+  'Manikganj', 'Gopalganj', 'Madaripur', 'Shariatpur', 'Rajbari', 'Jhenaidah',
+  'Magura', 'Narail', 'Chuadanga', 'Meherpur', 'Bagerhat', 'Pirojpur',
+  'Jhalokathi', 'Barguna', 'Netrokona', 'Sherpur', 'Joypurhat', 'Chapainawabganj',
+  'Kurigram', 'Gaibandha', 'Lalmonirhat', 'Nilphamari', 'Panchagarh', 'Thakurgaon',
+  'Lakshmipur', 'Rangamati', 'Bandarban', 'Khagrachari',
+] as const;
+
+export const EXPENSE_CATEGORIES = [
+  'Shop Rent',
+  'Staff Salary',
+  'Electricity & Internet',
+  'Packaging & Bubble Wrap',
+  'Courier & Local Transport',
+  'Customer Hospitality',
+  'China Freight Advance',
+  'Other Expense',
+] as const;

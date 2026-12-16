@@ -1,0 +1,64 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+  }
+
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* Print Engine: supports A4 Wholesale Memo, 80mm POS Thermal Receipt, Courier Slip & Barcode Stickers */
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .print-a4 {
+    width: 210mm;
+    min-height: 297mm;
+    padding: 12mm;
+    margin: 0 auto;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  .print-thermal {
+    width: 78mm;
+    padding: 4mm;
+    margin: 0 auto;
+    background: #ffffff;
+    color: #000000;
+    font-size: 11px;
+    line-height: 1.35;
+  }
+
+  .print-labels {
+    width: 100%;
+    background: #ffffff;
+    color: #000000;
+  }
+
+  @page {
+    margin: 6mm;
+  }
+}

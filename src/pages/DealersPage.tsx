@@ -1,0 +1,617 @@
+import {
+  Banknote,
+  BookOpen,
+  Download,
+  Edit3,
+  Plus,
+  Printer,
+  Search,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useT } from '../i18n';
+import { recordLedgerEntry, saveDealer } from '../services/erpService';
+import {
+  BANGLADESH_DISTRICTS,
+  COURIERS,
+  type Dealer,
+  type DealerTier,
+  type LangCode,
+  type LedgerPaymentMethod,
+  type LedgerTransaction,
+  type SaleMemo,
+} from '../types';
+import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
+
+interface DealersPageProps {
+  lang: LangCode;
+  orgId: string;
+  uid: string;
+  userName: string;
+  dealers: Dealer[];
+  sales: SaleMemo[];
+  ledgerEntries: LedgerTransaction[];
+  onRefresh: () => Promise<void>;
+  onPrintSale: (sale: SaleMemo) => void;
+}
+
+export function DealersPage({
+  lang,
+  orgId,
+  uid,
+  userName,
+  dealers,
+  sales,
+  ledgerEntries,
+  onRefresh,
+  onPrintSale,
+}: DealersPageProps) {
+  const t = useT(lang);
+  const [search, setSearch] = useState('');
+  const [districtFilter, setDistrictFilter] = useState('all');
+  const [dueOnly, setDueOnly] = useState(false);
+
+  // Add/Edit Dealer modal
+  const [modalOpen, setModalOpen] = useState(false);
+  const [editing, setEditing] = useState<Dealer | null>(null);
+  const [name, setName] = useState('');
+  const [shopName, setShopName] = useState('');
+  const [phone, setPhone] = useState('');
+  const [district, setDistrict] = useState('Bogura');
+  const [address, setAddress] = useState('');
+  const [preferredCourier, setPreferredCourier] = useState<string>('Sundarban Courier');
+  const [tier, setTier] = useState<DealerTier>('District Wholesale');
+  const [creditLimit, setCreditLimit] = useState(200000);
+  const [currentDue, setCurrentDue] = useState(0);
+  const [saving, setSaving] = useState(false);
+
+  // Khata & Payment modal
+  const [activeDealer, setActiveDealer] = useState<Dealer | null>(null);
+  const [collectAmount, setCollectAmount] = useState(0);
+  const [collectMethod, setCollectMethod] = useState<LedgerPaymentMethod>('bKash');
+  const [collectRef, setCollectRef] = useState('');
+  const [collectNote, setCollectNote] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return dealers.filter((d) => {
+      if (districtFilter !== 'all' && d.district !== districtFilter) return false;
+      if (dueOnly && d.currentDue <= 0) return false;
+      if (!q) return true;
+      return (
+        d.name.toLowerCase().includes(q) ||
+        d.shopName.toLowerCase().includes(q) ||
+        d.phone.toLowerCase().includes(q) ||
+        d.district.toLowerCase().includes(q)
+      );
+    });
+  }, [dealers, search, districtFilter, dueOnly]);
+
+  const totalDue = filtered.reduce((s, d) => s + Math.max(0, d.currentDue), 0);
+
+  const openNew = () => {
+    setEditing(null);
+    setName('');
+    setShopName('');
+    setPhone('');
+    setDistrict('Bogura');
+    setAddress('');
+    setPreferredCourier('Sundarban Courier');
+    setTier('District Wholesale');
+    setCreditLimit(200000);
+    setCurrentDue(0);
+    setModalOpen(true);
+  };
+
+  const openEdit = (d: Dealer) => {
+    setEditing(d);
+    setName(d.name);
+    setShopName(d.shopName);
+    setPhone(d.phone);
+    setDistrict(d.district);
+    setAddress(d.address || '');
+    setPreferredCourier(d.preferredCourier || 'Sundarban Courier');
+    setTier(d.tier);
+    setCreditLimit(d.creditLimit);
+    setCurrentDue(d.currentDue);
+    setModalOpen(true);
+  };
+
+  const handleSaveDealer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      await saveDealer(
+        orgId,
+        {
+          name,
+          shopName,
+          phone,
+          district,
+          address,
+          preferredCourier,
+          tier,
+          creditLimit,
+          currentDue,
+          totalPurchased: editing?.totalPurchased ?? 0,
+          createdBy: editing?.createdBy ?? uid,
+        },
+        editing?.id
+      );
+      setModalOpen(false);
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleCollectDue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeDealer || collectAmount <= 0) return;
+    setSaving(true);
+    try {
+      await recordLedgerEntry(orgId, {
+        entryType: 'dealer_payment',
+        dealerId: activeDealer.id,
+        dealerName: activeDealer.shopName,
+        category: 'Dealer Due Collection',
+        amount: collectAmount,
+        paymentMethod: collectMethod,
+        referenceNo: collectRef,
+        notes: collectNote,
+        createdBy: uid,
+        createdByName: userName,
+      });
+      setCollectAmount(0);
+      setCollectRef('');
+      setCollectNote('');
+      await onRefresh();
+      setActiveDealer((prev) =>
+        prev ? { ...prev, currentDue: prev.currentDue - collectAmount } : null
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const dealerSales = activeDealer
+    ? sales.filter((s) => s.customerId === activeDealer.id)
+    : [];
+  const dealerPayments = activeDealer
+    ? ledgerEntries.filter(
+        (l) => l.entryType === 'dealer_payment' && l.dealerId === activeDealer.id
+      )
+    : [];
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search district, shop name, dealer, or phone..."
+              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+            />
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={districtFilter}
+              onChange={(e) => setDistrictFilter(e.target.value)}
+              className="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+            >
+              <option value="all">All 64 Districts</option>
+              {BANGLADESH_DISTRICTS.map((dist) => (
+                <option key={dist} value={dist}>
+                  {dist}
+                </option>
+              ))}
+            </select>
+
+            <button
+              type="button"
+              onClick={() => setDueOnly((v) => !v)}
+              className={`px-3 py-2 text-xs font-medium rounded-lg border ${
+                dueOnly
+                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-800 dark:text-amber-300'
+                  : 'border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              Due Only ({formatBdt(totalDue)})
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                exportCsvFile(
+                  'district_dealers_khata.csv',
+                  ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Total Purchased', 'Current Due'],
+                  filtered.map((d) => [
+                    d.district,
+                    d.shopName,
+                    d.name,
+                    d.phone,
+                    d.preferredCourier || '',
+                    d.totalPurchased,
+                    d.currentDue,
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+            >
+              <Download className="w-3.5 h-3.5" />
+              CSV
+            </button>
+
+            <button
+              type="button"
+              onClick={openNew}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+            >
+              <Plus className="w-4 h-4" />
+              {t.addDealer}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="px-4 py-3 text-left font-medium">District &amp; Shop</th>
+                <th className="px-4 py-3 text-left font-medium">Owner / Phone</th>
+                <th className="px-4 py-3 text-left font-medium">Courier / Tier</th>
+                <th className="px-4 py-3 text-right font-medium">Total Purchased</th>
+                <th className="px-4 py-3 text-right font-medium">Current Due (বকেয়া)</th>
+                <th className="px-4 py-3 text-right font-medium">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {filtered.map((d) => (
+                <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                  <td className="px-4 py-3">
+                    <div className="font-semibold text-slate-900 dark:text-white">
+                      {d.shopName}
+                    </div>
+                    <div className="text-[11px] text-slate-500">
+                      {d.district} · {d.address || 'District Hub'}
+                    </div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div className="font-medium">{d.name}</div>
+                    <div className="text-[11px] font-mono text-slate-500">{d.phone}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <div>{d.preferredCourier || 'Sundarban Courier'}</div>
+                    <div className="text-[11px] text-slate-500">{d.tier}</div>
+                  </td>
+                  <td className="px-4 py-3 text-right font-mono tabular-nums">
+                    {formatBdt(d.totalPurchased)}
+                  </td>
+                  <td
+                    className={`px-4 py-3 text-right font-mono tabular-nums font-bold ${
+                      d.currentDue > 0
+                        ? 'text-amber-600 dark:text-amber-400'
+                        : 'text-emerald-600'
+                    }`}
+                  >
+                    {formatBdt(d.currentDue)}
+                  </td>
+                  <td className="px-4 py-3 text-right">
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveDealer(d);
+                          setCollectAmount(Math.max(0, d.currentDue));
+                        }}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 dark:bg-slate-800 text-white rounded text-[11px] font-medium"
+                      >
+                        <BookOpen className="w-3 h-3" />
+                        Khata / Pay
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEdit(d)}
+                        className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                    {t.noData}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Add/Edit Dealer Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSaveDealer}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-xl overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-semibold">
+                {editing ? 'Edit District Dealer' : t.addDealer}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-medium mb-1">Shop / Business Name *</label>
+                <input
+                  required
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Proprietor Name *</label>
+                <input
+                  required
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Phone Number *</label>
+                <input
+                  required
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">District *</label>
+                <select
+                  value={district}
+                  onChange={(e) => setDistrict(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                >
+                  {BANGLADESH_DISTRICTS.map((dist) => (
+                    <option key={dist} value={dist}>
+                      {dist}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Preferred Courier</label>
+                <select
+                  value={preferredCourier}
+                  onChange={(e) => setPreferredCourier(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                >
+                  {COURIERS.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Dealer Tier</label>
+                <select
+                  value={tier}
+                  onChange={(e) => setTier(e.target.value as DealerTier)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                >
+                  <option value="District Wholesale">District Wholesale</option>
+                  <option value="Sub-Dealer">Sub-Dealer</option>
+                  <option value="Technician">Technician</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Credit Limit (৳)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={creditLimit}
+                  onChange={(e) => setCreditLimit(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Opening / Current Due (৳)</label>
+                <input
+                  type="number"
+                  value={currentDue}
+                  onChange={(e) => setCurrentDue(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-medium mb-1">Market / Shop Address</label>
+                <input
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+              >
+                {saving ? t.loading : t.save}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Dealer Khata & Due Collection Modal */}
+      {activeDealer && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl my-8 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold">{activeDealer.shopName}</h3>
+                <p className="text-xs text-slate-500">
+                  {activeDealer.district} · {activeDealer.name} · {activeDealer.phone}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveDealer(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-5 text-xs">
+              {/* Due Collection Form */}
+              <form
+                onSubmit={handleCollectDue}
+                className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3"
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-semibold flex items-center gap-1.5">
+                    <Banknote className="w-4 h-4 text-emerald-600" />
+                    Collect Due Payment (বকেয়া আদায়)
+                  </span>
+                  <span className="font-mono font-bold text-sm text-amber-600">
+                    Outstanding: {formatBdt(activeDealer.currentDue)}
+                  </span>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={collectAmount || ''}
+                    onChange={(e) => setCollectAmount(Number(e.target.value))}
+                    placeholder="Amount (৳)"
+                    className="px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                  />
+                  <select
+                    value={collectMethod}
+                    onChange={(e) =>
+                      setCollectMethod(e.target.value as LedgerPaymentMethod)
+                    }
+                    className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                  >
+                    <option value="bKash">bKash</option>
+                    <option value="Nagad">Nagad</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                    <option value="Courier Condition">Courier Condition</option>
+                    <option value="Cash">Cash</option>
+                  </select>
+                  <input
+                    value={collectRef}
+                    onChange={(e) => setCollectRef(e.target.value)}
+                    placeholder="TrxID / Slip No"
+                    className="px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                  />
+                  <button
+                    type="submit"
+                    disabled={saving || collectAmount <= 0}
+                    className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg disabled:opacity-50"
+                  >
+                    Record Payment
+                  </button>
+                </div>
+              </form>
+
+              {/* Memos & Payments */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                  <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950 font-semibold border-b border-slate-200 dark:border-slate-800">
+                    Wholesale Memos ({dealerSales.length})
+                  </div>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
+                    {dealerSales.map((s) => (
+                      <div key={s.id} className="px-3 py-2 flex items-center justify-between">
+                        <div>
+                          <div className="font-mono font-semibold">{s.memoNo}</div>
+                          <div className="text-[11px] text-slate-500">
+                            {formatDateTime(s.createdAt)}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2 font-mono">
+                          <span>{formatBdt(s.subtotal - s.discount + s.courierCharge)}</span>
+                          <button
+                            type="button"
+                            onClick={() => onPrintSale(s)}
+                            className="p-1 border border-slate-200 dark:border-slate-700 rounded"
+                          >
+                            <Printer className="w-3 h-3" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                    {dealerSales.length === 0 && (
+                      <div className="p-4 text-center text-slate-400">No memos yet</div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                  <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950 font-semibold border-b border-slate-200 dark:border-slate-800">
+                    Payment Collections ({dealerPayments.length})
+                  </div>
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
+                    {dealerPayments.map((p) => (
+                      <div key={p.id} className="px-3 py-2 flex items-center justify-between">
+                        <div>
+                          <div className="font-medium">
+                            {p.paymentMethod} {p.referenceNo ? `· ${p.referenceNo}` : ''}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {formatDateTime(p.createdAt)}
+                          </div>
+                        </div>
+                        <div className="font-mono font-bold text-emerald-600">
+                          -{formatBdt(p.amount)}
+                        </div>
+                      </div>
+                    ))}
+                    {dealerPayments.length === 0 && (
+                      <div className="p-4 text-center text-slate-400">No payments logged</div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

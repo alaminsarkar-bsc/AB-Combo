@@ -1,0 +1,710 @@
+import {
+  Camera,
+  Download,
+  Edit3,
+  Plus,
+  Printer,
+  Search,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { CameraScannerModal } from '../components/BarcodeTools';
+import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
+import { useT } from '../i18n';
+import { deleteProductById, saveProduct } from '../services/erpService';
+import {
+  BRANDS,
+  PART_TYPES,
+  QUALITY_GRADES,
+  type LangCode,
+  type PartType,
+  type Product,
+  type QualityGrade,
+} from '../types';
+import { exportCsvFile, formatBdt, formatRmb, generateBarcodeDigits } from '../utils/format';
+
+interface InventoryPageProps {
+  lang: LangCode;
+  isAdminView: boolean;
+  orgId: string;
+  uid: string;
+  defaultRmbRate: number;
+  products: Product[];
+  onRefresh: () => Promise<void>;
+}
+
+type StockFilter = 'all' | 'in_stock' | 'low' | 'out';
+
+export function InventoryPage({
+  lang,
+  isAdminView,
+  orgId,
+  uid,
+  defaultRmbRate,
+  products,
+  onRefresh,
+}: InventoryPageProps) {
+  const t = useT(lang);
+  const [search, setSearch] = useState('');
+  const [brandFilter, setBrandFilter] = useState('all');
+  const [gradeFilter, setGradeFilter] = useState('all');
+  const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [showCamera, setShowCamera] = useState(false);
+  const [showLabels, setShowLabels] = useState(false);
+  const [editing, setEditing] = useState<Product | null>(null);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [saving, setSaving] = useState(false);
+
+  // Form states
+  const [sku, setSku] = useState('');
+  const [barcode, setBarcode] = useState('');
+  const [brand, setBrand] = useState<string>('Samsung');
+  const [modelName, setModelName] = useState('');
+  const [partType, setPartType] = useState<PartType>('Full Display');
+  const [qualityGrade, setQualityGrade] = useState<QualityGrade>('Incell');
+  const [colorVariant, setColorVariant] = useState('Black');
+  const [rackLocation, setRackLocation] = useState('');
+  const [chinaPriceRmb, setChinaPriceRmb] = useState(0);
+  const [landedCostBdt, setLandedCostBdt] = useState(0);
+  const [wholesalePrice, setWholesalePrice] = useState(0);
+  const [dealerMinPrice, setDealerMinPrice] = useState(0);
+  const [retailPrice, setRetailPrice] = useState(0);
+  const [stockQty, setStockQty] = useState(0);
+  const [damagedQty, setDamagedQty] = useState(0);
+  const [reorderLevel, setReorderLevel] = useState(10);
+  const [warrantyDays, setWarrantyDays] = useState(7);
+  const [supplierName, setSupplierName] = useState('');
+
+  const filtered = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return products.filter((p) => {
+      if (brandFilter !== 'all' && p.brand !== brandFilter) return false;
+      if (gradeFilter !== 'all' && p.qualityGrade !== gradeFilter) return false;
+      if (stockFilter === 'in_stock' && p.stockQty <= p.reorderLevel) return false;
+      if (stockFilter === 'low' && (p.stockQty === 0 || p.stockQty > p.reorderLevel)) return false;
+      if (stockFilter === 'out' && p.stockQty > 0) return false;
+      if (!q) return true;
+      return (
+        p.modelName.toLowerCase().includes(q) ||
+        p.sku.toLowerCase().includes(q) ||
+        p.barcode.toLowerCase().includes(q) ||
+        p.brand.toLowerCase().includes(q) ||
+        (p.rackLocation || '').toLowerCase().includes(q)
+      );
+    });
+  }, [products, search, brandFilter, gradeFilter, stockFilter]);
+
+  const openNewModal = () => {
+    setEditing(null);
+    setSku(`DP-${Math.floor(1000 + Math.random() * 8999)}`);
+    setBarcode(generateBarcodeDigits());
+    setBrand('Samsung');
+    setModelName('');
+    setPartType('Full Display');
+    setQualityGrade('Incell');
+    setColorVariant('Black');
+    setRackLocation('A-01');
+    setChinaPriceRmb(0);
+    setLandedCostBdt(0);
+    setWholesalePrice(0);
+    setDealerMinPrice(0);
+    setRetailPrice(0);
+    setStockQty(0);
+    setDamagedQty(0);
+    setReorderLevel(10);
+    setWarrantyDays(7);
+    setSupplierName('Shenzhen Huaqiang OLED Tech');
+    setModalOpen(true);
+  };
+
+  const openEditModal = (p: Product) => {
+    setEditing(p);
+    setSku(p.sku);
+    setBarcode(p.barcode);
+    setBrand(p.brand);
+    setModelName(p.modelName);
+    setPartType(p.partType);
+    setQualityGrade(p.qualityGrade);
+    setColorVariant(p.colorVariant || 'Black');
+    setRackLocation(p.rackLocation || '');
+    setChinaPriceRmb(p.chinaPriceRmb);
+    setLandedCostBdt(p.landedCostBdt);
+    setWholesalePrice(p.wholesalePrice);
+    setDealerMinPrice(p.dealerMinPrice ?? p.wholesalePrice);
+    setRetailPrice(p.retailPrice);
+    setStockQty(p.stockQty);
+    setDamagedQty(p.damagedQty);
+    setReorderLevel(p.reorderLevel);
+    setWarrantyDays(p.warrantyDays);
+    setSupplierName(p.supplierName || '');
+    setModalOpen(true);
+  };
+
+  const handleRmbAutoCalc = (rmb: number) => {
+    setChinaPriceRmb(rmb);
+    // Typical China air freight + clearing overhead ~12% + 60 BDT/pc estimate
+    const estimated = Math.round(rmb * defaultRmbRate * 1.1 + 50);
+    setLandedCostBdt(estimated);
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!modelName.trim() || !sku.trim()) return;
+    setSaving(true);
+    try {
+      await saveProduct(
+        orgId,
+        {
+          sku,
+          barcode: barcode || sku,
+          brand,
+          modelName,
+          partType,
+          qualityGrade,
+          colorVariant,
+          rackLocation,
+          chinaPriceRmb,
+          landedCostBdt,
+          wholesalePrice,
+          dealerMinPrice,
+          retailPrice,
+          stockQty,
+          damagedQty,
+          reorderLevel,
+          warrantyDays,
+          supplierName,
+          createdBy: editing ? editing.createdBy : uid,
+        },
+        editing?.id
+      );
+      setModalOpen(false);
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async (p: Product) => {
+    await deleteProductById(p.id);
+    await onRefresh();
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const handleExport = () => {
+    const headers = [
+      'SKU',
+      'Barcode',
+      'Brand',
+      'Model',
+      'Part Type',
+      'Quality Grade',
+      'Rack',
+      ...(isAdminView ? ['China RMB', 'Landed BDT'] : []),
+      'Wholesale BDT',
+      'Retail BDT',
+      'Stock Qty',
+      'Damaged Qty',
+      'Warranty Days',
+    ];
+    const rows = filtered.map((p) => [
+      p.sku,
+      p.barcode,
+      p.brand,
+      p.modelName,
+      p.partType,
+      p.qualityGrade,
+      p.rackLocation || '',
+      ...(isAdminView ? [p.chinaPriceRmb, p.landedCostBdt] : []),
+      p.wholesalePrice,
+      p.retailPrice,
+      p.stockQty,
+      p.damagedQty,
+      p.warrantyDays,
+    ]);
+    exportCsvFile('displaypro_inventory.csv', headers, rows);
+  };
+
+  const labelProducts =
+    selectedIds.length > 0
+      ? products.filter((p) => selectedIds.includes(p.id))
+      : filtered.slice(0, 12);
+
+  return (
+    <div className="space-y-4">
+      {/* Toolbar */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="relative flex-1 min-w-[240px]">
+            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              data-barcode-input="true"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder={t.scanPlaceholder}
+              className="w-full pl-9 pr-24 py-2 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+            <button
+              type="button"
+              onClick={() => setShowCamera(true)}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded-md"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              Scan
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowLabels(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              {t.printLabels} ({selectedIds.length || Math.min(12, filtered.length)})
+            </button>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {t.exportCsv}
+            </button>
+            {isAdminView && (
+              <button
+                type="button"
+                onClick={openNewModal}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                {t.addProduct}
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Filters */}
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
+            {(
+              [
+                ['all', `All (${products.length})`],
+                ['in_stock', 'Healthy'],
+                ['low', 'Low Stock'],
+                ['out', 'Out of Stock'],
+              ] as [StockFilter, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setStockFilter(key)}
+                className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                  stockFilter === key
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
+                }`}
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={brandFilter}
+              onChange={(e) => setBrandFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+            >
+              <option value="all">All Brands</option>
+              {BRANDS.map((b) => (
+                <option key={b} value={b}>
+                  {b}
+                </option>
+              ))}
+            </select>
+            <select
+              value={gradeFilter}
+              onChange={(e) => setGradeFilter(e.target.value)}
+              className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+            >
+              <option value="all">All Quality Grades</option>
+              {QUALITY_GRADES.map((g) => (
+                <option key={g} value={g}>
+                  {g}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Inventory Data Grid */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="px-3 py-3 text-left w-8">
+                  <input
+                    type="checkbox"
+                    checked={
+                      filtered.length > 0 &&
+                      filtered.every((p) => selectedIds.includes(p.id))
+                    }
+                    onChange={(e) =>
+                      setSelectedIds(
+                        e.target.checked ? filtered.map((p) => p.id) : []
+                      )
+                    }
+                  />
+                </th>
+                <th className="px-3 py-3 text-left font-medium">Model &amp; SKU</th>
+                <th className="px-3 py-3 text-left font-medium">Grade / Rack</th>
+                {isAdminView && (
+                  <th className="px-3 py-3 text-right font-medium">China / Landed</th>
+                )}
+                <th className="px-3 py-3 text-right font-medium">Wholesale</th>
+                <th className="px-3 py-3 text-right font-medium">Retail</th>
+                <th className="px-3 py-3 text-right font-medium">Stock</th>
+                {isAdminView && (
+                  <th className="px-3 py-3 text-right font-medium">Actions</th>
+                )}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {filtered.map((p) => {
+                const margin =
+                  p.landedCostBdt > 0
+                    ? Math.round(((p.wholesalePrice - p.landedCostBdt) / p.wholesalePrice) * 100)
+                    : 0;
+                const stockState =
+                  p.stockQty === 0
+                    ? 'text-red-600 dark:text-red-400'
+                    : p.stockQty <= p.reorderLevel
+                    ? 'text-amber-600 dark:text-amber-400'
+                    : 'text-emerald-600 dark:text-emerald-400';
+
+                return (
+                  <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-3 py-2.5">
+                      <input
+                        type="checkbox"
+                        checked={selectedIds.includes(p.id)}
+                        onChange={() => toggleSelect(p.id)}
+                      />
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {p.brand} {p.modelName}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        {p.sku} · {p.barcode}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2.5">
+                      <div className="text-slate-800 dark:text-slate-200 font-medium">
+                        {p.qualityGrade} · {p.partType}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Rack {p.rackLocation || 'Main'} · Warranty{' '}
+                        {p.warrantyDays > 0 ? `${p.warrantyDays}d` : 'None'}
+                      </div>
+                    </td>
+                    {isAdminView && (
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                          {formatBdt(p.landedCostBdt)}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {formatRmb(p.chinaPriceRmb)} · {margin}% margin
+                        </div>
+                      </td>
+                    )}
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                      {formatBdt(p.wholesalePrice)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                      {formatBdt(p.retailPrice)}
+                    </td>
+                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">
+                      <div className={`font-bold ${stockState}`}>{p.stockQty} pcs</div>
+                      {p.damagedQty > 0 && (
+                        <div className="text-[11px] text-red-500">{p.damagedQty} RMA/dmg</div>
+                      )}
+                    </td>
+                    {isAdminView && (
+                      <td className="px-3 py-2.5 text-right">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditModal(p)}
+                            className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+                            title="Edit SKU"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(p)}
+                            className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600"
+                            title="Delete SKU"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={isAdminView ? 8 : 6} className="px-4 py-10 text-center text-slate-500">
+                    {t.noData}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Add / Edit Product Modal */}
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+          <form
+            onSubmit={handleSave}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-2xl overflow-hidden my-8"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-semibold">
+                {editing ? 'Edit Touch / Display SKU' : t.addProduct}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+              <div>
+                <label className="block font-medium mb-1">Brand *</label>
+                <select
+                  value={brand}
+                  onChange={(e) => setBrand(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                >
+                  {BRANDS.map((b) => (
+                    <option key={b} value={b}>
+                      {b}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Model Compatibility *</label>
+                <input
+                  required
+                  value={modelName}
+                  onChange={(e) => setModelName(e.target.value)}
+                  placeholder="e.g. Redmi Note 12 4G / Poco X5"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Part Type *</label>
+                <select
+                  value={partType}
+                  onChange={(e) => setPartType(e.target.value as PartType)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                >
+                  {PART_TYPES.map((pt) => (
+                    <option key={pt} value={pt}>
+                      {pt}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Quality Grade *</label>
+                <select
+                  value={qualityGrade}
+                  onChange={(e) => setQualityGrade(e.target.value as QualityGrade)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                >
+                  {QUALITY_GRADES.map((qg) => (
+                    <option key={qg} value={qg}>
+                      {qg}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">SKU Code *</label>
+                <input
+                  required
+                  value={sku}
+                  onChange={(e) => setSku(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Barcode (Code-128 / EAN)</label>
+                <div className="flex gap-1.5">
+                  <input
+                    required
+                    value={barcode}
+                    onChange={(e) => setBarcode(e.target.value)}
+                    className="flex-1 px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setBarcode(generateBarcodeDigits())}
+                    className="px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    Gen
+                  </button>
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  China Price (RMB ¥) · Rate ৳{defaultRmbRate}
+                </label>
+                <input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  value={chinaPriceRmb}
+                  onChange={(e) => handleRmbAutoCalc(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Landed Cost (BDT ৳)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={landedCostBdt}
+                  onChange={(e) => setLandedCostBdt(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Wholesale Rate (পাইকারি ৳) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={wholesalePrice}
+                  onChange={(e) => setWholesalePrice(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Retail Price (খুচরা ৳) *</label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={retailPrice}
+                  onChange={(e) => setRetailPrice(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Opening / Current Stock Qty</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={stockQty}
+                  onChange={(e) => setStockQty(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-medium mb-1">Rack / Bin</label>
+                  <input
+                    value={rackLocation}
+                    onChange={(e) => setRackLocation(e.target.value)}
+                    placeholder="A-04"
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Warranty (Days)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={365}
+                    value={warrantyDays}
+                    onChange={(e) => setWarrantyDays(Number(e.target.value))}
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Min Reorder Level</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={reorderLevel}
+                  onChange={(e) => setReorderLevel(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">China Supplier Name</label>
+                <input
+                  value={supplierName}
+                  onChange={(e) => setSupplierName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
+              >
+                {saving ? t.loading : t.save}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <CameraScannerModal
+        open={showCamera}
+        onClose={() => setShowCamera(false)}
+        onDetected={(code) => setSearch(code)}
+      />
+
+      <PrintBarcodeLabelsModal
+        open={showLabels}
+        products={labelProducts}
+        onClose={() => setShowLabels(false)}
+      />
+    </div>
+  );
+}

@@ -1,0 +1,6 @@
+{
+  "name": "DisplayPro ERP — Touch & Display Wholesale & Retail Suite",
+  "description": "Complete China import, district wholesale, retail POS, barcode scanning, memo printing, dealer ledger, and RMA warranty management system for mobile touch and display businesses.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

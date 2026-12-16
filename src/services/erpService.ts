@@ -1,0 +1,1652 @@
+import {
+  collection,
+  deleteDoc,
+  doc,
+  getDoc,
+  getDocs,
+  increment,
+  limit,
+  query,
+  serverTimestamp,
+  setDoc,
+  Timestamp,
+  updateDoc,
+  where,
+  writeBatch,
+  type QueryConstraint,
+} from 'firebase/firestore';
+import { BOOTSTRAPPED_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from '../firebase';
+import type {
+  ChinaShipment,
+  Dealer,
+  LedgerTransaction,
+  LicenseKey,
+  Product,
+  RmaClaim,
+  RmaResolution,
+  SaleMemo,
+  ShipmentItem,
+  ShopTenant,
+  StaffInvite,
+  StoreSettings,
+  UserProfile,
+  UserRole,
+} from '../types';
+
+export const DEFAULT_ORG_ID = 'default_store' as const;
+export const YEARLY_SUBSCRIPTION_FEE_BDT = 3000;
+
+export function makeId(prefix: string): string {
+  const rand = Math.random().toString(36).slice(2, 8);
+  return `${prefix}_${Date.now()}_${rand}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+}
+
+export function emailToInviteId(email: string): string {
+  return email.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+}
+
+export function tsMillis(ts?: { toMillis?: () => number } | null): number {
+  return ts && typeof ts.toMillis === 'function' ? ts.toMillis() : 0;
+}
+
+export function isSuperAdminEmail(email?: string | null): boolean {
+  return (email || '').trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+}
+
+export function getShopStatusSummary(shop: ShopTenant | null): {
+  isActive: boolean;
+  daysLeft: number;
+  reason: 'active' | 'pending' | 'expired' | 'suspended';
+} {
+  if (!shop) return { isActive: false, daysLeft: 0, reason: 'pending' };
+  if (shop.plan === 'owner_lifetime' || shop.shopId === DEFAULT_ORG_ID) {
+    return { isActive: true, daysLeft: 3650, reason: 'active' };
+  }
+  if (shop.status === 'suspended') {
+    return { isActive: false, daysLeft: 0, reason: 'suspended' };
+  }
+  if (shop.status === 'pending') {
+    return { isActive: false, daysLeft: 0, reason: 'pending' };
+  }
+  const expMs = tsMillis(shop.expiresAt);
+  const nowMs = Date.now();
+  if (shop.status === 'expired' || expMs <= nowMs) {
+    return { isActive: false, daysLeft: 0, reason: 'expired' };
+  }
+  const daysLeft = Math.max(1, Math.ceil((expMs - nowMs) / 86400000));
+  return { isActive: true, daysLeft, reason: 'active' };
+}
+
+// ------------------------------------------------------------------
+// User Profile, Multi-Tenant Shop Onboarding & RBAC
+// ------------------------------------------------------------------
+export async function syncUserProfileOnLogin(params: {
+  uid: string;
+  email: string;
+  displayName: string;
+}): Promise<{ profile: UserProfile | null; shop: ShopTenant | null }> {
+  const { uid, email, displayName } = params;
+  const userPath = `users/${uid}`;
+  const normalizedEmail = email.trim().toLowerCase();
+  const isRootAdmin = isSuperAdminEmail(normalizedEmail);
+
+  try {
+    const [userSnap, inviteSnap] = await Promise.all([
+      getDoc(doc(db, 'users', uid)),
+      normalizedEmail
+        ? getDoc(doc(db, 'invites', emailToInviteId(normalizedEmail))).catch(() => null)
+        : Promise.resolve(null),
+    ]);
+
+    const invite = inviteSnap && inviteSnap.exists() ? (inviteSnap.data() as StaffInvite) : null;
+
+    // 1. Platform Owner / Super Admin (A B Combo flagship store)
+    if (isRootAdmin) {
+      const ownerShopRef = doc(db, 'shops', DEFAULT_ORG_ID);
+      const ownerSettingsRef = doc(db, 'settings', DEFAULT_ORG_ID);
+      const [ownerShopSnap, ownerSettingsSnap] = await Promise.all([
+        getDoc(ownerShopRef),
+        getDoc(ownerSettingsRef),
+      ]);
+
+      const batch = writeBatch(db);
+      let needsCommit = false;
+
+      const ownerProfile: Omit<UserProfile, 'createdAt' | 'updatedAt'> = {
+        uid,
+        email: normalizedEmail.slice(0, 200),
+        displayName: (displayName || 'A B Combo Owner').slice(0, 120),
+        role: 'admin',
+        designation: 'Platform Owner & Super Admin',
+        active: true,
+        orgId: DEFAULT_ORG_ID,
+      };
+
+      if (!userSnap.exists()) {
+        batch.set(doc(db, 'users', uid), {
+          ...ownerProfile,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        needsCommit = true;
+      } else {
+        const cur = userSnap.data() as UserProfile;
+        if (cur.role !== 'admin' || !cur.active || cur.orgId !== DEFAULT_ORG_ID) {
+          batch.update(doc(db, 'users', uid), {
+            role: 'admin',
+            active: true,
+            orgId: DEFAULT_ORG_ID,
+            updatedAt: serverTimestamp(),
+          });
+          needsCommit = true;
+        }
+      }
+
+      batch.set(doc(db, 'admins', uid), {
+        uid,
+        email: normalizedEmail.slice(0, 200),
+        orgId: DEFAULT_ORG_ID,
+        grantedAt: serverTimestamp(),
+      });
+      needsCommit = true;
+
+      let shopData: ShopTenant;
+      if (!ownerShopSnap.exists()) {
+        const lifetimeExpires = Timestamp.fromMillis(Date.now() + 3650 * 86400000);
+        shopData = {
+          shopId: DEFAULT_ORG_ID,
+          shopName: 'A B Combo',
+          ownerUid: uid,
+          ownerName: ownerProfile.displayName,
+          ownerEmail: normalizedEmail,
+          phone: DEFAULT_SETTINGS.phone,
+          district: 'Dhaka',
+          address: DEFAULT_SETTINGS.address,
+          plan: 'owner_lifetime',
+          status: 'active',
+          annualFeeBdt: 0,
+          expiresAt: lifetimeExpires,
+        };
+        batch.set(ownerShopRef, {
+          ...shopData,
+          activatedAt: serverTimestamp(),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        needsCommit = true;
+      } else {
+        shopData = ownerShopSnap.data() as ShopTenant;
+      }
+
+      if (!ownerSettingsSnap.exists()) {
+        batch.set(ownerSettingsRef, {
+          ...DEFAULT_SETTINGS,
+          orgId: DEFAULT_ORG_ID,
+          updatedBy: uid,
+          updatedAt: serverTimestamp(),
+        });
+        needsCommit = true;
+      }
+
+      if (needsCommit) {
+        await batch.commit();
+      }
+      const finalProf = userSnap.exists()
+        ? { ...(userSnap.data() as UserProfile), role: 'admin' as const, active: true, orgId: DEFAULT_ORG_ID }
+        : (ownerProfile as UserProfile);
+      return { profile: finalProf, shop: shopData };
+    }
+
+    // 2. Existing registered user profile
+    if (userSnap.exists()) {
+      let existing = userSnap.data() as UserProfile;
+
+      // Auto-activate if a pre-approved invite matches
+      if (!existing.active && invite) {
+        await updateDoc(doc(db, 'users', uid), {
+          orgId: invite.orgId,
+          role: invite.role,
+          active: true,
+          designation: invite.designation || (invite.role === 'admin' ? 'Manager / Admin' : 'Sales Staff'),
+          updatedAt: serverTimestamp(),
+        });
+        if (invite.role === 'admin') {
+          await setDoc(doc(db, 'admins', uid), {
+            uid,
+            email: normalizedEmail.slice(0, 200),
+            orgId: invite.orgId,
+            grantedAt: serverTimestamp(),
+          });
+        }
+        existing = {
+          ...existing,
+          orgId: invite.orgId,
+          role: invite.role,
+          active: true,
+        };
+      }
+
+      const shopSnap = await getDoc(doc(db, 'shops', existing.orgId)).catch(() => null);
+      const shop = shopSnap && shopSnap.exists() ? (shopSnap.data() as ShopTenant) : null;
+      return { profile: existing, shop };
+    }
+
+    // 3. New user with pre-approved staff/admin invite from a shop
+    if (invite) {
+      const profile: Omit<UserProfile, 'createdAt' | 'updatedAt'> = {
+        uid,
+        email: normalizedEmail.slice(0, 200),
+        displayName: (displayName || email.split('@')[0] || 'Staff').slice(0, 120),
+        role: invite.role,
+        designation: invite.designation || (invite.role === 'admin' ? 'Manager / Admin' : 'Sales Staff'),
+        active: true,
+        orgId: invite.orgId,
+      };
+      await setDoc(doc(db, 'users', uid), {
+        ...profile,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      if (invite.role === 'admin') {
+        await setDoc(doc(db, 'admins', uid), {
+          uid,
+          email: normalizedEmail.slice(0, 200),
+          orgId: invite.orgId,
+          grantedAt: serverTimestamp(),
+        });
+      }
+      const shopSnap = await getDoc(doc(db, 'shops', invite.orgId)).catch(() => null);
+      const shop = shopSnap && shopSnap.exists() ? (shopSnap.data() as ShopTenant) : null;
+      return { profile: profile as UserProfile, shop };
+    }
+
+    // 4. Brand new unattached user -> show Shop Registration / Join Existing Shop onboarding
+    return { profile: null, shop: null };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, userPath);
+  }
+}
+
+export async function registerNewShopTenant(params: {
+  uid: string;
+  email: string;
+  ownerName: string;
+  shopName: string;
+  phone: string;
+  district: string;
+  address: string;
+}): Promise<{ profile: UserProfile; shop: ShopTenant }> {
+  const shopId = `shop_${params.uid}`.slice(0, 128);
+  const cleanEmail = params.email.trim().toLowerCase().slice(0, 200);
+  const cleanShop = params.shopName.trim().slice(0, 120);
+  const cleanOwner = params.ownerName.trim().slice(0, 120) || 'Shop Owner';
+  const cleanPhone = params.phone.trim().slice(0, 30);
+  const cleanDistrict = params.district.trim().slice(0, 60);
+  const cleanAddress = (params.address.trim() || `${cleanDistrict}, Bangladesh`).slice(0, 250);
+
+  try {
+    const existingUserSnap = await getDoc(doc(db, 'users', params.uid));
+    const batch = writeBatch(db);
+
+    const shopDoc: Omit<ShopTenant, 'createdAt' | 'updatedAt'> = {
+      shopId,
+      shopName: cleanShop,
+      ownerUid: params.uid,
+      ownerName: cleanOwner,
+      ownerEmail: cleanEmail,
+      phone: cleanPhone,
+      district: cleanDistrict,
+      address: cleanAddress,
+      plan: 'yearly_pro',
+      status: 'pending',
+      annualFeeBdt: YEARLY_SUBSCRIPTION_FEE_BDT,
+      expiresAt: Timestamp.now(),
+    };
+
+    batch.set(doc(db, 'shops', shopId), {
+      ...shopDoc,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    const userProfile: Omit<UserProfile, 'createdAt' | 'updatedAt'> = {
+      uid: params.uid,
+      email: cleanEmail,
+      displayName: cleanOwner,
+      role: 'admin',
+      designation: 'Shop Proprietor',
+      active: true,
+      orgId: shopId,
+    };
+
+    if (existingUserSnap.exists()) {
+      batch.update(doc(db, 'users', params.uid), {
+        ...userProfile,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      batch.set(doc(db, 'users', params.uid), {
+        ...userProfile,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.set(doc(db, 'admins', params.uid), {
+      uid: params.uid,
+      email: cleanEmail,
+      orgId: shopId,
+      grantedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'settings', shopId), {
+      orgId: shopId,
+      shopName: cleanShop,
+      shopNameBn: cleanShop,
+      tagline: 'Mobile Touch, Display & Parts Store',
+      address: cleanAddress,
+      phone: cleanPhone,
+      tradeLicense: '',
+      defaultRmbRate: 17.2,
+      warrantyNotice: DEFAULT_SETTINGS.warrantyNotice,
+      nextMemoSeq: 1001,
+      updatedBy: params.uid,
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    return {
+      profile: userProfile as UserProfile,
+      shop: shopDoc as ShopTenant,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `shops/${shopId}`);
+  }
+}
+
+export async function requestStaffJoinShop(params: {
+  uid: string;
+  email: string;
+  displayName: string;
+  orgId: string;
+}): Promise<UserProfile> {
+  const cleanOrg = params.orgId.trim().slice(0, 128);
+  const cleanEmail = params.email.trim().toLowerCase().slice(0, 200);
+  const profile: Omit<UserProfile, 'createdAt' | 'updatedAt'> = {
+    uid: params.uid,
+    email: cleanEmail,
+    displayName: (params.displayName || cleanEmail.split('@')[0] || 'Staff').slice(0, 120),
+    role: 'staff',
+    designation: 'Sales Staff',
+    active: false,
+    orgId: cleanOrg,
+  };
+  try {
+    await setDoc(doc(db, 'users', params.uid), {
+      ...profile,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return profile as UserProfile;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `users/${params.uid}`);
+  }
+}
+
+export async function fetchShopTenant(shopId: string): Promise<ShopTenant | null> {
+  try {
+    const snap = await getDoc(doc(db, 'shops', shopId));
+    return snap.exists() ? (snap.data() as ShopTenant) : null;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `shops/${shopId}`);
+  }
+}
+
+export async function submitShopPaymentTrx(
+  shopId: string,
+  paymentMethod: string,
+  trxId: string
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'shops', shopId), {
+      paymentMethod: paymentMethod.trim().slice(0, 40),
+      paymentTrxId: trxId.trim().slice(0, 80),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `shops/${shopId}`);
+  }
+}
+
+export async function redeemYearlyLicenseKey(params: {
+  shopId: string;
+  uid: string;
+  rawKeyCode: string;
+}): Promise<ShopTenant> {
+  const keyCode = params.rawKeyCode.trim().toUpperCase().replace(/[^a-zA-Z0-9_-]/g, '');
+  if (!keyCode || keyCode.length < 6) {
+    throw new Error('Invalid license key format');
+  }
+
+  try {
+    const keyRef = doc(db, 'license_keys', keyCode);
+    const keySnap = await getDoc(keyRef);
+    if (!keySnap.exists()) {
+      throw new Error('License key not found. Please check with A B Combo.');
+    }
+    const keyData = keySnap.data() as LicenseKey;
+    if (keyData.status !== 'unused') {
+      throw new Error(`This license key is already ${keyData.status}.`);
+    }
+
+    const cappedDays = Math.min(365, Math.max(1, keyData.durationDays || 365));
+    const expiresAt = Timestamp.fromMillis(Date.now() + cappedDays * 86400000);
+
+    const batch = writeBatch(db);
+    batch.update(keyRef, {
+      status: 'used',
+      redeemedByOrgId: params.shopId,
+      redeemedByUid: params.uid,
+      redeemedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'shops', params.shopId), {
+      status: 'active',
+      plan: keyData.plan,
+      licenseKey: keyCode,
+      activatedAt: serverTimestamp(),
+      expiresAt,
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    const updatedShop = await fetchShopTenant(params.shopId);
+    if (!updatedShop) throw new Error('Shop activation updated but reload failed');
+    return updatedShop;
+  } catch (err) {
+    if (err instanceof Error && !err.message.includes('permission')) {
+      throw err;
+    }
+    handleFirestoreError(err, OperationType.UPDATE, `license_keys/${keyCode}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// A B Combo Super Admin Console APIs
+// ------------------------------------------------------------------
+export async function listAllShops(maxRows = 200): Promise<ShopTenant[]> {
+  try {
+    const q = query(collection(db, 'shops'), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as ShopTenant)
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'shops');
+  }
+}
+
+export async function adminActivateOrRenewShop(params: {
+  shop: ShopTenant;
+  durationDays: number;
+  plan?: ShopTenant['plan'];
+}): Promise<void> {
+  const { shop, durationDays } = params;
+  const nowMs = Date.now();
+  const currentExpMs = tsMillis(shop.expiresAt);
+  const baseMs = shop.status === 'active' && currentExpMs > nowMs ? currentExpMs : nowMs;
+  const nextExpires = Timestamp.fromMillis(baseMs + durationDays * 86400000);
+
+  try {
+    await updateDoc(doc(db, 'shops', shop.shopId), {
+      status: 'active',
+      plan: params.plan || (durationDays >= 360 ? 'yearly_pro' : 'trial'),
+      activatedAt: serverTimestamp(),
+      expiresAt: nextExpires,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `shops/${shop.shopId}`);
+  }
+}
+
+export async function adminSetShopStatus(
+  shopId: string,
+  status: ShopTenant['status']
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'shops', shopId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `shops/${shopId}`);
+  }
+}
+
+export async function listLicenseKeys(maxRows = 200): Promise<LicenseKey[]> {
+  try {
+    const q = query(collection(db, 'license_keys'), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => d.data() as LicenseKey)
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'license_keys');
+  }
+}
+
+export async function generateLicenseKey(params: {
+  durationDays: number;
+  plan: 'yearly_pro' | 'trial';
+  priceBdt: number;
+  issuedNote?: string;
+  createdBy: string;
+}): Promise<string> {
+  const seg1 = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const seg2 = Math.random().toString(36).slice(2, 6).toUpperCase();
+  const keyCode = `ABC-${new Date().getFullYear()}-${seg1}-${seg2}`;
+  try {
+    await setDoc(doc(db, 'license_keys', keyCode), {
+      keyCode,
+      durationDays: Math.max(1, Math.min(365, Math.round(params.durationDays))),
+      plan: params.plan,
+      status: 'unused',
+      priceBdt: Math.max(0, Number(params.priceBdt) || 0),
+      issuedNote: (params.issuedNote || '').trim().slice(0, 140),
+      createdBy: params.createdBy,
+      createdAt: serverTimestamp(),
+    });
+    return keyCode;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `license_keys/${keyCode}`);
+  }
+}
+
+export async function revokeLicenseKey(keyCode: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'license_keys', keyCode), {
+      status: 'revoked',
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `license_keys/${keyCode}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Shop-Scoped User & Invite Management
+// ------------------------------------------------------------------
+export async function listUsers(orgId: string): Promise<UserProfile[]> {
+  try {
+    const q = query(collection(db, 'users'), where('orgId', '==', orgId), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => d.data() as UserProfile);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'users');
+  }
+}
+
+export async function listStaffInvites(orgId: string): Promise<StaffInvite[]> {
+  try {
+    const q = query(collection(db, 'invites'), where('orgId', '==', orgId), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...d.data() } as StaffInvite));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'invites');
+  }
+}
+
+export async function createStaffInvite(params: {
+  orgId: string;
+  email: string;
+  role: UserRole;
+  designation?: string;
+  invitedBy: string;
+}): Promise<void> {
+  const cleanEmail = params.email.trim().toLowerCase().slice(0, 200);
+  const id = emailToInviteId(cleanEmail);
+  try {
+    await setDoc(doc(db, 'invites', id), {
+      orgId: params.orgId,
+      email: cleanEmail,
+      role: params.role,
+      designation: (params.designation || (params.role === 'admin' ? 'Manager / Admin' : 'Sales Staff')).slice(0, 80),
+      invitedBy: params.invitedBy,
+      createdAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `invites/${id}`);
+  }
+}
+
+export async function deleteStaffInvite(inviteId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'invites', inviteId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `invites/${inviteId}`);
+  }
+}
+
+export async function updateUserAccess(
+  orgId: string,
+  targetUid: string,
+  targetEmail: string,
+  role: UserRole,
+  active: boolean,
+  designation?: string
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'users', targetUid), {
+      role,
+      active,
+      designation: (designation || (role === 'admin' ? 'Manager / Admin' : 'Sales Staff')).slice(0, 80),
+      updatedAt: serverTimestamp(),
+    });
+    if (role === 'admin' && active) {
+      batch.set(doc(db, 'admins', targetUid), {
+        uid: targetUid,
+        email: targetEmail.slice(0, 200),
+        orgId,
+        grantedAt: serverTimestamp(),
+      });
+    } else {
+      batch.delete(doc(db, 'admins', targetUid));
+    }
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${targetUid}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Store Settings (Per Tenant Shop)
+// ------------------------------------------------------------------
+export const DEFAULT_SETTINGS: Omit<StoreSettings, 'updatedBy' | 'updatedAt'> = {
+  orgId: DEFAULT_ORG_ID,
+  shopName: 'A B Combo',
+  shopNameBn: 'এ বি কম্বো — টাচ ও ডিসপ্লে পাইকারি',
+  tagline: 'China Direct Mobile Touch, OLED & Original Display Importer',
+  address: 'Shop 412, Level 4, Sundarban Square Super Market, Gulistan, Dhaka-1000',
+  phone: '+880 1711-000000',
+  tradeLicense: 'TRAD/DSCC/004892/2026',
+  defaultRmbRate: 17.2,
+  warrantyNotice:
+    'ওয়ারেন্টি নীতিমালা: ডিসপ্লে পেস্ট বা গাম লাগানোর পূর্বে ভালোভাবে টেস্ট করে নিন। ওয়ারেন্টি সিল/স্টিকার ছিঁড়ে গেলে বা ফিজিক্যাল ড্যামেজ হলে কোনো অবস্থাতেই পরিবর্তনযোগ্য নয়।',
+  nextMemoSeq: 1001,
+};
+
+export async function loadOrInitSettings(
+  orgId: string,
+  uid: string,
+  isAdmin: boolean
+): Promise<StoreSettings> {
+  try {
+    const ref = doc(db, 'settings', orgId);
+    const snap = await getDoc(ref);
+    if (snap.exists()) {
+      return snap.data() as StoreSettings;
+    }
+    const payload: StoreSettings = {
+      ...DEFAULT_SETTINGS,
+      orgId,
+      shopName: orgId === DEFAULT_ORG_ID ? 'A B Combo' : 'My Display Store',
+      shopNameBn: orgId === DEFAULT_ORG_ID ? DEFAULT_SETTINGS.shopNameBn : '',
+      updatedBy: uid,
+    };
+    if (isAdmin) {
+      await setDoc(ref, {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return payload;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.GET, `settings/${orgId}`);
+  }
+}
+
+export async function saveSettings(
+  orgId: string,
+  settings: Omit<StoreSettings, 'orgId' | 'updatedAt'>
+): Promise<void> {
+  try {
+    await setDoc(
+      doc(db, 'settings', orgId),
+      {
+        orgId,
+        shopName: settings.shopName.slice(0, 120),
+        shopNameBn: (settings.shopNameBn || '').slice(0, 120),
+        tagline: (settings.tagline || '').slice(0, 160),
+        address: settings.address.slice(0, 250),
+        phone: settings.phone.slice(0, 60),
+        tradeLicense: (settings.tradeLicense || '').slice(0, 80),
+        defaultRmbRate: Number(settings.defaultRmbRate) || 17.2,
+        warrantyNotice: (settings.warrantyNotice || '').slice(0, 400),
+        nextMemoSeq: Math.max(1, Math.round(Number(settings.nextMemoSeq) || 1001)),
+        updatedBy: settings.updatedBy,
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true }
+    );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `settings/${orgId}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Tenant-Scoped List Fetchers
+// ------------------------------------------------------------------
+export async function fetchProducts(orgId: string, maxRows = 400): Promise<Product[]> {
+  try {
+    const q = query(collection(db, 'products'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as Product))
+      .sort((a, b) => tsMillis(b.updatedAt) - tsMillis(a.updatedAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'products');
+  }
+}
+
+export async function fetchDealers(orgId: string, maxRows = 300): Promise<Dealer[]> {
+  try {
+    const q = query(collection(db, 'dealers'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as Dealer))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'dealers');
+  }
+}
+
+export async function fetchSales(
+  orgId: string,
+  maxRows = 250,
+  extraConstraints: QueryConstraint[] = []
+): Promise<SaleMemo[]> {
+  try {
+    const q = query(
+      collection(db, 'sales'),
+      where('orgId', '==', orgId),
+      ...extraConstraints,
+      limit(maxRows)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as SaleMemo))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'sales');
+  }
+}
+
+export async function fetchShipments(orgId: string, maxRows = 120): Promise<ChinaShipment[]> {
+  try {
+    const q = query(collection(db, 'shipments'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as ChinaShipment))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'shipments');
+  }
+}
+
+export async function fetchRmaClaims(orgId: string, maxRows = 150): Promise<RmaClaim[]> {
+  try {
+    const q = query(collection(db, 'rma_claims'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as RmaClaim))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'rma_claims');
+  }
+}
+
+export async function fetchLedgerEntries(orgId: string, maxRows = 250): Promise<LedgerTransaction[]> {
+  try {
+    const q = query(
+      collection(db, 'ledger_entries'),
+      where('orgId', '==', orgId),
+      limit(maxRows)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as LedgerTransaction))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'ledger_entries');
+  }
+}
+
+// ------------------------------------------------------------------
+// Product CRUD
+// ------------------------------------------------------------------
+export async function saveProduct(
+  orgId: string,
+  input: Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  existingId?: string
+): Promise<string> {
+  const id = existingId || makeId('prod');
+  const payload = {
+    orgId,
+    sku: input.sku.trim().slice(0, 64),
+    barcode: input.barcode.trim().slice(0, 64),
+    brand: input.brand.trim().slice(0, 60),
+    modelName: input.modelName.trim().slice(0, 140),
+    partType: input.partType,
+    qualityGrade: input.qualityGrade,
+    colorVariant: (input.colorVariant || 'Black').slice(0, 60),
+    rackLocation: (input.rackLocation || '').slice(0, 40),
+    chinaPriceRmb: Number(input.chinaPriceRmb) || 0,
+    landedCostBdt: Number(input.landedCostBdt) || 0,
+    wholesalePrice: Number(input.wholesalePrice) || 0,
+    dealerMinPrice: Number(input.dealerMinPrice ?? input.wholesalePrice) || 0,
+    retailPrice: Number(input.retailPrice) || 0,
+    stockQty: Math.max(0, Math.round(Number(input.stockQty) || 0)),
+    damagedQty: Math.max(0, Math.round(Number(input.damagedQty) || 0)),
+    reorderLevel: Math.max(0, Math.round(Number(input.reorderLevel) || 0)),
+    warrantyDays: Math.min(365, Math.max(0, Math.round(Number(input.warrantyDays) || 0))),
+    supplierName: (input.supplierName || '').slice(0, 100),
+    createdBy: input.createdBy,
+  };
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'products', existingId), {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'products', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, `products/${id}`);
+  }
+}
+
+export async function deleteProductById(productId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'products', productId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `products/${productId}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Dealer CRUD
+// ------------------------------------------------------------------
+export async function saveDealer(
+  orgId: string,
+  input: Omit<Dealer, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  existingId?: string
+): Promise<string> {
+  const id = existingId || makeId('dlr');
+  const payload = {
+    orgId,
+    name: input.name.trim().slice(0, 120),
+    shopName: input.shopName.trim().slice(0, 140),
+    phone: input.phone.trim().slice(0, 30),
+    district: input.district.trim().slice(0, 60),
+    address: (input.address || '').slice(0, 250),
+    preferredCourier: (input.preferredCourier || 'Sundarban Courier').slice(0, 80),
+    tier: input.tier,
+    creditLimit: Math.max(0, Number(input.creditLimit) || 0),
+    currentDue: Number(input.currentDue) || 0,
+    totalPurchased: Math.max(0, Number(input.totalPurchased) || 0),
+    createdBy: input.createdBy,
+  };
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'dealers', existingId), {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'dealers', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, `dealers/${id}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Atomic Sale / Memo Checkout
+// ------------------------------------------------------------------
+export async function commitSaleMemo(
+  orgId: string,
+  memoInput: Omit<SaleMemo, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  nextMemoSeq: number
+): Promise<string> {
+  const saleId = makeId('memo');
+  try {
+    const batch = writeBatch(db);
+
+    batch.set(doc(db, 'sales', saleId), {
+      orgId,
+      memoNo: memoInput.memoNo.slice(0, 40),
+      saleType: memoInput.saleType,
+      customerId: (memoInput.customerId || '').slice(0, 128),
+      customerName: memoInput.customerName.slice(0, 120),
+      customerShop: (memoInput.customerShop || '').slice(0, 140),
+      customerPhone: (memoInput.customerPhone || '').slice(0, 30),
+      district: (memoInput.district || '').slice(0, 60),
+      courierName: (memoInput.courierName || '').slice(0, 80),
+      courierSlipNo: (memoInput.courierSlipNo || '').slice(0, 80),
+      cartonCount: Math.max(0, Math.round(Number(memoInput.cartonCount) || 0)),
+      courierConditionAmount: Math.max(0, Number(memoInput.courierConditionAmount) || 0),
+      items: memoInput.items.slice(0, 100),
+      subtotal: Number(memoInput.subtotal) || 0,
+      discount: Math.max(0, Number(memoInput.discount) || 0),
+      courierCharge: Math.max(0, Number(memoInput.courierCharge) || 0),
+      previousDue: Number(memoInput.previousDue) || 0,
+      grandTotal: Number(memoInput.grandTotal) || 0,
+      paidAmount: Math.max(0, Number(memoInput.paidAmount) || 0),
+      dueAmount: Number(memoInput.dueAmount) || 0,
+      totalLandedCost: Math.max(0, Number(memoInput.totalLandedCost) || 0),
+      paymentMethod: memoInput.paymentMethod,
+      paymentStatus: memoInput.paymentStatus,
+      notes: (memoInput.notes || '').slice(0, 300),
+      createdBy: memoInput.createdBy,
+      createdByName: (memoInput.createdByName || '').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const item of memoInput.items) {
+      if (item.productId) {
+        batch.update(doc(db, 'products', item.productId), {
+          stockQty: increment(-Math.abs(Math.round(item.qty))),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    if (memoInput.customerId) {
+      const currentBillNet = memoInput.subtotal - memoInput.discount + memoInput.courierCharge;
+      batch.update(doc(db, 'dealers', memoInput.customerId), {
+        currentDue: memoInput.dueAmount,
+        totalPurchased: increment(Math.max(0, currentBillNet)),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.update(doc(db, 'settings', orgId), {
+      nextMemoSeq,
+      updatedBy: memoInput.createdBy,
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+    return saleId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `sales/${saleId}`);
+  }
+}
+
+export async function updateSaleDispatchOrPayment(
+  sale: SaleMemo,
+  updates: { paidDelta?: number; courierName?: string; courierSlipNo?: string }
+): Promise<void> {
+  try {
+    const newPaid = sale.paidAmount + (updates.paidDelta || 0);
+    const newDue = Math.max(0, sale.grandTotal - newPaid);
+    const newStatus: SaleMemo['paymentStatus'] =
+      newDue <= 0 ? 'paid' : newPaid > 0 ? 'partial' : 'due';
+
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'sales', sale.id), {
+      paidAmount: newPaid,
+      dueAmount: newDue,
+      paymentStatus: newStatus,
+      courierName: (updates.courierName ?? sale.courierName ?? '').slice(0, 80),
+      courierSlipNo: (updates.courierSlipNo ?? sale.courierSlipNo ?? '').slice(0, 80),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (sale.customerId && updates.paidDelta && updates.paidDelta > 0) {
+      batch.update(doc(db, 'dealers', sale.customerId), {
+        currentDue: increment(-updates.paidDelta),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `sales/${sale.id}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// China Shipments
+// ------------------------------------------------------------------
+export async function createChinaShipment(
+  orgId: string,
+  input: Omit<ChinaShipment, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = makeId('ship');
+  try {
+    await setDoc(doc(db, 'shipments', id), {
+      orgId,
+      shipmentNo: input.shipmentNo.slice(0, 40),
+      supplierName: input.supplierName.slice(0, 120),
+      supplierCity: (input.supplierCity || 'Shenzhen Huaqiangbei').slice(0, 80),
+      shippingMode: input.shippingMode,
+      cargoAgent: (input.cargoAgent || '').slice(0, 100),
+      rmbRate: Number(input.rmbRate) || 17.2,
+      weightKg: Number(input.weightKg) || 0,
+      freightCostBdt: Number(input.freightCostBdt) || 0,
+      customsOtherBdt: Number(input.customsOtherBdt) || 0,
+      totalGoodsRmb: Number(input.totalGoodsRmb) || 0,
+      totalLandedBdt: Number(input.totalLandedBdt) || 0,
+      status: input.status,
+      items: input.items.slice(0, 100),
+      notes: (input.notes || '').slice(0, 300),
+      createdBy: input.createdBy,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `shipments/${id}`);
+  }
+}
+
+export async function advanceShipmentStatus(
+  shipmentId: string,
+  status: ChinaShipment['status']
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'shipments', shipmentId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `shipments/${shipmentId}`);
+  }
+}
+
+export async function receiveShipmentIntoStock(
+  shipment: ChinaShipment,
+  receivedItems: ShipmentItem[]
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'shipments', shipment.id), {
+      status: 'received',
+      items: receivedItems,
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const item of receivedItems) {
+      if (item.productId) {
+        const goodQty = Math.max(0, Math.round(item.qtyReceived));
+        const dmgQty = Math.max(0, Math.round(item.qtyDamaged));
+        batch.update(doc(db, 'products', item.productId), {
+          stockQty: increment(goodQty),
+          damagedQty: increment(dmgQty),
+          chinaPriceRmb: item.unitRmb,
+          landedCostBdt: Math.round(item.allocatedCostBdt),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `shipments/${shipment.id}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Dealer Due Collections & Shop Expenses (Ledger)
+// ------------------------------------------------------------------
+export async function recordLedgerEntry(
+  orgId: string,
+  input: Omit<LedgerTransaction, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = makeId('ldg');
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'ledger_entries', id), {
+      orgId,
+      entryType: input.entryType,
+      dealerId: (input.dealerId || '').slice(0, 128),
+      dealerName: (input.dealerName || '').slice(0, 120),
+      category: input.category.slice(0, 80),
+      amount: Math.max(1, Number(input.amount) || 0),
+      paymentMethod: input.paymentMethod,
+      referenceNo: (input.referenceNo || '').slice(0, 80),
+      notes: (input.notes || '').slice(0, 250),
+      createdBy: input.createdBy,
+      createdByName: (input.createdByName || '').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (input.entryType === 'dealer_payment' && input.dealerId) {
+      batch.update(doc(db, 'dealers', input.dealerId), {
+        currentDue: increment(-Math.abs(Number(input.amount) || 0)),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `ledger_entries/${id}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// RMA & Warranty Claims
+// ------------------------------------------------------------------
+export async function createRmaClaim(
+  orgId: string,
+  input: Omit<RmaClaim, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = makeId('rma');
+  try {
+    await setDoc(doc(db, 'rma_claims', id), {
+      orgId,
+      claimNo: input.claimNo.slice(0, 40),
+      memoNo: (input.memoNo || '').slice(0, 40),
+      dealerId: (input.dealerId || '').slice(0, 128),
+      customerName: input.customerName.slice(0, 120),
+      productId: input.productId,
+      productName: input.productName.slice(0, 140),
+      sku: (input.sku || '').slice(0, 64),
+      qty: Math.max(1, Math.round(Number(input.qty) || 1)),
+      issueType: input.issueType,
+      sealIntact: Boolean(input.sealIntact),
+      notPasted: Boolean(input.notPasted),
+      resolution: input.resolution,
+      notes: (input.notes || '').slice(0, 300),
+      createdBy: input.createdBy,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `rma_claims/${id}`);
+  }
+}
+
+export async function resolveRmaClaim(
+  claim: RmaClaim,
+  resolution: RmaResolution,
+  notes: string,
+  creditAmount = 0
+): Promise<void> {
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'rma_claims', claim.id), {
+      resolution,
+      notes: notes.slice(0, 300),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (resolution === 'replaced' && claim.productId) {
+      batch.update(doc(db, 'products', claim.productId), {
+        stockQty: increment(-claim.qty),
+        damagedQty: increment(claim.qty),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (resolution === 'china_return' && claim.productId) {
+      batch.update(doc(db, 'products', claim.productId), {
+        damagedQty: increment(claim.qty),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (resolution === 'credited' && claim.dealerId && creditAmount > 0) {
+      batch.update(doc(db, 'dealers', claim.dealerId), {
+        currentDue: increment(-creditAmount),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `rma_claims/${claim.id}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Explicit Sample Business Data Seeder (Tenant-Isolated)
+// ------------------------------------------------------------------
+export async function seedSampleErpData(
+  orgId: string,
+  uid: string,
+  userName: string
+): Promise<void> {
+  const pfx = `${orgId}_`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  try {
+    const batch = writeBatch(db);
+
+    const p1Id = `${pfx}prod_sam_a54_sp`;
+    const p2Id = `${pfx}prod_ip14p_soft`;
+    const p3Id = `${pfx}prod_redmi_n12_incell`;
+    const p4Id = `${pfx}prod_vivo_y21_og`;
+    const p5Id = `${pfx}prod_oppo_a17_tft`;
+    const p6Id = `${pfx}prod_sam_a14_touch`;
+
+    const sampleProducts: (Omit<Product, 'orgId' | 'createdAt' | 'updatedAt'> & { id: string })[] = [
+      {
+        id: p1Id,
+        sku: 'SAM-A54-SP',
+        barcode: '8941002003011',
+        brand: 'Samsung',
+        modelName: 'Galaxy A54 5G (With Frame)',
+        partType: 'Full Display',
+        qualityGrade: 'Service Pack',
+        colorVariant: 'Awesome Graphite',
+        rackLocation: 'A-01',
+        chinaPriceRmb: 245,
+        landedCostBdt: 4450,
+        wholesalePrice: 5100,
+        dealerMinPrice: 4950,
+        retailPrice: 5800,
+        stockQty: 34,
+        damagedQty: 1,
+        reorderLevel: 10,
+        warrantyDays: 30,
+        supplierName: 'Shenzhen Huaqiang OLED Tech',
+        createdBy: uid,
+      },
+      {
+        id: p2Id,
+        sku: 'APL-14PRO-SOFT',
+        barcode: '8941002003028',
+        brand: 'Apple',
+        modelName: 'iPhone 14 Pro (120Hz TrueTone)',
+        partType: 'Full Display',
+        qualityGrade: 'Soft OLED',
+        colorVariant: 'Black',
+        rackLocation: 'V-02',
+        chinaPriceRmb: 390,
+        landedCostBdt: 7100,
+        wholesalePrice: 8200,
+        dealerMinPrice: 7900,
+        retailPrice: 9500,
+        stockQty: 18,
+        damagedQty: 0,
+        reorderLevel: 8,
+        warrantyDays: 30,
+        supplierName: 'Guangzhou JK Display Co.',
+        createdBy: uid,
+      },
+      {
+        id: p3Id,
+        sku: 'XIA-RN12-INC',
+        barcode: '8941002003035',
+        brand: 'Redmi',
+        modelName: 'Redmi Note 12 4G / Poco X5',
+        partType: 'Full Display',
+        qualityGrade: 'Incell',
+        colorVariant: 'Black',
+        rackLocation: 'B-04',
+        chinaPriceRmb: 48,
+        landedCostBdt: 940,
+        wholesalePrice: 1180,
+        dealerMinPrice: 1120,
+        retailPrice: 1550,
+        stockQty: 120,
+        damagedQty: 3,
+        reorderLevel: 25,
+        warrantyDays: 7,
+        supplierName: 'Shenzhen Crown LCD Factory',
+        createdBy: uid,
+      },
+      {
+        id: p4Id,
+        sku: 'VIV-Y21-OG',
+        barcode: '8941002003042',
+        brand: 'Vivo',
+        modelName: 'Vivo Y21 / Y33s / Y16 Universal',
+        partType: 'Full Display',
+        qualityGrade: 'OG / Diamond',
+        colorVariant: 'Black',
+        rackLocation: 'C-08',
+        chinaPriceRmb: 41,
+        landedCostBdt: 810,
+        wholesalePrice: 980,
+        dealerMinPrice: 940,
+        retailPrice: 1350,
+        stockQty: 86,
+        damagedQty: 2,
+        reorderLevel: 20,
+        warrantyDays: 7,
+        supplierName: 'Guangzhou Tianma Star',
+        createdBy: uid,
+      },
+      {
+        id: p5Id,
+        sku: 'OPP-A17-TFT',
+        barcode: '8941002003059',
+        brand: 'Oppo',
+        modelName: 'Oppo A17 / A57 / A77s',
+        partType: 'Full Display',
+        qualityGrade: 'TFT / Crown',
+        colorVariant: 'Black',
+        rackLocation: 'D-03',
+        chinaPriceRmb: 34,
+        landedCostBdt: 685,
+        wholesalePrice: 850,
+        dealerMinPrice: 810,
+        retailPrice: 1200,
+        stockQty: 7,
+        damagedQty: 0,
+        reorderLevel: 15,
+        warrantyDays: 7,
+        supplierName: 'Shenzhen Crown LCD Factory',
+        createdBy: uid,
+      },
+      {
+        id: p6Id,
+        sku: 'SAM-A14-OCA',
+        barcode: '8941002003066',
+        brand: 'Samsung',
+        modelName: 'Galaxy A14 5G OCA Touch Glass',
+        partType: 'Touch Glass',
+        qualityGrade: 'Touch Only',
+        colorVariant: 'Clear OCA',
+        rackLocation: 'E-11',
+        chinaPriceRmb: 8.5,
+        landedCostBdt: 185,
+        wholesalePrice: 260,
+        dealerMinPrice: 240,
+        retailPrice: 400,
+        stockQty: 210,
+        damagedQty: 4,
+        reorderLevel: 40,
+        warrantyDays: 0,
+        supplierName: 'Shenzhen Huaqiang OLED Tech',
+        createdBy: uid,
+      },
+    ];
+
+    for (const p of sampleProducts) {
+      const { id, ...rest } = p;
+      batch.set(doc(db, 'products', id), {
+        ...rest,
+        orgId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    const d1Id = `${pfx}dlr_bogura_01`;
+    const sampleDealers: (Omit<Dealer, 'orgId' | 'createdAt' | 'updatedAt'> & { id: string })[] = [
+      {
+        id: d1Id,
+        name: 'Md. Rafiqul Islam',
+        shopName: 'Bogura Mobile Care & Parts',
+        phone: '01712-445566',
+        district: 'Bogura',
+        address: 'Satmatha Super Market, 2nd Floor, Bogura',
+        preferredCourier: 'Sundarban Courier',
+        tier: 'District Wholesale',
+        creditLimit: 250000,
+        currentDue: 42500,
+        totalPurchased: 485000,
+        createdBy: uid,
+      },
+      {
+        id: `${pfx}dlr_ctg_02`,
+        name: 'Tariq Aziz Chowdhury',
+        shopName: 'Chattogram Display Point',
+        phone: '01819-778899',
+        district: 'Chattogram',
+        address: 'Riyazuddin Bazar, Tamakumandi Lane, Chattogram',
+        preferredCourier: 'SA Paribahan',
+        tier: 'District Wholesale',
+        creditLimit: 400000,
+        currentDue: 68000,
+        totalPurchased: 790000,
+        createdBy: uid,
+      },
+      {
+        id: `${pfx}dlr_sylhet_03`,
+        name: 'Kamrul Hasan',
+        shopName: 'Sylhet Touch & LCD Zone',
+        phone: '01715-223344',
+        district: 'Sylhet',
+        address: 'Al-Hamra Shopping City, Zindabazar, Sylhet',
+        preferredCourier: 'Sundarban Courier',
+        tier: 'District Wholesale',
+        creditLimit: 200000,
+        currentDue: 15400,
+        totalPurchased: 312000,
+        createdBy: uid,
+      },
+      {
+        id: `${pfx}dlr_rajshahi_04`,
+        name: 'Shafiqul Alam',
+        shopName: 'Padma Telecom Hardware',
+        phone: '01911-667788',
+        district: 'Rajshahi',
+        address: 'Shaheb Bazar Zero Point, Rajshahi',
+        preferredCourier: 'Korotoa Courier',
+        tier: 'Sub-Dealer',
+        creditLimit: 120000,
+        currentDue: 0,
+        totalPurchased: 165000,
+        createdBy: uid,
+      },
+    ];
+
+    for (const d of sampleDealers) {
+      const { id, ...rest } = d;
+      batch.set(doc(db, 'dealers', id), {
+        ...rest,
+        orgId,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.set(doc(db, 'shipments', `${pfx}ship_cn_2026_089`), {
+      orgId,
+      shipmentNo: 'CN-2026-089',
+      supplierName: 'Shenzhen Huaqiang OLED Tech',
+      supplierCity: 'Shenzhen',
+      shippingMode: 'Air Express',
+      cargoAgent: 'Dragon-BD Air Cargo',
+      rmbRate: 17.2,
+      weightKg: 24.5,
+      freightCostBdt: 31850,
+      customsOtherBdt: 14500,
+      totalGoodsRmb: 18400,
+      totalLandedBdt: 362830,
+      status: 'in_transit',
+      items: [
+        {
+          productId: p1Id,
+          sku: 'SAM-A54-SP',
+          modelName: 'Galaxy A54 5G (With Frame)',
+          qualityGrade: 'Service Pack',
+          qtyOrdered: 30,
+          qtyReceived: 0,
+          qtyDamaged: 0,
+          unitRmb: 242,
+          allocatedCostBdt: 4410,
+        },
+        {
+          productId: p3Id,
+          sku: 'XIA-RN12-INC',
+          modelName: 'Redmi Note 12 4G / Poco X5',
+          qualityGrade: 'Incell',
+          qtyOrdered: 150,
+          qtyReceived: 0,
+          qtyDamaged: 0,
+          unitRmb: 47,
+          allocatedCostBdt: 925,
+        },
+      ],
+      notes: 'Dhaka Airport clearance expected within 48 hours',
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'sales', `${pfx}memo_sample_1001`), {
+      orgId,
+      memoNo: 'DP-1001',
+      saleType: 'wholesale',
+      customerId: d1Id,
+      customerName: 'Md. Rafiqul Islam',
+      customerShop: 'Bogura Mobile Care & Parts',
+      customerPhone: '01712-445566',
+      district: 'Bogura',
+      courierName: 'Sundarban Courier',
+      courierSlipNo: 'SBC-BOG-88412',
+      cartonCount: 2,
+      courierConditionAmount: 20000,
+      items: [
+        {
+          productId: p3Id,
+          sku: 'XIA-RN12-INC',
+          barcode: '8941002003035',
+          modelName: 'Redmi Note 12 4G / Poco X5',
+          brand: 'Redmi',
+          qualityGrade: 'Incell',
+          partType: 'Full Display',
+          qty: 20,
+          unitPrice: 1180,
+          landedCost: 940,
+          lineTotal: 23600,
+          warrantyDays: 7,
+        },
+        {
+          productId: p1Id,
+          sku: 'SAM-A54-SP',
+          barcode: '8941002003011',
+          modelName: 'Galaxy A54 5G (With Frame)',
+          brand: 'Samsung',
+          qualityGrade: 'Service Pack',
+          partType: 'Full Display',
+          qty: 4,
+          unitPrice: 5100,
+          landedCost: 4450,
+          lineTotal: 20400,
+          warrantyDays: 30,
+        },
+      ],
+      subtotal: 44000,
+      discount: 500,
+      courierCharge: 250,
+      previousDue: 18750,
+      grandTotal: 62500,
+      paidAmount: 20000,
+      dueAmount: 42500,
+      totalLandedCost: 36600,
+      paymentMethod: 'bKash',
+      paymentStatus: 'partial',
+      notes: 'Condition parcel via Sundarban Bogura Branch',
+      createdBy: uid,
+      createdByName: userName,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'rma_claims', `${pfx}rma_sample_01`), {
+      orgId,
+      claimNo: 'RMA-2026-014',
+      memoNo: 'DP-1001',
+      dealerId: d1Id,
+      customerName: 'Bogura Mobile Care & Parts',
+      productId: p3Id,
+      productName: 'Redmi Note 12 4G / Poco X5',
+      sku: 'XIA-RN12-INC',
+      qty: 1,
+      issueType: 'Touch Not Working',
+      sealIntact: true,
+      notPasted: true,
+      resolution: 'pending',
+      notes: 'Testing report: touch unresponsive on right edge before pasting',
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    batch.set(doc(db, 'ledger_entries', `${pfx}ldg_sample_01`), {
+      orgId,
+      entryType: 'expense',
+      dealerId: '',
+      dealerName: '',
+      category: 'Packaging & Bubble Wrap',
+      amount: 1450,
+      paymentMethod: 'Cash',
+      referenceNo: 'CASH-01',
+      notes: 'Foam box & bubble wrap rolls for district courier parcels',
+      createdBy: uid,
+      createdByName: userName,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'seed_sample_data');
+  }
+}
+
+export async function downloadFullShopBackupJson(
+  orgId: string,
+  settings: StoreSettings
+): Promise<void> {
+  const [products, dealers, sales, shipments, rmaClaims, ledgerEntries] = await Promise.all([
+    fetchProducts(orgId, 1000),
+    fetchDealers(orgId, 1000),
+    fetchSales(orgId, 1000),
+    fetchShipments(orgId, 500),
+    fetchRmaClaims(orgId, 500),
+    fetchLedgerEntries(orgId, 1000),
+  ]);
+
+  const backup = {
+    exportedAt: new Date().toISOString(),
+    orgId,
+    shopName: settings.shopName,
+    settings,
+    counts: {
+      products: products.length,
+      dealers: dealers.length,
+      sales: sales.length,
+      shipments: shipments.length,
+      rmaClaims: rmaClaims.length,
+      ledgerEntries: ledgerEntries.length,
+    },
+    products,
+    dealers,
+    sales,
+    shipments,
+    rmaClaims,
+    ledgerEntries,
+  };
+
+  const blob = new Blob([JSON.stringify(backup, null, 2)], {
+    type: 'application/json;charset=utf-8',
+  });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const safeName = settings.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || orgId;
+  a.href = url;
+  a.download = `${safeName}_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}

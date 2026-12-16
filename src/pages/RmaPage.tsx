@@ -1,0 +1,420 @@
+import { CheckCircle2, Plus, RotateCcw, ShieldAlert, X } from 'lucide-react';
+import { useState } from 'react';
+import { useT } from '../i18n';
+import { createRmaClaim, resolveRmaClaim } from '../services/erpService';
+import type {
+  Dealer,
+  LangCode,
+  Product,
+  RmaClaim,
+  RmaIssueType,
+  RmaResolution,
+} from '../types';
+import { formatDateTime } from '../utils/format';
+
+interface RmaPageProps {
+  lang: LangCode;
+  orgId: string;
+  uid: string;
+  products: Product[];
+  dealers: Dealer[];
+  rmaClaims: RmaClaim[];
+  onRefresh: () => Promise<void>;
+}
+
+const ISSUE_TYPES: RmaIssueType[] = [
+  'Touch Not Working',
+  'No Display / Black',
+  'Line / Spot on LCD',
+  'Flickering',
+  'Transit Broken',
+  'Wrong Model',
+];
+
+export function RmaPage({
+  lang,
+  orgId,
+  uid,
+  products,
+  dealers,
+  rmaClaims,
+  onRefresh,
+}: RmaPageProps) {
+  const t = useT(lang);
+  const [modalOpen, setModalOpen] = useState(false);
+  const [filter, setFilter] = useState<'all' | 'pending' | 'resolved'>('all');
+  const [saving, setSaving] = useState(false);
+
+  const [memoNo, setMemoNo] = useState('');
+  const [dealerId, setDealerId] = useState('');
+  const [customerName, setCustomerName] = useState('');
+  const [productId, setProductId] = useState(products[0]?.id || '');
+  const [qty, setQty] = useState(1);
+  const [issueType, setIssueType] = useState<RmaIssueType>('Touch Not Working');
+  const [sealIntact, setSealIntact] = useState(true);
+  const [notPasted, setNotPasted] = useState(true);
+  const [notes, setNotes] = useState('');
+
+  const filtered = rmaClaims.filter((c) => {
+    if (filter === 'pending') return c.resolution === 'pending';
+    if (filter === 'resolved') return c.resolution !== 'pending';
+    return true;
+  });
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const prod = products.find((p) => p.id === productId);
+    if (!prod) return;
+    const dealer = dealers.find((d) => d.id === dealerId);
+    setSaving(true);
+    try {
+      await createRmaClaim(orgId, {
+        claimNo: `RMA-${Math.floor(1000 + Math.random() * 8999)}`,
+        memoNo,
+        dealerId,
+        customerName: dealer ? dealer.shopName : customerName || 'Walk-in Customer',
+        productId: prod.id,
+        productName: `${prod.brand} ${prod.modelName}`,
+        sku: prod.sku,
+        qty,
+        issueType,
+        sealIntact,
+        notPasted,
+        resolution: 'pending',
+        notes,
+        createdBy: uid,
+      });
+      setModalOpen(false);
+      setMemoNo('');
+      setNotes('');
+      await onRefresh();
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleResolve = async (claim: RmaClaim, resolution: RmaResolution) => {
+    const prod = products.find((p) => p.id === claim.productId);
+    const credit = prod ? prod.wholesalePrice * claim.qty : 0;
+    await resolveRmaClaim(
+      claim,
+      resolution,
+      `${claim.notes || ''} [Resolved: ${resolution}]`.trim(),
+      credit
+    );
+    await onRefresh();
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            {lang === 'bn'
+              ? 'ডিসপ্লে ওয়ারেন্টি ও RMA ম্যানেজমেন্ট'
+              : 'Display Warranty, Defective Exchange & RMA'}
+          </h2>
+          <p className="text-xs text-slate-500">
+            Verify warranty sticker seal &amp; non-pasted condition before instant replacement or China return lot
+          </p>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
+            {(['all', 'pending', 'resolved'] as const).map((k) => (
+              <button
+                key={k}
+                type="button"
+                onClick={() => setFilter(k)}
+                className={`px-3 py-1 text-xs font-medium rounded-md capitalize ${
+                  filter === k
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-500'
+                }`}
+              >
+                {k}
+              </button>
+            ))}
+          </div>
+
+          <button
+            type="button"
+            onClick={() => {
+              if (!productId && products[0]) setProductId(products[0].id);
+              setModalOpen(true);
+            }}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+          >
+            <Plus className="w-4 h-4" />
+            {t.newRma}
+          </button>
+        </div>
+      </div>
+
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="px-4 py-3 text-left font-medium">Claim / Memo</th>
+                <th className="px-4 py-3 text-left font-medium">Party &amp; Product</th>
+                <th className="px-4 py-3 text-left font-medium">Issue &amp; QC Check</th>
+                <th className="px-4 py-3 text-center font-medium">Status</th>
+                <th className="px-4 py-3 text-right font-medium">Resolution Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {filtered.map((claim) => {
+                const eligible = claim.sealIntact && claim.notPasted;
+                return (
+                  <tr key={claim.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-3">
+                      <div className="font-mono font-bold text-slate-900 dark:text-white">
+                        {claim.claimNo}
+                      </div>
+                      <div className="text-[11px] text-slate-500 font-mono">
+                        Memo: {claim.memoNo || '—'} · {formatDateTime(claim.createdAt)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-semibold">{claim.customerName}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {claim.productName} ({claim.qty} pcs)
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
+                        {claim.issueType}
+                      </div>
+                      <div className="text-[11px] flex items-center gap-1.5 mt-0.5">
+                        {eligible ? (
+                          <span className="text-emerald-600 inline-flex items-center gap-1">
+                            <CheckCircle2 className="w-3 h-3" /> Seal Intact · Not Pasted
+                          </span>
+                        ) : (
+                          <span className="text-red-600 inline-flex items-center gap-1">
+                            <ShieldAlert className="w-3 h-3" /> Seal/Paste Violation
+                          </span>
+                        )}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-center font-mono font-semibold uppercase">
+                      <span
+                        className={
+                          claim.resolution === 'pending'
+                            ? 'text-amber-600'
+                            : claim.resolution === 'rejected'
+                            ? 'text-red-600'
+                            : 'text-emerald-600'
+                        }
+                      >
+                        {claim.resolution.replace('_', ' ')}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      {claim.resolution === 'pending' ? (
+                        <div className="inline-flex flex-wrap justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleResolve(claim, 'replaced')}
+                            className="px-2 py-1 text-[11px] bg-emerald-600 text-white rounded hover:bg-emerald-700"
+                          >
+                            Swap Stock
+                          </button>
+                          {claim.dealerId && (
+                            <button
+                              type="button"
+                              onClick={() => handleResolve(claim, 'credited')}
+                              className="px-2 py-1 text-[11px] bg-blue-600 text-white rounded hover:bg-blue-700"
+                            >
+                              Credit Khata
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => handleResolve(claim, 'china_return')}
+                            className="px-2 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded"
+                          >
+                            China Return
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleResolve(claim, 'rejected')}
+                            className="px-2 py-1 text-[11px] text-red-600 border border-red-200 dark:border-red-900 rounded"
+                          >
+                            Reject
+                          </button>
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                          <RotateCcw className="w-3 h-3" /> Closed
+                        </span>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+              {filtered.length === 0 && (
+                <tr>
+                  <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                    {t.noData}
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {modalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSubmit}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-lg overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-semibold">{t.newRma}</h3>
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-3 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium mb-1">Dealer (Optional)</label>
+                  <select
+                    value={dealerId}
+                    onChange={(e) => setDealerId(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  >
+                    <option value="">Walk-in / Counter</option>
+                    {dealers.map((d) => (
+                      <option key={d.id} value={d.id}>
+                        {d.shopName} ({d.district})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Original Memo No</label>
+                  <input
+                    value={memoNo}
+                    onChange={(e) => setMemoNo(e.target.value)}
+                    placeholder="DP-1001"
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              {!dealerId && (
+                <div>
+                  <label className="block font-medium mb-1">Customer / Technician Name *</label>
+                  <input
+                    required
+                    value={customerName}
+                    onChange={(e) => setCustomerName(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+              )}
+
+              <div>
+                <label className="block font-medium mb-1">Defective Display / Touch SKU *</label>
+                <select
+                  required
+                  value={productId}
+                  onChange={(e) => setProductId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                >
+                  {products.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.brand} {p.modelName} ({p.qualityGrade})
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium mb-1">Defect / Issue Type</label>
+                  <select
+                    value={issueType}
+                    onChange={(e) => setIssueType(e.target.value as RmaIssueType)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  >
+                    {ISSUE_TYPES.map((it) => (
+                      <option key={it} value={it}>
+                        {it}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Quantity</label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={qty}
+                    onChange={(e) => setQty(Number(e.target.value) || 1)}
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap gap-4 pt-1">
+                <label className="inline-flex items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={sealIntact}
+                    onChange={(e) => setSealIntact(e.target.checked)}
+                  />
+                  Warranty Sticker / Seal Intact
+                </label>
+                <label className="inline-flex items-center gap-2 font-medium">
+                  <input
+                    type="checkbox"
+                    checked={notPasted}
+                    onChange={(e) => setNotPasted(e.target.checked)}
+                  />
+                  No Glue / Not Pasted
+                </label>
+              </div>
+
+              <div>
+                <label className="block font-medium mb-1">Testing Notes</label>
+                <textarea
+                  rows={2}
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+              >
+                {saving ? t.loading : 'Log RMA Claim'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

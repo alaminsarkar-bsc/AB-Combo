@@ -1,0 +1,419 @@
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Database,
+  MapPin,
+  Package,
+  Printer,
+  RotateCcw,
+  Ship,
+  ShoppingCart,
+  TrendingUp,
+} from 'lucide-react';
+import { useT } from '../i18n';
+import type {
+  ChinaShipment,
+  Dealer,
+  LangCode,
+  Product,
+  RmaClaim,
+  SaleMemo,
+} from '../types';
+import { formatBdt, formatDateTime, isSameDay } from '../utils/format';
+
+export type NavTab =
+  | 'dashboard'
+  | 'pos'
+  | 'inventory'
+  | 'shipments'
+  | 'dealers'
+  | 'rma'
+  | 'reports'
+  | 'settings'
+  | 'super_admin';
+
+interface DashboardPageProps {
+  lang: LangCode;
+  isAdminView: boolean;
+  products: Product[];
+  dealers: Dealer[];
+  sales: SaleMemo[];
+  shipments: ChinaShipment[];
+  rmaClaims: RmaClaim[];
+  onNavigate: (tab: NavTab) => void;
+  onPrintSale: (sale: SaleMemo) => void;
+  onSeedDemo: () => Promise<void>;
+  seeding: boolean;
+}
+
+export function DashboardPage({
+  lang,
+  isAdminView,
+  products,
+  dealers,
+  sales,
+  shipments,
+  rmaClaims,
+  onNavigate,
+  onPrintSale,
+  onSeedDemo,
+  seeding,
+}: DashboardPageProps) {
+  const t = useT(lang);
+
+  const todaySalesList = sales.filter((s) => isSameDay(s.createdAt));
+  const todayWholesale = todaySalesList
+    .filter((s) => s.saleType === 'wholesale')
+    .reduce((sum, s) => sum + (s.subtotal - s.discount + s.courierCharge), 0);
+  const todayRetail = todaySalesList
+    .filter((s) => s.saleType === 'retail')
+    .reduce((sum, s) => sum + (s.subtotal - s.discount + s.courierCharge), 0);
+  const todayTotal = todayWholesale + todayRetail;
+
+  const totalReceivable = dealers.reduce((sum, d) => sum + Math.max(0, d.currentDue), 0);
+  const totalWholesaleStockVal = products.reduce(
+    (sum, p) => sum + p.stockQty * p.wholesalePrice,
+    0
+  );
+  const totalLandedStockVal = products.reduce(
+    (sum, p) => sum + p.stockQty * p.landedCostBdt,
+    0
+  );
+  const totalStockUnits = products.reduce((sum, p) => sum + p.stockQty, 0);
+
+  const lowStockProducts = products.filter((p) => p.stockQty <= p.reorderLevel);
+  const pendingRmaCount = rmaClaims.filter((r) => r.resolution === 'pending').length;
+  const activeShipments = shipments.filter((s) => s.status !== 'received');
+
+  // District wholesale aggregation
+  const districtMap = new Map<string, { purchased: number; due: number; dealers: number }>();
+  for (const d of dealers) {
+    const prev = districtMap.get(d.district) || { purchased: 0, due: 0, dealers: 0 };
+    districtMap.set(d.district, {
+      purchased: prev.purchased + d.totalPurchased,
+      due: prev.due + Math.max(0, d.currentDue),
+      dealers: prev.dealers + 1,
+    });
+  }
+  const topDistricts = Array.from(districtMap.entries())
+    .sort((a, b) => b[1].purchased - a[1].purchased)
+    .slice(0, 6);
+
+  const isCompletelyEmpty =
+    products.length === 0 && dealers.length === 0 && sales.length === 0;
+
+  return (
+    <div className="space-y-6">
+      {/* Empty Store Onboarding Banner (Admin only) */}
+      {isCompletelyEmpty && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+              {lang === 'bn'
+                ? 'আপনার স্টোর এখন খালি — প্রথম প্রোডাক্ট যোগ করুন বা উদাহরণ ডাটা লোড করুন'
+                : 'Your store workspace is ready — add SKUs or load sample data'}
+            </h2>
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              {lang === 'bn'
+                ? 'চায়না ইমপোর্ট আইটেম, ৬৪ জেলা ডিলার, স্যাম্পল মেমো এবং ওয়ারেন্টি RMA দেখতে এক ক্লিকেই ডেমো ডাটা লোড করতে পারেন।'
+                : 'Populate sample touch/display SKUs, district dealers, a China air shipment, and wholesale memos to test printing & scanning immediately.'}
+            </p>
+          </div>
+          {isAdminView && (
+            <button
+              type="button"
+              onClick={onSeedDemo}
+              disabled={seeding}
+              className="inline-flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-semibold rounded-lg whitespace-nowrap shrink-0"
+            >
+              <Database className="w-4 h-4" />
+              {seeding ? t.loading : t.seedDemo}
+            </button>
+          )}
+        </div>
+      )}
+
+      {/* Primary KPI Strip */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>{t.todaySales}</span>
+            <TrendingUp className="w-4 h-4 text-blue-600" />
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+            {formatBdt(todayTotal)}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-mono tabular-nums">
+            <span>Wholesale {formatBdt(todayWholesale)}</span>
+            <span aria-hidden="true">·</span>
+            <span>Retail {formatBdt(todayRetail)}</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>{t.totalReceivable}</span>
+            <MapPin className="w-4 h-4 text-amber-600" />
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+            {formatBdt(totalReceivable)}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <span>{dealers.filter((d) => d.currentDue > 0).length} active due dealers</span>
+            <span aria-hidden="true">·</span>
+            <span>{dealers.length} total</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>{isAdminView ? t.chinaCostValue : t.inventoryValue}</span>
+            <Package className="w-4 h-4 text-emerald-600" />
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+            {formatBdt(isAdminView ? totalLandedStockVal : totalWholesaleStockVal)}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-mono tabular-nums">
+            <span>{totalStockUnits.toLocaleString()} pcs</span>
+            <span aria-hidden="true">·</span>
+            <span>{products.length} SKUs</span>
+          </div>
+        </div>
+
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span>{t.lowStockCount} &amp; RMA</span>
+            <AlertTriangle className="w-4 h-4 text-red-600" />
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+            {lowStockProducts.length} / {pendingRmaCount}
+          </div>
+          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
+            <span>{lowStockProducts.length} low stock</span>
+            <span aria-hidden="true">·</span>
+            <span>{activeShipments.length} China shipments</span>
+          </div>
+        </div>
+      </div>
+
+      {/* Quick Action Bar */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+        <button
+          type="button"
+          onClick={() => onNavigate('pos')}
+          className="flex items-center justify-between px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <ShoppingCart className="w-4 h-4" />
+            {t.newMemo}
+          </span>
+          <ArrowUpRight className="w-4 h-4 opacity-80" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('inventory')}
+          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <Package className="w-4 h-4 text-slate-500" />
+            {t.navInventory}
+          </span>
+          <ArrowUpRight className="w-4 h-4 text-slate-400" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('shipments')}
+          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <Ship className="w-4 h-4 text-slate-500" />
+            {t.navShipments}
+          </span>
+          <ArrowUpRight className="w-4 h-4 text-slate-400" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('rma')}
+          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors"
+        >
+          <span className="flex items-center gap-2">
+            <RotateCcw className="w-4 h-4 text-slate-500" />
+            {t.navRma}
+          </span>
+          <ArrowUpRight className="w-4 h-4 text-slate-400" />
+        </button>
+      </div>
+
+      {/* Main Split: Recent Memos + District Wholesale & Low Stock */}
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+        {/* Recent Memos */}
+        <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+              {lang === 'bn' ? 'সাম্প্রতিক পাইকারি ও খুচরা মেমো' : 'Recent Memos & POS Invoices'}
+            </h3>
+            <button
+              type="button"
+              onClick={() => onNavigate('pos')}
+              className="text-xs font-medium text-blue-600 hover:underline"
+            >
+              {t.newMemo}
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="text-left font-medium px-4 py-2.5">Memo</th>
+                  <th className="text-left font-medium px-4 py-2.5">Party / District</th>
+                  <th className="text-right font-medium px-4 py-2.5">Bill</th>
+                  <th className="text-right font-medium px-4 py-2.5">Due</th>
+                  <th className="text-right font-medium px-4 py-2.5">Print</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+                {sales.slice(0, 7).map((sale) => (
+                  <tr key={sale.id} className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-2.5">
+                      <div className="font-mono font-semibold text-slate-900 dark:text-white">
+                        {sale.memoNo}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {sale.saleType === 'wholesale' ? 'Wholesale' : 'Retail'} ·{' '}
+                        {formatDateTime(sale.createdAt)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="font-medium text-slate-900 dark:text-slate-100">
+                        {sale.customerShop || sale.customerName}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {sale.district || 'Shop Counter'}
+                        {sale.courierName ? ` · ${sale.courierName}` : ''}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-medium">
+                      {formatBdt(sale.subtotal - sale.discount + sale.courierCharge)}
+                    </td>
+                    <td
+                      className={`px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${
+                        sale.dueAmount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600'
+                      }`}
+                    >
+                      {sale.dueAmount > 0 ? formatBdt(sale.dueAmount) : 'Paid'}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button
+                        type="button"
+                        onClick={() => onPrintSale(sale)}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                      >
+                        <Printer className="w-3.5 h-3.5" />
+                        Print
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+                {sales.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                      {t.noData}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        {/* Right Column: District Wholesale + Low Stock */}
+        <div className="xl:col-span-5 space-y-6">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                {lang === 'bn' ? 'জেলাভিত্তিক পাইকারি হিসাব' : 'District Wholesale Volume'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => onNavigate('dealers')}
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                {t.navDealers}
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {topDistricts.map(([district, stats]) => (
+                <div
+                  key={district}
+                  className="px-5 py-3 flex items-center justify-between text-xs"
+                >
+                  <div>
+                    <div className="font-semibold text-slate-900 dark:text-white">{district}</div>
+                    <div className="text-[11px] text-slate-500">
+                      {stats.dealers} dealers · Due {formatBdt(stats.due)}
+                    </div>
+                  </div>
+                  <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                    {formatBdt(stats.purchased)}
+                  </div>
+                </div>
+              ))}
+              {topDistricts.length === 0 && (
+                <div className="px-5 py-6 text-center text-xs text-slate-500">{t.noData}</div>
+              )}
+            </div>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                {lang === 'bn' ? 'লো-স্টক ও রি-অর্ডার লিস্ট' : 'Low Stock Reorder Watch'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => onNavigate('shipments')}
+                className="text-xs font-medium text-blue-600 hover:underline"
+              >
+                Import Order
+              </button>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800">
+              {lowStockProducts.slice(0, 5).map((item) => (
+                <div
+                  key={item.id}
+                  className="px-5 py-3 flex items-center justify-between text-xs"
+                >
+                  <div className="min-w-0 pr-3">
+                    <div className="font-medium text-slate-900 dark:text-white truncate">
+                      {item.brand} {item.modelName}
+                    </div>
+                    <div className="text-[11px] text-slate-500 font-mono">
+                      {item.sku} · {item.qualityGrade}
+                    </div>
+                  </div>
+                  <div className="text-right font-mono tabular-nums shrink-0">
+                    <span
+                      className={`font-bold ${
+                        item.stockQty === 0
+                          ? 'text-red-600 dark:text-red-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {item.stockQty} pcs
+                    </span>
+                    <div className="text-[11px] text-slate-400">Min {item.reorderLevel}</div>
+                  </div>
+                </div>
+              ))}
+              {lowStockProducts.length === 0 && (
+                <div className="px-5 py-6 text-center text-xs text-emerald-600">
+                  All SKUs are above reorder levels.
+                </div>
+              )}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

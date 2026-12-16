@@ -1,0 +1,190 @@
+import { Html5Qrcode } from 'html5-qrcode';
+import JsBarcode from 'jsbarcode';
+import { Camera, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+
+interface BarcodeSvgProps {
+  value: string;
+  height?: number;
+  width?: number;
+  displayValue?: boolean;
+  fontSize?: number;
+  className?: string;
+}
+
+export function BarcodeSvg({
+  value,
+  height = 38,
+  width = 1.5,
+  displayValue = true,
+  fontSize = 11,
+  className = '',
+}: BarcodeSvgProps) {
+  const svgRef = useRef<SVGSVGElement | null>(null);
+
+  useEffect(() => {
+    if (!svgRef.current || !value) return;
+    try {
+      JsBarcode(svgRef.current, value, {
+        format: 'CODE128',
+        lineColor: '#0f172a',
+        width,
+        height,
+        displayValue,
+        fontSize,
+        margin: 2,
+        background: 'transparent',
+      });
+    } catch {
+      // Fallback safely if invalid character
+    }
+  }, [value, height, width, displayValue, fontSize]);
+
+  return <svg ref={svgRef} className={className} />;
+}
+
+/**
+ * Hardware USB/Bluetooth Barcode Scanner Hook (Keyboard Wedge)
+ * Detects rapid keystrokes (<45ms apart) terminating in Enter when not typing inside a form field.
+ */
+export function useBarcodeWedge(onScan: (code: string) => void, enabled = true) {
+  const bufferRef = useRef('');
+  const lastTimeRef = useRef(0);
+
+  useEffect(() => {
+    if (!enabled) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isInput =
+        target?.tagName === 'INPUT' ||
+        target?.tagName === 'TEXTAREA' ||
+        target?.tagName === 'SELECT';
+      if (isInput && target?.getAttribute('data-barcode-input') !== 'true') {
+        return;
+      }
+
+      const now = Date.now();
+      if (now - lastTimeRef.current > 60) {
+        bufferRef.current = '';
+      }
+      lastTimeRef.current = now;
+
+      if (e.key === 'Enter') {
+        const scanned = bufferRef.current.trim();
+        bufferRef.current = '';
+        if (scanned.length >= 4) {
+          onScan(scanned);
+        }
+        return;
+      }
+
+      if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+        bufferRef.current += e.key;
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [onScan, enabled]);
+}
+
+interface CameraScannerModalProps {
+  open: boolean;
+  onClose: () => void;
+  onDetected: (code: string) => void;
+  title?: string;
+}
+
+export function CameraScannerModal({
+  open,
+  onClose,
+  onDetected,
+  title = 'Barcode / QR Camera Scanner',
+}: CameraScannerModalProps) {
+  const [errorMsg, setErrorMsg] = useState('');
+  const scannerRef = useRef<Html5Qrcode | null>(null);
+  const regionId = 'displaypro-qr-reader';
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setErrorMsg('');
+
+    const startScanner = async () => {
+      try {
+        const html5Qr = new Html5Qrcode(regionId);
+        scannerRef.current = html5Qr;
+        await html5Qr.start(
+          { facingMode: 'environment' },
+          { fps: 12, qrbox: { width: 250, height: 140 } },
+          (decodedText) => {
+            if (!active) return;
+            onDetected(decodedText.trim());
+            onClose();
+          },
+          () => {
+            // Ignore frame decode misses
+          }
+        );
+      } catch (err) {
+        if (active) {
+          setErrorMsg(
+            err instanceof Error
+              ? err.message
+              : 'Camera access unavailable. You can still use a USB barcode scanner or type SKU directly.'
+          );
+        }
+      }
+    };
+
+    const timer = setTimeout(startScanner, 120);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+      if (scannerRef.current) {
+        scannerRef.current
+          .stop()
+          .then(() => scannerRef.current?.clear())
+          .catch(() => {});
+        scannerRef.current = null;
+      }
+    };
+  }, [open, onDetected, onClose]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 no-print">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md overflow-hidden">
+        <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+          <div className="flex items-center gap-2 font-semibold text-sm">
+            <Camera className="w-4 h-4 text-blue-600" />
+            <span>{title}</span>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+        <div className="p-4 space-y-3">
+          <div
+            id={regionId}
+            className="w-full min-h-[260px] bg-slate-950 rounded-lg overflow-hidden flex items-center justify-center text-slate-400 text-xs"
+          />
+          {errorMsg && (
+            <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-300">
+              {errorMsg}
+            </div>
+          )}
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Point camera at China box barcode, SKU label, or memo QR code.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}

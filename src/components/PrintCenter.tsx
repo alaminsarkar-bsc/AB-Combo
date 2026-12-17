@@ -1,8 +1,14 @@
-import { Printer, Receipt, Truck, X } from 'lucide-react';
+import { MessageCircle, Printer, Receipt, Truck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useState } from 'react';
 import type { Product, SaleMemo, StoreSettings } from '../types';
-import { amountInWords, formatBdt, formatDateTime } from '../utils/format';
+import {
+  amountInWords,
+  buildMemoWhatsAppText,
+  buildWhatsAppUrl,
+  formatBdt,
+  formatDateTime,
+} from '../utils/format';
 import { BarcodeSvg } from './BarcodeTools';
 
 export type PrintFormat = 'a4' | 'thermal' | 'courier';
@@ -70,6 +76,18 @@ export function PrintMemoModal({
         </div>
 
         <div className="flex items-center gap-2">
+          <a
+            href={buildWhatsAppUrl(
+              sale.customerPhone,
+              buildMemoWhatsAppText(sale, settings.shopName)
+            )}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
+          >
+            <MessageCircle className="w-4 h-4" />
+            WhatsApp
+          </a>
           <button
             type="button"
             onClick={() => window.print()}

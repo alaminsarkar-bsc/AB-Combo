@@ -258,7 +258,7 @@ service cloud.firestore {
         && data.dueAmount is number
         && data.totalLandedCost is number && data.totalLandedCost >= 0
         && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Card', 'Due / Credit', 'Mixed']
-        && data.paymentStatus in ['paid', 'partial', 'due']
+        && data.paymentStatus in ['paid', 'partial', 'due', 'returned']
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && isValidId(data.createdBy)
         && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
@@ -647,7 +647,7 @@ service cloud.firestore {
           isOrgAdmin(existing().orgId)
           || (
             isOrgMember(existing().orgId)
-            && existing().paymentStatus != 'paid'
+            && existing().paymentStatus in ['due', 'partial']
             && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'dueAmount', 'paymentStatus', 'courierSlipNo', 'courierName', 'updatedAt'])
           )
         );

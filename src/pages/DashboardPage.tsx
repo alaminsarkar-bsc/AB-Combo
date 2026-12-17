@@ -61,7 +61,9 @@ export function DashboardPage({
 }: DashboardPageProps) {
   const t = useT(lang);
 
-  const todaySalesList = sales.filter((s) => isSameDay(s.createdAt));
+  const todaySalesList = sales.filter(
+    (s) => s.paymentStatus !== 'returned' && isSameDay(s.createdAt)
+  );
   const todayWholesale = todaySalesList
     .filter((s) => s.saleType === 'wholesale')
     .reduce((sum, s) => sum + (s.subtotal - s.discount + s.courierCharge), 0);
@@ -297,10 +299,18 @@ export function DashboardPage({
                     </td>
                     <td
                       className={`px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${
-                        sale.dueAmount > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600'
+                        sale.paymentStatus === 'returned'
+                          ? 'text-red-600 dark:text-red-400'
+                          : sale.dueAmount > 0
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-emerald-600'
                       }`}
                     >
-                      {sale.dueAmount > 0 ? formatBdt(sale.dueAmount) : 'Paid'}
+                      {sale.paymentStatus === 'returned'
+                        ? 'Returned'
+                        : sale.dueAmount > 0
+                        ? formatBdt(sale.dueAmount)
+                        : 'Paid'}
                     </td>
                     <td className="px-4 py-2.5 text-right">
                       <button

@@ -39,18 +39,19 @@ export function ReportsCashbookPage({
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const grossSales = sales.reduce(
+  const activeSales = sales.filter((s) => s.paymentStatus !== 'returned');
+  const grossSales = activeSales.reduce(
     (s, m) => s + (m.subtotal - m.discount + m.courierCharge),
     0
   );
-  const totalCashCollectedFromSales = sales.reduce((s, m) => s + m.paidAmount, 0);
+  const totalCashCollectedFromSales = activeSales.reduce((s, m) => s + m.paidAmount, 0);
   const totalDueCollections = ledgerEntries
     .filter((l) => l.entryType === 'dealer_payment')
     .reduce((s, l) => s + l.amount, 0);
   const totalExpenses = ledgerEntries
     .filter((l) => l.entryType === 'expense')
     .reduce((s, l) => s + l.amount, 0);
-  const totalCogs = sales.reduce((s, m) => s + m.totalLandedCost, 0);
+  const totalCogs = activeSales.reduce((s, m) => s + m.totalLandedCost, 0);
   const grossProfit = grossSales - totalCogs;
   const netProfit = grossProfit - totalExpenses;
   const netCashInflow = totalCashCollectedFromSales + totalDueCollections - totalExpenses;

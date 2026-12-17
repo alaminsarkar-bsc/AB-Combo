@@ -6,13 +6,18 @@ import {
   Printer,
   Search,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CameraScannerModal } from '../components/BarcodeTools';
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
 import { useT } from '../i18n';
-import { deleteProductById, saveProduct } from '../services/erpService';
+import {
+  deleteProductById,
+  saveProduct,
+  saveProductsBulk,
+} from '../services/erpService';
 import {
   BRANDS,
   PART_TYPES,
@@ -22,7 +27,13 @@ import {
   type Product,
   type QualityGrade,
 } from '../types';
-import { exportCsvFile, formatBdt, formatRmb, generateBarcodeDigits } from '../utils/format';
+import {
+  exportCsvFile,
+  formatBdt,
+  formatRmb,
+  generateBarcodeDigits,
+  parseCsvRows,
+} from '../utils/format';
 
 interface InventoryPageProps {
   lang: LangCode;
@@ -56,6 +67,12 @@ export function InventoryPage({
   const [editing, setEditing] = useState<Product | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+
+  // Bulk CSV Import state
+  const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [csvRawText, setCsvRawText] = useState('');
+  const [csvBusy, setCsvBusy] = useState(false);
+  const [csvStatus, setCsvStatus] = useState('');
 
   // Form states
   const [sku, setSku] = useState('');
@@ -231,6 +248,97 @@ export function InventoryPage({
     exportCsvFile('displaypro_inventory.csv', headers, rows);
   };
 
+  const parsedCsvProducts = useMemo(() => {
+    if (!csvRawText.trim()) return [];
+    const rows = parseCsvRows(csvRawText);
+    if (rows.length === 0) return [];
+
+    const firstRowLower = rows[0].map((c) => c.toLowerCase());
+    const hasHeader =
+      firstRowLower.some((c) => c.includes('sku') || c.includes('model') || c.includes('brand'));
+    const dataRows = hasHeader ? rows.slice(1) : rows;
+
+    const colIdx = (aliases: string[], fallbackIdx: number) => {
+      if (!hasHeader) return fallbackIdx;
+      const found = firstRowLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+      return found >= 0 ? found : fallbackIdx;
+    };
+
+    const iSku = colIdx(['sku'], 0);
+    const iBar = colIdx(['barcode', 'ean'], 1);
+    const iBrand = colIdx(['brand'], 2);
+    const iModel = colIdx(['model'], 3);
+    const iPart = colIdx(['part'], 4);
+    const iGrade = colIdx(['grade', 'quality'], 5);
+    const iRack = colIdx(['rack', 'bin'], 6);
+    const iRmb = colIdx(['rmb'], 7);
+    const iLanded = colIdx(['landed', 'cost'], 8);
+    const iWhole = colIdx(['wholesale'], 9);
+    const iRetail = colIdx(['retail'], 10);
+    const iStock = colIdx(['stock', 'qty'], 11);
+    const iWar = colIdx(['warranty'], 12);
+
+    return dataRows
+      .map((r, idx): Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'> | null => {
+        const modelName = (r[iModel] || '').trim();
+        if (!modelName) return null;
+        const rawSku = (r[iSku] || `IMP-${Date.now().toString().slice(-4)}${idx}`).trim();
+        const rawBarcode = (r[iBar] || generateBarcodeDigits()).trim();
+        const rawBrand = (r[iBrand] || 'Samsung').trim();
+        const rawPart = (r[iPart] || '').trim();
+        const matchedPart =
+          PART_TYPES.find((pt) => pt.toLowerCase() === rawPart.toLowerCase()) || 'Full Display';
+        const rawGrade = (r[iGrade] || '').trim();
+        const matchedGrade =
+          QUALITY_GRADES.find((qg) => qg.toLowerCase() === rawGrade.toLowerCase()) || 'Incell';
+        const rmb = Math.max(0, Number(r[iRmb]) || 0);
+        const rawLanded = Math.max(0, Number(r[iLanded]) || 0);
+        const landed =
+          rawLanded > 0 ? rawLanded : rmb > 0 ? Math.round(rmb * defaultRmbRate * 1.1 + 50) : 0;
+        const wholesale = Math.max(0, Number(r[iWhole]) || Math.round(landed * 1.2));
+        const retail = Math.max(0, Number(r[iRetail]) || Math.round(wholesale * 1.25));
+        const stockQty = Math.max(0, Math.round(Number(r[iStock]) || 0));
+        const warrantyDays = Math.min(365, Math.max(0, Math.round(Number(r[iWar]) || 7)));
+
+        return {
+          sku: rawSku,
+          barcode: rawBarcode,
+          brand: rawBrand,
+          modelName,
+          partType: matchedPart,
+          qualityGrade: matchedGrade,
+          colorVariant: 'Black',
+          rackLocation: (r[iRack] || 'A-01').trim(),
+          chinaPriceRmb: rmb,
+          landedCostBdt: landed,
+          wholesalePrice: wholesale,
+          dealerMinPrice: Math.round(wholesale * 0.95),
+          retailPrice: retail,
+          stockQty,
+          damagedQty: 0,
+          reorderLevel: 10,
+          warrantyDays,
+          supplierName: 'CSV Bulk Import',
+          createdBy: uid,
+        };
+      })
+      .filter((x): x is Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'> => x !== null);
+  }, [csvRawText, defaultRmbRate, uid]);
+
+  const handleConfirmCsvImport = async () => {
+    if (parsedCsvProducts.length === 0) return;
+    setCsvBusy(true);
+    setCsvStatus('');
+    try {
+      const count = await saveProductsBulk(orgId, uid, parsedCsvProducts);
+      setCsvStatus(`Successfully imported ${count} SKUs into inventory.`);
+      setCsvRawText('');
+      await onRefresh();
+    } finally {
+      setCsvBusy(false);
+    }
+  };
+
   const labelProducts =
     selectedIds.length > 0
       ? products.filter((p) => selectedIds.includes(p.id))
@@ -279,14 +387,27 @@ export function InventoryPage({
               {t.exportCsv}
             </button>
             {isAdminView && (
-              <button
-                type="button"
-                onClick={openNewModal}
-                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0"
-              >
-                <Plus className="w-4 h-4" />
-                {t.addProduct}
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setCsvStatus('');
+                    setCsvModalOpen(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {lang === 'bn' ? 'বাল্ক CSV ইমপোর্ট' : 'Bulk CSV Import'}
+                </button>
+                <button
+                  type="button"
+                  onClick={openNewModal}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0"
+                >
+                  <Plus className="w-4 h-4" />
+                  {t.addProduct}
+                </button>
+              </>
             )}
           </div>
         </div>
@@ -705,6 +826,200 @@ export function InventoryPage({
         products={labelProducts}
         onClose={() => setShowLabels(false)}
       />
+
+      {/* Bulk CSV Import Modal */}
+      {csvModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl overflow-hidden my-8">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold">
+                  {lang === 'bn'
+                    ? 'বাল্ক CSV / Excel প্রোডাক্ট ইমপোর্ট'
+                    : 'Bulk CSV / Excel Product Import'}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  Import dozens or hundreds of mobile display &amp; touch SKUs at once.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCsvModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                <div>
+                  <div className="font-semibold text-slate-900 dark:text-white">
+                    1. Download Excel/CSV Sample Template or Upload .csv File
+                  </div>
+                  <div className="text-[11px] text-slate-500">
+                    Columns: SKU, Barcode, Brand, Model, Part Type, Quality Grade, Rack, China RMB, Landed BDT, Wholesale BDT, Retail BDT, Stock Qty, Warranty Days
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportCsvFile(
+                      'abcombo_bulk_template.csv',
+                      [
+                        'SKU',
+                        'Barcode',
+                        'Brand',
+                        'Model',
+                        'Part Type',
+                        'Quality Grade',
+                        'Rack',
+                        'China RMB',
+                        'Landed BDT',
+                        'Wholesale BDT',
+                        'Retail BDT',
+                        'Stock Qty',
+                        'Warranty Days',
+                      ],
+                      [
+                        [
+                          'XIA-RN13-INC',
+                          '8941009900112',
+                          'Redmi',
+                          'Redmi Note 13 4G',
+                          'Full Display',
+                          'Incell',
+                          'B-09',
+                          52,
+                          1040,
+                          1320,
+                          1750,
+                          60,
+                          7,
+                        ],
+                        [
+                          'SAM-A34-SP',
+                          '8941009900129',
+                          'Samsung',
+                          'Galaxy A34 5G Super AMOLED',
+                          'Full Display',
+                          'Service Pack',
+                          'A-05',
+                          220,
+                          4150,
+                          4850,
+                          5600,
+                          20,
+                          30,
+                        ],
+                      ]
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-medium hover:bg-white dark:hover:bg-slate-900 whitespace-nowrap"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  Sample Template
+                </button>
+              </div>
+
+              <div className="space-y-2">
+                <label className="block font-medium">Upload .CSV File</label>
+                <input
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+                    const reader = new FileReader();
+                    reader.onload = () => {
+                      setCsvRawText(String(reader.result || ''));
+                    };
+                    reader.readAsText(file);
+                  }}
+                  className="block w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 dark:file:border-slate-700 file:bg-slate-100 dark:file:bg-slate-800 file:text-xs file:font-semibold"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <label className="block font-medium">Or Paste CSV Rows Directly</label>
+                <textarea
+                  rows={5}
+                  value={csvRawText}
+                  onChange={(e) => setCsvRawText(e.target.value)}
+                  placeholder="SKU,Barcode,Brand,Model,Part Type,Quality Grade,Rack,China RMB,Landed BDT,Wholesale BDT,Retail BDT,Stock Qty,Warranty Days"
+                  className="w-full p-2.5 font-mono text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+
+              {parsedCsvProducts.length > 0 && (
+                <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
+                  <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950 font-semibold border-b border-slate-200 dark:border-slate-800 flex justify-between">
+                    <span>Preview Ready: {parsedCsvProducts.length} SKUs detected</span>
+                    <span className="text-slate-500">Showing first 6 rows</span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-[11px]">
+                      <thead className="bg-slate-50/70 dark:bg-slate-900 text-slate-500">
+                        <tr>
+                          <th className="px-2.5 py-1.5 text-left">SKU</th>
+                          <th className="px-2.5 py-1.5 text-left">Brand &amp; Model</th>
+                          <th className="px-2.5 py-1.5 text-left">Grade</th>
+                          <th className="px-2.5 py-1.5 text-right">Wholesale</th>
+                          <th className="px-2.5 py-1.5 text-right">Stock</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                        {parsedCsvProducts.slice(0, 6).map((item, idx) => (
+                          <tr key={`${item.sku}_${idx}`}>
+                            <td className="px-2.5 py-1.5 font-mono">{item.sku}</td>
+                            <td className="px-2.5 py-1.5 font-medium">
+                              {item.brand} {item.modelName}
+                            </td>
+                            <td className="px-2.5 py-1.5">{item.qualityGrade}</td>
+                            <td className="px-2.5 py-1.5 text-right font-mono">
+                              {formatBdt(item.wholesalePrice)}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right font-mono">
+                              {item.stockQty}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {csvStatus && (
+                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 font-medium">
+                  {csvStatus}
+                </div>
+              )}
+            </div>
+
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setCsvModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={csvBusy || parsedCsvProducts.length === 0}
+                onClick={handleConfirmCsvImport}
+                className="inline-flex items-center gap-1.5 px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {csvBusy
+                  ? t.loading
+                  : `Import ${parsedCsvProducts.length} SKUs`}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

@@ -15,18 +15,21 @@ const app = initializeApp(firebaseConfig);
 
 function createSyncedFirestore(): Firestore {
   try {
-    return initializeFirestore(
-      app,
-      {
-        localCache: persistentLocalCache({
-          tabManager: persistentMultipleTabManager(),
-        }),
-      },
-      firebaseConfig.firestoreDatabaseId
-    );
+    if (typeof window !== 'undefined' && 'indexedDB' in window && window.indexedDB) {
+      return initializeFirestore(
+        app,
+        {
+          localCache: persistentLocalCache({
+            tabManager: persistentMultipleTabManager(),
+          }),
+        },
+        firebaseConfig.firestoreDatabaseId
+      );
+    }
   } catch {
-    return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+    // Fallback to standard Firestore instance when persistent cache is unavailable
   }
+  return getFirestore(app, firebaseConfig.firestoreDatabaseId);
 }
 
 export const db = createSyncedFirestore();

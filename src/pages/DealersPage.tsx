@@ -3,6 +3,7 @@ import {
   BookOpen,
   Download,
   Edit3,
+  MessageCircle,
   Plus,
   Printer,
   Search,
@@ -21,13 +22,20 @@ import {
   type LedgerTransaction,
   type SaleMemo,
 } from '../types';
-import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
+import {
+  buildDueWhatsAppText,
+  buildWhatsAppUrl,
+  exportCsvFile,
+  formatBdt,
+  formatDateTime,
+} from '../utils/format';
 
 interface DealersPageProps {
   lang: LangCode;
   orgId: string;
   uid: string;
   userName: string;
+  shopName?: string;
   dealers: Dealer[];
   sales: SaleMemo[];
   ledgerEntries: LedgerTransaction[];
@@ -40,6 +48,7 @@ export function DealersPage({
   orgId,
   uid,
   userName,
+  shopName: storeShopName = 'A B Combo',
   dealers,
   sales,
   ledgerEntries,
@@ -304,13 +313,28 @@ export function DealersPage({
                   </td>
                   <td className="px-4 py-3 text-right">
                     <div className="inline-flex items-center gap-1.5">
+                      {d.currentDue > 0 && (
+                        <a
+                          href={buildWhatsAppUrl(
+                            d.phone,
+                            buildDueWhatsAppText(d, storeShopName)
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-medium whitespace-nowrap"
+                          title="Send Due Reminder on WhatsApp"
+                        >
+                          <MessageCircle className="w-3 h-3" />
+                          WA
+                        </a>
+                      )}
                       <button
                         type="button"
                         onClick={() => {
                           setActiveDealer(d);
                           setCollectAmount(Math.max(0, d.currentDue));
                         }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 dark:bg-slate-800 text-white rounded text-[11px] font-medium"
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 dark:bg-slate-800 text-white rounded text-[11px] font-medium whitespace-nowrap"
                       >
                         <BookOpen className="w-3 h-3" />
                         Khata / Pay
@@ -479,20 +503,36 @@ export function DealersPage({
       {activeDealer && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl my-8 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
               <div>
                 <h3 className="text-base font-semibold">{activeDealer.shopName}</h3>
                 <p className="text-xs text-slate-500">
                   {activeDealer.district} · {activeDealer.name} · {activeDealer.phone}
                 </p>
               </div>
-              <button
-                type="button"
-                onClick={() => setActiveDealer(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2">
+                {activeDealer.currentDue > 0 && (
+                  <a
+                    href={buildWhatsAppUrl(
+                      activeDealer.phone,
+                      buildDueWhatsAppText(activeDealer, storeShopName)
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    WhatsApp তাগাদা
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setActiveDealer(null)}
+                  className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div className="p-5 space-y-5 text-xs">

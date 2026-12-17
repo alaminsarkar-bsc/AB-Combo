@@ -212,7 +212,7 @@ export interface SaleMemo {
   dueAmount: number;
   totalLandedCost: number;
   paymentMethod: PaymentMethod;
-  paymentStatus: 'paid' | 'partial' | 'due';
+  paymentStatus: 'paid' | 'partial' | 'due' | 'returned';
   notes?: string;
   createdBy: string;
   createdByName?: string;

@@ -50,6 +50,8 @@ export function BarcodeSvg({
 export function useBarcodeWedge(onScan: (code: string) => void, enabled = true) {
   const bufferRef = useRef('');
   const lastTimeRef = useRef(0);
+  const onScanRef = useRef(onScan);
+  onScanRef.current = onScan;
 
   useEffect(() => {
     if (!enabled) return;
@@ -73,7 +75,7 @@ export function useBarcodeWedge(onScan: (code: string) => void, enabled = true) 
         const scanned = bufferRef.current.trim();
         bufferRef.current = '';
         if (scanned.length >= 4) {
-          onScan(scanned);
+          onScanRef.current(scanned);
         }
         return;
       }
@@ -85,7 +87,7 @@ export function useBarcodeWedge(onScan: (code: string) => void, enabled = true) 
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [onScan, enabled]);
+  }, [enabled]);
 }
 
 interface CameraScannerModalProps {
@@ -103,31 +105,70 @@ export function CameraScannerModal({
 }: CameraScannerModalProps) {
   const [errorMsg, setErrorMsg] = useState('');
   const scannerRef = useRef<Html5Qrcode | null>(null);
+  const isRunningRef = useRef(false);
+  const onDetectedRef = useRef(onDetected);
+  const onCloseRef = useRef(onClose);
+  onDetectedRef.current = onDetected;
+  onCloseRef.current = onClose;
   const regionId = 'displaypro-qr-reader';
 
   useEffect(() => {
     if (!open) return;
-    let active = true;
+    let cancelled = false;
+    isRunningRef.current = false;
     setErrorMsg('');
 
-    const startScanner = async () => {
+    const safeStopAndClear = async (instance: Html5Qrcode | null) => {
+      if (!instance) return;
       try {
-        const html5Qr = new Html5Qrcode(regionId);
+        if (isRunningRef.current || instance.isScanning) {
+          isRunningRef.current = false;
+          await instance.stop();
+        }
+      } catch {
+        // Ignore stop errors when scanner is not running or paused
+      }
+      try {
+        instance.clear();
+      } catch {
+        // Ignore clear errors if DOM node is already unmounted
+      }
+    };
+
+    const startScanner = async () => {
+      let html5Qr: Html5Qrcode | null = null;
+      try {
+        if (cancelled) return;
+        html5Qr = new Html5Qrcode(regionId);
         scannerRef.current = html5Qr;
         await html5Qr.start(
           { facingMode: 'environment' },
           { fps: 12, qrbox: { width: 250, height: 140 } },
           (decodedText) => {
-            if (!active) return;
-            onDetected(decodedText.trim());
-            onClose();
+            if (cancelled) return;
+            cancelled = true;
+            const cleanCode = decodedText.trim();
+            void safeStopAndClear(html5Qr).finally(() => {
+              onDetectedRef.current(cleanCode);
+              onCloseRef.current();
+            });
           },
           () => {
             // Ignore frame decode misses
           }
         );
+
+        if (cancelled) {
+          isRunningRef.current = true;
+          await safeStopAndClear(html5Qr);
+          scannerRef.current = null;
+          return;
+        }
+        isRunningRef.current = true;
       } catch (err) {
-        if (active) {
+        isRunningRef.current = false;
+        await safeStopAndClear(html5Qr);
+        if (!cancelled) {
           setErrorMsg(
             err instanceof Error
               ? err.message
@@ -137,20 +178,18 @@ export function CameraScannerModal({
       }
     };
 
-    const timer = setTimeout(startScanner, 120);
+    const timer = setTimeout(() => {
+      void startScanner();
+    }, 120);
 
     return () => {
-      active = false;
+      cancelled = true;
       clearTimeout(timer);
-      if (scannerRef.current) {
-        scannerRef.current
-          .stop()
-          .then(() => scannerRef.current?.clear())
-          .catch(() => {});
-        scannerRef.current = null;
-      }
+      const current = scannerRef.current;
+      scannerRef.current = null;
+      void safeStopAndClear(current);
     };
-  }, [open, onDetected, onClose]);
+  }, [open]);
 
   if (!open) return null;
 

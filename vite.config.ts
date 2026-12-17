@@ -5,7 +5,9 @@ import path from 'path';
 import {defineConfig} from 'vite';
 
 export default defineConfig(() => {
+  const githubRepo = process.env.GITHUB_REPOSITORY?.split('/')[1];
   return {
+    base: githubRepo ? `/${githubRepo}/` : './',
     plugins: [
       react(),
       tailwindcss(),

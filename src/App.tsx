@@ -78,6 +78,7 @@ export default function App() {
 
   // Auth, Tenant & Profile state
   const [authReady, setAuthReady] = useState(false);
+  const [profileLoading, setProfileLoading] = useState(false);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [shopTenant, setShopTenant] = useState<ShopTenant | null>(null);
@@ -125,6 +126,7 @@ export default function App() {
 
   const syncCurrentUserProfile = useCallback(async (user: User) => {
     setAuthError('');
+    setProfileLoading(true);
     try {
       const { profile: userProf, shop } = await syncUserProfileOnLogin({
         uid: user.uid,
@@ -138,22 +140,44 @@ export default function App() {
       }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Profile sync failed');
+    } finally {
+      setProfileLoading(false);
     }
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
-      if (!user) {
-        setProfile(null);
-        setShopTenant(null);
+    let settled = false;
+    const fallbackTimer = setTimeout(() => {
+      if (!settled) setAuthReady(true);
+    }, 3500);
+
+    const unsub = onAuthStateChanged(
+      auth,
+      async (user) => {
+        settled = true;
+        clearTimeout(fallbackTimer);
+        setFirebaseUser(user);
         setAuthReady(true);
-        return;
+        if (!user) {
+          setProfile(null);
+          setShopTenant(null);
+          setProfileLoading(false);
+          return;
+        }
+        await syncCurrentUserProfile(user);
+      },
+      (err) => {
+        settled = true;
+        clearTimeout(fallbackTimer);
+        setAuthError(err.message || 'Authentication state check failed');
+        setAuthReady(true);
+        setProfileLoading(false);
       }
-      await syncCurrentUserProfile(user);
-      setAuthReady(true);
-    });
-    return unsub;
+    );
+    return () => {
+      clearTimeout(fallbackTimer);
+      unsub();
+    };
   }, [syncCurrentUserProfile]);
 
   const isSuperAdmin = isSuperAdminEmail(firebaseUser?.email);
@@ -363,60 +387,152 @@ export default function App() {
     );
   }
 
-  // 1. Unauthenticated Sign-In Screen
+  // 1. Unauthenticated Commercial SaaS Landing & Sign-In Screen
   if (!firebaseUser) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-8 space-y-6">
-          <div className="space-y-2">
-            <div className="inline-flex items-center gap-2 text-blue-600 font-bold text-sm tracking-tight">
-              <ShieldCheck className="w-5 h-5" />
-              <span>A B Combo</span>
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-8">
+        <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left: Commercial Marketing Showcase */}
+          <div className="lg:col-span-7 bg-slate-900 text-slate-100 rounded-2xl p-7 sm:p-9 flex flex-col justify-between space-y-6 border border-slate-800">
+            <div className="space-y-4">
+              <div className="inline-flex items-center gap-2 text-blue-400 font-bold text-sm tracking-tight">
+                <ShieldCheck className="w-5 h-5" />
+                <span>A B Combo · Commercial SaaS ERP</span>
+              </div>
+              <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
+                {lang === 'bn'
+                  ? 'মোবাইল টাচ, ডিসপ্লে ও চায়না ইমপোর্ট ব্যবসার পূর্ণাঙ্গ পাইকারি ও খুচরা সফটওয়্যার'
+                  : 'Complete Wholesale, Retail POS & China Import ERP for Mobile Display Stores'}
+              </h1>
+              <p className="text-sm text-slate-300 leading-relaxed">
+                {lang === 'bn'
+                  ? '৬৪ জেলার ডিলার বাকি খাতা, কুরিয়ার কন্ডিশন (COD) ট্র্যাকিং, RMB-টু-BDT ল্যান্ডেড কস্টিং, WhatsApp মেমো ও বাৎসরিক লাইসেন্সসহ আপনার সম্পূর্ণ দোকান অনলাইনে সুরক্ষিত রাখুন।'
+                  : 'Manage 64-district wholesale khata, courier COD tracking, China RMB landed cost calculations, barcode POS, and 1-click WhatsApp memos in one cloud-synced system.'}
+              </p>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
+                <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70 space-y-1">
+                  <div className="font-semibold text-white">01. China Import &amp; RMB Costing</div>
+                  <div className="text-slate-400">
+                    Air Cargo freight &amp; customs split per display unit automatically.
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70 space-y-1">
+                  <div className="font-semibold text-white">02. 64-District Wholesale &amp; COD</div>
+                  <div className="text-slate-400">
+                    Sundarban, SA Paribahan, CN tracking, Courier Condition settlement &amp; Khata.
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70 space-y-1">
+                  <div className="font-semibold text-white">03. Retail Counter POS &amp; Scan</div>
+                  <div className="text-slate-400">
+                    USB &amp; Camera barcode scan, 80mm thermal / A4 memo, 1-click WhatsApp share.
+                  </div>
+                </div>
+                <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70 space-y-1">
+                  <div className="font-semibold text-white">04. Cloud Sync &amp; Offline Ready</div>
+                  <div className="text-slate-400">
+                    Multi-device Firestore sync, CSV bulk import &amp; JSON backup download.
+                  </div>
+                </div>
+              </div>
             </div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-              {t.signInTitle}
-            </h1>
-            <p className="text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
-              {t.signInDesc}
-            </p>
+
+            <div className="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <div className="text-[11px] uppercase tracking-wider text-slate-400">
+                  {lang === 'bn' ? 'বাৎসরিক ব্যবসায়িক প্ল্যান' : 'Commercial Yearly License'}
+                </div>
+                <div className="text-2xl font-bold font-mono text-white">
+                  {formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)}{' '}
+                  <span className="text-xs font-normal text-slate-400">
+                    / {lang === 'bn' ? 'বছর (৩৬৫ দিন)' : 'year (365 days)'}
+                  </span>
+                </div>
+              </div>
+              <div className="text-xs text-slate-300 space-y-0.5">
+                <div>Unlimited SKUs &amp; Memos</div>
+                <div>bKash / Nagad / License Key Activation</div>
+              </div>
+            </div>
           </div>
 
-          <div className="border-t border-b border-slate-100 dark:border-slate-800 py-4 space-y-2 text-xs text-slate-600 dark:text-slate-300">
-            <div>01. China Import Shipment &amp; RMB Landed Costing</div>
-            <div>02. 64-District Wholesale &amp; Courier Condition Memos</div>
-            <div>03. Retail Counter POS, USB &amp; Camera Barcode Scan</div>
-            <div>04. Multi-Shop SaaS Platform · Yearly Activation License</div>
-          </div>
-
-          {authError && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 break-words">
-              {authError}
+          {/* Right: Google Sign-In Card */}
+          <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-7 sm:p-8 flex flex-col justify-between space-y-6">
+            <div className="space-y-3">
+              <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                A B Combo Workspace
+              </div>
+              <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {t.signInTitle}
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+                {t.signInDesc}
+              </p>
             </div>
-          )}
 
-          <button
-            type="button"
-            onClick={handleGoogleSignIn}
-            className="w-full py-3 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors"
-          >
-            {t.signInBtn}
-          </button>
+            <div className="space-y-3">
+              <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
+                <div className="font-semibold text-slate-900 dark:text-white">
+                  {lang === 'bn' ? 'দোকানদার ও স্টাফদের জন্য সহজ লগইন:' : 'For Shop Owners & Staff:'}
+                </div>
+                <div>• {lang === 'bn' ? 'নতুন দোকানদার: Google দিয়ে লগইন করে নিজের দোকান তৈরি করুন।' : 'New Shopkeepers: Sign in with Google to register your own isolated store.'}</div>
+                <div>• {lang === 'bn' ? 'স্টাফ: দোকানের Shop ID দিয়ে স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান।' : 'Staff: Enter your Shop ID after login to request counter access.'}</div>
+              </div>
 
-          <div className="flex justify-center gap-4 text-xs text-slate-500">
-            <button
-              type="button"
-              onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-              className="hover:text-slate-900 dark:hover:text-white underline"
-            >
-              {lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন'}
-            </button>
+              {authError && (
+                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 break-words">
+                  {authError}
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={handleGoogleSignIn}
+                className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors"
+              >
+                {t.signInBtn}
+              </button>
+            </div>
+
+            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
+              <span>© {new Date().getFullYear()} A B Combo</span>
+              <button
+                type="button"
+                onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
+                className="hover:text-slate-900 dark:hover:text-white underline"
+              >
+                {lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন'}
+              </button>
+            </div>
           </div>
         </div>
       </div>
     );
   }
 
-  // 2. Signed-in without a profile -> New Shopkeeper Registration or Join Existing Shop
+  // 2. Syncing authenticated user's profile from Firestore
+  if (profileLoading && !profile) {
+    return (
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="max-w-sm w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-4">
+          <div className="text-sm font-semibold text-slate-900 dark:text-white">
+            {t.loading}
+          </div>
+          <p className="text-xs font-mono text-slate-500">{firebaseUser.email}</p>
+          <button
+            type="button"
+            onClick={handleSignOut}
+            className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white underline"
+          >
+            {t.signOut}
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  // 3. Signed-in without a profile -> New Shopkeeper Registration or Join Existing Shop
   if (!profile) {
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
@@ -997,6 +1113,29 @@ export default function App() {
           </div>
         </header>
 
+        {!isSuperAdmin &&
+          profile.orgId !== DEFAULT_ORG_ID &&
+          shopTenant &&
+          shopSummary.daysLeft <= 7 && (
+            <div className="no-print bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
+              <div className="flex items-center gap-2 font-medium">
+                <KeyRound className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  {lang === 'bn'
+                    ? `আপনার বাৎসরিক লাইসেন্সের মেয়াদ আর মাত্র ${shopSummary.daysLeft} দিন বাকি আছে। নিরবচ্ছিন্ন সেবার জন্য লাইসেন্স রিনিউ করুন।`
+                    : `Your yearly store license expires in ${shopSummary.daysLeft} day(s). Renew early to avoid counter interruption.`}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('settings')}
+                className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-md whitespace-nowrap"
+              >
+                {lang === 'bn' ? 'লাইসেন্স রিনিউ করুন' : 'Renew License'}
+              </button>
+            </div>
+          )}
+
         <main className="no-print flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
           {activeTab === 'dashboard' && (
             <DashboardPage
@@ -1061,6 +1200,7 @@ export default function App() {
               orgId={profile.orgId}
               uid={firebaseUser.uid}
               userName={profile.displayName}
+              shopName={settings.shopName}
               dealers={dealers}
               sales={sales}
               ledgerEntries={ledgerEntries}

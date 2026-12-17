@@ -187,7 +187,7 @@
         "dueAmount": { "type": "number" },
         "totalLandedCost": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["Cash", "bKash", "Nagad", "Rocket", "Bank Transfer", "Card", "Due / Credit", "Mixed"] },
-        "paymentStatus": { "type": "string", "enum": ["paid", "partial", "due"] },
+        "paymentStatus": { "type": "string", "enum": ["paid", "partial", "due", "returned"] },
         "notes": { "type": "string", "maxLength": 300 },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdByName": { "type": "string", "maxLength": 120 },

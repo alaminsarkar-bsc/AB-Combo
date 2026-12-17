@@ -1,4 +1,5 @@
 import type { Timestamp } from 'firebase/firestore';
+import type { Dealer, SaleMemo } from '../types';
 
 export function formatBdt(amount: number): string {
   const rounded = Math.round(amount || 0);
@@ -103,3 +104,118 @@ export function amountInWords(amount: number): string {
 
   return `${parts.join(' ')} Taka Only`;
 }
+
+export function normalizeBdPhoneForWa(phone?: string): string {
+  const digits = (phone || '').replace(/\D/g, '');
+  if (!digits) return '';
+  if (digits.startsWith('880') && digits.length >= 13) return digits;
+  if (digits.startsWith('01') && digits.length === 11) return `88${digits}`;
+  if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
+  return digits;
+}
+
+export function buildWhatsAppUrl(phone: string | undefined, message: string): string {
+  const waNumber = normalizeBdPhoneForWa(phone);
+  const encoded = encodeURIComponent(message);
+  return waNumber.length >= 10
+    ? `https://wa.me/${waNumber}?text=${encoded}`
+    : `https://wa.me/?text=${encoded}`;
+}
+
+export function buildMemoWhatsAppText(sale: SaleMemo, shopName: string): string {
+  const currentBill = sale.subtotal - sale.discount + sale.courierCharge;
+  const itemLines = sale.items
+    .slice(0, 8)
+    .map(
+      (it, idx) =>
+        `${idx + 1}. ${it.brand} ${it.modelName} (${it.qualityGrade}) — ${it.qty}x ${formatBdt(
+          it.unitPrice
+        )} = ${formatBdt(it.lineTotal)}`
+    );
+  if (sale.items.length > 8) {
+    itemLines.push(`... +${sale.items.length - 8} more items`);
+  }
+  const lines = [
+    `*${shopName}* — মেমো / ইনভয়েস`,
+    `Memo No: ${sale.memoNo}`,
+    `Party: ${sale.customerShop || sale.customerName}`,
+    sale.district ? `District: ${sale.district}` : '',
+    `---`,
+    ...itemLines,
+    `---`,
+    `Current Bill: ${formatBdt(currentBill)}`,
+    sale.previousDue > 0 ? `Prev Due: ${formatBdt(sale.previousDue)}` : '',
+    `Total Payable: ${formatBdt(sale.grandTotal)}`,
+    `Paid (${sale.paymentMethod}): ${formatBdt(sale.paidAmount)}`,
+    `Closing Due: ${formatBdt(sale.dueAmount)}`,
+    sale.courierName && sale.saleType === 'wholesale'
+      ? `Courier: ${sale.courierName}${sale.courierSlipNo ? ` (CN: ${sale.courierSlipNo})` : ''}`
+      : '',
+    sale.courierConditionAmount ? `COD Condition: ${formatBdt(sale.courierConditionAmount)}` : '',
+    `ধন্যবাদ!`,
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
+export function buildDueWhatsAppText(dealer: Dealer, shopName: string): string {
+  return [
+    `আসসালামু আলাইকুম, *${dealer.name}* (${dealer.shopName})`,
+    `*${shopName}* থেকে বকেয়া হিসাবের রিমাইন্ডার:`,
+    `বর্তমান মোট বকেয়া (Due): ${formatBdt(dealer.currentDue)}`,
+    `মোট ক্রয়: ${formatBdt(dealer.totalPurchased)}`,
+    `অনুগ্রহ করে সুবিধামতো বিকাশ / ব্যাংক / কুরিয়ার কন্ডিশনে পেমেন্ট করে কনফার্ম করবেন। ধন্যবাদ!`,
+  ].join('\n');
+}
+
+export function parseCsvRows(csvText: string): string[][] {
+  const clean = csvText.replace(/^\uFEFF/, '');
+  const rows: string[][] = [];
+  let currentRow: string[] = [];
+  let currentField = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < clean.length; i += 1) {
+    const ch = clean[i];
+    const next = clean[i + 1];
+
+    if (inQuotes) {
+      if (ch === '"' && next === '"') {
+        currentField += '"';
+        i += 1;
+      } else if (ch === '"') {
+        inQuotes = false;
+      } else {
+        currentField += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      inQuotes = true;
+    } else if (ch === ',') {
+      currentRow.push(currentField.trim());
+      currentField = '';
+    } else if (ch === '\r' && next === '\n') {
+      currentRow.push(currentField.trim());
+      if (currentRow.some((cell) => cell.length > 0)) rows.push(currentRow);
+      currentRow = [];
+      currentField = '';
+      i += 1;
+    } else if (ch === '\n' || ch === '\r') {
+      currentRow.push(currentField.trim());
+      if (currentRow.some((cell) => cell.length > 0)) rows.push(currentRow);
+      currentRow = [];
+      currentField = '';
+    } else {
+      currentField += ch;
+    }
+  }
+
+  if (currentField.length > 0 || currentRow.length > 0) {
+    currentRow.push(currentField.trim());
+    if (currentRow.some((cell) => cell.length > 0)) rows.push(currentRow);
+  }
+
+  return rows;
+}
+

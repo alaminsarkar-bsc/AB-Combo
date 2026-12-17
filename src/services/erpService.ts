@@ -880,6 +880,57 @@ export async function deleteProductById(productId: string): Promise<void> {
   }
 }
 
+export async function saveProductsBulk(
+  orgId: string,
+  uid: string,
+  items: Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>[]
+): Promise<number> {
+  if (items.length === 0) return 0;
+  let savedCount = 0;
+  const chunkSize = 400;
+
+  try {
+    for (let i = 0; i < items.length; i += chunkSize) {
+      const chunk = items.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const input of chunk) {
+        const id = makeId('prod');
+        const cleanSku = input.sku.trim().slice(0, 64) || `SKU-${Math.floor(1000 + Math.random() * 8999)}`;
+        const cleanBarcode = (input.barcode || cleanSku).trim().slice(0, 64);
+        batch.set(doc(db, 'products', id), {
+          orgId,
+          sku: cleanSku.length >= 2 ? cleanSku : `${cleanSku}01`,
+          barcode: cleanBarcode.length >= 2 ? cleanBarcode : `${cleanBarcode}01`,
+          brand: (input.brand.trim() || 'Generic').slice(0, 60),
+          modelName: input.modelName.trim().slice(0, 140),
+          partType: input.partType,
+          qualityGrade: input.qualityGrade,
+          colorVariant: (input.colorVariant || 'Black').slice(0, 60),
+          rackLocation: (input.rackLocation || '').slice(0, 40),
+          chinaPriceRmb: Math.max(0, Number(input.chinaPriceRmb) || 0),
+          landedCostBdt: Math.max(0, Number(input.landedCostBdt) || 0),
+          wholesalePrice: Math.max(0, Number(input.wholesalePrice) || 0),
+          dealerMinPrice: Math.max(0, Number(input.dealerMinPrice ?? input.wholesalePrice) || 0),
+          retailPrice: Math.max(0, Number(input.retailPrice) || 0),
+          stockQty: Math.max(0, Math.round(Number(input.stockQty) || 0)),
+          damagedQty: Math.max(0, Math.round(Number(input.damagedQty) || 0)),
+          reorderLevel: Math.max(0, Math.round(Number(input.reorderLevel) || 5)),
+          warrantyDays: Math.min(365, Math.max(0, Math.round(Number(input.warrantyDays) || 7))),
+          supplierName: (input.supplierName || '').slice(0, 100),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        savedCount += 1;
+      }
+      await batch.commit();
+    }
+    return savedCount;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'products_bulk');
+  }
+}
+
 // ------------------------------------------------------------------
 // Dealer CRUD
 // ------------------------------------------------------------------
@@ -1020,6 +1071,58 @@ export async function updateSaleDispatchOrPayment(
     if (sale.customerId && updates.paidDelta && updates.paidDelta > 0) {
       batch.update(doc(db, 'dealers', sale.customerId), {
         currentDue: increment(-updates.paidDelta),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `sales/${sale.id}`);
+  }
+}
+
+export async function reverseSaleMemo(sale: SaleMemo, uid: string): Promise<void> {
+  if (sale.paymentStatus === 'returned') return;
+  try {
+    const productIds = Array.from(
+      new Set(sale.items.map((it) => it.productId).filter(Boolean))
+    );
+    const [productSnaps, dealerSnap] = await Promise.all([
+      Promise.all(productIds.map((id) => getDoc(doc(db, 'products', id)))),
+      sale.customerId ? getDoc(doc(db, 'dealers', sale.customerId)) : Promise.resolve(null),
+    ]);
+
+    const existingProductIds = new Set(
+      productSnaps.filter((s) => s.exists()).map((s) => s.id)
+    );
+
+    const batch = writeBatch(db);
+    const returnNote = `${sale.notes ? `${sale.notes} | ` : ''}RETURNED (${uid.slice(0, 6)})`.slice(0, 300);
+
+    batch.update(doc(db, 'sales', sale.id), {
+      paymentStatus: 'returned',
+      dueAmount: 0,
+      notes: returnNote,
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const item of sale.items) {
+      if (item.productId && existingProductIds.has(item.productId)) {
+        batch.update(doc(db, 'products', item.productId), {
+          stockQty: increment(Math.max(0, Math.round(item.qty))),
+          updatedAt: serverTimestamp(),
+        });
+      }
+    }
+
+    if (sale.customerId && dealerSnap && dealerSnap.exists()) {
+      const dealer = dealerSnap.data() as Dealer;
+      const billNet = Math.max(0, sale.subtotal - sale.discount + sale.courierCharge);
+      const nextPurchased = Math.max(0, (dealer.totalPurchased || 0) - billNet);
+      const nextDue = Math.max(0, (dealer.currentDue || 0) - Math.max(0, sale.dueAmount || 0));
+      batch.update(doc(db, 'dealers', sale.customerId), {
+        currentDue: nextDue,
+        totalPurchased: nextPurchased,
         updatedAt: serverTimestamp(),
       });
     }

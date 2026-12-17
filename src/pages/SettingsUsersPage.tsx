@@ -8,6 +8,7 @@ import {
   MailPlus,
   Save,
   ShieldCheck,
+  Smartphone,
   Trash2,
   UserCheck,
   UserCog,
@@ -53,6 +54,7 @@ interface SettingsUsersPageProps {
   onProfileUpdated: (displayName: string, designation: string) => void;
   onSeedDemo: () => Promise<void>;
   seeding: boolean;
+  onOpenInstallModal?: () => void;
 }
 
 export function SettingsUsersPage({
@@ -70,6 +72,7 @@ export function SettingsUsersPage({
   onProfileUpdated,
   onSeedDemo,
   seeding,
+  onOpenInstallModal,
 }: SettingsUsersPageProps) {
   const t = useT(lang);
   const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
@@ -831,6 +834,37 @@ export function SettingsUsersPage({
           </div>
         </div>
       </div>
+
+      {/* Mobile APK & Desktop EXE Install Card */}
+      {onOpenInstallModal && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
+              <Smartphone className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5">
+              <div className="font-bold text-slate-900 dark:text-white text-sm">
+                {lang === 'bn'
+                  ? 'মোবাইল অ্যাপ (Android APK / PWA) ও ডেস্কটপ EXE ডাউনলোড'
+                  : 'Mobile App (Android APK / iOS) & Desktop EXE Installer'}
+              </div>
+              <p className="text-slate-500">
+                {lang === 'bn'
+                  ? 'ফোন এবং কম্পিউটারে ব্রাউজার ছাড়াই নেটিভ অ্যাপ হিসেবে ইনস্টল বা ডাউনলোড করুন।'
+                  : 'Install HishabDesk directly on your phone or download the Windows Desktop EXE.'}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenInstallModal}
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
+          >
+            <Download className="w-4 h-4" />
+            <span>{lang === 'bn' ? 'ডাউনলোড / ইনস্টল অপশন' : 'Open App Downloads'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Software & Copyright Information */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">

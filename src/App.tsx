@@ -4,6 +4,7 @@ import {
   BookOpen,
   Building2,
   CreditCard,
+  Download,
   KeyRound,
   LayoutDashboard,
   LogOut,
@@ -20,6 +21,11 @@ import {
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
+import {
+  AppInstallModal,
+  OfflineIndicator,
+  PWAInstallButton,
+} from './components/AppInstallCenter';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { auth, googleProvider } from './firebase';
@@ -70,6 +76,7 @@ export default function App() {
   const [lang, setLang] = useState<LangCode>('bn');
   const [darkMode, setDarkMode] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [installModalOpen, setInstallModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const t = useT(lang);
 
@@ -429,10 +436,16 @@ export default function App() {
               <button
                 type="button"
                 onClick={handleGoogleSignIn}
-                className="w-full py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors"
+                className="w-full min-h-[48px] py-3.5 px-4 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors"
               >
                 {t.signInBtn}
               </button>
+
+              <PWAInstallButton
+                lang={lang}
+                variant="full"
+                onOpenCenter={() => setInstallModalOpen(true)}
+              />
             </div>
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500">
@@ -454,6 +467,13 @@ export default function App() {
             </div>
           </div>
         </div>
+
+        <AppInstallModal
+          open={installModalOpen}
+          onClose={() => setInstallModalOpen(false)}
+          lang={lang}
+        />
+        <OfflineIndicator lang={lang} />
       </div>
     );
   }
@@ -776,6 +796,11 @@ export default function App() {
               </div>
             )}
           </div>
+          <PWAInstallButton
+            lang={lang}
+            variant="full"
+            onOpenCenter={() => setInstallModalOpen(true)}
+          />
           <button
             type="button"
             onClick={handleSignOut}
@@ -790,25 +815,39 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Mobile Drawer */}
+      {/* Mobile Native Bottom Action Sheet ("More" Menu) */}
       {mobileMenuOpen && (
-        <div className="no-print fixed inset-0 z-50 lg:hidden bg-slate-950/70 flex">
-          <div className="w-64 bg-slate-900 text-slate-100 h-full flex flex-col">
-            <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
-              <span className="font-bold truncate">
-                {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
-              </span>
+        <div className="no-print fixed inset-0 z-50 lg:hidden bg-slate-950/60 backdrop-blur-xs flex items-end">
+          <div
+            className="flex-1 self-stretch"
+            onClick={() => setMobileMenuOpen(false)}
+          />
+          <div className="fixed inset-x-0 bottom-0 bg-white dark:bg-slate-900 rounded-t-3xl border-t border-slate-200 dark:border-slate-800 p-5 pb-safe space-y-4 max-h-[85vh] overflow-y-auto shadow-2xl">
+            <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-1" />
+
+            <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
+              <div className="min-w-0">
+                <div className="font-bold text-base text-slate-900 dark:text-white truncate">
+                  {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
+                </div>
+                <div className="text-xs text-slate-500 truncate">
+                  {profile.displayName} · {isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
-                className="p-1 rounded hover:bg-slate-800"
+                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800"
+                aria-label="Close Menu"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <nav className="flex-1 p-3 space-y-1">
+
+            <div className="grid grid-cols-2 gap-2.5">
               {navItems.map((item) => {
                 const Icon = item.icon;
+                const active = activeTab === item.id;
                 return (
                   <button
                     key={item.id}
@@ -817,56 +856,74 @@ export default function App() {
                       setActiveTab(item.id);
                       setMobileMenuOpen(false);
                     }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium ${
-                      activeTab === item.id
-                        ? 'bg-blue-600 text-white'
-                        : 'text-slate-300 hover:bg-slate-800'
+                    className={`min-h-[48px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-2xl text-xs font-semibold border transition-colors ${
+                      active
+                        ? 'bg-blue-600 border-blue-600 text-white'
+                        : 'bg-slate-50 dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
-                    <span>{item.label}</span>
+                    <Icon className="w-4 h-4 shrink-0" />
+                    <span className="truncate">{item.label}</span>
                   </button>
                 );
               })}
-            </nav>
-            <div className="p-4 border-t border-slate-800">
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5 pt-1">
               <button
                 type="button"
-                onClick={handleSignOut}
-                className="w-full py-2 text-xs font-medium bg-slate-800 rounded-lg"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setInstallModalOpen(true);
+                }}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"
               >
-                {t.signOut}
+                <Download className="w-4 h-4" />
+                <span>{lang === 'bn' ? 'APK / EXE ডাউনলোড' : 'Install App'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+              >
+                <span>{lang === 'bn' ? 'English ভাষা' : 'বাংলা ভাষা'}</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={handleSignOut}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 py-2.5 text-xs font-semibold text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 rounded-xl"
+            >
+              <LogOut className="w-4 h-4" />
+              <span>{t.signOut}</span>
+            </button>
           </div>
-          <div className="flex-1" onClick={() => setMobileMenuOpen(false)} />
         </div>
       )}
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <button
-              type="button"
-              onClick={() => setMobileMenuOpen(true)}
-              className="lg:hidden p-2 rounded-lg border border-slate-200 dark:border-slate-700"
-            >
-              <Menu className="w-4 h-4" />
-            </button>
+        <header className="no-print sticky top-0 z-30 lg:static bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 h-14 lg:h-auto lg:py-3 flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="lg:hidden w-8 h-8 rounded-xl bg-slate-900 dark:bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
+              HD
+            </div>
             <div className="min-w-0">
-              <h1 className="text-base font-bold text-slate-900 dark:text-white truncate">
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
                 {activeTitle}
               </h1>
-              <div className="text-[11px] text-slate-500 hidden sm:flex items-center gap-1.5">
-                <span>{settings.shopName}</span>
-                <span aria-hidden="true">·</span>
-                <span>{isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole}</span>
+              <div className="text-[11px] text-slate-500 flex items-center gap-1.5 truncate">
+                <span className="truncate">{settings.shopName}</span>
+                <span aria-hidden="true" className="hidden sm:inline">·</span>
+                <span className="hidden sm:inline">
+                  {isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole}
+                </span>
                 {!isSuperAdmin && shopTenant && (
                   <>
-                    <span aria-hidden="true">·</span>
+                    <span aria-hidden="true" className="hidden sm:inline">·</span>
                     <span
-                      className={`font-mono ${
+                      className={`hidden sm:inline font-mono ${
                         shopTenant.plan === 'trial' ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : ''
                       }`}
                     >
@@ -882,27 +939,32 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <PWAInstallButton
+              lang={lang}
+              variant="compact"
+              onOpenCenter={() => setInstallModalOpen(true)}
+            />
             <button
               type="button"
               onClick={refreshAllData}
               disabled={dataLoading}
               title="Sync Database"
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
             >
               <RefreshCw className={`w-4 h-4 ${dataLoading ? 'animate-spin' : ''}`} />
             </button>
             <button
               type="button"
               onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-              className="px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
             >
               {lang === 'bn' ? 'EN' : 'বাংলা'}
             </button>
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
-              className="p-2 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
               title="Toggle Theme"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -941,7 +1003,7 @@ export default function App() {
             </div>
           )}
 
-        <main className="no-print flex-1 p-4 lg:p-6 max-w-[1440px] w-full mx-auto">
+        <main className="no-print flex-1 p-3.5 sm:p-4 lg:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full mx-auto">
           {activeTab === 'dashboard' && (
             <DashboardPage
               lang={lang}
@@ -1060,6 +1122,7 @@ export default function App() {
               }
               onSeedDemo={handleSeedDemo}
               seeding={seeding}
+              onOpenInstallModal={() => setInstallModalOpen(true)}
             />
           )}
 
@@ -1068,7 +1131,7 @@ export default function App() {
           )}
         </main>
 
-        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
           <span>
             © {new Date().getFullYear()} Al Amin Hardware Academy · Developer Copyright
           </span>
@@ -1079,12 +1142,88 @@ export default function App() {
         </footer>
       </div>
 
+      {/* Mobile Native Bottom Tab Bar */}
+      <nav
+        aria-label="Mobile Navigation"
+        className="no-print lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 pb-safe"
+      >
+        <div className="grid grid-cols-5 h-16 items-center">
+          {(
+            [
+              {
+                id: 'dashboard' as NavTab,
+                label: lang === 'bn' ? 'হোম' : 'Home',
+                icon: LayoutDashboard,
+              },
+              {
+                id: 'pos' as NavTab,
+                label: lang === 'bn' ? 'মেমো/POS' : 'POS',
+                icon: ShoppingCart,
+              },
+              {
+                id: 'inventory' as NavTab,
+                label: lang === 'bn' ? 'স্টক' : 'Stock',
+                icon: Package,
+              },
+              {
+                id: 'dealers' as NavTab,
+                label: lang === 'bn' ? 'ডিলার' : 'Dealers',
+                icon: BookOpen,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const active = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
+                  active
+                    ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                    : 'text-slate-500 dark:text-slate-400 font-medium'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="text-[10px] tracking-tight truncate max-w-[64px]">
+                  {tab.label}
+                </span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            onClick={() => setMobileMenuOpen(true)}
+            className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
+              ['shipments', 'rma', 'reports', 'settings', 'super_admin'].includes(activeTab)
+                ? 'text-blue-600 dark:text-blue-400 font-semibold'
+                : 'text-slate-500 dark:text-slate-400 font-medium'
+            }`}
+          >
+            <Menu className="w-5 h-5" />
+            <span className="text-[10px] tracking-tight">
+              {lang === 'bn' ? 'মেনু' : 'More'}
+            </span>
+          </button>
+        </div>
+      </nav>
+
       <PrintMemoModal
         sale={printSale}
         settings={settings}
         initialFormat={printFormat}
         onClose={() => setPrintSale(null)}
       />
+
+      <AppInstallModal
+        open={installModalOpen}
+        onClose={() => setInstallModalOpen(false)}
+        lang={lang}
+      />
+
+      <OfflineIndicator lang={lang} />
     </div>
   );
 }

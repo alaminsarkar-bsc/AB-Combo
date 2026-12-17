@@ -1,0 +1,123 @@
+name: Build Desktop EXE & Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    name: Build Windows Desktop (.exe)
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Install dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+
+      - name: Build web bundle
+        run: npm run build
+
+      - name: Build Windows Desktop EXE
+        run: |
+          npm install --no-save electron electron-builder
+          node -e "
+            const fs = require('fs');
+            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+            pkg.main = 'electron/main.cjs';
+            pkg.name = 'hishabdesk';
+            pkg.version = '1.0.0';
+            pkg.description = 'HishabDesk Commercial Cloud ERP by RahelITbd';
+            pkg.author = 'Al Amin Hardware Academy';
+            pkg.build = {
+              appId: 'com.rahelitbd.hishabdesk',
+              productName: 'HishabDesk',
+              directories: { output: 'release-win' },
+              files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png'],
+              win: { target: ['nsis', 'portable'], icon: 'public/pwa-512x512.png' },
+              nsis: { oneClick: false, allowToChangeInstallationDirectory: true }
+            };
+            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
+          "
+          npx electron-builder --win --x64
+
+      - name: Upload Windows EXE artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: HishabDesk-Windows-EXE
+          path: release-win/*.exe
+
+  build-android-apk:
+    name: Build Android App (.apk)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+
+      - name: Install dependencies & build web
+        run: |
+          npm install --legacy-peer-deps --no-audit --no-fund
+          npm run build
+
+      - name: Wrap with Capacitor Android & compile APK
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "HishabDesk" "com.rahelitbd.hishabdesk" --web-dir dist
+          npx cap add android
+          npx cap copy android
+          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk ../HishabDesk-Android.apk
+
+      - name: Upload Android APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: HishabDesk-Android-APK
+          path: HishabDesk-Android.apk
+
+  publish-release:
+    name: Publish EXE & APK to GitHub Releases
+    runs-on: ubuntu-latest
+    needs: [build-windows-exe, build-android-apk]
+    steps:
+      - name: Download Windows EXE
+        uses: actions/download-artifact@v4
+        with:
+          name: HishabDesk-Windows-EXE
+          path: release-assets
+
+      - name: Download Android APK
+        uses: actions/download-artifact@v4
+        with:
+          name: HishabDesk-Android-APK
+          path: release-assets
+
+      - name: Create or update GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-latest
+          name: HishabDesk Desktop (.exe) & Android (.apk)
+          body: |
+            Official desktop installer (.exe) and Android APK for **HishabDesk** by **RahelITbd** (Developer: Al Amin Hardware Academy).
+          files: release-assets/*
+          make_latest: true

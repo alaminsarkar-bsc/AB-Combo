@@ -136,78 +136,78 @@ export function DashboardPage({
       )}
 
       {/* Primary KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>{t.todaySales}</span>
-            <TrendingUp className="w-4 h-4 text-blue-600" />
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="truncate">{t.todaySales}</span>
+            <TrendingUp className="w-4 h-4 text-blue-600 shrink-0" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
             {formatBdt(todayTotal)}
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-mono tabular-nums">
-            <span>Wholesale {formatBdt(todayWholesale)}</span>
+          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1 font-mono tabular-nums">
+            <span>W: {formatBdt(todayWholesale)}</span>
             <span aria-hidden="true">·</span>
-            <span>Retail {formatBdt(todayRetail)}</span>
+            <span>R: {formatBdt(todayRetail)}</span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>{t.totalReceivable}</span>
-            <MapPin className="w-4 h-4 text-amber-600" />
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="truncate">{t.totalReceivable}</span>
+            <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
             {formatBdt(totalReceivable)}
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <span>{dealers.filter((d) => d.currentDue > 0).length} active due dealers</span>
+          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+            <span>{dealers.filter((d) => d.currentDue > 0).length} due</span>
             <span aria-hidden="true">·</span>
-            <span>{dealers.length} total</span>
+            <span>{dealers.length} dealers</span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>{isAdminView ? t.chinaCostValue : t.inventoryValue}</span>
-            <Package className="w-4 h-4 text-emerald-600" />
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="truncate">{isAdminView ? t.chinaCostValue : t.inventoryValue}</span>
+            <Package className="w-4 h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
             {formatBdt(isAdminView ? totalLandedStockVal : totalWholesaleStockVal)}
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 font-mono tabular-nums">
+          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 font-mono tabular-nums">
             <span>{totalStockUnits.toLocaleString()} pcs</span>
             <span aria-hidden="true">·</span>
             <span>{products.length} SKUs</span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-2">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-500 dark:text-slate-400">
-            <span>{t.lowStockCount} &amp; RMA</span>
-            <AlertTriangle className="w-4 h-4 text-red-600" />
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
+          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+            <span className="truncate">{t.lowStockCount} &amp; RMA</span>
+            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {lowStockProducts.length} / {pendingRmaCount}
           </div>
-          <div className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5">
-            <span>{lowStockProducts.length} low stock</span>
+          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+            <span>{lowStockProducts.length} low</span>
             <span aria-hidden="true">·</span>
-            <span>{activeShipments.length} China shipments</span>
+            <span>{activeShipments.length} cargo</span>
           </div>
         </div>
       </div>
 
       {/* Quick Action Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => onNavigate('pos')}
-          className="flex items-center justify-between px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold transition-colors"
+          className="min-h-[48px] flex items-center justify-between px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl sm:rounded-xl text-xs sm:text-sm font-semibold active:scale-[0.98] transition-all"
         >
-          <span className="flex items-center gap-2">
-            <ShoppingCart className="w-4 h-4" />
-            {t.newMemo}
+          <span className="flex items-center gap-2 truncate">
+            <ShoppingCart className="w-4 h-4 shrink-0" />
+            <span className="truncate">{t.newMemo}</span>
           </span>
           <ArrowUpRight className="w-4 h-4 opacity-80" />
         </button>

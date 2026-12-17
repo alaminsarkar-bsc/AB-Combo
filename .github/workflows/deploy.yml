@@ -1,4 +1,4 @@
-name: Deploy A B Combo to GitHub Pages
+name: Deploy HishabDesk to GitHub Pages
 
 on:
   push:

@@ -943,11 +943,11 @@ export default function App() {
       {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col bg-slate-900 text-slate-200 border-r border-slate-800 shrink-0">
         <div className="px-5 py-5 border-b border-slate-800">
-          <div className="text-base font-bold tracking-tight text-white">
-            {t.appName}
+          <div className="text-base font-bold tracking-tight text-white truncate">
+            {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-            {settings.shopName}
+            {profile.orgId === DEFAULT_ORG_ID ? settings.shopName : 'Powered by A B Combo'}
           </div>
         </div>
 
@@ -1001,8 +1001,10 @@ export default function App() {
       {mobileMenuOpen && (
         <div className="no-print fixed inset-0 z-50 lg:hidden bg-slate-950/70 flex">
           <div className="w-64 bg-slate-900 text-slate-100 h-full flex flex-col">
-            <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between">
-              <span className="font-bold">{t.appName}</span>
+            <div className="px-4 py-4 border-b border-slate-800 flex items-center justify-between gap-2">
+              <span className="font-bold truncate">
+                {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
+              </span>
               <button
                 type="button"
                 onClick={() => setMobileMenuOpen(false)}
@@ -1175,6 +1177,7 @@ export default function App() {
               isAdminView={isAdminView}
               orgId={profile.orgId}
               uid={firebaseUser.uid}
+              shopName={settings.shopName}
               defaultRmbRate={settings.defaultRmbRate}
               products={products}
               onRefresh={refreshAllData}
@@ -1239,6 +1242,7 @@ export default function App() {
               lang={lang}
               orgId={profile.orgId}
               uid={firebaseUser.uid}
+              profile={profile}
               isActualAdmin={isActualAdmin}
               staffPreview={staffPreview}
               onToggleStaffPreview={() => setStaffPreview((v) => !v)}
@@ -1246,6 +1250,11 @@ export default function App() {
               shopTenant={shopTenant}
               onRefresh={refreshAllData}
               onShopUpdated={setShopTenant}
+              onProfileUpdated={(displayName, designation) =>
+                setProfile((prev) =>
+                  prev ? { ...prev, displayName, designation } : prev
+                )
+              }
               onSeedDemo={handleSeedDemo}
               seeding={seeding}
             />

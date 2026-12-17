@@ -15,7 +15,7 @@ import {
   writeBatch,
   type QueryConstraint,
 } from 'firebase/firestore';
-import { BOOTSTRAPPED_ADMIN_EMAIL, db, handleFirestoreError, OperationType } from '../firebase';
+import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAILS } from '../firebase';
 import type {
   ChinaShipment,
   Dealer,
@@ -50,7 +50,8 @@ export function tsMillis(ts?: { toMillis?: () => number } | null): number {
 }
 
 export function isSuperAdminEmail(email?: string | null): boolean {
-  return (email || '').trim().toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase();
+  const normalized = (email || '').trim().toLowerCase();
+  return SUPER_ADMIN_EMAILS.some((e) => e.toLowerCase() === normalized);
 }
 
 export function getShopStatusSummary(shop: ShopTenant | null): {
@@ -350,6 +351,13 @@ export async function registerNewShopTenant(params: {
       defaultRmbRate: 17.2,
       warrantyNotice: DEFAULT_SETTINGS.warrantyNotice,
       nextMemoSeq: 1001,
+      memoPrefix: 'INV',
+      wholesaleMemoTitle: 'WHOLESALE MEMO / CHALLAN',
+      retailMemoTitle: 'RETAIL SALES MEMO',
+      memoFooterText: 'Thank you for your business!',
+      paymentBkashNagad: '',
+      signLeftLabel: 'Customer / Receiver Signature',
+      signRightLabel: 'Authorized Signature',
       updatedBy: params.uid,
       updatedAt: serverTimestamp(),
     });
@@ -542,9 +550,11 @@ export async function generateLicenseKey(params: {
   issuedNote?: string;
   createdBy: string;
 }): Promise<string> {
-  const seg1 = Math.random().toString(36).slice(2, 6).toUpperCase();
-  const seg2 = Math.random().toString(36).slice(2, 6).toUpperCase();
-  const keyCode = `ABC-${new Date().getFullYear()}-${seg1}-${seg2}`;
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  const chars = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  const keyCode = `ABC-${new Date().getFullYear()}-${chars.slice(0, 6)}-${chars.slice(6, 12)}`;
   try {
     await setDoc(doc(db, 'license_keys', keyCode), {
       keyCode,
@@ -658,6 +668,24 @@ export async function updateUserAccess(
   }
 }
 
+export async function updateMyUserProfile(
+  uid: string,
+  displayName: string,
+  designation: string
+): Promise<void> {
+  const cleanName = displayName.trim().slice(0, 120);
+  if (!cleanName) throw new Error('Display name is required');
+  try {
+    await updateDoc(doc(db, 'users', uid), {
+      displayName: cleanName,
+      designation: designation.trim().slice(0, 80),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
+  }
+}
+
 // ------------------------------------------------------------------
 // Store Settings (Per Tenant Shop)
 // ------------------------------------------------------------------
@@ -673,6 +701,13 @@ export const DEFAULT_SETTINGS: Omit<StoreSettings, 'updatedBy' | 'updatedAt'> = 
   warrantyNotice:
     'ওয়ারেন্টি নীতিমালা: ডিসপ্লে পেস্ট বা গাম লাগানোর পূর্বে ভালোভাবে টেস্ট করে নিন। ওয়ারেন্টি সিল/স্টিকার ছিঁড়ে গেলে বা ফিজিক্যাল ড্যামেজ হলে কোনো অবস্থাতেই পরিবর্তনযোগ্য নয়।',
   nextMemoSeq: 1001,
+  memoPrefix: 'DP',
+  wholesaleMemoTitle: 'WHOLESALE MEMO / CHALLAN',
+  retailMemoTitle: 'RETAIL SALES MEMO',
+  memoFooterText: 'Thank you for your business!',
+  paymentBkashNagad: '',
+  signLeftLabel: 'Customer / Receiver Signature',
+  signRightLabel: 'Authorized Signature',
 };
 
 export async function loadOrInitSettings(
@@ -709,20 +744,43 @@ export async function saveSettings(
   orgId: string,
   settings: Omit<StoreSettings, 'orgId' | 'updatedAt'>
 ): Promise<void> {
+  const cleanPrefix =
+    (settings.memoPrefix || 'DP')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 16) || 'DP';
   try {
     await setDoc(
       doc(db, 'settings', orgId),
       {
         orgId,
-        shopName: settings.shopName.slice(0, 120),
-        shopNameBn: (settings.shopNameBn || '').slice(0, 120),
-        tagline: (settings.tagline || '').slice(0, 160),
-        address: settings.address.slice(0, 250),
-        phone: settings.phone.slice(0, 60),
-        tradeLicense: (settings.tradeLicense || '').slice(0, 80),
+        shopName: settings.shopName.trim().slice(0, 120) || 'My Store',
+        shopNameBn: (settings.shopNameBn || '').trim().slice(0, 120),
+        tagline: (settings.tagline || '').trim().slice(0, 160),
+        address: settings.address.trim().slice(0, 250) || 'Bangladesh',
+        phone: settings.phone.trim().slice(0, 60) || '+880',
+        tradeLicense: (settings.tradeLicense || '').trim().slice(0, 80),
         defaultRmbRate: Number(settings.defaultRmbRate) || 17.2,
-        warrantyNotice: (settings.warrantyNotice || '').slice(0, 400),
+        warrantyNotice: (settings.warrantyNotice || '').trim().slice(0, 400),
         nextMemoSeq: Math.max(1, Math.round(Number(settings.nextMemoSeq) || 1001)),
+        memoPrefix: cleanPrefix,
+        wholesaleMemoTitle: (settings.wholesaleMemoTitle || 'WHOLESALE MEMO / CHALLAN')
+          .trim()
+          .slice(0, 80),
+        retailMemoTitle: (settings.retailMemoTitle || 'RETAIL SALES MEMO')
+          .trim()
+          .slice(0, 80),
+        memoFooterText: (settings.memoFooterText || 'Thank you for your business!')
+          .trim()
+          .slice(0, 250),
+        paymentBkashNagad: (settings.paymentBkashNagad || '').trim().slice(0, 120),
+        signLeftLabel: (settings.signLeftLabel || 'Customer / Receiver Signature')
+          .trim()
+          .slice(0, 60),
+        signRightLabel: (settings.signRightLabel || 'Authorized Signature')
+          .trim()
+          .slice(0, 60),
         updatedBy: settings.updatedBy,
         updatedAt: serverTimestamp(),
       },
@@ -869,6 +927,24 @@ export async function saveProduct(
     return id;
   } catch (err) {
     handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, `products/${id}`);
+  }
+}
+
+export async function quickAdjustProductStock(
+  product: Product,
+  stockDelta: number,
+  damagedDelta = 0
+): Promise<void> {
+  const nextStock = Math.max(0, Math.round((product.stockQty || 0) + stockDelta));
+  const nextDamaged = Math.max(0, Math.round((product.damagedQty || 0) + damagedDelta));
+  try {
+    await updateDoc(doc(db, 'products', product.id), {
+      stockQty: nextStock,
+      damagedQty: nextDamaged,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `products/${product.id}`);
   }
 }
 
@@ -1053,7 +1129,8 @@ export async function updateSaleDispatchOrPayment(
   updates: { paidDelta?: number; courierName?: string; courierSlipNo?: string }
 ): Promise<void> {
   try {
-    const newPaid = sale.paidAmount + (updates.paidDelta || 0);
+    const paidDelta = Math.max(0, Number(updates.paidDelta) || 0);
+    const newPaid = sale.paidAmount + paidDelta;
     const newDue = Math.max(0, sale.grandTotal - newPaid);
     const newStatus: SaleMemo['paymentStatus'] =
       newDue <= 0 ? 'paid' : newPaid > 0 ? 'partial' : 'due';
@@ -1068,9 +1145,9 @@ export async function updateSaleDispatchOrPayment(
       updatedAt: serverTimestamp(),
     });
 
-    if (sale.customerId && updates.paidDelta && updates.paidDelta > 0) {
+    if (sale.customerId && paidDelta > 0) {
       batch.update(doc(db, 'dealers', sale.customerId), {
-        currentDue: increment(-updates.paidDelta),
+        currentDue: increment(-paidDelta),
         updatedAt: serverTimestamp(),
       });
     }

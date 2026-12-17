@@ -1,7 +1,11 @@
 import {
+  AlertTriangle,
   Camera,
+  Check,
+  Copy,
   Download,
   Edit3,
+  Minus,
   Plus,
   Printer,
   Search,
@@ -15,6 +19,7 @@ import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
 import { useT } from '../i18n';
 import {
   deleteProductById,
+  quickAdjustProductStock,
   saveProduct,
   saveProductsBulk,
 } from '../services/erpService';
@@ -40,6 +45,7 @@ interface InventoryPageProps {
   isAdminView: boolean;
   orgId: string;
   uid: string;
+  shopName?: string;
   defaultRmbRate: number;
   products: Product[];
   onRefresh: () => Promise<void>;
@@ -52,6 +58,7 @@ export function InventoryPage({
   isAdminView,
   orgId,
   uid,
+  shopName,
   defaultRmbRate,
   products,
   onRefresh,
@@ -67,6 +74,9 @@ export function InventoryPage({
   const [editing, setEditing] = useState<Product | null>(null);
   const [modalOpen, setModalOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [adjustBusyId, setAdjustBusyId] = useState('');
+  const [reorderOpen, setReorderOpen] = useState(false);
+  const [reorderCopied, setReorderCopied] = useState(false);
 
   // Bulk CSV Import state
   const [csvModalOpen, setCsvModalOpen] = useState(false);
@@ -207,6 +217,25 @@ export function InventoryPage({
     await deleteProductById(p.id);
     await onRefresh();
   };
+
+  const handleQuickStock = async (p: Product, delta: number) => {
+    if (!isAdminView) return;
+    setAdjustBusyId(p.id);
+    try {
+      await quickAdjustProductStock(p, delta, 0);
+      await onRefresh();
+    } finally {
+      setAdjustBusyId('');
+    }
+  };
+
+  const lowStockProducts = useMemo(
+    () =>
+      products
+        .filter((p) => p.stockQty <= p.reorderLevel)
+        .sort((a, b) => a.stockQty - b.stockQty),
+    [products]
+  );
 
   const toggleSelect = (id: string) => {
     setSelectedIds((prev) =>
@@ -370,6 +399,18 @@ export function InventoryPage({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
+            {lowStockProducts.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setReorderOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-lg whitespace-nowrap shrink-0"
+              >
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                {lang === 'bn'
+                  ? `রিঅর্ডার শিট (${lowStockProducts.length})`
+                  : `Reorder Sheet (${lowStockProducts.length})`}
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setShowLabels(true)}
@@ -556,7 +597,31 @@ export function InventoryPage({
                       {formatBdt(p.retailPrice)}
                     </td>
                     <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                      <div className={`font-bold ${stockState}`}>{p.stockQty} pcs</div>
+                      <div className="inline-flex items-center justify-end gap-1.5">
+                        {isAdminView && (
+                          <button
+                            type="button"
+                            disabled={adjustBusyId === p.id || p.stockQty <= 0}
+                            onClick={() => handleQuickStock(p, -1)}
+                            title="Decrease stock by 1"
+                            className="p-0.5 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                        )}
+                        <span className={`font-bold ${stockState}`}>{p.stockQty} pcs</span>
+                        {isAdminView && (
+                          <button
+                            type="button"
+                            disabled={adjustBusyId === p.id}
+                            onClick={() => handleQuickStock(p, 1)}
+                            title="Increase stock by 1"
+                            className="p-0.5 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        )}
+                      </div>
                       {p.damagedQty > 0 && (
                         <div className="text-[11px] text-red-500">{p.damagedQty} RMA/dmg</div>
                       )}
@@ -824,8 +889,132 @@ export function InventoryPage({
       <PrintBarcodeLabelsModal
         open={showLabels}
         products={labelProducts}
+        shopName={shopName}
         onClose={() => setShowLabels(false)}
       />
+
+      {/* Low-Stock China / Supplier Reorder Sheet Modal */}
+      {reorderOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl overflow-hidden my-8">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div>
+                <h3 className="text-base font-semibold flex items-center gap-2">
+                  <AlertTriangle className="w-4 h-4 text-amber-600" />
+                  {lang === 'bn'
+                    ? `লো-স্টক রিঅর্ডার তালিকা (${lowStockProducts.length}টি আইটেম)`
+                    : `Low-Stock Reorder Sheet (${lowStockProducts.length} SKUs)`}
+                </h3>
+                <p className="text-xs text-slate-500">
+                  {lang === 'bn'
+                    ? 'চায়না সাপ্লায়ারকে WeChat বা WhatsApp-এ পাঠানোর জন্য ১ ক্লিকে কপি করুন।'
+                    : 'Copy formatted supplier order for WeChat / WhatsApp or export CSV.'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setReorderOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[420px] overflow-y-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-medium">Model &amp; Grade</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Supplier</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Stock / Min</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Suggested Order</th>
+                    {isAdminView && (
+                      <th className="px-4 py-2.5 text-right font-medium">Last RMB</th>
+                    )}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {lowStockProducts.map((p) => {
+                    const suggestedOrder = Math.max(10, p.reorderLevel * 2 - p.stockQty);
+                    return (
+                      <tr key={p.id}>
+                        <td className="px-4 py-2.5">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {p.brand} {p.modelName}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {p.sku} · {p.qualityGrade}
+                          </div>
+                        </td>
+                        <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                          {p.supplierName || 'China Supplier'}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums text-amber-600 font-semibold">
+                          {p.stockQty} / {p.reorderLevel}
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-blue-600">
+                          {suggestedOrder} pcs
+                        </td>
+                        {isAdminView && (
+                          <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                            {formatRmb(p.chinaPriceRmb)}
+                          </td>
+                        )}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'low_stock_reorder.csv',
+                    ['SKU', 'Brand', 'Model', 'Grade', 'Current Stock', 'Reorder Level', 'Suggested Qty', 'Supplier'],
+                    lowStockProducts.map((p) => [
+                      p.sku,
+                      p.brand,
+                      p.modelName,
+                      p.qualityGrade,
+                      p.stockQty,
+                      p.reorderLevel,
+                      Math.max(10, p.reorderLevel * 2 - p.stockQty),
+                      p.supplierName || '',
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export Reorder CSV
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const lines = [
+                    `Purchase Order List — ${shopName || 'Store'} (${new Date().toLocaleDateString('en-GB')})`,
+                    '---',
+                    ...lowStockProducts.map((p, idx) => {
+                      const qty = Math.max(10, p.reorderLevel * 2 - p.stockQty);
+                      return `${idx + 1}. ${p.brand} ${p.modelName} [${p.qualityGrade}] (SKU: ${p.sku}) -> Order: ${qty} pcs`;
+                    }),
+                  ];
+                  navigator.clipboard.writeText(lines.join('\n'));
+                  setReorderCopied(true);
+                  setTimeout(() => setReorderCopied(false), 2000);
+                }}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+              >
+                {reorderCopied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                {reorderCopied ? 'Copied Order List!' : 'Copy WeChat / WhatsApp Order'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Bulk CSV Import Modal */}
       {csvModalOpen && (

@@ -34,10 +34,13 @@ service cloud.firestore {
       return email.lower().replace('[^a-zA-Z0-9_\\-]', '_');
     }
 
-    // Platform Owner & Super Admin (A B Combo)
+    // Platform Owners & Super Admins (A B Combo)
     function isSuperAdmin() {
       return isVerifiedEmail()
-        && request.auth.token.email.lower() == 'alaminsarkar.softwarelab@gmail.com';
+        && request.auth.token.email.lower() in [
+          'alaminsarkar.softwarelab@gmail.com',
+          'alaminsarkar.bsc@gmail.com'
+        ];
     }
 
     function userExists() {
@@ -172,7 +175,7 @@ service cloud.firestore {
 
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['orgId', 'shopName', 'address', 'phone', 'defaultRmbRate', 'nextMemoSeq', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'updatedBy', 'updatedAt'])
         && isValidId(data.orgId)
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
         && (!('shopNameBn' in data) || (data.shopNameBn is string && data.shopNameBn.size() <= 120))
@@ -183,6 +186,13 @@ service cloud.firestore {
         && data.defaultRmbRate is number && data.defaultRmbRate > 0 && data.defaultRmbRate <= 1000
         && (!('warrantyNotice' in data) || (data.warrantyNotice is string && data.warrantyNotice.size() <= 400))
         && data.nextMemoSeq is int && data.nextMemoSeq >= 1
+        && (!('memoPrefix' in data) || (data.memoPrefix is string && data.memoPrefix.size() >= 1 && data.memoPrefix.size() <= 16))
+        && (!('wholesaleMemoTitle' in data) || (data.wholesaleMemoTitle is string && data.wholesaleMemoTitle.size() <= 80))
+        && (!('retailMemoTitle' in data) || (data.retailMemoTitle is string && data.retailMemoTitle.size() <= 80))
+        && (!('memoFooterText' in data) || (data.memoFooterText is string && data.memoFooterText.size() <= 250))
+        && (!('paymentBkashNagad' in data) || (data.paymentBkashNagad is string && data.paymentBkashNagad.size() <= 120))
+        && (!('signLeftLabel' in data) || (data.signLeftLabel is string && data.signLeftLabel.size() <= 60))
+        && (!('signRightLabel' in data) || (data.signRightLabel is string && data.signRightLabel.size() <= 60))
         && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.updatedAt is timestamp;
     }
@@ -450,12 +460,14 @@ service cloud.firestore {
           isSuperAdmin()
           || (
             request.auth.uid == userId
+            && incoming().email.lower() == request.auth.token.email.lower()
             && incoming().orgId == ('shop_' + request.auth.uid)
             && incoming().role == 'admin'
             && incoming().active == true
           )
           || (
             request.auth.uid == userId
+            && incoming().email.lower() == request.auth.token.email.lower()
             && hasValidInvite()
             && incoming().orgId == inviteDoc().orgId
             && incoming().role == inviteDoc().role
@@ -463,6 +475,7 @@ service cloud.firestore {
           )
           || (
             request.auth.uid == userId
+            && incoming().email.lower() == request.auth.token.email.lower()
             && incoming().role == 'staff'
             && incoming().active == false
             && exists(/databases/$(database)/documents/shops/$(incoming().orgId))
@@ -478,16 +491,19 @@ service cloud.firestore {
           isSuperAdmin()
           || (
             incoming().orgId == existing().orgId
+            && incoming().email == existing().email
             && isOrgAdmin(existing().orgId)
           )
           || (
             request.auth.uid == userId
+            && incoming().email.lower() == request.auth.token.email.lower()
             && incoming().orgId == ('shop_' + request.auth.uid)
             && incoming().role == 'admin'
             && incoming().active == true
           )
           || (
             request.auth.uid == userId
+            && incoming().email.lower() == request.auth.token.email.lower()
             && hasValidInvite()
             && incoming().orgId == inviteDoc().orgId
             && incoming().role == inviteDoc().role
@@ -496,7 +512,8 @@ service cloud.firestore {
           || (
             request.auth.uid == userId
             && incoming().orgId == existing().orgId
-            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt'])
+            && incoming().email == existing().email
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'designation', 'updatedAt'])
           )
         );
       allow delete: if isValidId(userId) && userId != request.auth.uid && (isSuperAdmin() || isOrgAdmin(resource.data.orgId));
@@ -512,7 +529,11 @@ service cloud.firestore {
         && incoming().grantedAt == request.time
         && (
           isSuperAdmin()
-          || (request.auth.uid == userId && incoming().orgId == ('shop_' + request.auth.uid))
+          || (
+            request.auth.uid == userId
+            && incoming().email.lower() == request.auth.token.email.lower()
+            && incoming().orgId == ('shop_' + request.auth.uid)
+          )
           || (isOrgAdmin(incoming().orgId))
         );
       allow update: if isValidId(userId) && isSuperAdmin();
@@ -569,6 +590,8 @@ service cloud.firestore {
           || (
             isOrgMember(existing().orgId)
             && incoming().updatedBy == request.auth.uid
+            && incoming().nextMemoSeq > existing().nextMemoSeq
+            && incoming().nextMemoSeq <= existing().nextMemoSeq + 10
             && incoming().diff(existing()).affectedKeys().hasOnly(['nextMemoSeq', 'updatedBy', 'updatedAt'])
           )
         );
@@ -648,6 +671,9 @@ service cloud.firestore {
           || (
             isOrgMember(existing().orgId)
             && existing().paymentStatus in ['due', 'partial']
+            && incoming().paymentStatus in ['paid', 'partial', 'due']
+            && incoming().paidAmount >= existing().paidAmount
+            && incoming().dueAmount <= existing().dueAmount
             && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'dueAmount', 'paymentStatus', 'courierSlipNo', 'courierName', 'updatedAt'])
           )
         );

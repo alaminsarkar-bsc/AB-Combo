@@ -10,20 +10,22 @@ import {
   ShieldCheck,
   Trash2,
   UserCheck,
+  UserCog,
   Users,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { BOOTSTRAPPED_ADMIN_EMAIL } from '../firebase';
 import { useT } from '../i18n';
 import {
   createStaffInvite,
   deleteStaffInvite,
   downloadFullShopBackupJson,
   getShopStatusSummary,
+  isSuperAdminEmail,
   listStaffInvites,
   listUsers,
   redeemYearlyLicenseKey,
   saveSettings,
+  updateMyUserProfile,
   updateUserAccess,
 } from '../services/erpService';
 import type {
@@ -40,6 +42,7 @@ interface SettingsUsersPageProps {
   lang: LangCode;
   orgId: string;
   uid: string;
+  profile: UserProfile;
   isActualAdmin: boolean;
   staffPreview: boolean;
   onToggleStaffPreview: () => void;
@@ -47,6 +50,7 @@ interface SettingsUsersPageProps {
   shopTenant: ShopTenant | null;
   onRefresh: () => Promise<void>;
   onShopUpdated: (shop: ShopTenant) => void;
+  onProfileUpdated: (displayName: string, designation: string) => void;
   onSeedDemo: () => Promise<void>;
   seeding: boolean;
 }
@@ -55,6 +59,7 @@ export function SettingsUsersPage({
   lang,
   orgId,
   uid,
+  profile,
   isActualAdmin,
   staffPreview,
   onToggleStaffPreview,
@@ -62,10 +67,16 @@ export function SettingsUsersPage({
   shopTenant,
   onRefresh,
   onShopUpdated,
+  onProfileUpdated,
   onSeedDemo,
   seeding,
 }: SettingsUsersPageProps) {
   const t = useT(lang);
+  const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
+  const [myDesignation, setMyDesignation] = useState(profile.designation || '');
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [profileMsg, setProfileMsg] = useState('');
+
   const [shopName, setShopName] = useState(settings.shopName);
   const [shopNameBn, setShopNameBn] = useState(settings.shopNameBn || '');
   const [tagline, setTagline] = useState(settings.tagline || '');
@@ -75,6 +86,23 @@ export function SettingsUsersPage({
   const [defaultRmbRate, setDefaultRmbRate] = useState(settings.defaultRmbRate);
   const [warrantyNotice, setWarrantyNotice] = useState(settings.warrantyNotice || '');
   const [nextMemoSeq, setNextMemoSeq] = useState(settings.nextMemoSeq);
+  const [memoPrefix, setMemoPrefix] = useState(settings.memoPrefix || 'DP');
+  const [wholesaleMemoTitle, setWholesaleMemoTitle] = useState(
+    settings.wholesaleMemoTitle || 'WHOLESALE MEMO / CHALLAN'
+  );
+  const [retailMemoTitle, setRetailMemoTitle] = useState(
+    settings.retailMemoTitle || 'RETAIL SALES MEMO'
+  );
+  const [paymentBkashNagad, setPaymentBkashNagad] = useState(settings.paymentBkashNagad || '');
+  const [memoFooterText, setMemoFooterText] = useState(
+    settings.memoFooterText || 'Thank you for your business!'
+  );
+  const [signLeftLabel, setSignLeftLabel] = useState(
+    settings.signLeftLabel || 'Customer / Receiver Signature'
+  );
+  const [signRightLabel, setSignRightLabel] = useState(
+    settings.signRightLabel || 'Authorized Signature'
+  );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
@@ -91,6 +119,11 @@ export function SettingsUsersPage({
   const [backingUp, setBackingUp] = useState(false);
 
   useEffect(() => {
+    setMyDisplayName(profile.displayName);
+    setMyDesignation(profile.designation || '');
+  }, [profile]);
+
+  useEffect(() => {
     setShopName(settings.shopName);
     setShopNameBn(settings.shopNameBn || '');
     setTagline(settings.tagline || '');
@@ -100,6 +133,13 @@ export function SettingsUsersPage({
     setDefaultRmbRate(settings.defaultRmbRate);
     setWarrantyNotice(settings.warrantyNotice || '');
     setNextMemoSeq(settings.nextMemoSeq);
+    setMemoPrefix(settings.memoPrefix || 'DP');
+    setWholesaleMemoTitle(settings.wholesaleMemoTitle || 'WHOLESALE MEMO / CHALLAN');
+    setRetailMemoTitle(settings.retailMemoTitle || 'RETAIL SALES MEMO');
+    setPaymentBkashNagad(settings.paymentBkashNagad || '');
+    setMemoFooterText(settings.memoFooterText || 'Thank you for your business!');
+    setSignLeftLabel(settings.signLeftLabel || 'Customer / Receiver Signature');
+    setSignRightLabel(settings.signRightLabel || 'Authorized Signature');
   }, [settings]);
 
   const loadUsersAndInvites = async () => {
@@ -112,6 +152,27 @@ export function SettingsUsersPage({
   useEffect(() => {
     loadUsersAndInvites();
   }, [isActualAdmin, orgId]);
+
+  const handleSaveMyProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!myDisplayName.trim()) return;
+    setSavingProfile(true);
+    setProfileMsg('');
+    try {
+      await updateMyUserProfile(uid, myDisplayName, myDesignation);
+      onProfileUpdated(myDisplayName.trim(), myDesignation.trim());
+      if (isActualAdmin) {
+        await loadUsersAndInvites();
+      }
+      setProfileMsg(
+        lang === 'bn'
+          ? 'আপনার প্রোফাইল আপডেট হয়েছে।'
+          : 'Your profile has been updated.'
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -128,10 +189,21 @@ export function SettingsUsersPage({
         defaultRmbRate,
         warrantyNotice,
         nextMemoSeq,
+        memoPrefix,
+        wholesaleMemoTitle,
+        retailMemoTitle,
+        paymentBkashNagad,
+        memoFooterText,
+        signLeftLabel,
+        signRightLabel,
         updatedBy: uid,
       });
       await onRefresh();
-      setSavedMsg('Settings saved & synced across all memos.');
+      setSavedMsg(
+        lang === 'bn'
+          ? 'দোকান ও মেমোর সমস্ত লেখা সফলভাবে সেভ ও সিঙ্ক হয়েছে!'
+          : 'Store & custom memo settings saved and synced across all invoices.'
+      );
     } finally {
       setSaving(false);
     }
@@ -326,122 +398,299 @@ export function SettingsUsersPage({
       )}
 
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Shop & Memo Print Settings */}
-        <form
-          onSubmit={handleSaveSettings}
-          className="xl:col-span-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
-        >
-          <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
-            <h3 className="text-sm font-semibold">
-              {lang === 'bn' ? 'দোকান ও প্রিন্ট মেমো সেটিংস' : 'Shop & Memo Print Configuration'}
-            </h3>
-          </div>
+        {/* Left Column: My Profile + Store & Memo Customization */}
+        <div className="xl:col-span-6 space-y-6">
+          <form
+            onSubmit={handleSaveMyProfile}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs"
+          >
+            <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <UserCog className="w-4 h-4 text-blue-600" />
+                {lang === 'bn' ? 'আমার প্রোফাইল (নাম ও পদবি পরিবর্তন)' : 'My Profile (Name & Title)'}
+              </h3>
+              <span className="font-mono text-[11px] text-slate-500">{profile.email}</span>
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div>
-              <label className="block font-medium mb-1">Shop Name (English)</label>
-              <input
-                required
-                disabled={!isActualAdmin}
-                value={shopName}
-                onChange={(e) => setShopName(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'আপনার নাম (মেমোতে দেখাবে) *' : 'Display Name (Shown on Memos) *'}
+                </label>
+                <input
+                  required
+                  value={myDisplayName}
+                  onChange={(e) => setMyDisplayName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'পদবি / Designation' : 'Designation / Role Title'}
+                </label>
+                <input
+                  value={myDesignation}
+                  onChange={(e) => setMyDesignation(e.target.value)}
+                  placeholder="Proprietor / Sales Manager"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
             </div>
-            <div>
-              <label className="block font-medium mb-1">Shop Name (বাংলা)</label>
-              <input
-                disabled={!isActualAdmin}
-                value={shopNameBn}
-                onChange={(e) => setShopNameBn(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block font-medium mb-1">Market Address</label>
-              <input
-                required
-                disabled={!isActualAdmin}
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1">Hotline / Phone</label>
-              <input
-                required
-                disabled={!isActualAdmin}
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1">Trade License / BIN</label>
-              <input
-                disabled={!isActualAdmin}
-                value={tradeLicense}
-                onChange={(e) => setTradeLicense(e.target.value)}
-                className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1">Default China RMB Rate (৳)</label>
-              <input
-                type="number"
-                step="0.05"
-                disabled={!isActualAdmin}
-                value={defaultRmbRate}
-                onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 17)}
-                className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1">Next Memo Sequence</label>
-              <input
-                type="number"
-                min={1}
-                disabled={!isActualAdmin}
-                value={nextMemoSeq}
-                onChange={(e) => setNextMemoSeq(Number(e.target.value) || 1001)}
-                className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block font-medium mb-1">Tagline</label>
-              <input
-                disabled={!isActualAdmin}
-                value={tagline}
-                onChange={(e) => setTagline(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-            <div className="sm:col-span-2">
-              <label className="block font-medium mb-1">Memo Warranty Notice</label>
-              <textarea
-                rows={3}
-                disabled={!isActualAdmin}
-                value={warrantyNotice}
-                onChange={(e) => setWarrantyNotice(e.target.value)}
-                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
-              />
-            </div>
-          </div>
 
-          {savedMsg && <p className="text-emerald-600 font-medium">{savedMsg}</p>}
+            {profileMsg && <p className="text-emerald-600 font-medium">{profileMsg}</p>}
 
-          {isActualAdmin && (
             <button
               type="submit"
-              disabled={saving}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
+              disabled={savingProfile}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-lg disabled:opacity-50"
             >
-              <Save className="w-4 h-4" />
-              {saving ? t.loading : t.save}
+              <Save className="w-3.5 h-3.5" />
+              {savingProfile
+                ? t.loading
+                : lang === 'bn'
+                ? 'প্রোফাইল আপডেট করুন'
+                : 'Update Profile'}
             </button>
-          )}
-        </form>
+          </form>
+
+          {/* Shop & Memo Print Settings */}
+          <form
+            onSubmit={handleSaveSettings}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
+          >
+            <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
+              <h3 className="text-sm font-semibold">
+                {lang === 'bn'
+                  ? 'দোকানের নাম ও প্রিন্ট মেমো কাস্টমাইজেশন'
+                  : 'Store Branding & Memo Text Customization'}
+              </h3>
+              <p className="text-[11px] text-slate-500 mt-0.5">
+                {lang === 'bn'
+                  ? 'লাইসেন্সধারী দোকানদাররা নিজের দোকানের নাম, মেমো নম্বর প্রিফিক্স, শিরোনাম, বিকাশ নম্বর ও নিচের লেখা ইচ্ছেমতো পরিবর্তন করতে পারবেন।'
+                  : 'Customize your shop name, memo number prefix, invoice headers, payment info, footer greeting & signatures.'}
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-medium mb-1">Shop Name (English) *</label>
+                <input
+                  required
+                  disabled={!isActualAdmin}
+                  value={shopName}
+                  onChange={(e) => setShopName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Shop Name (বাংলা)</label>
+                <input
+                  disabled={!isActualAdmin}
+                  value={shopNameBn}
+                  onChange={(e) => setShopNameBn(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-medium mb-1">Market Address *</label>
+                <input
+                  required
+                  disabled={!isActualAdmin}
+                  value={address}
+                  onChange={(e) => setAddress(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Hotline / Phone *</label>
+                <input
+                  required
+                  disabled={!isActualAdmin}
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Trade License / BIN</label>
+                <input
+                  disabled={!isActualAdmin}
+                  value={tradeLicense}
+                  onChange={(e) => setTradeLicense(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Default China RMB Rate (৳)</label>
+                <input
+                  type="number"
+                  step="0.05"
+                  disabled={!isActualAdmin}
+                  value={defaultRmbRate}
+                  onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 17)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-medium mb-1">Memo Prefix</label>
+                  <input
+                    required
+                    maxLength={16}
+                    disabled={!isActualAdmin}
+                    value={memoPrefix}
+                    onChange={(e) => setMemoPrefix(e.target.value.toUpperCase())}
+                    placeholder="DP / INV"
+                    className="w-full px-2.5 py-2 font-mono uppercase border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Next Memo #</label>
+                  <input
+                    type="number"
+                    min={1}
+                    disabled={!isActualAdmin}
+                    value={nextMemoSeq}
+                    onChange={(e) => setNextMemoSeq(Number(e.target.value) || 1001)}
+                    className="w-full px-2.5 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-medium mb-1">Tagline</label>
+                <input
+                  disabled={!isActualAdmin}
+                  value={tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Wholesale Memo Header</label>
+                <input
+                  maxLength={80}
+                  disabled={!isActualAdmin}
+                  value={wholesaleMemoTitle}
+                  onChange={(e) => setWholesaleMemoTitle(e.target.value)}
+                  placeholder="WHOLESALE MEMO / CHALLAN"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Retail Memo Header</label>
+                <input
+                  maxLength={80}
+                  disabled={!isActualAdmin}
+                  value={retailMemoTitle}
+                  onChange={(e) => setRetailMemoTitle(e.target.value)}
+                  placeholder="RETAIL SALES MEMO"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-medium mb-1">
+                  bKash / Nagad / Bank Payment Line (Printed on Memos &amp; WhatsApp)
+                </label>
+                <input
+                  maxLength={120}
+                  disabled={!isActualAdmin}
+                  value={paymentBkashNagad}
+                  onChange={(e) => setPaymentBkashNagad(e.target.value)}
+                  placeholder="bKash Merchant: 017XX-XXXXXX | Nagad: 017XX-XXXXXX"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Left Signature Label</label>
+                <input
+                  maxLength={60}
+                  disabled={!isActualAdmin}
+                  value={signLeftLabel}
+                  onChange={(e) => setSignLeftLabel(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Right Signature Label</label>
+                <input
+                  maxLength={60}
+                  disabled={!isActualAdmin}
+                  value={signRightLabel}
+                  onChange={(e) => setSignRightLabel(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-medium mb-1">Memo Warranty Notice</label>
+                <textarea
+                  rows={3}
+                  maxLength={400}
+                  disabled={!isActualAdmin}
+                  value={warrantyNotice}
+                  onChange={(e) => setWarrantyNotice(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-medium mb-1">Memo Footer Greeting</label>
+                <input
+                  maxLength={250}
+                  disabled={!isActualAdmin}
+                  value={memoFooterText}
+                  onChange={(e) => setMemoFooterText(e.target.value)}
+                  placeholder="Thank you for your business! / আবার আসবেন!"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
+                />
+              </div>
+            </div>
+
+            {/* Live Compact Memo Preview */}
+            <div className="p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-300 dark:border-slate-700 space-y-2 text-[11px]">
+              <div className="flex items-start justify-between gap-2 border-b border-slate-200 dark:border-slate-800 pb-2">
+                <div>
+                  <div className="font-bold text-slate-900 dark:text-white text-xs">
+                    {shopName || 'Your Store Name'}
+                  </div>
+                  {shopNameBn && <div className="text-slate-600 dark:text-slate-400">{shopNameBn}</div>}
+                  <div className="text-slate-500">{phone}</div>
+                </div>
+                <div className="text-right">
+                  <span className="inline-block px-2 py-0.5 bg-slate-900 text-white text-[10px] font-semibold">
+                    {wholesaleMemoTitle || 'WHOLESALE MEMO / CHALLAN'}
+                  </span>
+                  <div className="font-mono font-bold mt-0.5">
+                    {(memoPrefix || 'DP').toUpperCase()}-{nextMemoSeq || 1001}
+                  </div>
+                </div>
+              </div>
+              {paymentBkashNagad && (
+                <div className="font-mono text-slate-700 dark:text-slate-300">
+                  Pay: {paymentBkashNagad}
+                </div>
+              )}
+              <div className="flex justify-between pt-2 text-[10px] text-slate-500">
+                <span>{signLeftLabel || 'Customer Signature'}</span>
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  {memoFooterText || 'Thank you!'}
+                </span>
+                <span>{signRightLabel || 'Authorized Signature'}</span>
+              </div>
+            </div>
+
+            {savedMsg && <p className="text-emerald-600 font-medium">{savedMsg}</p>}
+
+            {isActualAdmin && (
+              <button
+                type="submit"
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                {saving ? t.loading : t.save}
+              </button>
+            )}
+          </form>
+        </div>
 
         {/* User Roles & Pre-Approve Invites */}
         <div className="xl:col-span-6 space-y-6">
@@ -529,9 +778,7 @@ export function SettingsUsersPage({
             {isActualAdmin ? (
               <div className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
                 {users.map((u) => {
-                  const isRoot =
-                    u.email.toLowerCase() === BOOTSTRAPPED_ADMIN_EMAIL.toLowerCase() ||
-                    u.uid === uid;
+                  const isRoot = isSuperAdminEmail(u.email) || u.uid === uid;
                   return (
                     <div
                       key={u.uid}

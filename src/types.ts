@@ -125,6 +125,13 @@ export interface StoreSettings {
   defaultRmbRate: number;
   warrantyNotice?: string;
   nextMemoSeq: number;
+  memoPrefix?: string;
+  wholesaleMemoTitle?: string;
+  retailMemoTitle?: string;
+  memoFooterText?: string;
+  paymentBkashNagad?: string;
+  signLeftLabel?: string;
+  signRightLabel?: string;
   updatedBy: string;
   updatedAt?: Timestamp;
 }

@@ -206,11 +206,19 @@ export function PosMemoPage({
   const closingDue = Math.max(0, grandTotal - paidAmount);
   const totalLandedCost = cart.reduce((s, it) => s + it.landedCost * it.qty, 0);
 
+  const memoPrefix = (settings.memoPrefix || 'DP').trim() || 'DP';
+  const nextMemoNo = `${memoPrefix}-${settings.nextMemoSeq || 1001}`;
+  const creditLimitExceeded =
+    saleType === 'wholesale' &&
+    Boolean(selectedDealer) &&
+    (selectedDealer?.creditLimit || 0) > 0 &&
+    closingDue > (selectedDealer?.creditLimit || 0);
+
   const handleCheckout = async (printFormat: PrintFormat) => {
     if (cart.length === 0) return;
     setSubmitting(true);
     try {
-      const memoNo = `DP-${settings.nextMemoSeq || 1001}`;
+      const memoNo = nextMemoNo;
       const paymentStatus: SaleMemo['paymentStatus'] =
         closingDue <= 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'due';
 
@@ -461,7 +469,7 @@ export function PosMemoPage({
                   {saleType === 'wholesale' ? 'District Wholesale Memo' : 'Retail Counter POS'}
                 </h3>
                 <p className="text-[11px] font-mono text-slate-500">
-                  Next Memo: DP-{settings.nextMemoSeq || 1001}
+                  Next Memo: {nextMemoNo}
                 </p>
               </div>
               {cart.length > 0 && (
@@ -675,6 +683,14 @@ export function PosMemoPage({
                         </span>
                       </div>
                     )}
+                    {isAdminView && item.unitPrice < item.landedCost && (
+                      <div className="flex items-center gap-1 text-[11px] text-red-600 font-medium">
+                        <AlertCircle className="w-3 h-3" />
+                        <span>
+                          Below Landed Cost ({formatBdt(item.landedCost)}) — Loss alert
+                        </span>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -729,13 +745,29 @@ export function PosMemoPage({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-medium">Paid (জমা ৳)</label>
-                  <button
-                    type="button"
-                    onClick={() => setPaidAmount(grandTotal)}
-                    className="text-[11px] text-blue-600 hover:underline"
-                  >
-                    Full
-                  </button>
+                  <div className="flex items-center gap-1.5 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setPaidAmount(grandTotal)}
+                      className="text-blue-600 hover:underline font-medium"
+                    >
+                      Full
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaidAmount(Math.round(currentBillNet / 2))}
+                      className="text-slate-600 dark:text-slate-400 hover:underline"
+                    >
+                      50%
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaidAmount(0)}
+                      className="text-amber-600 hover:underline"
+                    >
+                      ৳0
+                    </button>
+                  </div>
                 </div>
                 <input
                   type="number"
@@ -746,6 +778,21 @@ export function PosMemoPage({
                 />
               </div>
             </div>
+
+            {creditLimitExceeded && selectedDealer && (
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
+                <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                <span>
+                  {lang === 'bn'
+                    ? `সতর্কতা: বকেয়া (${formatBdt(closingDue)}) ডিলারের ক্রেডিট লিমিট (${formatBdt(
+                        selectedDealer.creditLimit
+                      )}) অতিক্রম করছে।`
+                    : `Credit Limit Alert: Closing due (${formatBdt(
+                        closingDue
+                      )}) exceeds dealer limit (${formatBdt(selectedDealer.creditLimit)}).`}
+                </span>
+              </div>
+            )}
 
             {saleType === 'wholesale' && (
               <div className="grid grid-cols-2 gap-2.5 text-xs">
@@ -988,7 +1035,11 @@ export function PosMemoPage({
                             <a
                               href={buildWhatsAppUrl(
                                 sale.customerPhone,
-                                buildMemoWhatsAppText(sale, settings.shopName)
+                                buildMemoWhatsAppText(sale, settings.shopName, {
+                                  paymentBkashNagad: settings.paymentBkashNagad,
+                                  memoFooterText: settings.memoFooterText,
+                                  phone: settings.phone,
+                                })
                               )}
                               target="_blank"
                               rel="noopener noreferrer"

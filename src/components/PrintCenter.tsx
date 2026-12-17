@@ -79,7 +79,11 @@ export function PrintMemoModal({
           <a
             href={buildWhatsAppUrl(
               sale.customerPhone,
-              buildMemoWhatsAppText(sale, settings.shopName)
+              buildMemoWhatsAppText(sale, settings.shopName, {
+                paymentBkashNagad: settings.paymentBkashNagad,
+                memoFooterText: settings.memoFooterText,
+                phone: settings.phone,
+              })
             )}
             target="_blank"
             rel="noopener noreferrer"
@@ -129,7 +133,9 @@ export function PrintMemoModal({
             <div className="flex items-center gap-4 shrink-0">
               <div className="text-right space-y-1">
                 <div className="inline-block px-2.5 py-1 bg-slate-900 text-white font-semibold uppercase tracking-wider text-[11px]">
-                  {sale.saleType === 'wholesale' ? 'WHOLESALE MEMO / CHALLAN' : 'RETAIL SALES MEMO'}
+                  {sale.saleType === 'wholesale'
+                    ? settings.wholesaleMemoTitle || 'WHOLESALE MEMO / CHALLAN'
+                    : settings.retailMemoTitle || 'RETAIL SALES MEMO'}
                 </div>
                 <p className="font-mono text-sm font-bold text-slate-900">No: {sale.memoNo}</p>
                 <p className="text-[11px] text-slate-600">{formatDateTime(sale.createdAt)}</p>
@@ -235,9 +241,14 @@ export function PrintMemoModal({
                 </p>
                 {sale.notes && <p className="text-slate-600 mt-1">Note: {sale.notes}</p>}
               </div>
-              <div className="border border-slate-300 rounded p-2.5 text-[11px] text-slate-700">
-                <p className="font-semibold text-slate-900 mb-0.5">Warranty & Return Policy</p>
+              <div className="border border-slate-300 rounded p-2.5 text-[11px] text-slate-700 space-y-1">
+                <p className="font-semibold text-slate-900">Warranty &amp; Return Policy</p>
                 <p>{settings.warrantyNotice}</p>
+                {settings.paymentBkashNagad && (
+                  <p className="font-mono font-semibold text-slate-900 pt-1 border-t border-slate-200">
+                    Payment Info: {settings.paymentBkashNagad}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -286,11 +297,18 @@ export function PrintMemoModal({
           {/* Signatures */}
           <div className="pt-10 flex justify-between items-end">
             <div className="text-center w-44 border-t border-slate-400 pt-1 text-[11px]">
-              Customer / Receiver Signature
+              {settings.signLeftLabel || 'Customer / Receiver Signature'}
             </div>
-            <BarcodeSvg value={sale.memoNo} height={28} width={1.2} fontSize={9} />
+            <div className="text-center space-y-1">
+              <BarcodeSvg value={sale.memoNo} height={28} width={1.2} fontSize={9} />
+              {settings.memoFooterText && (
+                <div className="text-[10px] font-medium text-slate-600">
+                  {settings.memoFooterText}
+                </div>
+              )}
+            </div>
             <div className="text-center w-44 border-t border-slate-400 pt-1 text-[11px]">
-              Authorized Signature
+              {settings.signRightLabel || 'Authorized Signature'}
             </div>
           </div>
         </div>
@@ -368,11 +386,16 @@ export function PrintMemoModal({
           </div>
 
           <div className="text-center space-y-2">
+            {settings.paymentBkashNagad && (
+              <p className="text-[10px] font-semibold">{settings.paymentBkashNagad}</p>
+            )}
             <p className="text-[10px] leading-tight">{settings.warrantyNotice}</p>
             <div className="flex justify-center">
               <BarcodeSvg value={sale.memoNo} height={28} width={1.2} fontSize={10} />
             </div>
-            <div className="font-semibold">Thank you for your business!</div>
+            <div className="font-semibold">
+              {settings.memoFooterText || 'Thank you for your business!'}
+            </div>
           </div>
         </div>
       )}
@@ -426,12 +449,14 @@ export function PrintMemoModal({
 
 interface PrintBarcodeLabelsModalProps {
   products: Product[];
+  shopName?: string;
   open: boolean;
   onClose: () => void;
 }
 
 export function PrintBarcodeLabelsModal({
   products,
+  shopName,
   open,
   onClose,
 }: PrintBarcodeLabelsModalProps) {
@@ -490,6 +515,11 @@ export function PrintBarcodeLabelsModal({
             key={key}
             className="border border-slate-300 rounded p-2 text-center bg-white text-black space-y-0.5 break-inside-avoid"
           >
+            {shopName && (
+              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-600 truncate">
+                {shopName}
+              </div>
+            )}
             <div className="text-[11px] font-bold truncate">
               {product.brand} {product.modelName}
             </div>

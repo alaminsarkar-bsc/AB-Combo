@@ -53,11 +53,13 @@ export function sanitizeId(raw: string): string {
 
 export function exportCsvFile(filename: string, headers: string[], rows: (string | number)[][]) {
   const escape = (val: string | number) => {
-    const str = String(val ?? '');
-    if (str.includes(',') || str.includes('"') || str.includes('\n')) {
-      return `"${str.replace(/"/g, '""')}"`;
+    const raw = String(val ?? '');
+    const safe =
+      typeof val !== 'number' && /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+    if (safe.includes(',') || safe.includes('"') || safe.includes('\n')) {
+      return `"${safe.replace(/"/g, '""')}"`;
     }
-    return str;
+    return safe;
   };
   const csvContent =
     '\uFEFF' +
@@ -122,7 +124,11 @@ export function buildWhatsAppUrl(phone: string | undefined, message: string): st
     : `https://wa.me/?text=${encoded}`;
 }
 
-export function buildMemoWhatsAppText(sale: SaleMemo, shopName: string): string {
+export function buildMemoWhatsAppText(
+  sale: SaleMemo,
+  shopName: string,
+  extra?: { paymentBkashNagad?: string; memoFooterText?: string; phone?: string }
+): string {
   const currentBill = sale.subtotal - sale.discount + sale.courierCharge;
   const itemLines = sale.items
     .slice(0, 8)
@@ -137,6 +143,7 @@ export function buildMemoWhatsAppText(sale: SaleMemo, shopName: string): string 
   }
   const lines = [
     `*${shopName}* — মেমো / ইনভয়েস`,
+    extra?.phone ? `Hotline: ${extra.phone}` : '',
     `Memo No: ${sale.memoNo}`,
     `Party: ${sale.customerShop || sale.customerName}`,
     sale.district ? `District: ${sale.district}` : '',
@@ -152,7 +159,8 @@ export function buildMemoWhatsAppText(sale: SaleMemo, shopName: string): string 
       ? `Courier: ${sale.courierName}${sale.courierSlipNo ? ` (CN: ${sale.courierSlipNo})` : ''}`
       : '',
     sale.courierConditionAmount ? `COD Condition: ${formatBdt(sale.courierConditionAmount)}` : '',
-    `ধন্যবাদ!`,
+    extra?.paymentBkashNagad ? `Payment: ${extra.paymentBkashNagad}` : '',
+    extra?.memoFooterText || `ধন্যবাদ!`,
   ].filter(Boolean);
   return lines.join('\n');
 }

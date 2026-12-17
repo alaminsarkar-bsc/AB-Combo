@@ -38,6 +38,10 @@ export const googleProvider = new GoogleAuthProvider();
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'alaminsarkar.softwarelab@gmail.com';
+export const SUPER_ADMIN_EMAILS = [
+  'alaminsarkar.softwarelab@gmail.com',
+  'alaminsarkar.bsc@gmail.com',
+] as const;
 
 export enum OperationType {
   CREATE = 'create',

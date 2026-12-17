@@ -103,6 +103,13 @@
         "defaultRmbRate": { "type": "number" },
         "warrantyNotice": { "type": "string", "maxLength": 400 },
         "nextMemoSeq": { "type": "integer" },
+        "memoPrefix": { "type": "string", "minLength": 1, "maxLength": 16 },
+        "wholesaleMemoTitle": { "type": "string", "maxLength": 80 },
+        "retailMemoTitle": { "type": "string", "maxLength": 80 },
+        "memoFooterText": { "type": "string", "maxLength": 250 },
+        "paymentBkashNagad": { "type": "string", "maxLength": 120 },
+        "signLeftLabel": { "type": "string", "maxLength": 60 },
+        "signRightLabel": { "type": "string", "maxLength": 60 },
         "updatedBy": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },

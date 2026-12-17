@@ -188,13 +188,19 @@ app.on('window-all-closed', () => {
       build: {
         appId: 'com.rahelitbd.hishabdesk',
         productName: 'HishabDesk',
+        copyright: '© Al Amin Hardware Academy · Software by RahelITbd',
         directories: { output: 'output' },
         win: {
-          target: ['nsis', 'portable'],
+          target: ['nsis'],
+          artifactName: 'HishabDesk-Setup-${version}.${ext}',
         },
         nsis: {
           oneClick: false,
+          perMachine: false,
           allowToChangeInstallationDirectory: true,
+          createDesktopShortcut: true,
+          createStartMenuShortcut: true,
+          shortcutName: 'HishabDesk',
         },
       },
     },
@@ -205,7 +211,7 @@ app.on('window-all-closed', () => {
   const buildBat = [
     '@echo off',
     'echo ============================================',
-    'echo   HishabDesk Windows (.exe) Builder',
+    'echo   HishabDesk Windows Setup (.exe) Builder',
     'echo   Software by RahelITbd',
     'echo   Developer: Al Amin Hardware Academy',
     'echo ============================================',
@@ -222,17 +228,17 @@ app.on('window-all-closed', () => {
     '  pause',
     '  exit /b 1',
     ')',
-    'echo [2/2] Building HishabDesk Setup .exe...',
+    'echo [2/2] Building HishabDesk-Setup-1.0.0.exe (Installer)...',
     'call npm run build:exe',
     'echo.',
-    'echo Done! Check the "output" folder for HishabDesk Setup 1.0.0.exe!',
+    'echo Done! Double-click "output\\HishabDesk-Setup-1.0.0.exe" to install on any Windows PC!',
     'explorer output',
     'pause',
     '',
   ].join('\r\n');
 
   const readmeTxt = [
-    'HishabDesk — Node.js Desktop (.exe) Build Guide',
+    'HishabDesk — Node.js Windows Setup Installer (.exe) Guide',
     'Developer & Copyright: Al Amin Hardware Academy',
     'Software Company: RahelITbd',
     '================================================',
@@ -243,14 +249,14 @@ app.on('window-all-closed', () => {
     'Option A (1-Click Build):',
     '- Extract this ZIP folder.',
     '- Double-click "BUILD-EXE.bat".',
-    '- Wait 1-2 minutes; your .exe installer will appear in the "output" folder!',
+    '- Wait 1-2 minutes; "output\\HishabDesk-Setup-1.0.0.exe" (Full Installer) will be created!',
     '',
     'Option B (Terminal Commands):',
     '  npm install',
     '  npm run build:exe',
     '',
-    'To test without building .exe:',
-    '  npm start',
+    'NOTE: If you previously saw an .exe that opened without installing, that was the Portable version.',
+    'This updated config builds ONLY the proper Windows Setup Installer (Next -> Install -> Desktop Shortcut).',
     '',
   ].join('\r\n');
 

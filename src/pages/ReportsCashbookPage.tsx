@@ -1,13 +1,32 @@
-import { Award, Calendar, Download, PlusCircle, TrendingUp, Wallet } from 'lucide-react';
+import {
+  Activity,
+  Award,
+  Calendar,
+  Download,
+  PlusCircle,
+  Search,
+  TrendingUp,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
-import { recordLedgerEntry, tsMillis } from '../services/erpService';
+import {
+  computeWalletBalances,
+  recordLedgerEntry,
+  recordStaffPayroll,
+  tsMillis,
+} from '../services/erpService';
 import {
   EXPENSE_CATEGORIES,
+  type AuditLog,
   type LangCode,
   type LedgerPaymentMethod,
   type LedgerTransaction,
+  type PayrollPayoutType,
   type SaleMemo,
+  type StaffPayroll,
+  type UserProfile,
 } from '../types';
 import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
 
@@ -19,6 +38,9 @@ interface ReportsCashbookPageProps {
   userName: string;
   sales: SaleMemo[];
   ledgerEntries: LedgerTransaction[];
+  payrolls: StaffPayroll[];
+  auditLogs: AuditLog[];
+  staffUsers: UserProfile[];
   onRefresh: () => Promise<void>;
 }
 
@@ -38,16 +60,35 @@ export function ReportsCashbookPage({
   userName,
   sales,
   ledgerEntries,
+  payrolls,
+  auditLogs,
+  staffUsers,
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
+  const [subTab, setSubTab] = useState<'cashbook' | 'payroll' | 'audit'>('cashbook');
   const [period, setPeriod] = useState<PeriodFilter>('all');
+
+  // Cashbook Expense / Deposit form
   const [entryType, setEntryType] = useState<'expense' | 'cash_adjustment'>('expense');
   const [category, setCategory] = useState<string>(EXPENSE_CATEGORIES[3]);
   const [amount, setAmount] = useState(0);
   const [method, setMethod] = useState<LedgerPaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Staff Payroll form
+  const [selectedStaffUid, setSelectedStaffUid] = useState('');
+  const [staffNameInput, setStaffNameInput] = useState('');
+  const [payoutType, setPayoutType] = useState<PayrollPayoutType>('Salary');
+  const [monthLabel, setMonthLabel] = useState(() => new Date().toISOString().slice(0, 7));
+  const [payrollAmount, setPayrollAmount] = useState(0);
+  const [payrollMethod, setPayrollMethod] = useState<LedgerPaymentMethod>('Cash');
+  const [payrollNotes, setPayrollNotes] = useState('');
+  const [payrollSaving, setPayrollSaving] = useState(false);
+
+  // Audit Search
+  const [auditSearch, setAuditSearch] = useState('');
 
   const periodStartMs = useMemo(() => {
     const now = new Date();
@@ -79,6 +120,11 @@ export function ReportsCashbookPage({
     [ledgerEntries, period, periodStartMs]
   );
 
+  const walletBalances = useMemo(
+    () => computeWalletBalances(sales, ledgerEntries),
+    [sales, ledgerEntries]
+  );
+
   const activeSales = filteredSales.filter((s) => s.paymentStatus !== 'returned');
   const grossSales = activeSales.reduce(
     (s, m) => s + (m.subtotal - m.discount + m.courierCharge),
@@ -91,14 +137,22 @@ export function ReportsCashbookPage({
   const totalAdjustments = filteredLedger
     .filter((l) => l.entryType === 'cash_adjustment')
     .reduce((s, l) => s + l.amount, 0);
-  const totalExpenses = filteredLedger
-    .filter((l) => l.entryType === 'expense')
+  const totalExpensesAndSalary = filteredLedger
+    .filter((l) => l.entryType === 'expense' || l.entryType === 'salary_payout')
     .reduce((s, l) => s + l.amount, 0);
+  const totalSupplierPayments = filteredLedger
+    .filter((l) => l.entryType === 'supplier_payment')
+    .reduce((s, l) => s + l.amount, 0);
+
   const totalCogs = activeSales.reduce((s, m) => s + m.totalLandedCost, 0);
   const grossProfit = grossSales - totalCogs;
-  const netProfit = grossProfit - totalExpenses;
+  const netProfit = grossProfit - totalExpensesAndSalary;
   const netCashInflow =
-    totalCashCollectedFromSales + totalDueCollections + totalAdjustments - totalExpenses;
+    totalCashCollectedFromSales +
+    totalDueCollections +
+    totalAdjustments -
+    totalExpensesAndSalary -
+    totalSupplierPayments;
 
   const paymentMethodTotals = useMemo(() => {
     const map = new Map<string, number>();
@@ -141,6 +195,25 @@ export function ReportsCashbookPage({
       .slice(0, 8);
   }, [activeSales]);
 
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditSearch.trim().toLowerCase();
+    if (!q) return auditLogs;
+    return auditLogs.filter(
+      (a) =>
+        a.actorName.toLowerCase().includes(q) ||
+        a.action.toLowerCase().includes(q) ||
+        a.targetName.toLowerCase().includes(q) ||
+        a.details.toLowerCase().includes(q)
+    );
+  }, [auditLogs, auditSearch]);
+
+  const totalPayrollThisMonth = useMemo(() => {
+    const curMonth = new Date().toISOString().slice(0, 7);
+    return payrolls
+      .filter((p) => p.monthLabel === curMonth)
+      .reduce((s, p) => s + p.amount, 0);
+  }, [payrolls]);
+
   const handleEntryTypeChange = (nextType: 'expense' | 'cash_adjustment') => {
     setEntryType(nextType);
     setCategory(nextType === 'expense' ? EXPENSE_CATEGORIES[3] : ADJUSTMENT_CATEGORIES[0]);
@@ -168,309 +241,732 @@ export function ReportsCashbookPage({
     }
   };
 
+  const handleAddPayroll = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const resolvedName =
+      selectedStaffUid === '__custom__' || !selectedStaffUid
+        ? staffNameInput.trim()
+        : staffUsers.find((u) => u.uid === selectedStaffUid)?.displayName || staffNameInput.trim();
+    if (!resolvedName || payrollAmount <= 0) return;
+    setPayrollSaving(true);
+    try {
+      await recordStaffPayroll(orgId, {
+        staffUid: selectedStaffUid && selectedStaffUid !== '__custom__' ? selectedStaffUid : '',
+        staffName: resolvedName,
+        payoutType,
+        monthLabel,
+        amount: payrollAmount,
+        paymentMethod: payrollMethod,
+        notes: payrollNotes,
+        createdBy: uid,
+        createdByName: userName,
+      });
+      setPayrollAmount(0);
+      setPayrollNotes('');
+      await onRefresh();
+    } finally {
+      setPayrollSaving(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
-      {/* Period Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
-        <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
-          <Calendar className="w-4 h-4 text-blue-600" />
-          <span>{lang === 'bn' ? 'রিপোর্ট সময়সীমা:' : 'Report Period:'}</span>
-        </div>
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
-          {(
-            [
-              ['today', lang === 'bn' ? 'আজকে' : 'Today'],
-              ['7d', lang === 'bn' ? '৭ দিন' : 'Last 7 Days'],
-              ['month', lang === 'bn' ? 'এই মাস' : 'This Month'],
-              ['all', lang === 'bn' ? 'সব সময়' : 'All Time'],
-            ] as const
-          ).map(([k, lbl]) => (
-            <button
-              key={k}
-              type="button"
-              onClick={() => setPeriod(k)}
-              className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
-                period === k
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-500'
-              }`}
-            >
-              {lbl}
-            </button>
-          ))}
+      {/* Sub-tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setSubTab('cashbook')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              subTab === 'cashbook'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <Wallet className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'ওয়ালেট, ক্যাশবুক ও লাভ' : 'Wallets, Cashbook & P&L'}
+          </button>
+          {isAdminView && (
+            <>
+              <button
+                type="button"
+                onClick={() => setSubTab('payroll')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                  subTab === 'payroll'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Users className="w-3.5 h-3.5" />
+                {lang === 'bn'
+                  ? `স্টাফ বেতন ও অগ্রিম (${payrolls.length})`
+                  : `Staff Payroll (${payrolls.length})`}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubTab('audit')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                  subTab === 'audit'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Activity className="w-3.5 h-3.5" />
+                {lang === 'bn'
+                  ? `অ্যাক্টিভিটি অডিট লগ (${auditLogs.length})`
+                  : `Audit Log (${auditLogs.length})`}
+              </button>
+            </>
+          )}
         </div>
       </div>
 
-      {/* Financial Summary */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <div className="text-xs text-slate-500">Total Net Sales Revenue</div>
-          <div className="text-2xl font-bold font-mono tabular-nums">{formatBdt(grossSales)}</div>
-          <div className="text-xs text-slate-500">{activeSales.length} active memos</div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <div className="text-xs text-slate-500">Cash + Due Collected</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600">
-            {formatBdt(totalCashCollectedFromSales + totalDueCollections)}
-          </div>
-          <div className="text-xs text-slate-500">
-            Net Drawer Balance: {formatBdt(netCashInflow)}
-          </div>
-        </div>
-
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <div className="text-xs text-slate-500">Shop Expenses</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-red-600">
-            {formatBdt(totalExpenses)}
-          </div>
-          <div className="text-xs text-slate-500">
-            {filteredLedger.filter((l) => l.entryType === 'expense').length} expense vouchers
-          </div>
-        </div>
-
-        {isAdminView ? (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-            <div className="text-xs text-slate-500 flex items-center justify-between">
-              <span>Net Profit (Admin P&amp;L)</span>
-              <TrendingUp className="w-4 h-4 text-blue-600" />
+      {/* TAB 1: Wallets, Cashbook & Profit */}
+      {subTab === 'cashbook' && (
+        <div className="space-y-6">
+          {/* Live Separate Wallet Balances */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <Wallet className="w-4 h-4 text-blue-600" />
+                {lang === 'bn'
+                  ? 'লাইভ ওয়ালেট ব্যালেন্স (Cash / bKash / Nagad / Rocket / Bank / Courier)'
+                  : 'Live Wallet Balances by Account Channel'}
+              </h3>
+              <span className="text-[11px] text-slate-500">
+                {lang === 'bn' ? 'সর্বমোট লাইভ ব্যালেন্স' : 'All-time net balance'}
+              </span>
             </div>
-            <div
-              className={`text-2xl font-bold font-mono tabular-nums ${
-                netProfit >= 0 ? 'text-blue-600' : 'text-red-600'
-              }`}
-            >
-              {formatBdt(netProfit)}
-            </div>
-            <div className="text-xs text-slate-500 font-mono">
-              Gross Margin: {formatBdt(grossProfit)} (COGS {formatBdt(totalCogs)})
-            </div>
-          </div>
-        ) : (
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-            <div className="text-xs text-slate-500">Due Collections</div>
-            <div className="text-2xl font-bold font-mono tabular-nums">
-              {formatBdt(totalDueCollections)}
-            </div>
-            <div className="text-xs text-slate-500">Dealer khata recoveries</div>
-          </div>
-        )}
-      </div>
-
-      {/* Payment Channel Breakdown + Top Selling Models */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <div className="xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs">
-          <h3 className="text-sm font-semibold">
-            {lang === 'bn' ? 'পেমেন্ট চ্যানেল ভিত্তিক আদায়' : 'Collections by Payment Method'}
-          </h3>
-          {paymentMethodTotals.length > 0 ? (
-            <div className="space-y-2">
-              {paymentMethodTotals.map(([pm, val]) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+              {walletBalances.map((w) => (
                 <div
-                  key={pm}
-                  className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800"
+                  key={w.method}
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1"
                 >
-                  <span className="font-medium text-slate-700 dark:text-slate-300">{pm}</span>
-                  <span className="font-mono font-bold text-slate-900 dark:text-white">
-                    {formatBdt(val)}
-                  </span>
+                  <div className="text-[11px] font-semibold text-slate-500 truncate">
+                    {w.method}
+                  </div>
+                  <div
+                    className={`text-base font-bold font-mono tabular-nums ${
+                      w.balance >= 0
+                        ? 'text-slate-900 dark:text-white'
+                        : 'text-red-600 dark:text-red-400'
+                    }`}
+                  >
+                    {formatBdt(w.balance)}
+                  </div>
+                  <div className="text-[10px] font-mono text-slate-500 flex justify-between">
+                    <span className="text-emerald-600">+{formatBdt(w.inflows)}</span>
+                    <span className="text-red-500">-{formatBdt(w.outflows)}</span>
+                  </div>
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="py-6 text-center text-slate-500">{t.noData}</div>
-          )}
-        </div>
-
-        <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="text-sm font-semibold flex items-center gap-2">
-              <Award className="w-4 h-4 text-blue-600" />
-              {lang === 'bn'
-                ? 'টপ সেলিং মডেল ও লাভ রিপোর্ট'
-                : 'Top Selling Display Models'}
-            </h3>
-            <span className="text-xs text-slate-500">{topSellingModels.length} models</span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
-                <tr>
-                  <th className="px-4 py-2.5 text-left font-medium">Model</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Sold Qty</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Sales Value</th>
-                  {isAdminView && (
-                    <th className="px-4 py-2.5 text-right font-medium">Est. Profit</th>
-                  )}
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {topSellingModels.map((item) => (
-                  <tr key={item.sku || item.name}>
-                    <td className="px-4 py-2.5">
-                      <div className="font-semibold text-slate-900 dark:text-white">{item.name}</div>
-                      <div className="text-[11px] font-mono text-slate-500">{item.sku}</div>
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
-                      {item.qty} pcs
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
-                      {formatBdt(item.revenue)}
-                    </td>
-                    {isAdminView && (
-                      <td
-                        className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
-                          item.profit >= 0 ? 'text-emerald-600' : 'text-red-600'
-                        }`}
-                      >
-                        {formatBdt(item.profit)}
-                      </td>
+
+          {/* Period Selector */}
+          <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
+            <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
+              <Calendar className="w-4 h-4 text-blue-600" />
+              <span>{lang === 'bn' ? 'রিপোর্ট সময়সীমা:' : 'Report Period:'}</span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
+              {(
+                [
+                  ['today', lang === 'bn' ? 'আজকে' : 'Today'],
+                  ['7d', lang === 'bn' ? '৭ দিন' : 'Last 7 Days'],
+                  ['month', lang === 'bn' ? 'এই মাস' : 'This Month'],
+                  ['all', lang === 'bn' ? 'সব সময়' : 'All Time'],
+                ] as const
+              ).map(([k, lbl]) => (
+                <button
+                  key={k}
+                  type="button"
+                  onClick={() => setPeriod(k)}
+                  className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 ${
+                    period === k
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  {lbl}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Financial Summary */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
+              <div className="text-xs text-slate-500">Total Net Sales Revenue</div>
+              <div className="text-2xl font-bold font-mono tabular-nums">{formatBdt(grossSales)}</div>
+              <div className="text-xs text-slate-500">{activeSales.length} active memos</div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
+              <div className="text-xs text-slate-500">Cash + Due Collected</div>
+              <div className="text-2xl font-bold font-mono tabular-nums text-emerald-600">
+                {formatBdt(totalCashCollectedFromSales + totalDueCollections)}
+              </div>
+              <div className="text-xs text-slate-500">
+                Net Cashflow: {formatBdt(netCashInflow)}
+              </div>
+            </div>
+
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
+              <div className="text-xs text-slate-500">Expenses &amp; Staff Salary</div>
+              <div className="text-2xl font-bold font-mono tabular-nums text-red-600">
+                {formatBdt(totalExpensesAndSalary)}
+              </div>
+              <div className="text-xs text-slate-500">
+                Supplier Paid: {formatBdt(totalSupplierPayments)}
+              </div>
+            </div>
+
+            {isAdminView ? (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
+                <div className="text-xs text-slate-500 flex items-center justify-between">
+                  <span>Net Profit (Admin P&amp;L)</span>
+                  <TrendingUp className="w-4 h-4 text-blue-600" />
+                </div>
+                <div
+                  className={`text-2xl font-bold font-mono tabular-nums ${
+                    netProfit >= 0 ? 'text-blue-600' : 'text-red-600'
+                  }`}
+                >
+                  {formatBdt(netProfit)}
+                </div>
+                <div className="text-xs text-slate-500 font-mono">
+                  Gross Margin: {formatBdt(grossProfit)} (COGS {formatBdt(totalCogs)})
+                </div>
+              </div>
+            ) : (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
+                <div className="text-xs text-slate-500">Due Collections</div>
+                <div className="text-2xl font-bold font-mono tabular-nums">
+                  {formatBdt(totalDueCollections)}
+                </div>
+                <div className="text-xs text-slate-500">Dealer khata recoveries</div>
+              </div>
+            )}
+          </div>
+
+          {/* Payment Channel Breakdown + Top Selling Models */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <div className="xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs">
+              <h3 className="text-sm font-semibold">
+                {lang === 'bn' ? 'পেমেন্ট চ্যানেল ভিত্তিক আদায়' : 'Collections by Payment Method'}
+              </h3>
+              {paymentMethodTotals.length > 0 ? (
+                <div className="space-y-2">
+                  {paymentMethodTotals.map(([pm, val]) => (
+                    <div
+                      key={pm}
+                      className="flex items-center justify-between p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800"
+                    >
+                      <span className="font-medium text-slate-700 dark:text-slate-300">{pm}</span>
+                      <span className="font-mono font-bold text-slate-900 dark:text-white">
+                        {formatBdt(val)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="py-6 text-center text-slate-500">{t.noData}</div>
+              )}
+            </div>
+
+            <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-semibold flex items-center gap-2">
+                  <Award className="w-4 h-4 text-blue-600" />
+                  {lang === 'bn' ? 'টপ সেলিং মডেল ও লাভ রিপোর্ট' : 'Top Selling Display Models'}
+                </h3>
+                <span className="text-xs text-slate-500">{topSellingModels.length} models</span>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                      <th className="px-4 py-2.5 text-left font-medium">Model</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Sold Qty</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Sales Value</th>
+                      {isAdminView && (
+                        <th className="px-4 py-2.5 text-right font-medium">Est. Profit</th>
+                      )}
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {topSellingModels.map((item) => (
+                      <tr key={item.sku || item.name}>
+                        <td className="px-4 py-2.5">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {item.name}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">{item.sku}</div>
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                          {item.qty} pcs
+                        </td>
+                        <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                          {formatBdt(item.revenue)}
+                        </td>
+                        {isAdminView && (
+                          <td
+                            className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
+                              item.profit >= 0 ? 'text-emerald-600' : 'text-red-600'
+                            }`}
+                          >
+                            {formatBdt(item.profit)}
+                          </td>
+                        )}
+                      </tr>
+                    ))}
+                    {topSellingModels.length === 0 && (
+                      <tr>
+                        <td
+                          colSpan={isAdminView ? 4 : 3}
+                          className="px-4 py-6 text-center text-slate-500"
+                        >
+                          {t.noData}
+                        </td>
+                      </tr>
                     )}
-                  </tr>
-                ))}
-                {topSellingModels.length === 0 && (
-                  <tr>
-                    <td colSpan={isAdminView ? 4 : 3} className="px-4 py-6 text-center text-slate-500">
-                      {t.noData}
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          {/* Log Expense / Cash Adjustment + Cashbook */}
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+            <form
+              onSubmit={handleAddEntry}
+              className="xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold text-sm">
+                  <Wallet className="w-4 h-4 text-blue-600" />
+                  <span>
+                    {entryType === 'expense'
+                      ? lang === 'bn'
+                        ? 'দোকানের খরচ এন্ট্রি'
+                        : 'Log Shop Expense'
+                      : lang === 'bn'
+                      ? 'ক্যাশ ড্রয়ার অ্যাডজাস্টমেন্ট'
+                      : 'Cash Drawer Deposit'}
+                  </span>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
+                <button
+                  type="button"
+                  onClick={() => handleEntryTypeChange('expense')}
+                  className={`py-1.5 rounded-md font-semibold ${
+                    entryType === 'expense'
+                      ? 'bg-white dark:bg-slate-800 text-red-600 shadow-xs'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  Expense (-)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => handleEntryTypeChange('cash_adjustment')}
+                  className={`py-1.5 rounded-md font-semibold ${
+                    entryType === 'cash_adjustment'
+                      ? 'bg-white dark:bg-slate-800 text-emerald-600 shadow-xs'
+                      : 'text-slate-500'
+                  }`}
+                >
+                  Cash Deposit (+)
+                </button>
+              </div>
+
+              <div>
+                <label className="block font-medium mb-1">Category</label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  {(entryType === 'expense' ? EXPENSE_CATEGORIES : ADJUSTMENT_CATEGORIES).map(
+                    (c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    )
+                  )}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-medium mb-1">Amount (৳) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={amount || ''}
+                    onChange={(e) => setAmount(Number(e.target.value))}
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Account</label>
+                  <select
+                    value={method}
+                    onChange={(e) => setMethod(e.target.value as LedgerPaymentMethod)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="Cash">Cash Drawer</option>
+                    <option value="bKash">bKash</option>
+                    <option value="Nagad">Nagad</option>
+                    <option value="Rocket">Rocket</option>
+                    <option value="Bank Transfer">Bank</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Note / Voucher Details</label>
+                <input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Bubble wrap, courier charge, cash deposit..."
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={saving || amount <= 0}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-lg disabled:opacity-50"
+              >
+                <PlusCircle className="w-4 h-4" />
+                {saving
+                  ? t.loading
+                  : entryType === 'expense'
+                  ? 'Add Expense Entry'
+                  : 'Record Cash Deposit'}
+              </button>
+            </form>
+
+            <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                <h3 className="text-sm font-semibold">Cashbook &amp; Ledger Vouchers</h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    exportCsvFile(
+                      'hishabdesk_cashbook.csv',
+                      ['Date', 'Type', 'Category', 'Party', 'Method', 'Amount', 'Notes'],
+                      filteredLedger.map((l) => [
+                        formatDateTime(l.createdAt),
+                        l.entryType,
+                        l.category,
+                        l.dealerName || l.partyName || 'Shop',
+                        l.paymentMethod,
+                        l.amount,
+                        l.notes || '',
+                      ])
+                    )
+                  }
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {t.exportCsv}
+                </button>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs">
+                  <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                    <tr>
+                      <th className="px-4 py-2.5 text-left font-medium">Date</th>
+                      <th className="px-4 py-2.5 text-left font-medium">Category / Party</th>
+                      <th className="px-4 py-2.5 text-left font-medium">Method / By</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                    {filteredLedger.map((entry) => {
+                      const isOutflow =
+                        entry.entryType === 'expense' ||
+                        entry.entryType === 'supplier_payment' ||
+                        entry.entryType === 'salary_payout';
+                      const partyDisplay = entry.dealerName || entry.partyName;
+                      return (
+                        <tr key={entry.id}>
+                          <td className="px-4 py-2.5 text-slate-500 font-mono">
+                            {formatDateTime(entry.createdAt)}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {entry.category}
+                              {partyDisplay ? ` — ${partyDisplay}` : ''}
+                            </div>
+                            {entry.notes && (
+                              <div className="text-[11px] text-slate-500">{entry.notes}</div>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                            {entry.paymentMethod} · {entry.createdByName || 'Staff'}
+                          </td>
+                          <td
+                            className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
+                              isOutflow ? 'text-red-600' : 'text-emerald-600'
+                            }`}
+                          >
+                            {isOutflow ? '-' : '+'}
+                            {formatBdt(entry.amount)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                    {filteredLedger.length === 0 && (
+                      <tr>
+                        <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
+                          {t.noData}
+                        </td>
+                      </tr>
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Log Expense / Cash Adjustment + Cashbook */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        <form
-          onSubmit={handleAddEntry}
-          className="xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2 font-semibold text-sm">
-              <Wallet className="w-4 h-4 text-blue-600" />
-              <span>
-                {entryType === 'expense'
-                  ? lang === 'bn'
-                    ? 'দোকানের খরচ এন্ট্রি'
-                    : 'Log Shop Expense'
-                  : lang === 'bn'
-                  ? 'ক্যাশ ড্রয়ার অ্যাডজাস্টমেন্ট'
-                  : 'Cash Drawer Deposit'}
+      {/* TAB 2: Staff Salary & Advance Management (Admin) */}
+      {subTab === 'payroll' && isAdminView && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleAddPayroll}
+            className="xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs"
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2 font-semibold text-sm">
+                <Users className="w-4 h-4 text-blue-600" />
+                <span>{lang === 'bn' ? 'স্টাফ বেতন / অগ্রিম পেমেন্ট' : 'Record Staff Payout'}</span>
+              </div>
+            </div>
+            <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex justify-between font-mono">
+              <span className="text-slate-500">This Month Total:</span>
+              <span className="font-bold text-slate-900 dark:text-white">
+                {formatBdt(totalPayrollThisMonth)}
               </span>
             </div>
-          </div>
 
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
-            <button
-              type="button"
-              onClick={() => handleEntryTypeChange('expense')}
-              className={`py-1.5 rounded-md font-semibold ${
-                entryType === 'expense'
-                  ? 'bg-white dark:bg-slate-800 text-red-600 shadow-xs'
-                  : 'text-slate-500'
-              }`}
-            >
-              Expense (-)
-            </button>
-            <button
-              type="button"
-              onClick={() => handleEntryTypeChange('cash_adjustment')}
-              className={`py-1.5 rounded-md font-semibold ${
-                entryType === 'cash_adjustment'
-                  ? 'bg-white dark:bg-slate-800 text-emerald-600 shadow-xs'
-                  : 'text-slate-500'
-              }`}
-            >
-              Cash Deposit (+)
-            </button>
-          </div>
-
-          <div>
-            <label className="block font-medium mb-1">Category</label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-            >
-              {(entryType === 'expense' ? EXPENSE_CATEGORIES : ADJUSTMENT_CATEGORIES).map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
             <div>
-              <label className="block font-medium mb-1">Amount (৳) *</label>
-              <input
-                type="number"
-                min={1}
-                required
-                value={amount || ''}
-                onChange={(e) => setAmount(Number(e.target.value))}
-                className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-              />
-            </div>
-            <div>
-              <label className="block font-medium mb-1">Account</label>
+              <label className="block font-medium mb-1">Select Registered Staff</label>
               <select
-                value={method}
-                onChange={(e) => setMethod(e.target.value as LedgerPaymentMethod)}
+                value={selectedStaffUid}
+                onChange={(e) => setSelectedStaffUid(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               >
-                <option value="Cash">Cash Drawer</option>
-                <option value="bKash">bKash</option>
-                <option value="Nagad">Nagad</option>
-                <option value="Bank Transfer">Bank</option>
+                <option value="">-- Enter Name Manually Below --</option>
+                {staffUsers.map((u) => (
+                  <option key={u.uid} value={u.uid}>
+                    {u.displayName} ({u.designation || u.role})
+                  </option>
+                ))}
               </select>
             </div>
-          </div>
-          <div>
-            <label className="block font-medium mb-1">Note / Voucher Details</label>
-            <input
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Bubble wrap, courier charge, cash deposit..."
-              className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={saving || amount <= 0}
-            className="w-full inline-flex items-center justify-center gap-2 py-2.5 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-lg disabled:opacity-50"
-          >
-            <PlusCircle className="w-4 h-4" />
-            {saving
-              ? t.loading
-              : entryType === 'expense'
-              ? 'Add Expense Entry'
-              : 'Record Cash Deposit'}
-          </button>
-        </form>
 
-        <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="text-sm font-semibold">Cashbook &amp; Ledger Vouchers</h3>
+            {!selectedStaffUid && (
+              <div>
+                <label className="block font-medium mb-1">Staff / Technician Name *</label>
+                <input
+                  required
+                  value={staffNameInput}
+                  onChange={(e) => setStaffNameInput(e.target.value)}
+                  placeholder="e.g. Rahim (Delivery Boy)"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-medium mb-1">Payout Type</label>
+                <select
+                  value={payoutType}
+                  onChange={(e) => setPayoutType(e.target.value as PayrollPayoutType)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  <option value="Salary">Salary</option>
+                  <option value="Advance">Advance</option>
+                  <option value="Bonus">Bonus</option>
+                  <option value="Commission">Commission</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Salary Month</label>
+                <input
+                  type="month"
+                  required
+                  value={monthLabel}
+                  onChange={(e) => setMonthLabel(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block font-medium mb-1">Amount (৳) *</label>
+                <input
+                  type="number"
+                  min={1}
+                  required
+                  value={payrollAmount || ''}
+                  onChange={(e) => setPayrollAmount(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Paid From Wallet</label>
+                <select
+                  value={payrollMethod}
+                  onChange={(e) => setPayrollMethod(e.target.value as LedgerPaymentMethod)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="bKash">bKash</option>
+                  <option value="Nagad">Nagad</option>
+                  <option value="Rocket">Rocket</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="block font-medium mb-1">Notes</label>
+              <input
+                value={payrollNotes}
+                onChange={(e) => setPayrollNotes(e.target.value)}
+                placeholder="Eid bonus / Monthly advance..."
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={payrollSaving || payrollAmount <= 0}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
+            >
+              <PlusCircle className="w-4 h-4" />
+              {payrollSaving
+                ? t.loading
+                : lang === 'bn'
+                ? 'বেতন / অগ্রিম সেভ করুন'
+                : 'Save Payroll Payout'}
+            </button>
+          </form>
+
+          <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">
+                {lang === 'bn' ? 'স্টাফ বেতন ও অগ্রিম খাতা' : 'Staff Salary & Advance Ledger'}
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'hishabdesk_staff_payroll.csv',
+                    ['Date', 'Staff', 'Type', 'Month', 'Method', 'Amount', 'Notes'],
+                    payrolls.map((p) => [
+                      formatDateTime(p.createdAt),
+                      p.staffName,
+                      p.payoutType,
+                      p.monthLabel,
+                      p.paymentMethod,
+                      p.amount,
+                      p.notes || '',
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t.exportCsv}
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-medium">Date</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Staff Name</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Type &amp; Month</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Wallet</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {payrolls.map((p) => (
+                    <tr key={p.id}>
+                      <td className="px-4 py-2.5 font-mono text-slate-500">
+                        {formatDateTime(p.createdAt)}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {p.staffName}
+                        </div>
+                        {p.notes && <div className="text-[11px] text-slate-500">{p.notes}</div>}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span className="font-medium">{p.payoutType}</span> ·{' '}
+                        <span className="font-mono text-slate-500">{p.monthLabel}</span>
+                      </td>
+                      <td className="px-4 py-2.5">{p.paymentMethod}</td>
+                      <td className="px-4 py-2.5 text-right font-mono font-bold text-red-600">
+                        -{formatBdt(p.amount)}
+                      </td>
+                    </tr>
+                  ))}
+                  {payrolls.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
+                        {t.noData}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: Staff Activity Audit Log (Admin) */}
+      {subTab === 'audit' && isAdminView && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={auditSearch}
+                onChange={(e) => setAuditSearch(e.target.value)}
+                placeholder="Filter by staff, memo no, action..."
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              />
+            </div>
             <button
               type="button"
               onClick={() =>
                 exportCsvFile(
-                  'hishabdesk_cashbook.csv',
-                  ['Date', 'Type', 'Category', 'Party', 'Method', 'Amount', 'Notes'],
-                  filteredLedger.map((l) => [
-                    formatDateTime(l.createdAt),
-                    l.entryType,
-                    l.category,
-                    l.dealerName || 'Shop',
-                    l.paymentMethod,
-                    l.amount,
-                    l.notes || '',
+                  'hishabdesk_audit_logs.csv',
+                  ['Time', 'Actor', 'Action', 'Target', 'Details'],
+                  filteredAuditLogs.map((a) => [
+                    formatDateTime(a.createdAt),
+                    a.actorName,
+                    a.action,
+                    a.targetName,
+                    a.details,
                   ])
                 )
               }
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
             >
               <Download className="w-3.5 h-3.5" />
               {t.exportCsv}
@@ -480,45 +976,35 @@ export function ReportsCashbookPage({
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
                 <tr>
-                  <th className="px-4 py-2.5 text-left font-medium">Date</th>
-                  <th className="px-4 py-2.5 text-left font-medium">Category / Party</th>
-                  <th className="px-4 py-2.5 text-left font-medium">Method / By</th>
-                  <th className="px-4 py-2.5 text-right font-medium">Amount</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Timestamp</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Staff / Actor</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Action</th>
+                  <th className="px-4 py-2.5 text-left font-medium">Target &amp; Details</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredLedger.map((entry) => (
-                  <tr key={entry.id}>
-                    <td className="px-4 py-2.5 text-slate-500 font-mono">
-                      {formatDateTime(entry.createdAt)}
+                {filteredAuditLogs.map((log) => (
+                  <tr key={log.id}>
+                    <td className="px-4 py-2.5 font-mono text-slate-500 whitespace-nowrap">
+                      {formatDateTime(log.createdAt)}
+                    </td>
+                    <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">
+                      {log.actorName}
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-[11px] text-blue-600 dark:text-blue-400">
+                      {log.action}
                     </td>
                     <td className="px-4 py-2.5">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {entry.category}
-                        {entry.dealerName ? ` — ${entry.dealerName}` : ''}
+                      <div className="font-medium text-slate-900 dark:text-white">
+                        {log.targetName}
                       </div>
-                      {entry.notes && (
-                        <div className="text-[11px] text-slate-500">{entry.notes}</div>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
-                      {entry.paymentMethod} · {entry.createdByName || 'Staff'}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
-                        entry.entryType === 'expense'
-                          ? 'text-red-600'
-                          : 'text-emerald-600'
-                      }`}
-                    >
-                      {entry.entryType === 'expense' ? '-' : '+'}
-                      {formatBdt(entry.amount)}
+                      <div className="text-[11px] text-slate-500">{log.details}</div>
                     </td>
                   </tr>
                 ))}
-                {filteredLedger.length === 0 && (
+                {filteredAuditLogs.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center text-slate-500">
+                    <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
                       {t.noData}
                     </td>
                   </tr>
@@ -527,7 +1013,7 @@ export function ReportsCashbookPage({
             </table>
           </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

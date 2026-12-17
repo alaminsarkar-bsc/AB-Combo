@@ -282,12 +282,21 @@ export interface RmaClaim {
   updatedAt?: Timestamp;
 }
 
+export type LedgerEntryType =
+  | 'dealer_payment'
+  | 'expense'
+  | 'cash_adjustment'
+  | 'supplier_payment'
+  | 'salary_payout';
+
 export interface LedgerTransaction {
   id: string;
   orgId: string;
-  entryType: 'dealer_payment' | 'expense' | 'cash_adjustment';
+  entryType: LedgerEntryType;
   dealerId?: string;
   dealerName?: string;
+  partyId?: string;
+  partyName?: string;
   category: string;
   amount: number;
   paymentMethod: LedgerPaymentMethod;
@@ -297,6 +306,96 @@ export interface LedgerTransaction {
   createdByName?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export interface Supplier {
+  id: string;
+  orgId: string;
+  name: string;
+  shopName: string;
+  phone: string;
+  address?: string;
+  notes?: string;
+  currentDue: number;
+  totalPurchased: number;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface LocalPurchaseItem {
+  productId: string;
+  sku: string;
+  modelName: string;
+  brand: string;
+  qualityGrade: QualityGrade;
+  qty: number;
+  unitCostBdt: number;
+  lineTotal: number;
+}
+
+export interface LocalPurchase {
+  id: string;
+  orgId: string;
+  invoiceNo: string;
+  supplierId: string;
+  supplierName: string;
+  items: LocalPurchaseItem[];
+  subtotal: number;
+  discount: number;
+  grandTotal: number;
+  paidAmount: number;
+  dueAmount: number;
+  paymentMethod: LedgerPaymentMethod;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type PayrollPayoutType = 'Salary' | 'Advance' | 'Bonus' | 'Commission';
+
+export interface StaffPayroll {
+  id: string;
+  orgId: string;
+  staffUid?: string;
+  staffName: string;
+  payoutType: PayrollPayoutType;
+  monthLabel: string;
+  amount: number;
+  paymentMethod: LedgerPaymentMethod;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface AuditLog {
+  id: string;
+  orgId: string;
+  actorUid: string;
+  actorName: string;
+  action: string;
+  targetName: string;
+  details: string;
+  createdAt?: Timestamp;
+}
+
+export interface HeldPosBill {
+  id: string;
+  label: string;
+  saleType: 'wholesale' | 'retail';
+  selectedDealerId: string;
+  retailCustomerName: string;
+  retailCustomerPhone: string;
+  courierName: string;
+  discount: number;
+  courierCharge: number;
+  notes: string;
+  cart: SaleMemoItem[];
+  savedAt: string;
 }
 
 export const BRANDS = [

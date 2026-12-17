@@ -5,6 +5,7 @@ import type { Product, SaleMemo, StoreSettings } from '../types';
 import {
   amountInWords,
   buildMemoWhatsAppText,
+  buildQuotationWhatsAppText,
   buildWhatsAppUrl,
   formatBdt,
   formatDateTime,
@@ -17,6 +18,7 @@ interface PrintMemoModalProps {
   sale: SaleMemo | null;
   settings: StoreSettings;
   initialFormat?: PrintFormat;
+  isQuotation?: boolean;
   onClose: () => void;
 }
 
@@ -24,6 +26,7 @@ export function PrintMemoModal({
   sale,
   settings,
   initialFormat = 'a4',
+  isQuotation = false,
   onClose,
 }: PrintMemoModalProps) {
   const [format, setFormat] = useState<PrintFormat>(initialFormat);
@@ -79,11 +82,16 @@ export function PrintMemoModal({
           <a
             href={buildWhatsAppUrl(
               sale.customerPhone,
-              buildMemoWhatsAppText(sale, settings.shopName, {
-                paymentBkashNagad: settings.paymentBkashNagad,
-                memoFooterText: settings.memoFooterText,
-                phone: settings.phone,
-              })
+              isQuotation
+                ? buildQuotationWhatsAppText(sale, settings.shopName, {
+                    memoFooterText: settings.memoFooterText,
+                    phone: settings.phone,
+                  })
+                : buildMemoWhatsAppText(sale, settings.shopName, {
+                    paymentBkashNagad: settings.paymentBkashNagad,
+                    memoFooterText: settings.memoFooterText,
+                    phone: settings.phone,
+                  })
             )}
             target="_blank"
             rel="noopener noreferrer"
@@ -133,11 +141,15 @@ export function PrintMemoModal({
             <div className="flex items-center gap-4 shrink-0">
               <div className="text-right space-y-1">
                 <div className="inline-block px-2.5 py-1 bg-slate-900 text-white font-semibold uppercase tracking-wider text-[11px]">
-                  {sale.saleType === 'wholesale'
+                  {isQuotation
+                    ? 'PRICE QUOTATION / ESTIMATE'
+                    : sale.saleType === 'wholesale'
                     ? settings.wholesaleMemoTitle || 'WHOLESALE MEMO / CHALLAN'
                     : settings.retailMemoTitle || 'RETAIL SALES MEMO'}
                 </div>
-                <p className="font-mono text-sm font-bold text-slate-900">No: {sale.memoNo}</p>
+                <p className="font-mono text-sm font-bold text-slate-900">
+                  {isQuotation ? 'Ref:' : 'No:'} {sale.memoNo}
+                </p>
                 <p className="text-[11px] text-slate-600">{formatDateTime(sale.createdAt)}</p>
                 <p className="text-[11px] text-slate-600">
                   Prepared by: {sale.createdByName || 'Store Staff'}
@@ -270,27 +282,37 @@ export function PrintMemoModal({
                 </div>
               )}
               <div className="flex justify-between px-3 py-1.5 border-b border-slate-200 font-semibold">
-                <span>Current Bill</span>
+                <span>{isQuotation ? 'Estimated Net Bill' : 'Current Bill'}</span>
                 <span className="font-mono tabular-nums">{formatBdt(currentBillNet)}</span>
               </div>
-              {sale.previousDue !== 0 && (
-                <div className="flex justify-between px-3 py-1.5 border-b border-slate-200">
-                  <span>Previous Due (সাবেক বকেয়া)</span>
-                  <span className="font-mono tabular-nums">{formatBdt(sale.previousDue)}</span>
+              {!isQuotation && (
+                <>
+                  {sale.previousDue !== 0 && (
+                    <div className="flex justify-between px-3 py-1.5 border-b border-slate-200">
+                      <span>Previous Due (সাবেক বকেয়া)</span>
+                      <span className="font-mono tabular-nums">{formatBdt(sale.previousDue)}</span>
+                    </div>
+                  )}
+                  <div className="flex justify-between px-3 py-2 border-b border-slate-300 bg-slate-100 font-bold text-sm">
+                    <span>Total Payable</span>
+                    <span className="font-mono tabular-nums">{formatBdt(sale.grandTotal)}</span>
+                  </div>
+                  <div className="flex justify-between px-3 py-1.5 border-b border-slate-200 text-emerald-700 font-semibold">
+                    <span>Paid ({sale.paymentMethod})</span>
+                    <span className="font-mono tabular-nums">{formatBdt(sale.paidAmount)}</span>
+                  </div>
+                  <div className="flex justify-between px-3 py-2 bg-slate-900 text-white font-bold text-sm">
+                    <span>Closing Due (বকেয়া)</span>
+                    <span className="font-mono tabular-nums">{formatBdt(sale.dueAmount)}</span>
+                  </div>
+                </>
+              )}
+              {isQuotation && (
+                <div className="flex justify-between px-3 py-2 bg-slate-900 text-white font-bold text-sm">
+                  <span>Estimated Total</span>
+                  <span className="font-mono tabular-nums">{formatBdt(currentBillNet)}</span>
                 </div>
               )}
-              <div className="flex justify-between px-3 py-2 border-b border-slate-300 bg-slate-100 font-bold text-sm">
-                <span>Total Payable</span>
-                <span className="font-mono tabular-nums">{formatBdt(sale.grandTotal)}</span>
-              </div>
-              <div className="flex justify-between px-3 py-1.5 border-b border-slate-200 text-emerald-700 font-semibold">
-                <span>Paid ({sale.paymentMethod})</span>
-                <span className="font-mono tabular-nums">{formatBdt(sale.paidAmount)}</span>
-              </div>
-              <div className="flex justify-between px-3 py-2 bg-slate-900 text-white font-bold text-sm">
-                <span>Closing Due (বকেয়া)</span>
-                <span className="font-mono tabular-nums">{formatBdt(sale.dueAmount)}</span>
-              </div>
             </div>
           </div>
 

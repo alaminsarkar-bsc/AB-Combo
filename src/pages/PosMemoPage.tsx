@@ -1,7 +1,9 @@
 import {
   AlertCircle,
+  Bookmark,
   Camera,
   CheckCircle2,
+  FileText,
   History,
   MessageCircle,
   Minus,
@@ -13,7 +15,7 @@ import {
   ShoppingCart,
   Trash2,
 } from 'lucide-react';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import type { PrintFormat } from '../components/PrintCenter';
 import { useT } from '../i18n';
@@ -25,6 +27,7 @@ import {
 import {
   COURIERS,
   type Dealer,
+  type HeldPosBill,
   type LangCode,
   type PaymentMethod,
   type Product,
@@ -50,7 +53,7 @@ interface PosMemoPageProps {
   dealers: Dealer[];
   sales: SaleMemo[];
   onRefresh: () => Promise<void>;
-  onPrintSale: (sale: SaleMemo, format?: PrintFormat) => void;
+  onPrintSale: (sale: SaleMemo, format?: PrintFormat, isQuotation?: boolean) => void;
 }
 
 export function PosMemoPage({
@@ -96,6 +99,25 @@ export function PosMemoPage({
   >('all');
   const [busySaleId, setBusySaleId] = useState('');
   const [confirmReturnId, setConfirmReturnId] = useState('');
+
+  // Held Bills (localStorage scoped per shop)
+  const heldStorageKey = `hishabdesk_held_bills_${orgId}`;
+  const [heldBills, setHeldBills] = useState<HeldPosBill[]>(() => {
+    try {
+      const raw = localStorage.getItem(heldStorageKey);
+      return raw ? (JSON.parse(raw) as HeldPosBill[]) : [];
+    } catch {
+      return [];
+    }
+  });
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(heldStorageKey, JSON.stringify(heldBills));
+    } catch {
+      // ignore quota errors
+    }
+  }, [heldBills, heldStorageKey]);
 
   const selectedDealer = useMemo(
     () => dealers.find((d) => d.id === selectedDealerId) || null,
@@ -280,11 +302,101 @@ export function PosMemoPage({
           orgId,
           ...memoPayload,
         },
-        printFormat
+        printFormat,
+        false
       );
     } finally {
       setSubmitting(false);
     }
+  };
+
+  const handleHoldCurrentBill = () => {
+    if (cart.length === 0) return;
+    const label =
+      saleType === 'wholesale' && selectedDealer
+        ? selectedDealer.shopName
+        : retailCustomerName || 'Walk-in Customer';
+    const draft: HeldPosBill = {
+      id: `hold_${Date.now()}`,
+      label,
+      saleType,
+      selectedDealerId,
+      retailCustomerName,
+      retailCustomerPhone,
+      courierName,
+      discount,
+      courierCharge,
+      notes,
+      cart,
+      savedAt: new Date().toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }),
+    };
+    setHeldBills((prev) => [draft, ...prev].slice(0, 12));
+    setCart([]);
+    setDiscount(0);
+    setCourierCharge(0);
+    setPaidAmount(0);
+    setNotes('');
+    setScanToast(
+      lang === 'bn'
+        ? `বিল হোল্ড করা হয়েছে (${label})`
+        : `Bill parked on hold (${label})`
+    );
+    setTimeout(() => setScanToast(''), 2500);
+  };
+
+  const handleResumeHeldBill = (draft: HeldPosBill) => {
+    setSaleType(draft.saleType);
+    setSelectedDealerId(draft.selectedDealerId);
+    setRetailCustomerName(draft.retailCustomerName);
+    setRetailCustomerPhone(draft.retailCustomerPhone);
+    setCourierName(draft.courierName);
+    setDiscount(draft.discount);
+    setCourierCharge(draft.courierCharge);
+    setNotes(draft.notes);
+    setCart(draft.cart);
+    setHeldBills((prev) => prev.filter((x) => x.id !== draft.id));
+  };
+
+  const handleOpenQuotation = () => {
+    if (cart.length === 0) return;
+    const quoteMemo: SaleMemo = {
+      id: `qtn_${Date.now()}`,
+      orgId,
+      memoNo: `QTN-${String(Date.now()).slice(-4)}`,
+      saleType,
+      customerId: saleType === 'wholesale' ? selectedDealer?.id || '' : '',
+      customerName:
+        saleType === 'wholesale' && selectedDealer
+          ? selectedDealer.name
+          : retailCustomerName || 'Walk-in Customer',
+      customerShop:
+        saleType === 'wholesale' && selectedDealer ? selectedDealer.shopName : '',
+      customerPhone:
+        saleType === 'wholesale' && selectedDealer
+          ? selectedDealer.phone
+          : retailCustomerPhone,
+      district:
+        saleType === 'wholesale' && selectedDealer ? selectedDealer.district : 'Dhaka Counter',
+      courierName: saleType === 'wholesale' ? courierName : 'Shop Pickup',
+      courierSlipNo: '',
+      cartonCount: 1,
+      courierConditionAmount: 0,
+      items: cart,
+      subtotal,
+      discount,
+      courierCharge: saleType === 'wholesale' ? courierCharge : 0,
+      previousDue: 0,
+      grandTotal: currentBillNet,
+      paidAmount: 0,
+      dueAmount: 0,
+      totalLandedCost,
+      paymentMethod: 'Due / Credit',
+      paymentStatus: 'due',
+      notes: notes || 'Price Quotation / Estimate only',
+      createdBy: uid,
+      createdByName: userName,
+    };
+    onPrintSale(quoteMemo, 'a4', true);
   };
 
   const filteredHistory = useMemo(() => {
@@ -472,16 +584,67 @@ export function PosMemoPage({
                   Next Memo: {nextMemoNo}
                 </p>
               </div>
-              {cart.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => setCart([])}
-                  className="text-xs text-red-600 hover:underline"
-                >
-                  Clear Cart
-                </button>
-              )}
+              <div className="flex items-center gap-2">
+                {cart.length > 0 && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleHoldCurrentBill}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-md"
+                    >
+                      <Bookmark className="w-3 h-3" />
+                      {lang === 'bn' ? 'হোল্ড বিল' : 'Hold Bill'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setCart([])}
+                      className="text-xs text-red-600 hover:underline"
+                    >
+                      Clear Cart
+                    </button>
+                  </>
+                )}
+              </div>
             </div>
+
+            {heldBills.length > 0 && (
+              <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-lg p-2.5 space-y-1.5">
+                <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                  <Bookmark className="w-3.5 h-3.5" />
+                  <span>
+                    {lang === 'bn'
+                      ? `হোল্ড করা ড্রাফট বিল (${heldBills.length})`
+                      : `Held Draft Bills (${heldBills.length})`}
+                  </span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {heldBills.map((hb) => (
+                    <div
+                      key={hb.id}
+                      className="inline-flex items-center gap-1.5 px-2 py-1 rounded bg-white dark:bg-slate-900 border border-amber-200 dark:border-amber-800 text-[11px]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleResumeHeldBill(hb)}
+                        className="font-semibold text-blue-600 hover:underline"
+                      >
+                        {hb.label} ({hb.cart.length} · {hb.savedAt})
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setHeldBills((prev) => prev.filter((x) => x.id !== hb.id))
+                        }
+                        className="text-slate-400 hover:text-red-500"
+                        title="Discard draft"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Customer / Dealer & Courier Info */}
             {saleType === 'wholesale' ? (
@@ -846,12 +1009,12 @@ export function PosMemoPage({
               )}
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
                 type="button"
                 disabled={submitting || cart.length === 0}
                 onClick={() => handleCheckout('a4')}
-                className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
               >
                 <Printer className="w-4 h-4" />
                 {submitting ? t.loading : t.printA4}
@@ -860,10 +1023,19 @@ export function PosMemoPage({
                 type="button"
                 disabled={submitting || cart.length === 0}
                 onClick={() => handleCheckout('thermal')}
-                className="inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-slate-900 dark:bg-slate-800 hover:opacity-90 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 bg-slate-900 dark:bg-slate-800 hover:opacity-90 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
               >
                 <Printer className="w-4 h-4" />
                 {submitting ? t.loading : t.printThermal}
+              </button>
+              <button
+                type="button"
+                disabled={submitting || cart.length === 0}
+                onClick={handleOpenQuotation}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-lg"
+              >
+                <FileText className="w-4 h-4 text-blue-600" />
+                {lang === 'bn' ? 'কোটেশন প্রিন্ট' : 'Quotation'}
               </button>
             </div>
           </div>

@@ -44,8 +44,8 @@ jobs:
               productName: 'HishabDesk',
               directories: { output: 'release-win' },
               files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png'],
-              win: { target: ['nsis', 'portable'], icon: 'public/pwa-512x512.png' },
-              nsis: { oneClick: false, allowToChangeInstallationDirectory: true }
+              win: { target: ['nsis'], icon: 'public/pwa-512x512.png', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
+              nsis: { oneClick: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'HishabDesk' }
             };
             fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
           "

@@ -16,6 +16,7 @@ import {
   Settings,
   ShieldCheck,
   Ship,
+  ShoppingBag,
   ShoppingCart,
   Sun,
   X,
@@ -34,6 +35,7 @@ import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
 import { InventoryPage } from './pages/InventoryPage';
 import { PosMemoPage } from './pages/PosMemoPage';
+import { PurchasesPage } from './pages/PurchasesPage';
 import { ReportsCashbookPage } from './pages/ReportsCashbookPage';
 import { RmaPage } from './pages/RmaPage';
 import { SettingsUsersPage } from './pages/SettingsUsersPage';
@@ -42,15 +44,20 @@ import { SuperAdminPage } from './pages/SuperAdminPage';
 import {
   DEFAULT_ORG_ID,
   DEFAULT_SETTINGS,
+  fetchAuditLogs,
   fetchDealers,
   fetchLedgerEntries,
+  fetchLocalPurchases,
+  fetchPayrolls,
   fetchProducts,
   fetchRmaClaims,
   fetchSales,
   fetchShipments,
   fetchShopTenant,
+  fetchSuppliers,
   getShopStatusSummary,
   isSuperAdminEmail,
+  listUsers,
   loadOrInitSettings,
   redeemYearlyLicenseKey,
   seedSampleErpData,
@@ -59,22 +66,39 @@ import {
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from './services/erpService';
 import type {
+  AuditLog,
   ChinaShipment,
   Dealer,
   LangCode,
   LedgerTransaction,
+  LocalPurchase,
   Product,
   RmaClaim,
   SaleMemo,
   ShopTenant,
+  StaffPayroll,
   StoreSettings,
+  Supplier,
   UserProfile,
 } from './types';
 import { formatBdt, formatDateOnly } from './utils/format';
 
 export default function App() {
-  const [lang, setLang] = useState<LangCode>('bn');
-  const [darkMode, setDarkMode] = useState(false);
+  const [lang, setLang] = useState<LangCode>(() => {
+    try {
+      const saved = localStorage.getItem('hishabdesk_lang');
+      return saved === 'en' ? 'en' : 'bn';
+    } catch {
+      return 'bn';
+    }
+  });
+  const [darkMode, setDarkMode] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('hishabdesk_dark_mode') === 'true';
+    } catch {
+      return false;
+    }
+  });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -109,14 +133,34 @@ export default function App() {
   const [shipments, setShipments] = useState<ChinaShipment[]>([]);
   const [rmaClaims, setRmaClaims] = useState<RmaClaim[]>([]);
   const [ledgerEntries, setLedgerEntries] = useState<LedgerTransaction[]>([]);
+  const [suppliers, setSuppliers] = useState<Supplier[]>([]);
+  const [purchases, setPurchases] = useState<LocalPurchase[]>([]);
+  const [payrolls, setPayrolls] = useState<StaffPayroll[]>([]);
+  const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [staffUsers, setStaffUsers] = useState<UserProfile[]>([]);
 
   // Print Modal state
   const [printSale, setPrintSale] = useState<SaleMemo | null>(null);
   const [printFormat, setPrintFormat] = useState<PrintFormat>('a4');
+  const [printIsQuotation, setPrintIsQuotation] = useState(false);
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
+    try {
+      localStorage.setItem('hishabdesk_dark_mode', String(darkMode));
+    } catch {
+      // ignore storage errors
+    }
   }, [darkMode]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+    try {
+      localStorage.setItem('hishabdesk_lang', lang);
+    } catch {
+      // ignore storage errors
+    }
+  }, [lang]);
 
   const syncCurrentUserProfile = useCallback(async (user: User) => {
     setAuthError('');
@@ -184,14 +228,20 @@ export default function App() {
     const orgId = profile.orgId;
     setDataLoading(true);
     try {
-      const [st, prod, dlr, sls, shp, rma, ldg] = await Promise.all([
-        loadOrInitSettings(orgId, firebaseUser.uid, profile.role === 'admin'),
+      const isAdmin = profile.role === 'admin';
+      const [st, prod, dlr, sls, shp, rma, ldg, sup, pur, pay, aud, usrs] = await Promise.all([
+        loadOrInitSettings(orgId, firebaseUser.uid, isAdmin),
         fetchProducts(orgId),
         fetchDealers(orgId),
         fetchSales(orgId),
         fetchShipments(orgId),
         fetchRmaClaims(orgId),
         fetchLedgerEntries(orgId),
+        fetchSuppliers(orgId).catch(() => []),
+        fetchLocalPurchases(orgId).catch(() => []),
+        isAdmin ? fetchPayrolls(orgId).catch(() => []) : Promise.resolve([]),
+        isAdmin ? fetchAuditLogs(orgId).catch(() => []) : Promise.resolve([]),
+        isAdmin ? listUsers(orgId).catch(() => []) : Promise.resolve([]),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -200,6 +250,11 @@ export default function App() {
       setShipments(shp);
       setRmaClaims(rma);
       setLedgerEntries(ldg);
+      setSuppliers(sup);
+      setPurchases(pur);
+      setPayrolls(pay);
+      setAuditLogs(aud);
+      setStaffUsers(usrs);
     } finally {
       setDataLoading(false);
     }
@@ -241,6 +296,11 @@ export default function App() {
     setShipments([]);
     setRmaClaims([]);
     setLedgerEntries([]);
+    setSuppliers([]);
+    setPurchases([]);
+    setPayrolls([]);
+    setAuditLogs([]);
+    setStaffUsers([]);
   };
 
   const handleSwitchAccount = async () => {
@@ -259,8 +319,9 @@ export default function App() {
     }
   };
 
-  const openPrintModal = (sale: SaleMemo, format: PrintFormat = 'a4') => {
+  const openPrintModal = (sale: SaleMemo, format: PrintFormat = 'a4', isQuotation = false) => {
     setPrintFormat(format);
+    setPrintIsQuotation(isQuotation);
     setPrintSale(sale);
   };
 
@@ -449,17 +510,28 @@ export default function App() {
             </div>
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500">
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-slate-700 dark:text-slate-300">
                   HishabDesk by RahelITbd
                 </span>
-                <button
-                  type="button"
-                  onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-                  className="hover:text-slate-900 dark:hover:text-white underline"
-                >
-                  {lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন'}
-                </button>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => setDarkMode((d) => !d)}
+                    className="inline-flex items-center gap-1 hover:text-slate-900 dark:hover:text-white"
+                    title="Toggle Theme"
+                  >
+                    {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
+                    <span>{darkMode ? 'Light' : 'Dark'}</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
+                    className="hover:text-slate-900 dark:hover:text-white underline"
+                  >
+                    {lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন'}
+                  </button>
+                </div>
               </div>
               <div className="text-[11px] text-slate-400">
                 © {new Date().getFullYear()} Al Amin Hardware Academy · All rights reserved.
@@ -734,6 +806,7 @@ export default function App() {
     { id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard },
     { id: 'pos', label: t.navPos, icon: ShoppingCart },
     { id: 'inventory', label: t.navInventory, icon: Package },
+    { id: 'purchases', label: t.navPurchases, icon: ShoppingBag },
     { id: 'shipments', label: t.navShipments, icon: Ship },
     { id: 'dealers', label: t.navDealers, icon: BookOpen },
     { id: 'rma', label: t.navRma, icon: RotateCcw },
@@ -1013,8 +1086,9 @@ export default function App() {
               sales={sales}
               shipments={shipments}
               rmaClaims={rmaClaims}
+              ledgerEntries={ledgerEntries}
               onNavigate={setActiveTab}
-              onPrintSale={(s) => openPrintModal(s, 'a4')}
+              onPrintSale={(s) => openPrintModal(s, 'a4', false)}
               onSeedDemo={handleSeedDemo}
               seeding={seeding}
             />
@@ -1049,6 +1123,20 @@ export default function App() {
             />
           )}
 
+          {activeTab === 'purchases' && (
+            <PurchasesPage
+              lang={lang}
+              isAdminView={isAdminView}
+              orgId={profile.orgId}
+              uid={firebaseUser.uid}
+              userName={profile.displayName}
+              products={products}
+              suppliers={suppliers}
+              purchases={purchases}
+              onRefresh={refreshAllData}
+            />
+          )}
+
           {activeTab === 'shipments' && (
             <ShipmentsPage
               lang={lang}
@@ -1069,11 +1157,13 @@ export default function App() {
               uid={firebaseUser.uid}
               userName={profile.displayName}
               shopName={settings.shopName}
+              paymentBkashNagad={settings.paymentBkashNagad}
+              storePhone={settings.phone}
               dealers={dealers}
               sales={sales}
               ledgerEntries={ledgerEntries}
               onRefresh={refreshAllData}
-              onPrintSale={(s) => openPrintModal(s, 'a4')}
+              onPrintSale={(s) => openPrintModal(s, 'a4', false)}
             />
           )}
 
@@ -1098,6 +1188,9 @@ export default function App() {
               userName={profile.displayName}
               sales={sales}
               ledgerEntries={ledgerEntries}
+              payrolls={payrolls}
+              auditLogs={auditLogs}
+              staffUsers={staffUsers}
               onRefresh={refreshAllData}
             />
           )}
@@ -1197,7 +1290,7 @@ export default function App() {
             type="button"
             onClick={() => setMobileMenuOpen(true)}
             className={`min-h-[48px] flex flex-col items-center justify-center gap-0.5 transition-colors active:scale-95 ${
-              ['shipments', 'rma', 'reports', 'settings', 'super_admin'].includes(activeTab)
+              ['purchases', 'shipments', 'rma', 'reports', 'settings', 'super_admin'].includes(activeTab)
                 ? 'text-blue-600 dark:text-blue-400 font-semibold'
                 : 'text-slate-500 dark:text-slate-400 font-medium'
             }`}
@@ -1214,7 +1307,11 @@ export default function App() {
         sale={printSale}
         settings={settings}
         initialFormat={printFormat}
-        onClose={() => setPrintSale(null)}
+        isQuotation={printIsQuotation}
+        onClose={() => {
+          setPrintSale(null);
+          setPrintIsQuotation(false);
+        }}
       />
 
       <AppInstallModal

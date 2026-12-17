@@ -165,14 +165,56 @@ export function buildMemoWhatsAppText(
   return lines.join('\n');
 }
 
-export function buildDueWhatsAppText(dealer: Dealer, shopName: string): string {
+export function buildQuotationWhatsAppText(
+  sale: SaleMemo,
+  shopName: string,
+  extra?: { memoFooterText?: string; phone?: string }
+): string {
+  const estTotal = Math.max(0, sale.subtotal - sale.discount + sale.courierCharge);
+  const itemLines = sale.items
+    .slice(0, 10)
+    .map(
+      (it, idx) =>
+        `${idx + 1}. ${it.brand} ${it.modelName} (${it.qualityGrade}) — ${it.qty}x ${formatBdt(
+          it.unitPrice
+        )} = ${formatBdt(it.lineTotal)}`
+    );
+  if (sale.items.length > 10) {
+    itemLines.push(`... +${sale.items.length - 10} more items`);
+  }
+  const lines = [
+    `*${shopName}* — মূল্য কোটেশন (Price Quotation)`,
+    extra?.phone ? `Hotline: ${extra.phone}` : '',
+    `Quotation Ref: ${sale.memoNo}`,
+    `Customer: ${sale.customerShop || sale.customerName}`,
+    `---`,
+    ...itemLines,
+    `---`,
+    `Items Subtotal: ${formatBdt(sale.subtotal)}`,
+    sale.discount > 0 ? `Discount: -${formatBdt(sale.discount)}` : '',
+    sale.courierCharge > 0 ? `Courier Est.: ${formatBdt(sale.courierCharge)}` : '',
+    `*Estimated Total: ${formatBdt(estTotal)}*`,
+    extra?.memoFooterText || 'বিঃদ্রঃ এটি শুধুমাত্র প্রাইস কোটেশন / এস্টিমেট। স্টক ও দর পরিবর্তনশীল।',
+  ].filter(Boolean);
+  return lines.join('\n');
+}
+
+export function buildDueWhatsAppText(
+  dealer: Dealer,
+  shopName: string,
+  extra?: { paymentBkashNagad?: string; phone?: string }
+): string {
   return [
     `আসসালামু আলাইকুম, *${dealer.name}* (${dealer.shopName})`,
     `*${shopName}* থেকে বকেয়া হিসাবের রিমাইন্ডার:`,
     `বর্তমান মোট বকেয়া (Due): ${formatBdt(dealer.currentDue)}`,
     `মোট ক্রয়: ${formatBdt(dealer.totalPurchased)}`,
-    `অনুগ্রহ করে সুবিধামতো বিকাশ / ব্যাংক / কুরিয়ার কন্ডিশনে পেমেন্ট করে কনফার্ম করবেন। ধন্যবাদ!`,
-  ].join('\n');
+    extra?.paymentBkashNagad ? `পেমেন্ট নম্বর: ${extra.paymentBkashNagad}` : '',
+    extra?.phone ? `যোগাযোগ: ${extra.phone}` : '',
+    `অনুগ্রহ করে সুবিধামতো বিকাশ / নগদ / ব্যাংক / কুরিয়ার কন্ডিশনে পেমেন্ট করে কনফার্ম করবেন। ধন্যবাদ!`,
+  ]
+    .filter(Boolean)
+    .join('\n');
 }
 
 export function parseCsvRows(csvText: string): string[][] {

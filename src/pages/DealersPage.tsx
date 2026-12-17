@@ -36,6 +36,8 @@ interface DealersPageProps {
   uid: string;
   userName: string;
   shopName?: string;
+  paymentBkashNagad?: string;
+  storePhone?: string;
   dealers: Dealer[];
   sales: SaleMemo[];
   ledgerEntries: LedgerTransaction[];
@@ -49,6 +51,8 @@ export function DealersPage({
   uid,
   userName,
   shopName: storeShopName = 'HishabDesk',
+  paymentBkashNagad,
+  storePhone,
   dealers,
   sales,
   ledgerEntries,
@@ -317,7 +321,10 @@ export function DealersPage({
                         <a
                           href={buildWhatsAppUrl(
                             d.phone,
-                            buildDueWhatsAppText(d, storeShopName)
+                            buildDueWhatsAppText(d, storeShopName, {
+                              paymentBkashNagad,
+                              phone: storePhone,
+                            })
                           )}
                           target="_blank"
                           rel="noopener noreferrer"
@@ -325,7 +332,7 @@ export function DealersPage({
                           title="Send Due Reminder on WhatsApp"
                         >
                           <MessageCircle className="w-3 h-3" />
-                          WA
+                          {lang === 'bn' ? 'WA তাগাদা' : 'WA Due'}
                         </a>
                       )}
                       <button
@@ -515,7 +522,10 @@ export function DealersPage({
                   <a
                     href={buildWhatsAppUrl(
                       activeDealer.phone,
-                      buildDueWhatsAppText(activeDealer, storeShopName)
+                      buildDueWhatsAppText(activeDealer, storeShopName, {
+                        paymentBkashNagad,
+                        phone: storePhone,
+                      })
                     )}
                     target="_blank"
                     rel="noopener noreferrer"

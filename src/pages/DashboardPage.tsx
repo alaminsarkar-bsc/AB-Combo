@@ -7,14 +7,18 @@ import {
   Printer,
   RotateCcw,
   Ship,
+  ShoppingBag,
   ShoppingCart,
   TrendingUp,
+  Wallet,
 } from 'lucide-react';
 import { useT } from '../i18n';
+import { computeWalletBalances } from '../services/erpService';
 import type {
   ChinaShipment,
   Dealer,
   LangCode,
+  LedgerTransaction,
   Product,
   RmaClaim,
   SaleMemo,
@@ -26,6 +30,7 @@ export type NavTab =
   | 'pos'
   | 'inventory'
   | 'shipments'
+  | 'purchases'
   | 'dealers'
   | 'rma'
   | 'reports'
@@ -40,6 +45,7 @@ interface DashboardPageProps {
   sales: SaleMemo[];
   shipments: ChinaShipment[];
   rmaClaims: RmaClaim[];
+  ledgerEntries: LedgerTransaction[];
   onNavigate: (tab: NavTab) => void;
   onPrintSale: (sale: SaleMemo) => void;
   onSeedDemo: () => Promise<void>;
@@ -54,6 +60,7 @@ export function DashboardPage({
   sales,
   shipments,
   rmaClaims,
+  ledgerEntries,
   onNavigate,
   onPrintSale,
   onSeedDemo,
@@ -198,8 +205,44 @@ export function DashboardPage({
         </div>
       </div>
 
+      {/* Live Wallet Balances Strip */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-3.5 sm:p-4 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
+            <Wallet className="w-4 h-4 text-blue-600" />
+            <span>
+              {lang === 'bn'
+                ? 'ক্যাশ ও ডিজিটাল ওয়ালেট ব্যালেন্স'
+                : 'Live Cash & Wallet Balances'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('reports')}
+            className="text-xs font-medium text-blue-600 hover:underline"
+          >
+            {t.navReports} →
+          </button>
+        </div>
+        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+          {computeWalletBalances(sales, ledgerEntries)
+            .slice(0, 6)
+            .map((w) => (
+              <div
+                key={w.method}
+                className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800"
+              >
+                <div className="text-[10px] text-slate-500 truncate">{w.method}</div>
+                <div className="text-xs sm:text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
+                  {formatBdt(w.balance)}
+                </div>
+              </div>
+            ))}
+        </div>
+      </div>
+
       {/* Quick Action Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">
         <button
           type="button"
           onClick={() => onNavigate('pos')}
@@ -214,35 +257,46 @@ export function DashboardPage({
         <button
           type="button"
           onClick={() => onNavigate('inventory')}
-          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors"
+          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-xs sm:text-sm font-medium transition-colors"
         >
-          <span className="flex items-center gap-2">
-            <Package className="w-4 h-4 text-slate-500" />
-            {t.navInventory}
+          <span className="flex items-center gap-2 truncate">
+            <Package className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="truncate">{t.navInventory}</span>
           </span>
-          <ArrowUpRight className="w-4 h-4 text-slate-400" />
+          <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
+        </button>
+        <button
+          type="button"
+          onClick={() => onNavigate('purchases')}
+          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-xs sm:text-sm font-medium transition-colors"
+        >
+          <span className="flex items-center gap-2 truncate">
+            <ShoppingBag className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="truncate">{t.navPurchases}</span>
+          </span>
+          <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
         <button
           type="button"
           onClick={() => onNavigate('shipments')}
-          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors"
+          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-xs sm:text-sm font-medium transition-colors"
         >
-          <span className="flex items-center gap-2">
-            <Ship className="w-4 h-4 text-slate-500" />
-            {t.navShipments}
+          <span className="flex items-center gap-2 truncate">
+            <Ship className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="truncate">{t.navShipments}</span>
           </span>
-          <ArrowUpRight className="w-4 h-4 text-slate-400" />
+          <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
         <button
           type="button"
           onClick={() => onNavigate('rma')}
-          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-sm font-medium transition-colors"
+          className="flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:hover:border-slate-700 text-slate-900 dark:text-white rounded-xl text-xs sm:text-sm font-medium transition-colors"
         >
-          <span className="flex items-center gap-2">
-            <RotateCcw className="w-4 h-4 text-slate-500" />
-            {t.navRma}
+          <span className="flex items-center gap-2 truncate">
+            <RotateCcw className="w-4 h-4 text-slate-500 shrink-0" />
+            <span className="truncate">{t.navRma}</span>
           </span>
-          <ArrowUpRight className="w-4 h-4 text-slate-400" />
+          <ArrowUpRight className="w-4 h-4 text-slate-400 shrink-0" />
         </button>
       </div>
 

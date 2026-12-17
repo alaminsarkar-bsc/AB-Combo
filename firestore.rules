@@ -323,11 +323,13 @@ service cloud.firestore {
 
     function isValidLedgerTransaction(data) {
       return data.keys().hasAll(['orgId', 'entryType', 'category', 'amount', 'paymentMethod', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'entryType', 'dealerId', 'dealerName', 'category', 'amount', 'paymentMethod', 'referenceNo', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'entryType', 'dealerId', 'dealerName', 'partyId', 'partyName', 'category', 'amount', 'paymentMethod', 'referenceNo', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
-        && data.entryType in ['dealer_payment', 'expense', 'cash_adjustment']
+        && data.entryType in ['dealer_payment', 'expense', 'cash_adjustment', 'supplier_payment', 'salary_payout']
         && (!('dealerId' in data) || (data.dealerId is string && data.dealerId.size() <= 128))
         && (!('dealerName' in data) || (data.dealerName is string && data.dealerName.size() <= 120))
+        && (!('partyId' in data) || (data.partyId is string && data.partyId.size() <= 128))
+        && (!('partyName' in data) || (data.partyName is string && data.partyName.size() <= 120))
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
         && data.amount is number && data.amount > 0
         && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
@@ -337,6 +339,72 @@ service cloud.firestore {
         && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
+    }
+
+    function isValidSupplier(data) {
+      return data.keys().hasAll(['orgId', 'name', 'shopName', 'phone', 'currentDue', 'totalPurchased', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'shopName', 'phone', 'address', 'notes', 'currentDue', 'totalPurchased', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 140
+        && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
+        && (!('address' in data) || (data.address is string && data.address.size() <= 250))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && data.currentDue is number
+        && data.totalPurchased is number && data.totalPurchased >= 0
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLocalPurchase(data) {
+      return data.keys().hasAll(['orgId', 'invoiceNo', 'supplierId', 'supplierName', 'items', 'subtotal', 'discount', 'grandTotal', 'paidAmount', 'dueAmount', 'paymentMethod', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'invoiceNo', 'supplierId', 'supplierName', 'items', 'subtotal', 'discount', 'grandTotal', 'paidAmount', 'dueAmount', 'paymentMethod', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.invoiceNo is string && data.invoiceNo.size() >= 2 && data.invoiceNo.size() <= 40
+        && isValidId(data.supplierId)
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 140
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discount is number && data.discount >= 0
+        && data.grandTotal is number && data.grandTotal >= 0
+        && data.paidAmount is number && data.paidAmount >= 0
+        && data.dueAmount is number
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffPayroll(data) {
+      return data.keys().hasAll(['orgId', 'staffName', 'payoutType', 'monthLabel', 'amount', 'paymentMethod', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'staffUid', 'staffName', 'payoutType', 'monthLabel', 'amount', 'paymentMethod', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && (!('staffUid' in data) || (data.staffUid is string && data.staffUid.size() <= 128))
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120
+        && data.payoutType in ['Salary', 'Advance', 'Bonus', 'Commission']
+        && data.monthLabel is string && data.monthLabel.size() >= 4 && data.monthLabel.size() <= 20
+        && data.amount is number && data.amount > 0
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['orgId', 'actorUid', 'actorName', 'action', 'targetName', 'details', 'createdAt'])
+        && data.keys().hasOnly(['orgId', 'actorUid', 'actorName', 'action', 'targetName', 'details', 'createdAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.actorUid)
+        && data.actorName is string && data.actorName.size() >= 1 && data.actorName.size() <= 120
+        && data.action is string && data.action.size() >= 1 && data.action.size() <= 60
+        && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 160
+        && data.details is string && data.details.size() <= 300
+        && data.createdAt is timestamp;
     }
 
     // ---------------------------------------------------------
@@ -752,6 +820,81 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(entryId) && isOrgAdmin(resource.data.orgId);
+    }
+
+    match /suppliers/{supplierId} {
+      allow get: if isValidId(supplierId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId);
+      allow create: if isValidId(supplierId)
+        && isOrgMember(incoming().orgId)
+        && isValidSupplier(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(supplierId)
+        && isVerifiedEmail()
+        && isValidSupplier(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          isOrgAdmin(existing().orgId)
+          || (
+            isOrgMember(existing().orgId)
+            && incoming().diff(existing()).affectedKeys().hasOnly(['currentDue', 'totalPurchased', 'address', 'notes', 'updatedAt'])
+          )
+        );
+      allow delete: if isValidId(supplierId) && isOrgAdmin(resource.data.orgId);
+    }
+
+    match /purchases/{purchaseId} {
+      allow get: if isValidId(purchaseId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId);
+      allow create: if isValidId(purchaseId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidLocalPurchase(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(purchaseId)
+        && isOrgAdmin(existing().orgId)
+        && isValidLocalPurchase(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(purchaseId) && isOrgAdmin(resource.data.orgId);
+    }
+
+    match /payrolls/{payrollId} {
+      allow get: if isValidId(payrollId) && isOrgAdmin(resource.data.orgId);
+      allow list: if isOrgAdmin(resource.data.orgId);
+      allow create: if isValidId(payrollId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidStaffPayroll(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(payrollId)
+        && isOrgAdmin(existing().orgId)
+        && isValidStaffPayroll(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(payrollId) && isOrgAdmin(resource.data.orgId);
+    }
+
+    match /audit_logs/{logId} {
+      allow get: if isValidId(logId) && isOrgAdmin(resource.data.orgId);
+      allow list: if isOrgAdmin(resource.data.orgId);
+      allow create: if isValidId(logId)
+        && isOrgMember(incoming().orgId)
+        && isValidAuditLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update, delete: if false;
     }
   }
 }

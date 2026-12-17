@@ -1,0 +1,1045 @@
+import {
+  Banknote,
+  Building2,
+  Download,
+  Edit3,
+  History,
+  Minus,
+  PackagePlus,
+  Plus,
+  Search,
+  ShoppingBag,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { useT } from '../i18n';
+import {
+  createLocalPurchase,
+  recordSupplierDuePayment,
+  saveSupplier,
+} from '../services/erpService';
+import type {
+  LangCode,
+  LedgerPaymentMethod,
+  LocalPurchase,
+  LocalPurchaseItem,
+  Product,
+  Supplier,
+} from '../types';
+import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
+
+interface PurchasesPageProps {
+  lang: LangCode;
+  isAdminView: boolean;
+  orgId: string;
+  uid: string;
+  userName: string;
+  products: Product[];
+  suppliers: Supplier[];
+  purchases: LocalPurchase[];
+  onRefresh: () => Promise<void>;
+}
+
+export function PurchasesPage({
+  lang,
+  isAdminView,
+  orgId,
+  uid,
+  userName,
+  products,
+  suppliers,
+  purchases,
+  onRefresh,
+}: PurchasesPageProps) {
+  const t = useT(lang);
+  const [subTab, setSubTab] = useState<'new_bill' | 'suppliers' | 'history'>('new_bill');
+
+  // Purchase Bill builder
+  const [supplierId, setSupplierId] = useState('');
+  const [invoiceNo, setInvoiceNo] = useState(`LP-${new Date().getFullYear()}-${String(purchases.length + 101)}`);
+  const [productSearch, setProductSearch] = useState('');
+  const [cart, setCart] = useState<LocalPurchaseItem[]>([]);
+  const [discount, setDiscount] = useState(0);
+  const [paidAmount, setPaidAmount] = useState(0);
+  const [paymentMethod, setPaymentMethod] = useState<LedgerPaymentMethod>('Cash');
+  const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [feedbackMsg, setFeedbackMsg] = useState('');
+
+  // Supplier Modal
+  const [supModalOpen, setSupModalOpen] = useState(false);
+  const [editingSup, setEditingSup] = useState<Supplier | null>(null);
+  const [supName, setSupName] = useState('');
+  const [supShop, setSupShop] = useState('');
+  const [supPhone, setSupPhone] = useState('');
+  const [supAddress, setSupAddress] = useState('');
+  const [supDue, setSupDue] = useState(0);
+  const [supSearch, setSupSearch] = useState('');
+
+  // Pay Supplier Due Modal
+  const [paySupplier, setPaySupplier] = useState<Supplier | null>(null);
+  const [payAmount, setPayAmount] = useState(0);
+  const [payMethod, setPayMethod] = useState<LedgerPaymentMethod>('Cash');
+  const [payRef, setPayRef] = useState('');
+  const [payNotes, setPayNotes] = useState('');
+
+  // History Search
+  const [historySearch, setHistorySearch] = useState('');
+
+  const filteredProducts = useMemo(() => {
+    const q = productSearch.trim().toLowerCase();
+    if (!q) return products.slice(0, 25);
+    return products
+      .filter(
+        (p) =>
+          p.modelName.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          p.brand.toLowerCase().includes(q) ||
+          p.barcode.toLowerCase().includes(q)
+      )
+      .slice(0, 35);
+  }, [products, productSearch]);
+
+  const filteredSuppliers = useMemo(() => {
+    const q = supSearch.trim().toLowerCase();
+    if (!q) return suppliers;
+    return suppliers.filter(
+      (s) =>
+        s.shopName.toLowerCase().includes(q) ||
+        s.name.toLowerCase().includes(q) ||
+        s.phone.toLowerCase().includes(q)
+    );
+  }, [suppliers, supSearch]);
+
+  const filteredPurchases = useMemo(() => {
+    const q = historySearch.trim().toLowerCase();
+    if (!q) return purchases;
+    return purchases.filter(
+      (p) =>
+        p.invoiceNo.toLowerCase().includes(q) ||
+        p.supplierName.toLowerCase().includes(q) ||
+        (p.notes || '').toLowerCase().includes(q)
+    );
+  }, [purchases, historySearch]);
+
+  const totalSupplierPayable = suppliers.reduce((s, x) => s + Math.max(0, x.currentDue), 0);
+  const totalPurchasedVolume = purchases.reduce((s, p) => s + p.grandTotal, 0);
+
+  const subtotal = cart.reduce((s, it) => s + it.lineTotal, 0);
+  const grandTotal = Math.max(0, subtotal - discount);
+  const billDue = Math.max(0, grandTotal - paidAmount);
+
+  const addProductToPurchase = (p: Product) => {
+    setCart((prev) => {
+      const existing = prev.find((x) => x.productId === p.id);
+      if (existing) {
+        return prev.map((x) =>
+          x.productId === p.id
+            ? { ...x, qty: x.qty + 1, lineTotal: (x.qty + 1) * x.unitCostBdt }
+            : x
+        );
+      }
+      const initialCost = Math.round(p.landedCostBdt || 0);
+      return [
+        ...prev,
+        {
+          productId: p.id,
+          sku: p.sku,
+          modelName: p.modelName,
+          brand: p.brand,
+          qualityGrade: p.qualityGrade,
+          qty: 1,
+          unitCostBdt: initialCost,
+          lineTotal: initialCost,
+        },
+      ];
+    });
+  };
+
+  const openNewSupplier = () => {
+    setEditingSup(null);
+    setSupName('');
+    setSupShop('');
+    setSupPhone('');
+    setSupAddress('');
+    setSupDue(0);
+    setSupModalOpen(true);
+  };
+
+  const openEditSupplier = (s: Supplier) => {
+    setEditingSup(s);
+    setSupName(s.name);
+    setSupShop(s.shopName);
+    setSupPhone(s.phone);
+    setSupAddress(s.address || '');
+    setSupDue(s.currentDue);
+    setSupModalOpen(true);
+  };
+
+  const handleSaveSupplier = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSubmitting(true);
+    try {
+      const savedId = await saveSupplier(
+        orgId,
+        {
+          name: supName,
+          shopName: supShop,
+          phone: supPhone,
+          address: supAddress,
+          currentDue: supDue,
+          totalPurchased: editingSup?.totalPurchased ?? 0,
+          createdBy: editingSup?.createdBy ?? uid,
+        },
+        editingSup?.id
+      );
+      setSupModalOpen(false);
+      if (!editingSup) setSupplierId(savedId);
+      await onRefresh();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCreatePurchase = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdminView || !supplierId || cart.length === 0) return;
+    const sup = suppliers.find((s) => s.id === supplierId);
+    if (!sup) return;
+    setSubmitting(true);
+    setFeedbackMsg('');
+    try {
+      await createLocalPurchase(
+        orgId,
+        {
+          invoiceNo: invoiceNo.trim() || `LP-${Date.now().toString().slice(-5)}`,
+          supplierId: sup.id,
+          supplierName: sup.shopName,
+          items: cart,
+          subtotal,
+          discount,
+          grandTotal,
+          paidAmount,
+          dueAmount: billDue,
+          paymentMethod,
+          notes,
+          createdBy: uid,
+          createdByName: userName,
+        },
+        products
+      );
+      setCart([]);
+      setDiscount(0);
+      setPaidAmount(0);
+      setNotes('');
+      setInvoiceNo(`LP-${new Date().getFullYear()}-${String(purchases.length + 102)}`);
+      setFeedbackMsg(
+        lang === 'bn'
+          ? 'লোকাল ক্রয় বিল সংরক্ষিত হয়েছে ও স্টক আপডেট হয়েছে!'
+          : 'Local purchase saved and product stock updated!'
+      );
+      await onRefresh();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePaySupplierDue = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!paySupplier || payAmount <= 0) return;
+    setSubmitting(true);
+    try {
+      await recordSupplierDuePayment({
+        orgId,
+        supplier: paySupplier,
+        amount: payAmount,
+        paymentMethod: payMethod,
+        referenceNo: payRef,
+        notes: payNotes,
+        uid,
+        userName,
+      });
+      setPaySupplier(null);
+      setPayAmount(0);
+      setPayRef('');
+      setPayNotes('');
+      await onRefresh();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      {/* KPI Summary Bar */}
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-1">
+          <div className="text-[11px] sm:text-xs text-slate-500">
+            {lang === 'bn' ? 'সাপ্লায়ার বাকি (Payable)' : 'Total Supplier Payable'}
+          </div>
+          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
+            {formatBdt(totalSupplierPayable)}
+          </div>
+          <div className="text-[11px] text-slate-500">
+            {suppliers.filter((s) => s.currentDue > 0).length} / {suppliers.length} suppliers
+          </div>
+        </div>
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 space-y-1">
+          <div className="text-[11px] sm:text-xs text-slate-500">
+            {lang === 'bn' ? 'মোট লোকাল ক্রয়' : 'Total Local Purchases'}
+          </div>
+          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+            {formatBdt(totalPurchasedVolume)}
+          </div>
+          <div className="text-[11px] text-slate-500">{purchases.length} bills logged</div>
+        </div>
+        <div className="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
+          <div>
+            <div className="text-xs font-semibold text-slate-900 dark:text-white">
+              {lang === 'bn' ? 'নতুন লোকাল সাপ্লায়ার' : 'Local Market Suppliers'}
+            </div>
+            <div className="text-[11px] text-slate-500">
+              {lang === 'bn'
+                ? 'গুলিস্তান / মোতালেব প্লাজা / দেশি পাইকার'
+                : 'Gulistan, Motaleb Plaza & BD wholesalers'}
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openNewSupplier}
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0"
+          >
+            <Plus className="w-4 h-4" />
+            {lang === 'bn' ? 'সাপ্লায়ার যোগ' : 'Add Supplier'}
+          </button>
+        </div>
+      </div>
+
+      {/* Sub-navigation */}
+      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 w-fit">
+        <button
+          type="button"
+          onClick={() => setSubTab('new_bill')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            subTab === 'new_bill'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <PackagePlus className="w-3.5 h-3.5" />
+          {lang === 'bn' ? 'নতুন ক্রয় বিল' : 'New Purchase Bill'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('suppliers')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            subTab === 'suppliers'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <Building2 className="w-3.5 h-3.5" />
+          {lang === 'bn' ? `সাপ্লায়ার খাতা (${suppliers.length})` : `Suppliers (${suppliers.length})`}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('history')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            subTab === 'history'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <History className="w-3.5 h-3.5" />
+          {lang === 'bn' ? `ক্রয় ইতিহাস (${purchases.length})` : `History (${purchases.length})`}
+        </button>
+      </div>
+
+      {/* Tab 1: New Purchase Bill */}
+      {subTab === 'new_bill' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="p-3 border-b border-slate-200 dark:border-slate-800">
+              <div className="relative">
+                <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <input
+                  value={productSearch}
+                  onChange={(e) => setProductSearch(e.target.value)}
+                  placeholder={
+                    lang === 'bn'
+                      ? 'প্রোডাক্ট খুঁজুন (SKU / Model / Brand)...'
+                      : 'Search SKU, Model or Brand to purchase...'
+                  }
+                  className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+              </div>
+            </div>
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[480px] overflow-y-auto">
+              {filteredProducts.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => addProductToPurchase(p)}
+                  className="w-full px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 flex items-center justify-between gap-3 transition-colors"
+                >
+                  <div className="min-w-0">
+                    <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                      {p.brand} {p.modelName}
+                    </div>
+                    <div className="text-[11px] font-mono text-slate-500">
+                      {p.sku} · {p.qualityGrade} · Stock: {p.stockQty}
+                    </div>
+                  </div>
+                  <div className="text-right font-mono text-xs shrink-0">
+                    <div className="font-bold text-blue-600">+ Add</div>
+                    <div className="text-[10px] text-slate-500">
+                      Cost {formatBdt(p.landedCostBdt)}
+                    </div>
+                  </div>
+                </button>
+              ))}
+              {filteredProducts.length === 0 && (
+                <div className="p-8 text-center text-xs text-slate-500">{t.noData}</div>
+              )}
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleCreatePurchase}
+            className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <ShoppingBag className="w-4 h-4 text-blue-600" />
+                  {lang === 'bn'
+                    ? 'লোকাল পারচেজ ইনভয়েস (স্টক ইন)'
+                    : 'Local Purchase Invoice (Stock-In)'}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {lang === 'bn'
+                    ? 'বিল সেভ করলে স্টক বাড়বে ও গড় ক্রয়মূল্য অটো আপডেট হবে'
+                    : 'Auto-increments stockQty & updates weighted landed cost'}
+                </p>
+              </div>
+              {!isAdminView && (
+                <span className="px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold">
+                  Admin Only
+                </span>
+              )}
+            </div>
+
+            {feedbackMsg && (
+              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-medium">
+                {feedbackMsg}
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-medium">Supplier / Party *</label>
+                  <button
+                    type="button"
+                    onClick={openNewSupplier}
+                    className="text-blue-600 hover:underline font-medium"
+                  >
+                    + New Supplier
+                  </button>
+                </div>
+                <select
+                  required
+                  value={supplierId}
+                  onChange={(e) => setSupplierId(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  <option value="">-- Select Supplier --</option>
+                  {suppliers.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.shopName} ({s.name}) · Due {formatBdt(s.currentDue)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Supplier Invoice No *</label>
+                <input
+                  required
+                  value={invoiceNo}
+                  onChange={(e) => setInvoiceNo(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            {/* Items in Purchase Cart */}
+            <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
+              {cart.map((item) => (
+                <div key={item.productId} className="p-2.5 space-y-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {item.brand} {item.modelName}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        {item.sku} · {item.qualityGrade}
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setCart((prev) => prev.filter((x) => x.productId !== item.productId))
+                      }
+                      className="text-red-500 p-1 hover:bg-red-50 dark:hover:bg-red-950/30 rounded"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCart((prev) =>
+                            prev.map((x) =>
+                              x.productId === item.productId && x.qty > 1
+                                ? { ...x, qty: x.qty - 1, lineTotal: (x.qty - 1) * x.unitCostBdt }
+                                : x
+                            )
+                          )
+                        }
+                        className="p-1 border border-slate-200 dark:border-slate-700 rounded"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <input
+                        type="number"
+                        min={1}
+                        value={item.qty}
+                        onChange={(e) => {
+                          const q = Math.max(1, Number(e.target.value) || 1);
+                          setCart((prev) =>
+                            prev.map((x) =>
+                              x.productId === item.productId
+                                ? { ...x, qty: q, lineTotal: q * x.unitCostBdt }
+                                : x
+                            )
+                          );
+                        }}
+                        className="w-14 text-center py-1 font-mono border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-950"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCart((prev) =>
+                            prev.map((x) =>
+                              x.productId === item.productId
+                                ? { ...x, qty: x.qty + 1, lineTotal: (x.qty + 1) * x.unitCostBdt }
+                                : x
+                            )
+                          )
+                        }
+                        className="p-1 border border-slate-200 dark:border-slate-700 rounded"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
+
+                    <div className="flex items-center gap-2 font-mono">
+                      <span className="text-[11px] text-slate-500">Rate:</span>
+                      <input
+                        type="number"
+                        min={0}
+                        value={item.unitCostBdt}
+                        onChange={(e) => {
+                          const cost = Math.max(0, Number(e.target.value) || 0);
+                          setCart((prev) =>
+                            prev.map((x) =>
+                              x.productId === item.productId
+                                ? { ...x, unitCostBdt: cost, lineTotal: x.qty * cost }
+                                : x
+                            )
+                          );
+                        }}
+                        className="w-24 text-right px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-950"
+                      />
+                      <span className="w-20 text-right font-bold">{formatBdt(item.lineTotal)}</span>
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {cart.length === 0 && (
+                <div className="p-6 text-center text-slate-400">
+                  {lang === 'bn'
+                    ? 'বাম পাশ থেকে প্রোডাক্ট সিলেক্ট করে ক্রয় বিল তৈরি করুন'
+                    : 'Click SKUs from the left panel to add to purchase bill'}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div>
+                <label className="block font-medium mb-1">Discount (৳)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={discount}
+                  onChange={(e) => setDiscount(Number(e.target.value) || 0)}
+                  className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Payment Method</label>
+                <select
+                  value={paymentMethod}
+                  onChange={(e) => setPaymentMethod(e.target.value as LedgerPaymentMethod)}
+                  className="w-full px-2 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  <option value="Cash">Cash</option>
+                  <option value="bKash">bKash</option>
+                  <option value="Nagad">Nagad</option>
+                  <option value="Rocket">Rocket</option>
+                  <option value="Bank Transfer">Bank Transfer</option>
+                </select>
+              </div>
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-medium">Paid Now (৳)</label>
+                  <div className="flex gap-1 text-[11px]">
+                    <button
+                      type="button"
+                      onClick={() => setPaidAmount(grandTotal)}
+                      className="text-blue-600 hover:underline font-medium"
+                    >
+                      Full
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPaidAmount(0)}
+                      className="text-amber-600 hover:underline"
+                    >
+                      ৳0
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="number"
+                  min={0}
+                  value={paidAmount}
+                  onChange={(e) => setPaidAmount(Number(e.target.value) || 0)}
+                  className="w-full px-2.5 py-1.5 font-mono font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Note</label>
+                <input
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                  placeholder="Optional remark"
+                  className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-1 font-mono tabular-nums">
+              <div className="flex justify-between">
+                <span>Subtotal ({cart.reduce((s, x) => s + x.qty, 0)} pcs):</span>
+                <span>{formatBdt(subtotal)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-800">
+                <span>Net Payable:</span>
+                <span>{formatBdt(grandTotal)}</span>
+              </div>
+              <div className="flex justify-between font-bold text-amber-600 dark:text-amber-400">
+                <span>Added to Supplier Due:</span>
+                <span>{formatBdt(billDue)}</span>
+              </div>
+            </div>
+
+            <button
+              type="submit"
+              disabled={!isAdminView || submitting || !supplierId || cart.length === 0}
+              className="w-full min-h-[44px] py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold rounded-xl"
+            >
+              {submitting
+                ? t.loading
+                : lang === 'bn'
+                ? 'ক্রয় বিল সেভ ও স্টকে যোগ করুন'
+                : 'Save Purchase Bill & Stock In'}
+            </button>
+          </form>
+        </div>
+      )}
+
+      {/* Tab 2: Suppliers Directory */}
+      {subTab === 'suppliers' && (
+        <div className="space-y-3">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={supSearch}
+                onChange={(e) => setSupSearch(e.target.value)}
+                placeholder="Search supplier shop, name, or phone..."
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={openNewSupplier}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+            >
+              <Plus className="w-4 h-4" />
+              Add Supplier
+            </button>
+          </div>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-3 text-left font-medium">Supplier Shop</th>
+                    <th className="px-4 py-3 text-left font-medium">Contact</th>
+                    <th className="px-4 py-3 text-right font-medium">Total Purchased</th>
+                    <th className="px-4 py-3 text-right font-medium">Payable Due (বাকি)</th>
+                    <th className="px-4 py-3 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredSuppliers.map((s) => (
+                    <tr key={s.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-slate-900 dark:text-white">
+                          {s.shopName}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {s.address || 'Local Market'}
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div>{s.name}</div>
+                        <div className="text-[11px] font-mono text-slate-500">{s.phone}</div>
+                      </td>
+                      <td className="px-4 py-3 text-right font-mono tabular-nums">
+                        {formatBdt(s.totalPurchased)}
+                      </td>
+                      <td
+                        className={`px-4 py-3 text-right font-mono tabular-nums font-bold ${
+                          s.currentDue > 0 ? 'text-amber-600' : 'text-emerald-600'
+                        }`}
+                      >
+                        {formatBdt(s.currentDue)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <div className="inline-flex items-center gap-1.5">
+                          {s.currentDue > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setPaySupplier(s);
+                                setPayAmount(s.currentDue);
+                              }}
+                              className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-medium"
+                            >
+                              <Banknote className="w-3 h-3" />
+                              Pay Due
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => openEditSupplier(s)}
+                            className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                          >
+                            <Edit3 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredSuppliers.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                        {t.noData}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 3: Purchase History */}
+      {subTab === 'history' && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+          <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="relative flex-1 min-w-[220px]">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                value={historySearch}
+                onChange={(e) => setHistorySearch(e.target.value)}
+                placeholder="Search invoice no or supplier..."
+                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() =>
+                exportCsvFile(
+                  'hishabdesk_local_purchases.csv',
+                  ['Date', 'Invoice', 'Supplier', 'Items', 'Total', 'Paid', 'Due', 'Method'],
+                  filteredPurchases.map((p) => [
+                    formatDateTime(p.createdAt),
+                    p.invoiceNo,
+                    p.supplierName,
+                    p.items.length,
+                    p.grandTotal,
+                    p.paidAmount,
+                    p.dueAmount,
+                    p.paymentMethod,
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {t.exportCsv}
+            </button>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                <tr>
+                  <th className="px-4 py-3 text-left font-medium">Invoice &amp; Date</th>
+                  <th className="px-4 py-3 text-left font-medium">Supplier</th>
+                  <th className="px-4 py-3 text-left font-medium">Items</th>
+                  <th className="px-4 py-3 text-right font-medium">Total</th>
+                  <th className="px-4 py-3 text-right font-medium">Paid</th>
+                  <th className="px-4 py-3 text-right font-medium">Due</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                {filteredPurchases.map((p) => (
+                  <tr key={p.id}>
+                    <td className="px-4 py-2.5">
+                      <div className="font-mono font-bold text-slate-900 dark:text-white">
+                        {p.invoiceNo}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {formatDateTime(p.createdAt)}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 font-medium">{p.supplierName}</td>
+                    <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                      {p.items.map((it) => `${it.modelName} (${it.qty})`).slice(0, 2).join(', ')}
+                      {p.items.length > 2 ? ` +${p.items.length - 2} more` : ''}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono font-semibold">
+                      {formatBdt(p.grandTotal)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono text-emerald-600">
+                      {formatBdt(p.paidAmount)} ({p.paymentMethod})
+                    </td>
+                    <td
+                      className={`px-4 py-2.5 text-right font-mono font-bold ${
+                        p.dueAmount > 0 ? 'text-amber-600' : 'text-emerald-600'
+                      }`}
+                    >
+                      {p.dueAmount > 0 ? formatBdt(p.dueAmount) : 'Paid'}
+                    </td>
+                  </tr>
+                ))}
+                {filteredPurchases.length === 0 && (
+                  <tr>
+                    <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
+                      {t.noData}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {/* Add / Edit Supplier Modal */}
+      {supModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveSupplier}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-lg overflow-hidden text-xs"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-base font-semibold">
+                {editingSup ? 'Edit Supplier' : 'Add Local Supplier'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setSupModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label className="block font-medium mb-1">Shop / Company Name *</label>
+                <input
+                  required
+                  value={supShop}
+                  onChange={(e) => setSupShop(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Contact Person *</label>
+                <input
+                  required
+                  value={supName}
+                  onChange={(e) => setSupName(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Phone Number *</label>
+                <input
+                  required
+                  value={supPhone}
+                  onChange={(e) => setSupPhone(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Opening Payable Due (৳)</label>
+                <input
+                  type="number"
+                  value={supDue}
+                  onChange={(e) => setSupDue(Number(e.target.value) || 0)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block font-medium mb-1">Market Address</label>
+                <input
+                  value={supAddress}
+                  onChange={(e) => setSupAddress(e.target.value)}
+                  placeholder="Sundarban Square / Motaleb Plaza..."
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            </div>
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setSupModalOpen(false)}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting}
+                className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg"
+              >
+                {submitting ? t.loading : t.save}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Pay Supplier Due Modal */}
+      {paySupplier && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form
+            onSubmit={handlePaySupplierDue}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md overflow-hidden text-xs"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div>
+                <h3 className="text-base font-semibold">Pay Supplier Due</h3>
+                <p className="text-slate-500">{paySupplier.shopName}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPaySupplier(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-mono font-bold flex justify-between">
+                <span>Current Payable:</span>
+                <span>{formatBdt(paySupplier.currentDue)}</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block font-medium mb-1">Pay Amount (৳) *</label>
+                  <input
+                    type="number"
+                    min={1}
+                    required
+                    value={payAmount || ''}
+                    onChange={(e) => setPayAmount(Number(e.target.value))}
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Method</label>
+                  <select
+                    value={payMethod}
+                    onChange={(e) => setPayMethod(e.target.value as LedgerPaymentMethod)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="Cash">Cash</option>
+                    <option value="bKash">bKash</option>
+                    <option value="Nagad">Nagad</option>
+                    <option value="Rocket">Rocket</option>
+                    <option value="Bank Transfer">Bank Transfer</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">TrxID / Reference</label>
+                <input
+                  value={payRef}
+                  onChange={(e) => setPayRef(e.target.value)}
+                  placeholder="Optional TrxID / Voucher"
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Note</label>
+                <input
+                  value={payNotes}
+                  onChange={(e) => setPayNotes(e.target.value)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            </div>
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setPaySupplier(null)}
+                className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || payAmount <= 0}
+                className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg"
+              >
+                {submitting ? t.loading : 'Confirm Payment'}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+    </div>
+  );
+}

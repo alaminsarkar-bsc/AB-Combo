@@ -256,13 +256,15 @@
     },
     "LedgerTransaction": {
       "title": "LedgerTransaction",
-      "description": "Tenant-isolated dealer collection or cash expense.",
+      "description": "Tenant-isolated dealer collection, supplier payout, salary payout, or cash expense.",
       "type": "object",
       "properties": {
         "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
-        "entryType": { "type": "string", "enum": ["dealer_payment", "expense", "cash_adjustment"] },
+        "entryType": { "type": "string", "enum": ["dealer_payment", "expense", "cash_adjustment", "supplier_payment", "salary_payout"] },
         "dealerId": { "type": "string", "maxLength": 128 },
         "dealerName": { "type": "string", "maxLength": 120 },
+        "partyId": { "type": "string", "maxLength": 128 },
+        "partyName": { "type": "string", "maxLength": 120 },
         "category": { "type": "string", "minLength": 1, "maxLength": 80 },
         "amount": { "type": "number" },
         "paymentMethod": { "type": "string", "enum": ["Cash", "bKash", "Nagad", "Rocket", "Bank Transfer", "Courier Condition"] },
@@ -274,6 +276,84 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["orgId", "entryType", "category", "amount", "paymentMethod", "createdBy", "createdAt", "updatedAt"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Tenant-isolated local Bangladesh supplier / wholesaler.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "shopName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "phone": { "type": "string", "minLength": 6, "maxLength": 30 },
+        "address": { "type": "string", "maxLength": 250 },
+        "notes": { "type": "string", "maxLength": 300 },
+        "currentDue": { "type": "number" },
+        "totalPurchased": { "type": "number" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "name", "shopName", "phone", "currentDue", "totalPurchased", "createdBy", "createdAt", "updatedAt"]
+    },
+    "LocalPurchase": {
+      "title": "LocalPurchase",
+      "description": "Tenant-isolated local supplier stock purchase invoice.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "invoiceNo": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "supplierId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "grandTotal": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "dueAmount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "bKash", "Nagad", "Rocket", "Bank Transfer", "Courier Condition"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "invoiceNo", "supplierId", "supplierName", "items", "subtotal", "discount", "grandTotal", "paidAmount", "dueAmount", "paymentMethod", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StaffPayroll": {
+      "title": "StaffPayroll",
+      "description": "Tenant-isolated monthly staff salary, advance, and bonus payout record.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "staffUid": { "type": "string", "maxLength": 128 },
+        "staffName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "payoutType": { "type": "string", "enum": ["Salary", "Advance", "Bonus", "Commission"] },
+        "monthLabel": { "type": "string", "minLength": 4, "maxLength": 20 },
+        "amount": { "type": "number" },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "bKash", "Nagad", "Rocket", "Bank Transfer", "Courier Condition"] },
+        "notes": { "type": "string", "maxLength": 250 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "staffName", "payoutType", "monthLabel", "amount", "paymentMethod", "createdBy", "createdAt", "updatedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Immutable per-shop activity audit trail.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "actorUid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "actorName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "action": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "targetName": { "type": "string", "minLength": 1, "maxLength": 160 },
+        "details": { "type": "string", "maxLength": 300 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "actorUid", "actorName", "action", "targetName", "details", "createdAt"]
     }
   },
   "firestore": {
@@ -324,6 +404,22 @@
     "/ledger_entries/{entryId}": {
       "schema": { "$ref": "#/entities/LedgerTransaction" },
       "description": "Cashbook and dealer ledger entries per shop."
+    },
+    "/suppliers/{supplierId}": {
+      "schema": { "$ref": "#/entities/Supplier" },
+      "description": "Local market suppliers per shop."
+    },
+    "/purchases/{purchaseId}": {
+      "schema": { "$ref": "#/entities/LocalPurchase" },
+      "description": "Local purchase bills per shop."
+    },
+    "/payrolls/{payrollId}": {
+      "schema": { "$ref": "#/entities/StaffPayroll" },
+      "description": "Staff salary, advance, and bonus payouts per shop."
+    },
+    "/audit_logs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Immutable activity audit log per shop."
     }
   }
 }

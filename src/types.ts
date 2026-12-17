@@ -157,6 +157,7 @@ export interface Product {
   reorderLevel: number;
   warrantyDays: number;
   supplierName?: string;
+  branchStocks?: Record<string, number>;
   createdBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -175,6 +176,8 @@ export interface Dealer {
   creditLimit: number;
   currentDue: number;
   totalPurchased: number;
+  dueDate?: string;
+  lastRemindedAt?: Timestamp;
   createdBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -396,6 +399,86 @@ export interface HeldPosBill {
   notes: string;
   cart: SaleMemoItem[];
   savedAt: string;
+}
+
+export type CashShiftLabel = 'Full Day' | 'Morning' | 'Evening';
+
+export interface CashClosing {
+  id: string;
+  orgId: string;
+  closingDate: string;
+  shiftLabel: CashShiftLabel;
+  openingCash: number;
+  cashInflows: number;
+  cashOutflows: number;
+  expectedCash: number;
+  countedCash: number;
+  discrepancy: number;
+  digitalTotal: number;
+  notes?: string;
+  closedBy: string;
+  closedByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type BranchType = 'Showroom' | 'Godown' | 'Service Center';
+
+export interface Branch {
+  id: string;
+  orgId: string;
+  name: string;
+  branchType: BranchType;
+  address?: string;
+  phone?: string;
+  isDefault: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface StockTransferItem {
+  productId: string;
+  sku: string;
+  modelName: string;
+  brand: string;
+  qualityGrade: QualityGrade;
+  qty: number;
+}
+
+export interface StockTransfer {
+  id: string;
+  orgId: string;
+  transferNo: string;
+  fromBranchId: string;
+  fromBranchName: string;
+  toBranchId: string;
+  toBranchName: string;
+  items: StockTransferItem[];
+  totalQty: number;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PurchaseReturn {
+  id: string;
+  orgId: string;
+  returnNo: string;
+  supplierId: string;
+  supplierName: string;
+  purchaseInvoiceNo?: string;
+  items: LocalPurchaseItem[];
+  totalAmount: number;
+  refundMode: 'reduce_due' | 'cash_refund';
+  paymentMethod: LedgerPaymentMethod;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
 }
 
 export const BRANDS = [

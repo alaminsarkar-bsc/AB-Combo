@@ -18,6 +18,8 @@ import {
 import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAILS } from '../firebase';
 import type {
   AuditLog,
+  Branch,
+  CashClosing,
   ChinaShipment,
   Dealer,
   LedgerPaymentMethod,
@@ -25,6 +27,7 @@ import type {
   LicenseKey,
   LocalPurchase,
   Product,
+  PurchaseReturn,
   RmaClaim,
   RmaResolution,
   SaleMemo,
@@ -32,6 +35,7 @@ import type {
   ShopTenant,
   StaffInvite,
   StaffPayroll,
+  StockTransfer,
   StoreSettings,
   Supplier,
   UserProfile,
@@ -956,6 +960,60 @@ export async function fetchAuditLogs(orgId: string, maxRows = 120): Promise<Audi
   }
 }
 
+export async function fetchCashClosings(orgId: string, maxRows = 120): Promise<CashClosing[]> {
+  try {
+    const q = query(collection(db, 'cash_closings'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as CashClosing))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'cash_closings');
+  }
+}
+
+export async function fetchBranches(orgId: string, maxRows = 30): Promise<Branch[]> {
+  try {
+    const q = query(collection(db, 'branches'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as Branch))
+      .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'branches');
+  }
+}
+
+export async function fetchStockTransfers(
+  orgId: string,
+  maxRows = 150
+): Promise<StockTransfer[]> {
+  try {
+    const q = query(collection(db, 'stock_transfers'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as StockTransfer))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'stock_transfers');
+  }
+}
+
+export async function fetchPurchaseReturns(
+  orgId: string,
+  maxRows = 150
+): Promise<PurchaseReturn[]> {
+  try {
+    const q = query(collection(db, 'purchase_returns'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as PurchaseReturn))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'purchase_returns');
+  }
+}
+
 function appendAuditToBatch(
   batch: ReturnType<typeof writeBatch>,
   params: {
@@ -1156,7 +1214,7 @@ export async function saveDealer(
   existingId?: string
 ): Promise<string> {
   const id = existingId || makeId('dlr');
-  const payload = {
+  const payload: Record<string, unknown> = {
     orgId,
     name: input.name.trim().slice(0, 120),
     shopName: input.shopName.trim().slice(0, 140),
@@ -1168,6 +1226,7 @@ export async function saveDealer(
     creditLimit: Math.max(0, Number(input.creditLimit) || 0),
     currentDue: Number(input.currentDue) || 0,
     totalPurchased: Math.max(0, Number(input.totalPurchased) || 0),
+    dueDate: (input.dueDate || '').trim().slice(0, 20),
     createdBy: input.createdBy,
   };
 
@@ -1187,6 +1246,17 @@ export async function saveDealer(
     return id;
   } catch (err) {
     handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, `dealers/${id}`);
+  }
+}
+
+export async function markDealerReminded(dealerId: string): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'dealers', dealerId), {
+      lastRemindedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `dealers/${dealerId}`);
   }
 }
 
@@ -1804,6 +1874,240 @@ export function computeWalletBalances(
 }
 
 // ------------------------------------------------------------------
+// Enterprise Features: Daily Cash Closing, Multi-Branch & Purchase Return
+// ------------------------------------------------------------------
+export async function recordCashClosing(
+  orgId: string,
+  input: Omit<CashClosing, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = makeId('zrep');
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'cash_closings', id), {
+      orgId,
+      closingDate: input.closingDate.trim().slice(0, 20),
+      shiftLabel: input.shiftLabel,
+      openingCash: Math.max(0, Number(input.openingCash) || 0),
+      cashInflows: Number(input.cashInflows) || 0,
+      cashOutflows: Number(input.cashOutflows) || 0,
+      expectedCash: Number(input.expectedCash) || 0,
+      countedCash: Math.max(0, Number(input.countedCash) || 0),
+      discrepancy: Number(input.discrepancy) || 0,
+      digitalTotal: Number(input.digitalTotal) || 0,
+      notes: (input.notes || '').trim().slice(0, 300),
+      closedBy: input.closedBy,
+      closedByName: (input.closedByName || 'Store Staff').trim().slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    appendAuditToBatch(batch, {
+      orgId,
+      actorUid: input.closedBy,
+      actorName: input.closedByName || 'Store Staff',
+      action: 'CASH_SHIFT_CLOSED',
+      targetName: `${input.closingDate} (${input.shiftLabel})`,
+      details: `Expected ৳${Math.round(input.expectedCash)} · Counted ৳${Math.round(input.countedCash)} · Diff ৳${Math.round(input.discrepancy)}`,
+    });
+
+    await batch.commit();
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `cash_closings/${id}`);
+  }
+}
+
+export async function saveBranch(
+  orgId: string,
+  input: Omit<Branch, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  existingId?: string
+): Promise<string> {
+  const id = existingId || makeId('brn');
+  const payload = {
+    orgId,
+    name: input.name.trim().slice(0, 100),
+    branchType: input.branchType,
+    address: (input.address || '').trim().slice(0, 200),
+    phone: (input.phone || '').trim().slice(0, 30),
+    isDefault: Boolean(input.isDefault),
+    createdBy: input.createdBy,
+  };
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'branches', existingId), {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'branches', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, `branches/${id}`);
+  }
+}
+
+export async function deleteBranch(branchId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'branches', branchId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `branches/${branchId}`);
+  }
+}
+
+export async function createStockTransfer(
+  orgId: string,
+  input: Omit<StockTransfer, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  currentProducts: Product[],
+  defaultBranchId?: string
+): Promise<string> {
+  const transferId = makeId('trf');
+  const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
+  try {
+    const batch = writeBatch(db);
+    const totalQty = input.items.reduce((s, it) => s + Math.max(1, Math.round(it.qty)), 0);
+
+    batch.set(doc(db, 'stock_transfers', transferId), {
+      orgId,
+      transferNo: input.transferNo.trim().slice(0, 40),
+      fromBranchId: input.fromBranchId,
+      fromBranchName: input.fromBranchName.trim().slice(0, 100),
+      toBranchId: input.toBranchId,
+      toBranchName: input.toBranchName.trim().slice(0, 100),
+      items: input.items.slice(0, 100),
+      totalQty: Math.max(1, totalQty),
+      notes: (input.notes || '').trim().slice(0, 300),
+      createdBy: input.createdBy,
+      createdByName: (input.createdByName || 'Store Staff').trim().slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const item of input.items) {
+      const prod = prodMap.get(item.productId);
+      if (!prod) continue;
+      const moveQty = Math.max(1, Math.round(item.qty));
+      const existingMap: Record<string, number> = { ...(prod.branchStocks || {}) };
+
+      // Initialize default branch stock if product had no branch map yet
+      if (Object.keys(existingMap).length === 0) {
+        const initBranch = defaultBranchId || input.fromBranchId;
+        existingMap[initBranch] = Math.max(0, prod.stockQty || 0);
+      }
+
+      const fromAvail = Math.max(0, existingMap[input.fromBranchId] ?? 0);
+      const actualMove = Math.min(moveQty, fromAvail > 0 ? fromAvail : prod.stockQty);
+      existingMap[input.fromBranchId] = Math.max(0, fromAvail - actualMove);
+      existingMap[input.toBranchId] = (existingMap[input.toBranchId] || 0) + actualMove;
+
+      batch.update(doc(db, 'products', prod.id), {
+        branchStocks: existingMap,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    appendAuditToBatch(batch, {
+      orgId,
+      actorUid: input.createdBy,
+      actorName: input.createdByName || 'Store Staff',
+      action: 'STOCK_TRANSFERRED',
+      targetName: `${input.transferNo}: ${input.fromBranchName} → ${input.toBranchName}`,
+      details: `${input.items.length} SKUs · ${totalQty} pcs moved`,
+    });
+
+    await batch.commit();
+    return transferId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `stock_transfers/${transferId}`);
+  }
+}
+
+export async function createPurchaseReturn(
+  orgId: string,
+  input: Omit<PurchaseReturn, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  currentProducts: Product[]
+): Promise<string> {
+  const returnId = makeId('pret');
+  const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
+  const cleanTotal = Math.max(1, Number(input.totalAmount) || 0);
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'purchase_returns', returnId), {
+      orgId,
+      returnNo: input.returnNo.trim().slice(0, 40),
+      supplierId: input.supplierId,
+      supplierName: input.supplierName.trim().slice(0, 140),
+      purchaseInvoiceNo: (input.purchaseInvoiceNo || '').trim().slice(0, 40),
+      items: input.items.slice(0, 100),
+      totalAmount: cleanTotal,
+      refundMode: input.refundMode,
+      paymentMethod: input.paymentMethod,
+      notes: (input.notes || '').trim().slice(0, 300),
+      createdBy: input.createdBy,
+      createdByName: (input.createdByName || 'Admin').trim().slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const item of input.items) {
+      if (!item.productId) continue;
+      const prod = prodMap.get(item.productId);
+      const retQty = Math.max(1, Math.round(item.qty));
+      const nextStock = Math.max(0, (prod?.stockQty || 0) - retQty);
+      batch.update(doc(db, 'products', item.productId), {
+        stockQty: nextStock,
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (input.refundMode === 'reduce_due') {
+      batch.update(doc(db, 'suppliers', input.supplierId), {
+        currentDue: increment(-cleanTotal),
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      const ldgId = makeId('ldg');
+      batch.set(doc(db, 'ledger_entries', ldgId), {
+        orgId,
+        entryType: 'cash_adjustment',
+        dealerId: '',
+        dealerName: '',
+        partyId: input.supplierId,
+        partyName: input.supplierName.trim().slice(0, 120),
+        category: 'Purchase Return Refund',
+        amount: cleanTotal,
+        paymentMethod: input.paymentMethod,
+        referenceNo: input.returnNo.trim().slice(0, 80),
+        notes: (input.notes || `Supplier Return ${input.returnNo}`).slice(0, 250),
+        createdBy: input.createdBy,
+        createdByName: (input.createdByName || 'Admin').trim().slice(0, 120),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    appendAuditToBatch(batch, {
+      orgId,
+      actorUid: input.createdBy,
+      actorName: input.createdByName || 'Admin',
+      action: 'PURCHASE_RETURN_CREATED',
+      targetName: `${input.returnNo} (${input.supplierName})`,
+      details: `${input.items.length} SKUs · ৳${Math.round(cleanTotal)} (${input.refundMode === 'reduce_due' ? 'Due Adjusted' : `Refund via ${input.paymentMethod}`})`,
+    });
+
+    await batch.commit();
+    return returnId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `purchase_returns/${returnId}`);
+  }
+}
+
+// ------------------------------------------------------------------
 // RMA & Warranty Claims
 // ------------------------------------------------------------------
 export async function createRmaClaim(
@@ -2259,18 +2563,35 @@ export async function downloadFullShopBackupJson(
   orgId: string,
   settings: StoreSettings
 ): Promise<void> {
-  const [products, dealers, sales, shipments, rmaClaims, ledgerEntries, suppliers, purchases, payrolls] =
-    await Promise.all([
-      fetchProducts(orgId, 1000),
-      fetchDealers(orgId, 1000),
-      fetchSales(orgId, 1000),
-      fetchShipments(orgId, 500),
-      fetchRmaClaims(orgId, 500),
-      fetchLedgerEntries(orgId, 1000),
-      fetchSuppliers(orgId, 500).catch(() => []),
-      fetchLocalPurchases(orgId, 500).catch(() => []),
-      fetchPayrolls(orgId, 500).catch(() => []),
-    ]);
+  const [
+    products,
+    dealers,
+    sales,
+    shipments,
+    rmaClaims,
+    ledgerEntries,
+    suppliers,
+    purchases,
+    purchaseReturns,
+    payrolls,
+    cashClosings,
+    branches,
+    stockTransfers,
+  ] = await Promise.all([
+    fetchProducts(orgId, 1000),
+    fetchDealers(orgId, 1000),
+    fetchSales(orgId, 1000),
+    fetchShipments(orgId, 500),
+    fetchRmaClaims(orgId, 500),
+    fetchLedgerEntries(orgId, 1000),
+    fetchSuppliers(orgId, 500).catch(() => []),
+    fetchLocalPurchases(orgId, 500).catch(() => []),
+    fetchPurchaseReturns(orgId, 500).catch(() => []),
+    fetchPayrolls(orgId, 500).catch(() => []),
+    fetchCashClosings(orgId, 500).catch(() => []),
+    fetchBranches(orgId, 100).catch(() => []),
+    fetchStockTransfers(orgId, 500).catch(() => []),
+  ]);
 
   const backup = {
     exportedAt: new Date().toISOString(),
@@ -2286,7 +2607,11 @@ export async function downloadFullShopBackupJson(
       ledgerEntries: ledgerEntries.length,
       suppliers: suppliers.length,
       purchases: purchases.length,
+      purchaseReturns: purchaseReturns.length,
       payrolls: payrolls.length,
+      cashClosings: cashClosings.length,
+      branches: branches.length,
+      stockTransfers: stockTransfers.length,
     },
     products,
     dealers,
@@ -2296,7 +2621,11 @@ export async function downloadFullShopBackupJson(
     ledgerEntries,
     suppliers,
     purchases,
+    purchaseReturns,
     payrolls,
+    cashClosings,
+    branches,
+    stockTransfers,
   };
 
   const blob = new Blob([JSON.stringify(backup, null, 2)], {

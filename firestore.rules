@@ -199,7 +199,7 @@ service cloud.firestore {
 
     function isValidProduct(data) {
       return data.keys().hasAll(['orgId', 'sku', 'barcode', 'brand', 'modelName', 'partType', 'qualityGrade', 'chinaPriceRmb', 'landedCostBdt', 'wholesalePrice', 'retailPrice', 'stockQty', 'damagedQty', 'reorderLevel', 'warrantyDays', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'sku', 'barcode', 'brand', 'modelName', 'partType', 'qualityGrade', 'colorVariant', 'rackLocation', 'chinaPriceRmb', 'landedCostBdt', 'wholesalePrice', 'dealerMinPrice', 'retailPrice', 'stockQty', 'damagedQty', 'reorderLevel', 'warrantyDays', 'supplierName', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'sku', 'barcode', 'brand', 'modelName', 'partType', 'qualityGrade', 'colorVariant', 'rackLocation', 'chinaPriceRmb', 'landedCostBdt', 'wholesalePrice', 'dealerMinPrice', 'retailPrice', 'stockQty', 'damagedQty', 'reorderLevel', 'warrantyDays', 'supplierName', 'branchStocks', 'createdBy', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64
         && data.barcode is string && data.barcode.size() >= 2 && data.barcode.size() <= 64
@@ -219,6 +219,7 @@ service cloud.firestore {
         && data.reorderLevel is int && data.reorderLevel >= 0
         && data.warrantyDays is int && data.warrantyDays >= 0 && data.warrantyDays <= 365
         && (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100))
+        && (!('branchStocks' in data) || (data.branchStocks is map && data.branchStocks.size() <= 30))
         && isValidId(data.createdBy)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -226,7 +227,7 @@ service cloud.firestore {
 
     function isValidDealer(data) {
       return data.keys().hasAll(['orgId', 'name', 'shopName', 'phone', 'district', 'tier', 'creditLimit', 'currentDue', 'totalPurchased', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'name', 'shopName', 'phone', 'district', 'address', 'preferredCourier', 'tier', 'creditLimit', 'currentDue', 'totalPurchased', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'shopName', 'phone', 'district', 'address', 'preferredCourier', 'tier', 'creditLimit', 'currentDue', 'totalPurchased', 'dueDate', 'lastRemindedAt', 'createdBy', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 140
@@ -238,6 +239,8 @@ service cloud.firestore {
         && data.creditLimit is number && data.creditLimit >= 0
         && data.currentDue is number
         && data.totalPurchased is number && data.totalPurchased >= 0
+        && (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 20))
+        && (!('lastRemindedAt' in data) || data.lastRemindedAt is timestamp)
         && isValidId(data.createdBy)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -405,6 +408,78 @@ service cloud.firestore {
         && data.targetName is string && data.targetName.size() >= 1 && data.targetName.size() <= 160
         && data.details is string && data.details.size() <= 300
         && data.createdAt is timestamp;
+    }
+
+    function isValidCashClosing(data) {
+      return data.keys().hasAll(['orgId', 'closingDate', 'shiftLabel', 'openingCash', 'cashInflows', 'cashOutflows', 'expectedCash', 'countedCash', 'discrepancy', 'digitalTotal', 'closedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'closingDate', 'shiftLabel', 'openingCash', 'cashInflows', 'cashOutflows', 'expectedCash', 'countedCash', 'discrepancy', 'digitalTotal', 'notes', 'closedBy', 'closedByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.closingDate is string && data.closingDate.size() >= 8 && data.closingDate.size() <= 20
+        && data.shiftLabel in ['Full Day', 'Morning', 'Evening']
+        && data.openingCash is number && data.openingCash >= 0
+        && data.cashInflows is number
+        && data.cashOutflows is number
+        && data.expectedCash is number
+        && data.countedCash is number && data.countedCash >= 0
+        && data.discrepancy is number
+        && data.digitalTotal is number
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.closedBy)
+        && (!('closedByName' in data) || (data.closedByName is string && data.closedByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBranch(data) {
+      return data.keys().hasAll(['orgId', 'name', 'branchType', 'isDefault', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'branchType', 'address', 'phone', 'isDefault', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.branchType in ['Showroom', 'Godown', 'Service Center']
+        && (!('address' in data) || (data.address is string && data.address.size() <= 200))
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && data.isDefault is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStockTransfer(data) {
+      return data.keys().hasAll(['orgId', 'transferNo', 'fromBranchId', 'fromBranchName', 'toBranchId', 'toBranchName', 'items', 'totalQty', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'transferNo', 'fromBranchId', 'fromBranchName', 'toBranchId', 'toBranchName', 'items', 'totalQty', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.transferNo is string && data.transferNo.size() >= 2 && data.transferNo.size() <= 40
+        && isValidId(data.fromBranchId)
+        && data.fromBranchName is string && data.fromBranchName.size() >= 1 && data.fromBranchName.size() <= 100
+        && isValidId(data.toBranchId)
+        && data.fromBranchId != data.toBranchId
+        && data.toBranchName is string && data.toBranchName.size() >= 1 && data.toBranchName.size() <= 100
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && data.totalQty is int && data.totalQty >= 1
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPurchaseReturn(data) {
+      return data.keys().hasAll(['orgId', 'returnNo', 'supplierId', 'supplierName', 'items', 'totalAmount', 'refundMode', 'paymentMethod', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'returnNo', 'supplierId', 'supplierName', 'purchaseInvoiceNo', 'items', 'totalAmount', 'refundMode', 'paymentMethod', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.returnNo is string && data.returnNo.size() >= 2 && data.returnNo.size() <= 40
+        && isValidId(data.supplierId)
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 140
+        && (!('purchaseInvoiceNo' in data) || (data.purchaseInvoiceNo is string && data.purchaseInvoiceNo.size() <= 40))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && data.totalAmount is number && data.totalAmount > 0
+        && data.refundMode in ['reduce_due', 'cash_refund']
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
     }
 
     // ---------------------------------------------------------
@@ -694,7 +769,7 @@ service cloud.firestore {
           isOrgAdmin(existing().orgId)
           || (
             isOrgMember(existing().orgId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'damagedQty', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'damagedQty', 'branchStocks', 'updatedAt'])
           )
         );
       allow delete: if isValidId(productId) && isOrgAdmin(resource.data.orgId);
@@ -720,7 +795,7 @@ service cloud.firestore {
           isOrgAdmin(existing().orgId)
           || (
             isOrgMember(existing().orgId)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['currentDue', 'totalPurchased', 'preferredCourier', 'address', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['currentDue', 'totalPurchased', 'preferredCourier', 'address', 'dueDate', 'lastRemindedAt', 'updatedAt'])
           )
         );
       allow delete: if isValidId(dealerId) && isOrgAdmin(resource.data.orgId);
@@ -895,6 +970,82 @@ service cloud.firestore {
         && incoming().actorUid == request.auth.uid
         && incoming().createdAt == request.time;
       allow update, delete: if false;
+    }
+
+    match /cash_closings/{closingId} {
+      allow get: if isValidId(closingId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId);
+      allow create: if isValidId(closingId)
+        && isOrgMember(incoming().orgId)
+        && isValidCashClosing(incoming())
+        && incoming().closedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(closingId)
+        && isOrgAdmin(existing().orgId)
+        && isValidCashClosing(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().closedBy == existing().closedBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(closingId) && isOrgAdmin(resource.data.orgId);
+    }
+
+    match /branches/{branchId} {
+      allow get: if isValidId(branchId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId);
+      allow create: if isValidId(branchId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidBranch(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(branchId)
+        && isOrgAdmin(existing().orgId)
+        && isValidBranch(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(branchId) && isOrgAdmin(resource.data.orgId);
+    }
+
+    match /stock_transfers/{transferId} {
+      allow get: if isValidId(transferId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId);
+      allow create: if isValidId(transferId)
+        && isOrgMember(incoming().orgId)
+        && isValidStockTransfer(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(transferId)
+        && isOrgAdmin(existing().orgId)
+        && isValidStockTransfer(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(transferId) && isOrgAdmin(resource.data.orgId);
+    }
+
+    match /purchase_returns/{returnId} {
+      allow get: if isValidId(returnId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId);
+      allow create: if isValidId(returnId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidPurchaseReturn(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(returnId)
+        && isOrgAdmin(existing().orgId)
+        && isValidPurchaseReturn(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(returnId) && isOrgAdmin(resource.data.orgId);
     }
   }
 }

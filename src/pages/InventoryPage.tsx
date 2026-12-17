@@ -1,11 +1,14 @@
 import {
   AlertTriangle,
+  ArrowRightLeft,
+  Building2,
   Camera,
   Check,
   Copy,
   Download,
   Edit3,
   Minus,
+  Package,
   Plus,
   Printer,
   Search,
@@ -18,8 +21,11 @@ import { CameraScannerModal } from '../components/BarcodeTools';
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
 import { useT } from '../i18n';
 import {
+  createStockTransfer,
+  deleteBranch,
   deleteProductById,
   quickAdjustProductStock,
+  saveBranch,
   saveProduct,
   saveProductsBulk,
 } from '../services/erpService';
@@ -27,14 +33,19 @@ import {
   BRANDS,
   PART_TYPES,
   QUALITY_GRADES,
+  type Branch,
+  type BranchType,
   type LangCode,
   type PartType,
   type Product,
   type QualityGrade,
+  type StockTransfer,
+  type StockTransferItem,
 } from '../types';
 import {
   exportCsvFile,
   formatBdt,
+  formatDateTime,
   formatRmb,
   generateBarcodeDigits,
   parseCsvRows,
@@ -45,9 +56,12 @@ interface InventoryPageProps {
   isAdminView: boolean;
   orgId: string;
   uid: string;
+  userName: string;
   shopName?: string;
   defaultRmbRate: number;
   products: Product[];
+  branches: Branch[];
+  stockTransfers: StockTransfer[];
   onRefresh: () => Promise<void>;
 }
 
@@ -58,12 +72,16 @@ export function InventoryPage({
   isAdminView,
   orgId,
   uid,
+  userName,
   shopName,
   defaultRmbRate,
   products,
+  branches,
+  stockTransfers,
   onRefresh,
 }: InventoryPageProps) {
   const t = useT(lang);
+  const [subTab, setSubTab] = useState<'catalog' | 'branches'>('catalog');
   const [search, setSearch] = useState('');
   const [brandFilter, setBrandFilter] = useState('all');
   const [gradeFilter, setGradeFilter] = useState('all');
@@ -77,6 +95,20 @@ export function InventoryPage({
   const [adjustBusyId, setAdjustBusyId] = useState('');
   const [reorderOpen, setReorderOpen] = useState(false);
   const [reorderCopied, setReorderCopied] = useState(false);
+
+  // Branch & Stock Transfer state
+  const [branchModalOpen, setBranchModalOpen] = useState(false);
+  const [branchName, setBranchName] = useState('');
+  const [branchType, setBranchType] = useState<BranchType>('Godown');
+  const [branchAddress, setBranchAddress] = useState('');
+  const [branchPhone, setBranchPhone] = useState('');
+  const [fromBranchId, setFromBranchId] = useState('');
+  const [toBranchId, setToBranchId] = useState('');
+  const [transferSearch, setTransferSearch] = useState('');
+  const [transferItems, setTransferItems] = useState<StockTransferItem[]>([]);
+  const [transferNotes, setTransferNotes] = useState('');
+  const [transferBusy, setTransferBusy] = useState(false);
+  const [transferMsg, setTransferMsg] = useState('');
 
   // Bulk CSV Import state
   const [csvModalOpen, setCsvModalOpen] = useState(false);
@@ -373,8 +405,181 @@ export function InventoryPage({
       ? products.filter((p) => selectedIds.includes(p.id))
       : filtered.slice(0, 12);
 
+  const defaultBranch = useMemo(
+    () => branches.find((b) => b.isDefault) || branches[0] || null,
+    [branches]
+  );
+
+  const getProductBranchQty = (p: Product, branchId: string): number => {
+    if (p.branchStocks && Object.keys(p.branchStocks).length > 0) {
+      return Math.max(0, p.branchStocks[branchId] || 0);
+    }
+    return defaultBranch && defaultBranch.id === branchId ? p.stockQty : 0;
+  };
+
+  const transferCatalog = useMemo(() => {
+    const q = transferSearch.trim().toLowerCase();
+    const list = q
+      ? products.filter(
+          (p) =>
+            p.modelName.toLowerCase().includes(q) ||
+            p.sku.toLowerCase().includes(q) ||
+            p.brand.toLowerCase().includes(q)
+        )
+      : products;
+    return list.slice(0, 30);
+  }, [products, transferSearch]);
+
+  const handleQuickSetupBranches = async () => {
+    if (!isAdminView) return;
+    setTransferBusy(true);
+    try {
+      await saveBranch(orgId, {
+        name: shopName || 'Main Showroom',
+        branchType: 'Showroom',
+        address: 'Main Shop Counter',
+        isDefault: true,
+        createdBy: uid,
+      });
+      await saveBranch(orgId, {
+        name: 'Central Godown / Store 2',
+        branchType: 'Godown',
+        address: 'Backup Warehouse',
+        isDefault: false,
+        createdBy: uid,
+      });
+      await onRefresh();
+    } finally {
+      setTransferBusy(false);
+    }
+  };
+
+  const handleSaveBranch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!branchName.trim() || !isAdminView) return;
+    setTransferBusy(true);
+    try {
+      await saveBranch(orgId, {
+        name: branchName,
+        branchType,
+        address: branchAddress,
+        phone: branchPhone,
+        isDefault: branches.length === 0,
+        createdBy: uid,
+      });
+      setBranchName('');
+      setBranchAddress('');
+      setBranchPhone('');
+      setBranchModalOpen(false);
+      await onRefresh();
+    } finally {
+      setTransferBusy(false);
+    }
+  };
+
+  const addTransferItem = (p: Product) => {
+    setTransferItems((prev) => {
+      const existing = prev.find((x) => x.productId === p.id);
+      if (existing) {
+        return prev.map((x) => (x.productId === p.id ? { ...x, qty: x.qty + 1 } : x));
+      }
+      return [
+        ...prev,
+        {
+          productId: p.id,
+          sku: p.sku,
+          modelName: p.modelName,
+          brand: p.brand,
+          qualityGrade: p.qualityGrade,
+          qty: 1,
+        },
+      ];
+    });
+  };
+
+  const handleSubmitTransfer = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const resolvedFrom = fromBranchId || branches[0]?.id || '';
+    const resolvedTo = toBranchId || branches[1]?.id || '';
+    if (!resolvedFrom || !resolvedTo || resolvedFrom === resolvedTo || transferItems.length === 0) {
+      return;
+    }
+    const fromB = branches.find((b) => b.id === resolvedFrom);
+    const toB = branches.find((b) => b.id === resolvedTo);
+    if (!fromB || !toB) return;
+
+    setTransferBusy(true);
+    setTransferMsg('');
+    try {
+      const totalQty = transferItems.reduce((s, it) => s + Math.max(1, it.qty), 0);
+      await createStockTransfer(
+        orgId,
+        {
+          transferNo: `TRF-${new Date().getFullYear()}-${String(stockTransfers.length + 101)}`,
+          fromBranchId: fromB.id,
+          fromBranchName: fromB.name,
+          toBranchId: toB.id,
+          toBranchName: toB.name,
+          items: transferItems,
+          totalQty,
+          notes: transferNotes,
+          createdBy: uid,
+          createdByName: userName,
+        },
+        products,
+        defaultBranch?.id
+      );
+      setTransferItems([]);
+      setTransferNotes('');
+      setTransferMsg(
+        lang === 'bn'
+          ? `${fromB.name} → ${toB.name} স্টক ট্রান্সফার সম্পন্ন হয়েছে!`
+          : `Transferred stock from ${fromB.name} to ${toB.name}!`
+      );
+      await onRefresh();
+    } finally {
+      setTransferBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
+      {/* Sub-tabs */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+          <button
+            type="button"
+            onClick={() => setSubTab('catalog')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              subTab === 'catalog'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <Package className="w-3.5 h-3.5" />
+            {lang === 'bn'
+              ? `প্রোডাক্ট ক্যাটালগ (${products.length})`
+              : `Product Catalog (${products.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('branches')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              subTab === 'branches'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <ArrowRightLeft className="w-3.5 h-3.5" />
+            {lang === 'bn'
+              ? `ব্রাঞ্চ / গোডাউন ও স্টক ট্রান্সফার (${branches.length})`
+              : `Branches & Transfers (${branches.length})`}
+          </button>
+        </div>
+      </div>
+
+      {subTab === 'catalog' && (
+        <>
       {/* Toolbar */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -625,6 +830,18 @@ export function InventoryPage({
                       {p.damagedQty > 0 && (
                         <div className="text-[11px] text-red-500">{p.damagedQty} RMA/dmg</div>
                       )}
+                      {branches.length > 1 && p.branchStocks && Object.keys(p.branchStocks).length > 0 && (
+                        <div className="mt-1 flex flex-wrap justify-end gap-1">
+                          {branches.map((b) => (
+                            <span
+                              key={b.id}
+                              className="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                            >
+                              {b.name.split(' ')[0]}: {p.branchStocks?.[b.id] ?? 0}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     {isAdminView && (
                       <td className="px-3 py-2.5 text-right">
@@ -662,6 +879,437 @@ export function InventoryPage({
           </table>
         </div>
       </div>
+        </>
+      )}
+
+      {/* TAB 2: Multi-Branch / Godown Management & Stock Transfer */}
+      {subTab === 'branches' && (
+        <div className="space-y-6">
+          {/* Branches Overview Strip */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-semibold flex items-center gap-2">
+                  <Building2 className="w-4 h-4 text-blue-600" />
+                  {lang === 'bn'
+                    ? 'মাল্টি-ব্রাঞ্চ / গোডাউন ম্যানেজমেন্ট'
+                    : 'Showrooms, Branches & Godowns'}
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  {lang === 'bn'
+                    ? 'একাধিক শোরুম বা গোডাউনের মধ্যে স্টক ভাগ করুন এবং ট্রান্সফার ভাউচার তৈরি করুন।'
+                    : 'Track stock across multiple showrooms or warehouses and issue transfer vouchers.'}
+                </p>
+              </div>
+              {isAdminView && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {branches.length === 0 && (
+                    <button
+                      type="button"
+                      disabled={transferBusy}
+                      onClick={handleQuickSetupBranches}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
+                    >
+                      <Building2 className="w-3.5 h-3.5" />
+                      {lang === 'bn' ? 'অটো মেইন + গোডাউন তৈরি' : 'Auto Setup Showroom + Godown'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => setBranchModalOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {lang === 'bn' ? 'নতুন ব্রাঞ্চ / গোডাউন' : 'Add Branch / Godown'}
+                  </button>
+                </div>
+              )}
+            </div>
+
+            {branches.length > 0 ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+                {branches.map((b) => {
+                  const totalUnits = products.reduce(
+                    (s, p) => s + getProductBranchQty(p, b.id),
+                    0
+                  );
+                  return (
+                    <div
+                      key={b.id}
+                      className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-xs font-bold text-slate-900 dark:text-white">
+                            {b.name}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {b.branchType}
+                            {b.isDefault ? ' · Primary' : ''}
+                          </div>
+                        </div>
+                        {isAdminView && !b.isDefault && (
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              await deleteBranch(b.id);
+                              await onRefresh();
+                            }}
+                            className="p-1 text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 rounded"
+                            title="Delete branch"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        )}
+                      </div>
+                      <div className="text-lg font-bold font-mono tabular-nums text-blue-600">
+                        {totalUnits.toLocaleString()} pcs
+                      </div>
+                      {b.address && (
+                        <div className="text-[11px] text-slate-500 truncate">{b.address}</div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 text-center">
+                {lang === 'bn'
+                  ? 'এখনো কোনো ব্রাঞ্চ বা গোডাউন যুক্ত করা হয়নি। শুরু করতে "অটো মেইন + গোডাউন তৈরি" অথবা "নতুন ব্রাঞ্চ / গোডাউন" চাপুন।'
+                  : 'No branches or godowns configured yet. Add at least 2 locations to transfer stock between them.'}
+              </div>
+            )}
+          </div>
+
+          {/* Stock Transfer Builder + History */}
+          {branches.length >= 2 && (
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+              <form
+                onSubmit={handleSubmitTransfer}
+                className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
+              >
+                <h3 className="text-sm font-semibold flex items-center gap-2">
+                  <ArrowRightLeft className="w-4 h-4 text-blue-600" />
+                  {lang === 'bn'
+                    ? 'ইন্টার-ব্রাঞ্চ স্টক ট্রান্সফার'
+                    : 'Inter-Branch Stock Transfer'}
+                </h3>
+
+                {transferMsg && (
+                  <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 font-medium">
+                    {transferMsg}
+                  </div>
+                )}
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div>
+                    <label className="block font-medium mb-1">
+                      {lang === 'bn' ? 'যেই ব্রাঞ্চ থেকে *' : 'From Branch *'}
+                    </label>
+                    <select
+                      value={fromBranchId || branches[0]?.id || ''}
+                      onChange={(e) => setFromBranchId(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">
+                      {lang === 'bn' ? 'যেই ব্রাঞ্চে যাবে *' : 'To Branch *'}
+                    </label>
+                    <select
+                      value={toBranchId || branches[1]?.id || ''}
+                      onChange={(e) => setToBranchId(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    >
+                      {branches.map((b) => (
+                        <option key={b.id} value={b.id}>
+                          {b.name}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block font-medium mb-1">
+                    {lang === 'bn' ? 'ট্রান্সফারের জন্য প্রোডাক্ট খুঁজুন' : 'Search Product to Move'}
+                  </label>
+                  <input
+                    value={transferSearch}
+                    onChange={(e) => setTransferSearch(e.target.value)}
+                    placeholder="Model or SKU..."
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 mb-2"
+                  />
+                  <div className="max-h-40 overflow-y-auto border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800">
+                    {transferCatalog.map((p) => {
+                      const srcId = fromBranchId || branches[0]?.id || '';
+                      const avail = getProductBranchQty(p, srcId);
+                      return (
+                        <button
+                          key={p.id}
+                          type="button"
+                          onClick={() => addTransferItem(p)}
+                          className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                        >
+                          <div>
+                            <div className="font-semibold text-slate-900 dark:text-white">
+                              {p.brand} {p.modelName}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500">
+                              {p.sku} · {p.qualityGrade}
+                            </div>
+                          </div>
+                          <span className="font-mono font-semibold text-blue-600">
+                            {avail} pcs +
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {transferItems.length > 0 && (
+                  <div className="space-y-2 border-t border-slate-200 dark:border-slate-800 pt-3">
+                    <div className="font-semibold">
+                      Selected Items ({transferItems.reduce((s, it) => s + it.qty, 0)} pcs)
+                    </div>
+                    {transferItems.map((it) => (
+                      <div
+                        key={it.productId}
+                        className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="font-medium truncate">
+                            {it.brand} {it.modelName}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500">{it.sku}</div>
+                        </div>
+                        <input
+                          type="number"
+                          min={1}
+                          value={it.qty}
+                          onChange={(e) =>
+                            setTransferItems((prev) =>
+                              prev.map((x) =>
+                                x.productId === it.productId
+                                  ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) }
+                                  : x
+                              )
+                            )
+                          }
+                          className="w-16 px-2 py-1 text-center font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setTransferItems((prev) =>
+                              prev.filter((x) => x.productId !== it.productId)
+                            )
+                          }
+                          className="p-1 text-red-500"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div>
+                  <label className="block font-medium mb-1">Notes</label>
+                  <input
+                    value={transferNotes}
+                    onChange={(e) => setTransferNotes(e.target.value)}
+                    placeholder="Restocking showroom counter from godown..."
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  disabled={
+                    transferBusy ||
+                    transferItems.length === 0 ||
+                    (fromBranchId || branches[0]?.id) === (toBranchId || branches[1]?.id)
+                  }
+                  className="w-full inline-flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
+                >
+                  <ArrowRightLeft className="w-4 h-4" />
+                  {transferBusy
+                    ? t.loading
+                    : lang === 'bn'
+                    ? 'স্টক ট্রান্সফার কনফার্ম করুন'
+                    : 'Confirm Stock Transfer'}
+                </button>
+              </form>
+
+              <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+                  <h3 className="text-sm font-semibold">
+                    {lang === 'bn' ? 'স্টক ট্রান্সফার হিস্টোরি' : 'Stock Transfer History'}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsvFile(
+                        'hishabdesk_stock_transfers.csv',
+                        ['Date', 'Transfer No', 'From', 'To', 'Total Qty', 'By', 'Notes'],
+                        stockTransfers.map((tr) => [
+                          formatDateTime(tr.createdAt),
+                          tr.transferNo,
+                          tr.fromBranchName,
+                          tr.toBranchName,
+                          tr.totalQty,
+                          tr.createdByName || '',
+                          tr.notes || '',
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {t.exportCsv}
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs">
+                    <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                      <tr>
+                        <th className="px-4 py-2.5 text-left font-medium">Voucher &amp; Date</th>
+                        <th className="px-4 py-2.5 text-left font-medium">Route</th>
+                        <th className="px-4 py-2.5 text-right font-medium">Moved Qty</th>
+                        <th className="px-4 py-2.5 text-left font-medium">By</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {stockTransfers.map((tr) => (
+                        <tr key={tr.id}>
+                          <td className="px-4 py-2.5">
+                            <div className="font-mono font-semibold text-slate-900 dark:text-white">
+                              {tr.transferNo}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {formatDateTime(tr.createdAt)}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="font-medium text-slate-800 dark:text-slate-200">
+                              {tr.fromBranchName} → {tr.toBranchName}
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {tr.items.map((it) => `${it.modelName} (${it.qty})`).join(', ')}
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono font-bold text-blue-600">
+                            {tr.totalQty} pcs
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                            {tr.createdByName || 'Staff'}
+                          </td>
+                        </tr>
+                      ))}
+                      {stockTransfers.length === 0 && (
+                        <tr>
+                          <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
+                            {t.noData}
+                          </td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Add Branch / Godown Modal */}
+      {branchModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSaveBranch}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md overflow-hidden"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">
+                {lang === 'bn' ? 'নতুন ব্রাঞ্চ / গোডাউন যোগ করুন' : 'Add Showroom / Godown'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => setBranchModalOpen(false)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-3 text-xs">
+              <div>
+                <label className="block font-medium mb-1">Branch / Godown Name *</label>
+                <input
+                  required
+                  value={branchName}
+                  onChange={(e) => setBranchName(e.target.value)}
+                  placeholder="e.g. Gulistan Godown 2"
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Location Type</label>
+                <select
+                  value={branchType}
+                  onChange={(e) => setBranchType(e.target.value as BranchType)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  <option value="Showroom">Showroom</option>
+                  <option value="Godown">Godown / Warehouse</option>
+                  <option value="Service Center">Service Center</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Address</label>
+                <input
+                  value={branchAddress}
+                  onChange={(e) => setBranchAddress(e.target.value)}
+                  placeholder="Floor / Market / Area..."
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">Phone</label>
+                <input
+                  value={branchPhone}
+                  onChange={(e) => setBranchPhone(e.target.value)}
+                  placeholder="017..."
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            </div>
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setBranchModalOpen(false)}
+                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="submit"
+                disabled={transferBusy}
+                className="px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+              >
+                {t.save}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
 
       {/* Add / Edit Product Modal */}
       {modalOpen && (

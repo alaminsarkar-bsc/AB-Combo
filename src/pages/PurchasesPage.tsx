@@ -7,6 +7,7 @@ import {
   Minus,
   PackagePlus,
   Plus,
+  RotateCcw,
   Search,
   ShoppingBag,
   Trash2,
@@ -16,6 +17,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import {
   createLocalPurchase,
+  createPurchaseReturn,
   recordSupplierDuePayment,
   saveSupplier,
 } from '../services/erpService';
@@ -25,6 +27,7 @@ import type {
   LocalPurchase,
   LocalPurchaseItem,
   Product,
+  PurchaseReturn,
   Supplier,
 } from '../types';
 import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
@@ -38,6 +41,7 @@ interface PurchasesPageProps {
   products: Product[];
   suppliers: Supplier[];
   purchases: LocalPurchase[];
+  purchaseReturns: PurchaseReturn[];
   onRefresh: () => Promise<void>;
 }
 
@@ -50,10 +54,11 @@ export function PurchasesPage({
   products,
   suppliers,
   purchases,
+  purchaseReturns,
   onRefresh,
 }: PurchasesPageProps) {
   const t = useT(lang);
-  const [subTab, setSubTab] = useState<'new_bill' | 'suppliers' | 'history'>('new_bill');
+  const [subTab, setSubTab] = useState<'new_bill' | 'suppliers' | 'history' | 'purchase_return'>('new_bill');
 
   // Purchase Bill builder
   const [supplierId, setSupplierId] = useState('');
@@ -86,6 +91,19 @@ export function PurchasesPage({
 
   // History Search
   const [historySearch, setHistorySearch] = useState('');
+
+  // Purchase Return builder
+  const [retSupplierId, setRetSupplierId] = useState('');
+  const [retNo, setRetNo] = useState(
+    `PR-${new Date().getFullYear()}-${String(purchaseReturns.length + 101)}`
+  );
+  const [retInvoiceRef, setRetInvoiceRef] = useState('');
+  const [retProductSearch, setRetProductSearch] = useState('');
+  const [retCart, setRetCart] = useState<LocalPurchaseItem[]>([]);
+  const [retRefundMode, setRetRefundMode] = useState<'reduce_due' | 'cash_refund'>('reduce_due');
+  const [retPaymentMethod, setRetPaymentMethod] = useState<LedgerPaymentMethod>('Cash');
+  const [retNotes, setRetNotes] = useState('');
+  const [retFeedback, setRetFeedback] = useState('');
 
   const filteredProducts = useMemo(() => {
     const q = productSearch.trim().toLowerCase();
@@ -129,6 +147,52 @@ export function PurchasesPage({
   const subtotal = cart.reduce((s, it) => s + it.lineTotal, 0);
   const grandTotal = Math.max(0, subtotal - discount);
   const billDue = Math.max(0, grandTotal - paidAmount);
+
+  const retFilteredProducts = useMemo(() => {
+    const q = retProductSearch.trim().toLowerCase();
+    const list = products.filter((p) => p.stockQty > 0);
+    if (!q) return list.slice(0, 25);
+    return list
+      .filter(
+        (p) =>
+          p.modelName.toLowerCase().includes(q) ||
+          p.sku.toLowerCase().includes(q) ||
+          p.brand.toLowerCase().includes(q) ||
+          p.barcode.toLowerCase().includes(q)
+      )
+      .slice(0, 35);
+  }, [products, retProductSearch]);
+
+  const retTotalAmount = retCart.reduce((s, it) => s + it.lineTotal, 0);
+
+  const addProductToReturn = (p: Product) => {
+    if (p.stockQty <= 0) return;
+    setRetCart((prev) => {
+      const existing = prev.find((x) => x.productId === p.id);
+      if (existing) {
+        const nextQty = Math.min(p.stockQty, existing.qty + 1);
+        return prev.map((x) =>
+          x.productId === p.id
+            ? { ...x, qty: nextQty, lineTotal: nextQty * x.unitCostBdt }
+            : x
+        );
+      }
+      const initialCost = Math.round(p.landedCostBdt || 0);
+      return [
+        ...prev,
+        {
+          productId: p.id,
+          sku: p.sku,
+          modelName: p.modelName,
+          brand: p.brand,
+          qualityGrade: p.qualityGrade,
+          qty: 1,
+          unitCostBdt: initialCost,
+          lineTotal: initialCost,
+        },
+      ];
+    });
+  };
 
   const addProductToPurchase = (p: Product) => {
     setCart((prev) => {
@@ -270,6 +334,46 @@ export function PurchasesPage({
     }
   };
 
+  const handleCreatePurchaseReturn = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAdminView || !retSupplierId || retCart.length === 0 || retTotalAmount <= 0) return;
+    const sup = suppliers.find((s) => s.id === retSupplierId);
+    if (!sup) return;
+    setSubmitting(true);
+    setRetFeedback('');
+    try {
+      await createPurchaseReturn(
+        orgId,
+        {
+          returnNo: retNo.trim() || `PR-${Date.now().toString().slice(-5)}`,
+          supplierId: sup.id,
+          supplierName: sup.shopName,
+          purchaseInvoiceNo: retInvoiceRef.trim(),
+          items: retCart,
+          totalAmount: retTotalAmount,
+          refundMode: retRefundMode,
+          paymentMethod: retPaymentMethod,
+          notes: retNotes,
+          createdBy: uid,
+          createdByName: userName,
+        },
+        products
+      );
+      setRetCart([]);
+      setRetInvoiceRef('');
+      setRetNotes('');
+      setRetNo(`PR-${new Date().getFullYear()}-${String(purchaseReturns.length + 102)}`);
+      setRetFeedback(
+        lang === 'bn'
+          ? 'পারচেজ রিটার্ন সম্পন্ন হয়েছে, স্টক বাদ দেওয়া হয়েছে ও সাপ্লায়ার হিসাব সমন্বয় হয়েছে!'
+          : 'Purchase return saved, stock deducted, and supplier ledger updated!'
+      );
+      await onRefresh();
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
   return (
     <div className="space-y-4">
       {/* KPI Summary Bar */}
@@ -353,6 +457,20 @@ export function PurchasesPage({
         >
           <History className="w-3.5 h-3.5" />
           {lang === 'bn' ? `ক্রয় ইতিহাস (${purchases.length})` : `History (${purchases.length})`}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('purchase_return')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            subTab === 'purchase_return'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <RotateCcw className="w-3.5 h-3.5" />
+          {lang === 'bn'
+            ? `পারচেজ রিটার্ন (${purchaseReturns.length})`
+            : `Purchase Return (${purchaseReturns.length})`}
         </button>
       </div>
 
@@ -861,6 +979,416 @@ export function PurchasesPage({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* Tab 4: Purchase Return (Stock Out to Supplier) */}
+      {subTab === 'purchase_return' && (
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+            <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="p-3 border-b border-slate-200 dark:border-slate-800">
+                <div className="relative">
+                  <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={retProductSearch}
+                    onChange={(e) => setRetProductSearch(e.target.value)}
+                    placeholder={
+                      lang === 'bn'
+                        ? 'সাপ্লায়ারকে ফেরত দেওয়ার SKU / মডেল খুঁজুন...'
+                        : 'Search in-stock SKU/Model to return...'
+                    }
+                    className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                  />
+                </div>
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[440px] overflow-y-auto">
+                {retFilteredProducts.map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => addProductToReturn(p)}
+                    className="w-full px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 flex items-center justify-between gap-3 transition-colors"
+                  >
+                    <div className="min-w-0">
+                      <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
+                        {p.brand} {p.modelName}
+                      </div>
+                      <div className="text-[11px] font-mono text-slate-500">
+                        {p.sku} · {p.qualityGrade} · Stock: {p.stockQty}
+                      </div>
+                    </div>
+                    <div className="text-right font-mono text-xs shrink-0">
+                      <div className="font-bold text-rose-600">+ Return</div>
+                      <div className="text-[10px] text-slate-500">
+                        Cost {formatBdt(p.landedCostBdt)}
+                      </div>
+                    </div>
+                  </button>
+                ))}
+                {retFilteredProducts.length === 0 && (
+                  <div className="p-8 text-center text-xs text-slate-500">{t.noData}</div>
+                )}
+              </div>
+            </div>
+
+            <form
+              onSubmit={handleCreatePurchaseReturn}
+              className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-4 text-xs"
+            >
+              <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                    <RotateCcw className="w-4 h-4 text-rose-600" />
+                    {lang === 'bn'
+                      ? 'সাপ্লায়ার পারচেজ রিটার্ন ভাউচার (স্টক আউট)'
+                      : 'Supplier Purchase Return Voucher (Stock-Out)'}
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    {lang === 'bn'
+                      ? 'রিটার্ন সেভ করলে স্টক কমবে এবং সাপ্লায়ারের বাকি অথবা ক্যাশ/ওয়ালেট ব্যালেন্স সমন্বয় হবে'
+                      : 'Deducts stockQty & either reduces supplier payable due or logs a cash/wallet refund'}
+                  </p>
+                </div>
+                {!isAdminView && (
+                  <span className="px-2.5 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 font-semibold">
+                    Admin Only
+                  </span>
+                )}
+              </div>
+
+              {retFeedback && (
+                <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-medium">
+                  {retFeedback}
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block font-medium mb-1">Supplier *</label>
+                  <select
+                    required
+                    value={retSupplierId}
+                    onChange={(e) => setRetSupplierId(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="">-- Select Supplier --</option>
+                    {suppliers.map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.shopName} · Due {formatBdt(s.currentDue)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Return Voucher No *</label>
+                  <input
+                    required
+                    value={retNo}
+                    onChange={(e) => setRetNo(e.target.value)}
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">Ref Purchase Bill No</label>
+                  <input
+                    value={retInvoiceRef}
+                    onChange={(e) => setRetInvoiceRef(e.target.value)}
+                    placeholder="e.g. LP-2026-101"
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              {/* Return Cart Items */}
+              <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
+                {retCart.map((item) => {
+                  const prodStock = products.find((p) => p.id === item.productId)?.stockQty ?? 999;
+                  return (
+                    <div key={item.productId} className="p-2.5 space-y-2">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {item.brand} {item.modelName}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500">
+                            {item.sku} · Available Stock: {prodStock}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setRetCart((prev) =>
+                              prev.filter((x) => x.productId !== item.productId)
+                            )
+                          }
+                          className="text-red-500 p-1 hover:bg-red-50 dark:hover:bg-red-950/30 rounded"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRetCart((prev) =>
+                                prev.map((x) =>
+                                  x.productId === item.productId && x.qty > 1
+                                    ? {
+                                        ...x,
+                                        qty: x.qty - 1,
+                                        lineTotal: (x.qty - 1) * x.unitCostBdt,
+                                      }
+                                    : x
+                                )
+                              )
+                            }
+                            className="p-1 border border-slate-200 dark:border-slate-700 rounded"
+                          >
+                            <Minus className="w-3 h-3" />
+                          </button>
+                          <input
+                            type="number"
+                            min={1}
+                            max={Math.max(1, prodStock)}
+                            value={item.qty}
+                            onChange={(e) => {
+                              const q = Math.min(
+                                Math.max(1, prodStock),
+                                Math.max(1, Number(e.target.value) || 1)
+                              );
+                              setRetCart((prev) =>
+                                prev.map((x) =>
+                                  x.productId === item.productId
+                                    ? { ...x, qty: q, lineTotal: q * x.unitCostBdt }
+                                    : x
+                                )
+                              );
+                            }}
+                            className="w-14 text-center py-1 font-mono border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-950"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setRetCart((prev) =>
+                                prev.map((x) => {
+                                  if (x.productId !== item.productId) return x;
+                                  const nextQ = Math.min(Math.max(1, prodStock), x.qty + 1);
+                                  return {
+                                    ...x,
+                                    qty: nextQ,
+                                    lineTotal: nextQ * x.unitCostBdt,
+                                  };
+                                })
+                              )
+                            }
+                            className="p-1 border border-slate-200 dark:border-slate-700 rounded"
+                          >
+                            <Plus className="w-3 h-3" />
+                          </button>
+                        </div>
+
+                        <div className="flex items-center gap-2 font-mono">
+                          <span className="text-[11px] text-slate-500">Rate:</span>
+                          <input
+                            type="number"
+                            min={0}
+                            value={item.unitCostBdt}
+                            onChange={(e) => {
+                              const cost = Math.max(0, Number(e.target.value) || 0);
+                              setRetCart((prev) =>
+                                prev.map((x) =>
+                                  x.productId === item.productId
+                                    ? { ...x, unitCostBdt: cost, lineTotal: x.qty * cost }
+                                    : x
+                                )
+                              );
+                            }}
+                            className="w-24 text-right px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-950"
+                          />
+                          <span className="w-20 text-right font-bold">
+                            {formatBdt(item.lineTotal)}
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+                {retCart.length === 0 && (
+                  <div className="p-6 text-center text-slate-400">
+                    {lang === 'bn'
+                      ? 'বাম পাশ থেকে ফেরতযোগ্য প্রোডাক্ট সিলেক্ট করুন'
+                      : 'Select SKUs from the left panel to add to return voucher'}
+                  </div>
+                )}
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block font-medium mb-1">
+                    {lang === 'bn' ? 'সমন্বয় পদ্ধতি' : 'Settlement Mode'}
+                  </label>
+                  <select
+                    value={retRefundMode}
+                    onChange={(e) =>
+                      setRetRefundMode(e.target.value as 'reduce_due' | 'cash_refund')
+                    }
+                    className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  >
+                    <option value="reduce_due">
+                      {lang === 'bn' ? 'সাপ্লায়ার বাকি থেকে সমন্বয়' : 'Adjust Supplier Payable Due'}
+                    </option>
+                    <option value="cash_refund">
+                      {lang === 'bn' ? 'নগদ / ওয়ালেট রিফান্ড গ্রহণ' : 'Receive Cash / Wallet Refund'}
+                    </option>
+                  </select>
+                </div>
+                {retRefundMode === 'cash_refund' && (
+                  <div>
+                    <label className="block font-medium mb-1">Refund Wallet</label>
+                    <select
+                      value={retPaymentMethod}
+                      onChange={(e) =>
+                        setRetPaymentMethod(e.target.value as LedgerPaymentMethod)
+                      }
+                      className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    >
+                      <option value="Cash">Cash</option>
+                      <option value="bKash">bKash</option>
+                      <option value="Nagad">Nagad</option>
+                      <option value="Rocket">Rocket</option>
+                      <option value="Bank Transfer">Bank Transfer</option>
+                    </select>
+                  </div>
+                )}
+                <div className={retRefundMode === 'reduce_due' ? 'sm:col-span-2' : ''}>
+                  <label className="block font-medium mb-1">Return Reason / Note</label>
+                  <input
+                    value={retNotes}
+                    onChange={(e) => setRetNotes(e.target.value)}
+                    placeholder="Defective batch / wrong model / seal broken..."
+                    className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+
+              <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 flex items-center justify-between font-mono">
+                <span className="font-semibold">
+                  Total Return Credit ({retCart.reduce((s, x) => s + x.qty, 0)} pcs):
+                </span>
+                <span className="text-base font-bold text-rose-600">
+                  {formatBdt(retTotalAmount)}
+                </span>
+              </div>
+
+              <button
+                type="submit"
+                disabled={
+                  !isAdminView ||
+                  submitting ||
+                  !retSupplierId ||
+                  retCart.length === 0 ||
+                  retTotalAmount <= 0
+                }
+                className="w-full min-h-[44px] py-2.5 px-4 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold rounded-xl"
+              >
+                {submitting
+                  ? t.loading
+                  : lang === 'bn'
+                  ? 'পারচেজ রিটার্ন নিশ্চিত ও স্টক বাদ দিন'
+                  : 'Confirm Purchase Return & Deduct Stock'}
+              </button>
+            </form>
+          </div>
+
+          {/* Return History Table */}
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+                {lang === 'bn' ? 'পারচেজ রিটার্ন ইতিহাস' : 'Supplier Purchase Return Log'}
+              </h4>
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'hishabdesk_purchase_returns.csv',
+                    ['Date', 'Return No', 'Supplier', 'Ref Invoice', 'Mode', 'Method', 'Amount', 'Notes'],
+                    purchaseReturns.map((r) => [
+                      formatDateTime(r.createdAt),
+                      r.returnNo,
+                      r.supplierName,
+                      r.purchaseInvoiceNo || '',
+                      r.refundMode,
+                      r.paymentMethod,
+                      r.totalAmount,
+                      r.notes || '',
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t.exportCsv}
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-3 text-left font-medium">Return No &amp; Date</th>
+                    <th className="px-4 py-3 text-left font-medium">Supplier</th>
+                    <th className="px-4 py-3 text-left font-medium">Returned SKUs</th>
+                    <th className="px-4 py-3 text-left font-medium">Settlement</th>
+                    <th className="px-4 py-3 text-right font-medium">Total Credit</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {purchaseReturns.map((r) => (
+                    <tr key={r.id}>
+                      <td className="px-4 py-2.5">
+                        <div className="font-mono font-bold text-slate-900 dark:text-white">
+                          {r.returnNo}
+                          {r.purchaseInvoiceNo ? ` (Ref: ${r.purchaseInvoiceNo})` : ''}
+                        </div>
+                        <div className="text-[11px] text-slate-500">
+                          {formatDateTime(r.createdAt)}
+                        </div>
+                      </td>
+                      <td className="px-4 py-2.5 font-medium">{r.supplierName}</td>
+                      <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                        {r.items.map((it) => `${it.modelName} (${it.qty})`).slice(0, 2).join(', ')}
+                        {r.items.length > 2 ? ` +${r.items.length - 2} more` : ''}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <span
+                          className={`inline-flex px-2 py-0.5 rounded font-semibold text-[11px] ${
+                            r.refundMode === 'reduce_due'
+                              ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300'
+                              : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300'
+                          }`}
+                        >
+                          {r.refundMode === 'reduce_due'
+                            ? 'Payable Due Reduced'
+                            : `Refunded (${r.paymentMethod})`}
+                        </span>
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono font-bold text-rose-600">
+                        {formatBdt(r.totalAmount)}
+                      </td>
+                    </tr>
+                  ))}
+                  {purchaseReturns.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                        {t.noData}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

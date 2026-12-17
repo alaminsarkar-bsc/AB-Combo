@@ -1,6 +1,8 @@
 import {
+  AlertTriangle,
   Banknote,
   BookOpen,
+  Clock,
   Download,
   Edit3,
   MessageCircle,
@@ -11,7 +13,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
-import { recordLedgerEntry, saveDealer } from '../services/erpService';
+import { markDealerReminded, recordLedgerEntry, saveDealer } from '../services/erpService';
 import {
   BANGLADESH_DISTRICTS,
   COURIERS,
@@ -28,6 +30,7 @@ import {
   exportCsvFile,
   formatBdt,
   formatDateTime,
+  getDealerDueStatus,
 } from '../utils/format';
 
 interface DealersPageProps {
@@ -63,6 +66,7 @@ export function DealersPage({
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('all');
   const [dueOnly, setDueOnly] = useState(false);
+  const [attentionOnly, setAttentionOnly] = useState(false);
 
   // Add/Edit Dealer modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -76,6 +80,7 @@ export function DealersPage({
   const [tier, setTier] = useState<DealerTier>('District Wholesale');
   const [creditLimit, setCreditLimit] = useState(200000);
   const [currentDue, setCurrentDue] = useState(0);
+  const [dueDate, setDueDate] = useState('');
   const [saving, setSaving] = useState(false);
 
   // Khata & Payment modal
@@ -85,11 +90,24 @@ export function DealersPage({
   const [collectRef, setCollectRef] = useState('');
   const [collectNote, setCollectNote] = useState('');
 
+  const attentionCount = useMemo(
+    () =>
+      dealers.filter((d) => {
+        const st = getDealerDueStatus(d).status;
+        return st === 'overdue' || st === 'upcoming';
+      }).length,
+    [dealers]
+  );
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return dealers.filter((d) => {
       if (districtFilter !== 'all' && d.district !== districtFilter) return false;
       if (dueOnly && d.currentDue <= 0) return false;
+      if (attentionOnly) {
+        const st = getDealerDueStatus(d).status;
+        if (st !== 'overdue' && st !== 'upcoming') return false;
+      }
       if (!q) return true;
       return (
         d.name.toLowerCase().includes(q) ||
@@ -98,7 +116,7 @@ export function DealersPage({
         d.district.toLowerCase().includes(q)
       );
     });
-  }, [dealers, search, districtFilter, dueOnly]);
+  }, [dealers, search, districtFilter, dueOnly, attentionOnly]);
 
   const totalDue = filtered.reduce((s, d) => s + Math.max(0, d.currentDue), 0);
 
@@ -113,6 +131,7 @@ export function DealersPage({
     setTier('District Wholesale');
     setCreditLimit(200000);
     setCurrentDue(0);
+    setDueDate('');
     setModalOpen(true);
   };
 
@@ -127,7 +146,14 @@ export function DealersPage({
     setTier(d.tier);
     setCreditLimit(d.creditLimit);
     setCurrentDue(d.currentDue);
+    setDueDate(d.dueDate || '');
     setModalOpen(true);
+  };
+
+  const setQuickDueDate = (daysAhead: number) => {
+    const d = new Date();
+    d.setDate(d.getDate() + daysAhead);
+    setDueDate(d.toISOString().slice(0, 10));
   };
 
   const handleSaveDealer = async (e: React.FormEvent) => {
@@ -146,6 +172,7 @@ export function DealersPage({
           tier,
           creditLimit,
           currentDue,
+          dueDate,
           totalPurchased: editing?.totalPurchased ?? 0,
           createdBy: editing?.createdBy ?? uid,
         },
@@ -238,16 +265,32 @@ export function DealersPage({
 
             <button
               type="button"
+              onClick={() => setAttentionOnly((v) => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border ${
+                attentionOnly
+                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 text-rose-700 dark:text-rose-300'
+                  : 'border-slate-200 dark:border-slate-700'
+              }`}
+            >
+              <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+              {lang === 'bn'
+                ? `মেয়াদোত্তীর্ণ / আসন্ন (${attentionCount})`
+                : `Overdue / Upcoming (${attentionCount})`}
+            </button>
+
+            <button
+              type="button"
               onClick={() =>
                 exportCsvFile(
                   'district_dealers_khata.csv',
-                  ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Total Purchased', 'Current Due'],
+                  ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Due Deadline', 'Total Purchased', 'Current Due'],
                   filtered.map((d) => [
                     d.district,
                     d.shopName,
                     d.name,
                     d.phone,
                     d.preferredCourier || '',
+                    d.dueDate || '',
                     d.totalPurchased,
                     d.currentDue,
                   ])
@@ -285,78 +328,115 @@ export function DealersPage({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.map((d) => (
-                <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                  <td className="px-4 py-3">
-                    <div className="font-semibold text-slate-900 dark:text-white">
-                      {d.shopName}
-                    </div>
-                    <div className="text-[11px] text-slate-500">
-                      {d.district} · {d.address || 'District Hub'}
-                    </div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div className="font-medium">{d.name}</div>
-                    <div className="text-[11px] font-mono text-slate-500">{d.phone}</div>
-                  </td>
-                  <td className="px-4 py-3">
-                    <div>{d.preferredCourier || 'Sundarban Courier'}</div>
-                    <div className="text-[11px] text-slate-500">{d.tier}</div>
-                  </td>
-                  <td className="px-4 py-3 text-right font-mono tabular-nums">
-                    {formatBdt(d.totalPurchased)}
-                  </td>
-                  <td
-                    className={`px-4 py-3 text-right font-mono tabular-nums font-bold ${
-                      d.currentDue > 0
-                        ? 'text-amber-600 dark:text-amber-400'
-                        : 'text-emerald-600'
-                    }`}
-                  >
-                    {formatBdt(d.currentDue)}
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <div className="inline-flex items-center gap-1.5">
-                      {d.currentDue > 0 && (
-                        <a
-                          href={buildWhatsAppUrl(
-                            d.phone,
-                            buildDueWhatsAppText(d, storeShopName, {
-                              paymentBkashNagad,
-                              phone: storePhone,
-                            })
-                          )}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-medium whitespace-nowrap"
-                          title="Send Due Reminder on WhatsApp"
-                        >
-                          <MessageCircle className="w-3 h-3" />
-                          {lang === 'bn' ? 'WA তাগাদা' : 'WA Due'}
-                        </a>
+              {filtered.map((d) => {
+                const dueStatus = getDealerDueStatus(d);
+                return (
+                  <tr key={d.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-3">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {d.shopName}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {d.district} · {d.address || 'District Hub'}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-medium">{d.name}</div>
+                      <div className="text-[11px] font-mono text-slate-500">{d.phone}</div>
+                    </td>
+                    <td className="px-4 py-3">
+                      <div>{d.preferredCourier || 'Sundarban Courier'}</div>
+                      <div className="text-[11px] text-slate-500">{d.tier}</div>
+                    </td>
+                    <td className="px-4 py-3 text-right font-mono tabular-nums">
+                      {formatBdt(d.totalPurchased)}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div
+                        className={`font-mono tabular-nums font-bold ${
+                          d.currentDue > 0
+                            ? 'text-amber-600 dark:text-amber-400'
+                            : 'text-emerald-600'
+                        }`}
+                      >
+                        {formatBdt(d.currentDue)}
+                      </div>
+                      {d.currentDue > 0 && d.dueDate && (
+                        <div className="mt-1 inline-flex items-center gap-1 justify-end">
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
+                              dueStatus.status === 'overdue'
+                                ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                                : dueStatus.status === 'upcoming'
+                                ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
+                                : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
+                            }`}
+                          >
+                            {dueStatus.status === 'overdue'
+                              ? lang === 'bn'
+                                ? `মেয়াদোত্তীর্ণ (${Math.abs(dueStatus.daysLeft ?? 0)}d)`
+                                : `Overdue (${Math.abs(dueStatus.daysLeft ?? 0)}d)`
+                              : dueStatus.status === 'upcoming'
+                              ? lang === 'bn'
+                                ? `আসন্ন (${dueStatus.daysLeft}d)`
+                                : `Due in ${dueStatus.daysLeft}d`
+                              : d.dueDate}
+                          </span>
+                        </div>
                       )}
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setActiveDealer(d);
-                          setCollectAmount(Math.max(0, d.currentDue));
-                        }}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 dark:bg-slate-800 text-white rounded text-[11px] font-medium whitespace-nowrap"
-                      >
-                        <BookOpen className="w-3 h-3" />
-                        Khata / Pay
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => openEdit(d)}
-                        className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
-                      >
-                        <Edit3 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
+                      {d.lastRemindedAt && (
+                        <div className="text-[10px] text-slate-400 mt-0.5 flex items-center justify-end gap-1">
+                          <Clock className="w-2.5 h-2.5" />
+                          <span>WA: {formatDateTime(d.lastRemindedAt)}</span>
+                        </div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {d.currentDue > 0 && (
+                          <a
+                            href={buildWhatsAppUrl(
+                              d.phone,
+                              buildDueWhatsAppText(d, storeShopName, {
+                                paymentBkashNagad,
+                                phone: storePhone,
+                              })
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={() => {
+                              void markDealerReminded(d.id).then(() => onRefresh());
+                            }}
+                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-medium whitespace-nowrap"
+                            title="Send Due Reminder on WhatsApp"
+                          >
+                            <MessageCircle className="w-3 h-3" />
+                            {lang === 'bn' ? 'WA তাগাদা' : 'WA Due'}
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActiveDealer(d);
+                            setCollectAmount(Math.max(0, d.currentDue));
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 dark:bg-slate-800 text-white rounded text-[11px] font-medium whitespace-nowrap"
+                        >
+                          <BookOpen className="w-3 h-3" />
+                          Khata / Pay
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openEdit(d)}
+                          className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
               {filtered.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
@@ -476,7 +556,43 @@ export function DealersPage({
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-medium">
+                    {lang === 'bn' ? 'বাকি পরিশোধের শেষ তারিখ (Deadline)' : 'Due Payment Deadline'}
+                  </label>
+                  <div className="flex gap-1 text-[10px]">
+                    <button
+                      type="button"
+                      onClick={() => setQuickDueDate(7)}
+                      className="text-blue-600 hover:underline font-medium"
+                    >
+                      +7d
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickDueDate(15)}
+                      className="text-blue-600 hover:underline font-medium"
+                    >
+                      +15d
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setQuickDueDate(30)}
+                      className="text-blue-600 hover:underline font-medium"
+                    >
+                      +30d
+                    </button>
+                  </div>
+                </div>
+                <input
+                  type="date"
+                  value={dueDate}
+                  onChange={(e) => setDueDate(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
                 <label className="block font-medium mb-1">Market / Shop Address</label>
                 <input
                   value={address}
@@ -529,6 +645,9 @@ export function DealersPage({
                     )}
                     target="_blank"
                     rel="noopener noreferrer"
+                    onClick={() => {
+                      void markDealerReminded(activeDealer.id).then(() => onRefresh());
+                    }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />

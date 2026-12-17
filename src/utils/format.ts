@@ -199,15 +199,41 @@ export function buildQuotationWhatsAppText(
   return lines.join('\n');
 }
 
+export function getDealerDueStatus(dealer: Dealer): {
+  status: 'overdue' | 'upcoming' | 'scheduled' | 'none';
+  daysLeft: number | null;
+} {
+  if (dealer.currentDue <= 0 || !dealer.dueDate) {
+    return { status: 'none', daysLeft: null };
+  }
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
+  const targetMs = new Date(`${dealer.dueDate}T00:00:00`).getTime();
+  if (Number.isNaN(targetMs)) {
+    return { status: 'none', daysLeft: null };
+  }
+  const daysLeft = Math.round((targetMs - todayMs) / 86400000);
+  if (daysLeft < 0) return { status: 'overdue', daysLeft };
+  if (daysLeft <= 3) return { status: 'upcoming', daysLeft };
+  return { status: 'scheduled', daysLeft };
+}
+
 export function buildDueWhatsAppText(
   dealer: Dealer,
   shopName: string,
   extra?: { paymentBkashNagad?: string; phone?: string }
 ): string {
+  const { status } = getDealerDueStatus(dealer);
+  const deadlineLine = dealer.dueDate
+    ? status === 'overdue'
+      ? `বকেয়া পরিশোধের নির্ধারিত তারিখ (${dealer.dueDate}) ইতিমধ্যে অতিক্রম হয়েছে।`
+      : `বকেয়া পরিশোধের শেষ তারিখ: ${dealer.dueDate}`
+    : '';
   return [
     `আসসালামু আলাইকুম, *${dealer.name}* (${dealer.shopName})`,
     `*${shopName}* থেকে বকেয়া হিসাবের রিমাইন্ডার:`,
     `বর্তমান মোট বকেয়া (Due): ${formatBdt(dealer.currentDue)}`,
+    deadlineLine,
     `মোট ক্রয়: ${formatBdt(dealer.totalPurchased)}`,
     extra?.paymentBkashNagad ? `পেমেন্ট নম্বর: ${extra.paymentBkashNagad}` : '',
     extra?.phone ? `যোগাযোগ: ${extra.phone}` : '',

@@ -1,8 +1,10 @@
 import {
   AlertTriangle,
   ArrowUpRight,
+  BellRing,
   Database,
   MapPin,
+  MessageCircle,
   Package,
   Printer,
   RotateCcw,
@@ -13,7 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useT } from '../i18n';
-import { computeWalletBalances } from '../services/erpService';
+import { computeWalletBalances, markDealerReminded } from '../services/erpService';
 import type {
   ChinaShipment,
   Dealer,
@@ -23,7 +25,14 @@ import type {
   RmaClaim,
   SaleMemo,
 } from '../types';
-import { formatBdt, formatDateTime, isSameDay } from '../utils/format';
+import {
+  buildDueWhatsAppText,
+  buildWhatsAppUrl,
+  formatBdt,
+  formatDateTime,
+  getDealerDueStatus,
+  isSameDay,
+} from '../utils/format';
 
 export type NavTab =
   | 'dashboard'
@@ -40,6 +49,9 @@ export type NavTab =
 interface DashboardPageProps {
   lang: LangCode;
   isAdminView: boolean;
+  shopName?: string;
+  paymentBkashNagad?: string;
+  storePhone?: string;
   products: Product[];
   dealers: Dealer[];
   sales: SaleMemo[];
@@ -49,12 +61,16 @@ interface DashboardPageProps {
   onNavigate: (tab: NavTab) => void;
   onPrintSale: (sale: SaleMemo) => void;
   onSeedDemo: () => Promise<void>;
+  onRefresh?: () => Promise<void>;
   seeding: boolean;
 }
 
 export function DashboardPage({
   lang,
   isAdminView,
+  shopName = 'HishabDesk',
+  paymentBkashNagad,
+  storePhone,
   products,
   dealers,
   sales,
@@ -64,6 +80,7 @@ export function DashboardPage({
   onNavigate,
   onPrintSale,
   onSeedDemo,
+  onRefresh,
   seeding,
 }: DashboardPageProps) {
   const t = useT(lang);
@@ -107,6 +124,20 @@ export function DashboardPage({
   const topDistricts = Array.from(districtMap.entries())
     .sort((a, b) => b[1].purchased - a[1].purchased)
     .slice(0, 6);
+
+  const dueAlertDealers = dealers
+    .map((d) => ({ dealer: d, dueInfo: getDealerDueStatus(d) }))
+    .filter(
+      (x) =>
+        x.dealer.currentDue > 0 &&
+        (x.dueInfo.status === 'overdue' || x.dueInfo.status === 'upcoming')
+    )
+    .sort((a, b) => {
+      if (a.dueInfo.status !== b.dueInfo.status) {
+        return a.dueInfo.status === 'overdue' ? -1 : 1;
+      }
+      return b.dealer.currentDue - a.dealer.currentDue;
+    });
 
   const isCompletelyEmpty =
     products.length === 0 && dealers.length === 0 && sales.length === 0;
@@ -240,6 +271,85 @@ export function DashboardPage({
             ))}
         </div>
       </div>
+
+      {/* Automated Due Deadline Reminder Strip */}
+      {dueAlertDealers.length > 0 && (
+        <div className="bg-rose-50/80 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 rounded-2xl sm:rounded-xl p-4 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-rose-800 dark:text-rose-200">
+              <BellRing className="w-4 h-4 text-rose-600 shrink-0" />
+              <span>
+                {lang === 'bn'
+                  ? `বকেয়া ডেডলাইন অ্যালার্ট — ${dueAlertDealers.length} জন ডিলারের তাগাদা প্রয়োজন`
+                  : `Automated Due Reminders — ${dueAlertDealers.length} Dealer(s) Overdue or Upcoming`}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => onNavigate('dealers')}
+              className="text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline"
+            >
+              {t.navDealers} →
+            </button>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+            {dueAlertDealers.slice(0, 6).map(({ dealer: d, dueInfo }) => (
+              <div
+                key={d.id}
+                className="bg-white dark:bg-slate-900 border border-rose-200/80 dark:border-rose-900/50 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="font-semibold text-slate-900 dark:text-white truncate">
+                    {d.shopName}
+                  </div>
+                  <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
+                    <span>{d.district}</span>
+                    <span>·</span>
+                    <span
+                      className={`font-semibold ${
+                        dueInfo.status === 'overdue'
+                          ? 'text-rose-600 dark:text-rose-400'
+                          : 'text-amber-600 dark:text-amber-400'
+                      }`}
+                    >
+                      {dueInfo.status === 'overdue'
+                        ? lang === 'bn'
+                          ? `${Math.abs(dueInfo.daysLeft ?? 0)} দিন মেয়াদোত্তীর্ণ`
+                          : `${Math.abs(dueInfo.daysLeft ?? 0)}d Overdue`
+                        : lang === 'bn'
+                        ? `${dueInfo.daysLeft} দিন বাকি`
+                        : `Due in ${dueInfo.daysLeft}d`}
+                    </span>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
+                    {formatBdt(d.currentDue)}
+                  </span>
+                  <a
+                    href={buildWhatsAppUrl(
+                      d.phone,
+                      buildDueWhatsAppText(d, shopName, {
+                        paymentBkashNagad,
+                        phone: storePhone,
+                      })
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={() => {
+                      void markDealerReminded(d.id).then(() => onRefresh?.());
+                    }}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap"
+                  >
+                    <MessageCircle className="w-3 h-3" />
+                    {lang === 'bn' ? 'তাগাদা' : 'Remind'}
+                  </a>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Quick Action Bar */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">

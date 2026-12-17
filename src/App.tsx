@@ -45,15 +45,19 @@ import {
   DEFAULT_ORG_ID,
   DEFAULT_SETTINGS,
   fetchAuditLogs,
+  fetchBranches,
+  fetchCashClosings,
   fetchDealers,
   fetchLedgerEntries,
   fetchLocalPurchases,
   fetchPayrolls,
   fetchProducts,
+  fetchPurchaseReturns,
   fetchRmaClaims,
   fetchSales,
   fetchShipments,
   fetchShopTenant,
+  fetchStockTransfers,
   fetchSuppliers,
   getShopStatusSummary,
   isSuperAdminEmail,
@@ -67,16 +71,20 @@ import {
 } from './services/erpService';
 import type {
   AuditLog,
+  Branch,
+  CashClosing,
   ChinaShipment,
   Dealer,
   LangCode,
   LedgerTransaction,
   LocalPurchase,
   Product,
+  PurchaseReturn,
   RmaClaim,
   SaleMemo,
   ShopTenant,
   StaffPayroll,
+  StockTransfer,
   StoreSettings,
   Supplier,
   UserProfile,
@@ -138,6 +146,10 @@ export default function App() {
   const [payrolls, setPayrolls] = useState<StaffPayroll[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
   const [staffUsers, setStaffUsers] = useState<UserProfile[]>([]);
+  const [cashClosings, setCashClosings] = useState<CashClosing[]>([]);
+  const [branches, setBranches] = useState<Branch[]>([]);
+  const [stockTransfers, setStockTransfers] = useState<StockTransfer[]>([]);
+  const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturn[]>([]);
 
   // Print Modal state
   const [printSale, setPrintSale] = useState<SaleMemo | null>(null);
@@ -229,7 +241,24 @@ export default function App() {
     setDataLoading(true);
     try {
       const isAdmin = profile.role === 'admin';
-      const [st, prod, dlr, sls, shp, rma, ldg, sup, pur, pay, aud, usrs] = await Promise.all([
+      const [
+        st,
+        prod,
+        dlr,
+        sls,
+        shp,
+        rma,
+        ldg,
+        sup,
+        pur,
+        pay,
+        aud,
+        usrs,
+        closings,
+        brns,
+        transfers,
+        pret,
+      ] = await Promise.all([
         loadOrInitSettings(orgId, firebaseUser.uid, isAdmin),
         fetchProducts(orgId),
         fetchDealers(orgId),
@@ -242,6 +271,10 @@ export default function App() {
         isAdmin ? fetchPayrolls(orgId).catch(() => []) : Promise.resolve([]),
         isAdmin ? fetchAuditLogs(orgId).catch(() => []) : Promise.resolve([]),
         isAdmin ? listUsers(orgId).catch(() => []) : Promise.resolve([]),
+        fetchCashClosings(orgId).catch(() => []),
+        fetchBranches(orgId).catch(() => []),
+        fetchStockTransfers(orgId).catch(() => []),
+        fetchPurchaseReturns(orgId).catch(() => []),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -255,6 +288,10 @@ export default function App() {
       setPayrolls(pay);
       setAuditLogs(aud);
       setStaffUsers(usrs);
+      setCashClosings(closings);
+      setBranches(brns);
+      setStockTransfers(transfers);
+      setPurchaseReturns(pret);
     } finally {
       setDataLoading(false);
     }
@@ -301,6 +338,10 @@ export default function App() {
     setPayrolls([]);
     setAuditLogs([]);
     setStaffUsers([]);
+    setCashClosings([]);
+    setBranches([]);
+    setStockTransfers([]);
+    setPurchaseReturns([]);
   };
 
   const handleSwitchAccount = async () => {
@@ -1081,6 +1122,9 @@ export default function App() {
             <DashboardPage
               lang={lang}
               isAdminView={isAdminView}
+              shopName={settings.shopName}
+              paymentBkashNagad={settings.paymentBkashNagad}
+              storePhone={settings.phone}
               products={products}
               dealers={dealers}
               sales={sales}
@@ -1090,6 +1134,7 @@ export default function App() {
               onNavigate={setActiveTab}
               onPrintSale={(s) => openPrintModal(s, 'a4', false)}
               onSeedDemo={handleSeedDemo}
+              onRefresh={refreshAllData}
               seeding={seeding}
             />
           )}
@@ -1116,9 +1161,12 @@ export default function App() {
               isAdminView={isAdminView}
               orgId={profile.orgId}
               uid={firebaseUser.uid}
+              userName={profile.displayName}
               shopName={settings.shopName}
               defaultRmbRate={settings.defaultRmbRate}
               products={products}
+              branches={branches}
+              stockTransfers={stockTransfers}
               onRefresh={refreshAllData}
             />
           )}
@@ -1133,6 +1181,7 @@ export default function App() {
               products={products}
               suppliers={suppliers}
               purchases={purchases}
+              purchaseReturns={purchaseReturns}
               onRefresh={refreshAllData}
             />
           )}
@@ -1190,6 +1239,7 @@ export default function App() {
               ledgerEntries={ledgerEntries}
               payrolls={payrolls}
               auditLogs={auditLogs}
+              cashClosings={cashClosings}
               staffUsers={staffUsers}
               onRefresh={refreshAllData}
             />

@@ -139,6 +139,7 @@
         "reorderLevel": { "type": "integer" },
         "warrantyDays": { "type": "integer" },
         "supplierName": { "type": "string", "maxLength": 100 },
+        "branchStocks": { "type": "object" },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -161,6 +162,8 @@
         "creditLimit": { "type": "number" },
         "currentDue": { "type": "number" },
         "totalPurchased": { "type": "number" },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "lastRemindedAt": { "type": "string", "format": "date-time" },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -354,6 +357,89 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["orgId", "actorUid", "actorName", "action", "targetName", "details", "createdAt"]
+    },
+    "CashClosing": {
+      "title": "CashClosing",
+      "description": "Daily cash register shift open/close Z-report reconciliation.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "closingDate": { "type": "string", "minLength": 8, "maxLength": 20 },
+        "shiftLabel": { "type": "string", "enum": ["Full Day", "Morning", "Evening"] },
+        "openingCash": { "type": "number" },
+        "cashInflows": { "type": "number" },
+        "cashOutflows": { "type": "number" },
+        "expectedCash": { "type": "number" },
+        "countedCash": { "type": "number" },
+        "discrepancy": { "type": "number" },
+        "digitalTotal": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "closedBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "closedByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "closingDate", "shiftLabel", "openingCash", "cashInflows", "cashOutflows", "expectedCash", "countedCash", "discrepancy", "digitalTotal", "closedBy", "createdAt", "updatedAt"]
+    },
+    "Branch": {
+      "title": "Branch",
+      "description": "Store showroom, warehouse, or godown location.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "branchType": { "type": "string", "enum": ["Showroom", "Godown", "Service Center"] },
+        "address": { "type": "string", "maxLength": 200 },
+        "phone": { "type": "string", "maxLength": 30 },
+        "isDefault": { "type": "boolean" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "name", "branchType", "isDefault", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StockTransfer": {
+      "title": "StockTransfer",
+      "description": "Inter-branch / godown stock movement voucher.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "transferNo": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "fromBranchId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "fromBranchName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "toBranchId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "toBranchName": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "items": { "type": "array" },
+        "totalQty": { "type": "integer" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "transferNo", "fromBranchId", "fromBranchName", "toBranchId", "toBranchName", "items", "totalQty", "createdBy", "createdAt", "updatedAt"]
+    },
+    "PurchaseReturn": {
+      "title": "PurchaseReturn",
+      "description": "Supplier purchase return voucher deducting stock and adjusting supplier due or wallet.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "returnNo": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "supplierId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "purchaseInvoiceNo": { "type": "string", "maxLength": 40 },
+        "items": { "type": "array" },
+        "totalAmount": { "type": "number" },
+        "refundMode": { "type": "string", "enum": ["reduce_due", "cash_refund"] },
+        "paymentMethod": { "type": "string", "enum": ["Cash", "bKash", "Nagad", "Rocket", "Bank Transfer", "Courier Condition"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "returnNo", "supplierId", "supplierName", "items", "totalAmount", "refundMode", "paymentMethod", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -420,6 +506,22 @@
     "/audit_logs/{logId}": {
       "schema": { "$ref": "#/entities/AuditLog" },
       "description": "Immutable activity audit log per shop."
+    },
+    "/cash_closings/{closingId}": {
+      "schema": { "$ref": "#/entities/CashClosing" },
+      "description": "Daily shift Z-reports and cash register closings per shop."
+    },
+    "/branches/{branchId}": {
+      "schema": { "$ref": "#/entities/Branch" },
+      "description": "Store showrooms and godowns per shop."
+    },
+    "/stock_transfers/{transferId}": {
+      "schema": { "$ref": "#/entities/StockTransfer" },
+      "description": "Inter-branch stock transfers per shop."
+    },
+    "/purchase_returns/{returnId}": {
+      "schema": { "$ref": "#/entities/PurchaseReturn" },
+      "description": "Supplier purchase returns per shop."
     }
   }
 }

@@ -2,6 +2,8 @@ import {
   Activity,
   Award,
   Calendar,
+  CheckCircle2,
+  ClipboardCheck,
   Download,
   PlusCircle,
   Search,
@@ -13,6 +15,7 @@ import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import {
   computeWalletBalances,
+  recordCashClosing,
   recordLedgerEntry,
   recordStaffPayroll,
   tsMillis,
@@ -20,6 +23,8 @@ import {
 import {
   EXPENSE_CATEGORIES,
   type AuditLog,
+  type CashClosing,
+  type CashShiftLabel,
   type LangCode,
   type LedgerPaymentMethod,
   type LedgerTransaction,
@@ -40,6 +45,7 @@ interface ReportsCashbookPageProps {
   ledgerEntries: LedgerTransaction[];
   payrolls: StaffPayroll[];
   auditLogs: AuditLog[];
+  cashClosings: CashClosing[];
   staffUsers: UserProfile[];
   onRefresh: () => Promise<void>;
 }
@@ -62,11 +68,14 @@ export function ReportsCashbookPage({
   ledgerEntries,
   payrolls,
   auditLogs,
+  cashClosings,
   staffUsers,
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
-  const [subTab, setSubTab] = useState<'cashbook' | 'payroll' | 'audit'>('cashbook');
+  const [subTab, setSubTab] = useState<'cashbook' | 'cash_closing' | 'payroll' | 'audit'>(
+    'cashbook'
+  );
   const [period, setPeriod] = useState<PeriodFilter>('all');
 
   // Cashbook Expense / Deposit form
@@ -76,6 +85,15 @@ export function ReportsCashbookPage({
   const [method, setMethod] = useState<LedgerPaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+
+  // Daily Cash Closing / Z-Report state
+  const [closingDate, setClosingDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [shiftLabel, setShiftLabel] = useState<CashShiftLabel>('Full Day');
+  const [openingCash, setOpeningCash] = useState<number>(() => cashClosings[0]?.countedCash || 0);
+  const [countedCash, setCountedCash] = useState<number>(0);
+  const [closingNotes, setClosingNotes] = useState('');
+  const [closingSaving, setClosingSaving] = useState(false);
+  const [closingFeedback, setClosingFeedback] = useState('');
 
   // Staff Payroll form
   const [selectedStaffUid, setSelectedStaffUid] = useState('');
@@ -214,6 +232,83 @@ export function ReportsCashbookPage({
       .reduce((s, p) => s + p.amount, 0);
   }, [payrolls]);
 
+  const shiftSummary = useMemo(() => {
+    const matchesDay = (ts?: { toDate?: () => Date } | null) => {
+      if (!ts || typeof ts.toDate !== 'function') return false;
+      const d = ts.toDate();
+      const yyyy = d.getFullYear();
+      const mm = String(d.getMonth() + 1).padStart(2, '0');
+      const dd = String(d.getDate()).padStart(2, '0');
+      return `${yyyy}-${mm}-${dd}` === closingDate;
+    };
+
+    let cashInflows = 0;
+    let cashOutflows = 0;
+    let digitalInflows = 0;
+    let digitalOutflows = 0;
+
+    for (const s of sales) {
+      if (s.paymentStatus === 'returned' || s.paidAmount <= 0 || !matchesDay(s.createdAt)) continue;
+      if (s.paymentMethod === 'Cash' || s.paymentMethod === 'Mixed' || s.paymentMethod === 'Due / Credit') {
+        cashInflows += s.paidAmount;
+      } else {
+        digitalInflows += s.paidAmount;
+      }
+    }
+
+    for (const l of ledgerEntries) {
+      if (!matchesDay(l.createdAt)) continue;
+      const isInflow = l.entryType === 'dealer_payment' || l.entryType === 'cash_adjustment';
+      const isOutflow =
+        l.entryType === 'expense' ||
+        l.entryType === 'supplier_payment' ||
+        l.entryType === 'salary_payout';
+      if (l.paymentMethod === 'Cash') {
+        if (isInflow) cashInflows += l.amount;
+        if (isOutflow) cashOutflows += l.amount;
+      } else {
+        if (isInflow) digitalInflows += l.amount;
+        if (isOutflow) digitalOutflows += l.amount;
+      }
+    }
+
+    const expectedCash = Math.max(0, openingCash) + cashInflows - cashOutflows;
+    const digitalTotal = digitalInflows - digitalOutflows;
+    const discrepancy = countedCash - expectedCash;
+    return { cashInflows, cashOutflows, expectedCash, digitalTotal, discrepancy };
+  }, [sales, ledgerEntries, closingDate, openingCash, countedCash]);
+
+  const handleCloseShift = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setClosingSaving(true);
+    setClosingFeedback('');
+    try {
+      await recordCashClosing(orgId, {
+        closingDate,
+        shiftLabel,
+        openingCash: Math.max(0, openingCash),
+        cashInflows: shiftSummary.cashInflows,
+        cashOutflows: shiftSummary.cashOutflows,
+        expectedCash: shiftSummary.expectedCash,
+        countedCash: Math.max(0, countedCash),
+        discrepancy: shiftSummary.discrepancy,
+        digitalTotal: shiftSummary.digitalTotal,
+        notes: closingNotes,
+        closedBy: uid,
+        closedByName: userName,
+      });
+      setClosingNotes('');
+      setClosingFeedback(
+        lang === 'bn'
+          ? 'ডেইলি ক্যাশ ক্লোজিং (Z-Report) সফলভাবে সংরক্ষিত হয়েছে!'
+          : 'Daily Cash Closing Z-Report recorded successfully!'
+      );
+      await onRefresh();
+    } finally {
+      setClosingSaving(false);
+    }
+  };
+
   const handleEntryTypeChange = (nextType: 'expense' | 'cash_adjustment') => {
     setEntryType(nextType);
     setCategory(nextType === 'expense' ? EXPENSE_CATEGORIES[3] : ADJUSTMENT_CATEGORIES[0]);
@@ -285,6 +380,20 @@ export function ReportsCashbookPage({
           >
             <Wallet className="w-3.5 h-3.5" />
             {lang === 'bn' ? 'ওয়ালেট, ক্যাশবুক ও লাভ' : 'Wallets, Cashbook & P&L'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('cash_closing')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              subTab === 'cash_closing'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            {lang === 'bn'
+              ? `ডেইলি ক্যাশ ক্লোজিং (${cashClosings.length})`
+              : `Cash Closing Z-Report (${cashClosings.length})`}
           </button>
           {isAdminView && (
             <>
@@ -1011,6 +1120,287 @@ export function ReportsCashbookPage({
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+      )}
+
+      {/* TAB: Daily Cash Register Closing / Shift Z-Report */}
+      {subTab === 'cash_closing' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+          <form
+            onSubmit={handleCloseShift}
+            className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <ClipboardCheck className="w-4 h-4 text-blue-600" />
+                {lang === 'bn'
+                  ? 'দিন শেষে ক্যাশ ড্রয়ার ক্লোজিং (Z-Report)'
+                  : 'Daily Cash Register Closing (Z-Report)'}
+              </h3>
+            </div>
+
+            {closingFeedback && (
+              <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-medium">
+                <CheckCircle2 className="w-4 h-4 shrink-0" />
+                <span>{closingFeedback}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'তারিখ' : 'Closing Date'}
+                </label>
+                <input
+                  type="date"
+                  required
+                  value={closingDate}
+                  onChange={(e) => setClosingDate(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'শিফট' : 'Shift'}
+                </label>
+                <select
+                  value={shiftLabel}
+                  onChange={(e) => setShiftLabel(e.target.value as CashShiftLabel)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  <option value="Full Day">Full Day</option>
+                  <option value="Morning">Morning</option>
+                  <option value="Evening">Evening</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  {lang === 'bn' ? 'ওপেনিং ক্যাশ (+):' : 'Opening Drawer Cash (+):'}
+                </span>
+                <span className="font-mono font-semibold">{formatBdt(openingCash)}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  {lang === 'bn' ? 'আজকের ক্যাশ বিক্রি ও আদায় (+):' : 'Cash Sales & Recoveries (+):'}
+                </span>
+                <span className="font-mono font-semibold text-emerald-600">
+                  +{formatBdt(shiftSummary.cashInflows)}
+                </span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-slate-500">
+                  {lang === 'bn' ? 'ক্যাশ খরচ / সাপ্লায়ার / বেতন (-):' : 'Cash Outflows / Expenses (-):'}
+                </span>
+                <span className="font-mono font-semibold text-red-600">
+                  -{formatBdt(shiftSummary.cashOutflows)}
+                </span>
+              </div>
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-between text-sm font-bold">
+                <span>{lang === 'bn' ? 'সিস্টেম অনুযায়ী ক্যাশ:' : 'Expected Drawer Cash:'}</span>
+                <span className="font-mono text-blue-600">
+                  {formatBdt(shiftSummary.expectedCash)}
+                </span>
+              </div>
+              <div className="flex justify-between text-[11px] text-slate-500">
+                <span>{lang === 'bn' ? 'ডিজিটাল নেট (bKash/Nagad/Bank):' : 'Net Digital Channels:'}</span>
+                <span className="font-mono">{formatBdt(shiftSummary.digitalTotal)}</span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'সকালের ওপেনিং ক্যাশ (৳)' : 'Opening Cash (৳)'}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={openingCash || ''}
+                  onChange={(e) => setOpeningCash(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'হাতে গোনা আসল ক্যাশ (৳) *' : 'Physical Counted Cash (৳) *'}
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  required
+                  value={countedCash || ''}
+                  onChange={(e) => setCountedCash(Number(e.target.value))}
+                  className="w-full px-3 py-2 font-mono font-bold border border-blue-300 dark:border-blue-800 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+            </div>
+
+            <div
+              className={`p-3 rounded-lg border flex items-center justify-between font-mono font-bold ${
+                shiftSummary.discrepancy === 0
+                  ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
+                  : shiftSummary.discrepancy > 0
+                  ? 'bg-blue-50 dark:bg-blue-950/30 border-blue-200 dark:border-blue-900 text-blue-700 dark:text-blue-300'
+                  : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300'
+              }`}
+            >
+              <span>
+                {shiftSummary.discrepancy === 0
+                  ? lang === 'bn'
+                    ? 'ক্যাশ সম্পূর্ণ মিলেছে (Matched)'
+                    : 'Cash Balanced Perfectly'
+                  : shiftSummary.discrepancy > 0
+                  ? lang === 'bn'
+                    ? 'অতিরিক্ত ক্যাশ (Excess)'
+                    : 'Cash Excess'
+                  : lang === 'bn'
+                  ? 'ক্যাশ শর্ট (Shortage)'
+                  : 'Cash Shortage'}
+              </span>
+              <span>
+                {shiftSummary.discrepancy >= 0 ? '+' : ''}
+                {formatBdt(shiftSummary.discrepancy)}
+              </span>
+            </div>
+
+            <div>
+              <label className="block font-medium mb-1">
+                {lang === 'bn' ? 'নোট / কারণ' : 'Closing Note / Reason'}
+              </label>
+              <input
+                value={closingNotes}
+                onChange={(e) => setClosingNotes(e.target.value)}
+                placeholder={
+                  lang === 'bn'
+                    ? 'যেমন: ৫০০ টাকার নোট খুচরা বা শর্ট কারণ...'
+                    : 'Drawer handoff note or variance explanation...'
+                }
+                className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={closingSaving}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
+            >
+              <ClipboardCheck className="w-4 h-4" />
+              {closingSaving
+                ? t.loading
+                : lang === 'bn'
+                ? 'শিফট ক্লোজ ও Z-Report সেভ করুন'
+                : 'Close Shift & Save Z-Report'}
+            </button>
+          </form>
+
+          <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <h3 className="text-sm font-semibold">
+                {lang === 'bn' ? 'দৈনিক ক্যাশ ক্লোজিং হিস্টোরি' : 'Daily Z-Report History'}
+              </h3>
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'hishabdesk_cash_closings.csv',
+                    [
+                      'Date',
+                      'Shift',
+                      'Opening',
+                      'Cash In',
+                      'Cash Out',
+                      'Expected',
+                      'Counted',
+                      'Discrepancy',
+                      'Digital Net',
+                      'Closed By',
+                      'Notes',
+                    ],
+                    cashClosings.map((c) => [
+                      c.closingDate,
+                      c.shiftLabel,
+                      c.openingCash,
+                      c.cashInflows,
+                      c.cashOutflows,
+                      c.expectedCash,
+                      c.countedCash,
+                      c.discrepancy,
+                      c.digitalTotal,
+                      c.closedByName || '',
+                      c.notes || '',
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t.exportCsv}
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-medium">Date &amp; Shift</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Expected</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Counted</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Short / Excess</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Closed By</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {cashClosings.map((c) => (
+                    <tr key={c.id}>
+                      <td className="px-4 py-2.5">
+                        <div className="font-mono font-semibold text-slate-900 dark:text-white">
+                          {c.closingDate} · {c.shiftLabel}
+                        </div>
+                        <div className="text-[11px] text-slate-500 font-mono">
+                          Open {formatBdt(c.openingCash)} · In +{formatBdt(c.cashInflows)} · Out -
+                          {formatBdt(c.cashOutflows)}
+                        </div>
+                        {c.notes && <div className="text-[11px] text-slate-500">{c.notes}</div>}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                        {formatBdt(c.expectedCash)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold">
+                        {formatBdt(c.countedCash)}
+                      </td>
+                      <td
+                        className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
+                          c.discrepancy === 0
+                            ? 'text-emerald-600'
+                            : c.discrepancy > 0
+                            ? 'text-blue-600'
+                            : 'text-red-600'
+                        }`}
+                      >
+                        {c.discrepancy >= 0 ? '+' : ''}
+                        {formatBdt(c.discrepancy)}
+                      </td>
+                      <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
+                        <div>{c.closedByName || 'Staff'}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {formatDateTime(c.createdAt)}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {cashClosings.length === 0 && (
+                    <tr>
+                      <td colSpan={5} className="px-4 py-10 text-center text-slate-500">
+                        {t.noData}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         </div>
       )}

@@ -116,7 +116,7 @@ export async function syncUserProfileOnLogin(params: {
       const ownerProfile: Omit<UserProfile, 'createdAt' | 'updatedAt'> = {
         uid,
         email: normalizedEmail.slice(0, 200),
-        displayName: (displayName || 'A B Combo Owner').slice(0, 120),
+        displayName: (displayName || 'HishabDesk Owner').slice(0, 120),
         role: 'admin',
         designation: 'Platform Owner & Super Admin',
         active: true,
@@ -273,21 +273,40 @@ export async function registerNewShopTenant(params: {
   email: string;
   ownerName: string;
   shopName: string;
+  shopNameBn?: string;
+  tagline?: string;
   phone: string;
   district: string;
   address: string;
+  defaultRmbRate?: number;
+  memoPrefix?: string;
+  paymentBkashNagad?: string;
+  warrantyNotice?: string;
+  memoFooterText?: string;
 }): Promise<{ profile: UserProfile; shop: ShopTenant }> {
   const shopId = `shop_${params.uid}`.slice(0, 128);
   const cleanEmail = params.email.trim().toLowerCase().slice(0, 200);
   const cleanShop = params.shopName.trim().slice(0, 120);
+  const cleanShopBn = (params.shopNameBn || cleanShop).trim().slice(0, 120);
   const cleanOwner = params.ownerName.trim().slice(0, 120) || 'Shop Owner';
   const cleanPhone = params.phone.trim().slice(0, 30);
   const cleanDistrict = params.district.trim().slice(0, 60);
   const cleanAddress = (params.address.trim() || `${cleanDistrict}, Bangladesh`).slice(0, 250);
+  const cleanPrefix =
+    (params.memoPrefix || 'HD')
+      .trim()
+      .toUpperCase()
+      .replace(/[^A-Z0-9_-]/g, '')
+      .slice(0, 16) || 'HD';
+  const cleanRmbRate =
+    Number(params.defaultRmbRate) > 0 && Number(params.defaultRmbRate) <= 1000
+      ? Number(params.defaultRmbRate)
+      : 17.2;
 
   try {
     const existingUserSnap = await getDoc(doc(db, 'users', params.uid));
     const batch = writeBatch(db);
+    const trialExpiresAt = Timestamp.fromMillis(Date.now() + 15 * 86400000);
 
     const shopDoc: Omit<ShopTenant, 'createdAt' | 'updatedAt'> = {
       shopId,
@@ -298,14 +317,15 @@ export async function registerNewShopTenant(params: {
       phone: cleanPhone,
       district: cleanDistrict,
       address: cleanAddress,
-      plan: 'yearly_pro',
-      status: 'pending',
+      plan: 'trial',
+      status: 'active',
       annualFeeBdt: YEARLY_SUBSCRIPTION_FEE_BDT,
-      expiresAt: Timestamp.now(),
+      expiresAt: trialExpiresAt,
     };
 
     batch.set(doc(db, 'shops', shopId), {
       ...shopDoc,
+      activatedAt: serverTimestamp(),
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
@@ -343,19 +363,23 @@ export async function registerNewShopTenant(params: {
     batch.set(doc(db, 'settings', shopId), {
       orgId: shopId,
       shopName: cleanShop,
-      shopNameBn: cleanShop,
-      tagline: 'Mobile Touch, Display & Parts Store',
+      shopNameBn: cleanShopBn,
+      tagline: (params.tagline || 'Mobile Touch, Display & Parts Store').trim().slice(0, 160),
       address: cleanAddress,
       phone: cleanPhone,
       tradeLicense: '',
-      defaultRmbRate: 17.2,
-      warrantyNotice: DEFAULT_SETTINGS.warrantyNotice,
+      defaultRmbRate: cleanRmbRate,
+      warrantyNotice: (params.warrantyNotice || DEFAULT_SETTINGS.warrantyNotice || '')
+        .trim()
+        .slice(0, 400),
       nextMemoSeq: 1001,
-      memoPrefix: 'INV',
+      memoPrefix: cleanPrefix,
       wholesaleMemoTitle: 'WHOLESALE MEMO / CHALLAN',
       retailMemoTitle: 'RETAIL SALES MEMO',
-      memoFooterText: 'Thank you for your business!',
-      paymentBkashNagad: '',
+      memoFooterText: (params.memoFooterText || 'Thank you for your business!')
+        .trim()
+        .slice(0, 250),
+      paymentBkashNagad: (params.paymentBkashNagad || '').trim().slice(0, 120),
       signLeftLabel: 'Customer / Receiver Signature',
       signRightLabel: 'Authorized Signature',
       updatedBy: params.uid,
@@ -440,7 +464,7 @@ export async function redeemYearlyLicenseKey(params: {
     const keyRef = doc(db, 'license_keys', keyCode);
     const keySnap = await getDoc(keyRef);
     if (!keySnap.exists()) {
-      throw new Error('License key not found. Please check with A B Combo.');
+      throw new Error('License key not found. Please check with HishabDesk / RahelITbd.');
     }
     const keyData = keySnap.data() as LicenseKey;
     if (keyData.status !== 'unused') {

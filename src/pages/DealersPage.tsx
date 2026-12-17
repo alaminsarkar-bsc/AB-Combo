@@ -48,7 +48,7 @@ export function DealersPage({
   orgId,
   uid,
   userName,
-  shopName: storeShopName = 'A B Combo',
+  shopName: storeShopName = 'HishabDesk',
   dealers,
   sales,
   ledgerEntries,

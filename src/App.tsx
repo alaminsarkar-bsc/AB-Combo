@@ -16,12 +16,12 @@ import {
   ShieldCheck,
   Ship,
   ShoppingCart,
-  Store,
   Sun,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
+import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { auth, googleProvider } from './firebase';
 import { useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
@@ -47,25 +47,22 @@ import {
   isSuperAdminEmail,
   loadOrInitSettings,
   redeemYearlyLicenseKey,
-  registerNewShopTenant,
-  requestStaffJoinShop,
   seedSampleErpData,
   submitShopPaymentTrx,
   syncUserProfileOnLogin,
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from './services/erpService';
-import {
-  BANGLADESH_DISTRICTS,
-  type ChinaShipment,
-  type Dealer,
-  type LangCode,
-  type LedgerTransaction,
-  type Product,
-  type RmaClaim,
-  type SaleMemo,
-  type ShopTenant,
-  type StoreSettings,
-  type UserProfile,
+import type {
+  ChinaShipment,
+  Dealer,
+  LangCode,
+  LedgerTransaction,
+  Product,
+  RmaClaim,
+  SaleMemo,
+  ShopTenant,
+  StoreSettings,
+  UserProfile,
 } from './types';
 import { formatBdt, formatDateOnly } from './utils/format';
 
@@ -84,16 +81,6 @@ export default function App() {
   const [shopTenant, setShopTenant] = useState<ShopTenant | null>(null);
   const [authError, setAuthError] = useState('');
   const [staffPreview, setStaffPreview] = useState(false);
-
-  // Onboarding (New Shop Registration or Staff Join)
-  const [onboardMode, setOnboardMode] = useState<'new_shop' | 'join_staff'>('new_shop');
-  const [regShopName, setRegShopName] = useState('');
-  const [regOwnerName, setRegOwnerName] = useState('');
-  const [regPhone, setRegPhone] = useState('');
-  const [regDistrict, setRegDistrict] = useState('Dhaka');
-  const [regAddress, setRegAddress] = useState('');
-  const [joinOrgId, setJoinOrgId] = useState<string>(DEFAULT_ORG_ID);
-  const [regBusy, setRegBusy] = useState(false);
 
   // Yearly Activation Gate state
   const [licenseInput, setLicenseInput] = useState('');
@@ -135,9 +122,6 @@ export default function App() {
       });
       setProfile(userProf);
       setShopTenant(shop);
-      if (!userProf) {
-        setRegOwnerName(user.displayName || '');
-      }
     } catch (err) {
       setAuthError(err instanceof Error ? err.message : 'Profile sync failed');
     } finally {
@@ -273,50 +257,6 @@ export default function App() {
     setPrintSale(sale);
   };
 
-  const handleRegisterShopSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!firebaseUser || !regShopName.trim() || regPhone.trim().length < 6) return;
-    setRegBusy(true);
-    setAuthError('');
-    try {
-      const { profile: newProf, shop } = await registerNewShopTenant({
-        uid: firebaseUser.uid,
-        email: firebaseUser.email || '',
-        ownerName: regOwnerName || firebaseUser.displayName || 'Shop Owner',
-        shopName: regShopName,
-        phone: regPhone,
-        district: regDistrict,
-        address: regAddress,
-      });
-      setProfile(newProf);
-      setShopTenant(shop);
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Shop registration failed');
-    } finally {
-      setRegBusy(false);
-    }
-  };
-
-  const handleJoinStaffSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!firebaseUser || !joinOrgId.trim()) return;
-    setRegBusy(true);
-    setAuthError('');
-    try {
-      const newProf = await requestStaffJoinShop({
-        uid: firebaseUser.uid,
-        email: firebaseUser.email || '',
-        displayName: firebaseUser.displayName || 'Staff',
-        orgId: joinOrgId,
-      });
-      setProfile(newProf);
-    } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Staff request failed');
-    } finally {
-      setRegBusy(false);
-    }
-  };
-
   const handleRedeemKey = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!firebaseUser || !profile || !licenseInput.trim()) return;
@@ -348,8 +288,8 @@ export default function App() {
       setShopTenant(refreshed);
       setActMsg(
         lang === 'bn'
-          ? 'পেমেন্ট TrxID জমা হয়েছে! A B Combo অ্যাডমিন যাচাই করে ৩৬৫ দিনের লাইসেন্স চালু করে দিবেন।'
-          : 'Payment TrxID submitted! A B Combo Super Admin will verify and activate your 1-year license shortly.'
+          ? 'পেমেন্ট TrxID জমা হয়েছে! HishabDesk অ্যাডমিন যাচাই করে ৩৬৫ দিনের লাইসেন্স চালু করে দিবেন।'
+          : 'Payment TrxID submitted! HishabDesk Super Admin will verify and activate your 1-year license shortly.'
       );
     } catch (err) {
       setActMsg(err instanceof Error ? err.message : 'Failed to submit TrxID');
@@ -369,7 +309,7 @@ export default function App() {
         setActMsg(
           lang === 'bn'
             ? 'লাইসেন্স এখনো অ্যাক্টিভ হয়নি। অ্যাডমিন অনুমোদনের পর আবার চেক করুন অথবা লাইসেন্স কী দিন।'
-            : 'License is not active yet. Enter an activation key or wait for A B Combo approval.'
+            : 'License is not active yet. Enter an activation key or wait for HishabDesk approval.'
         );
       }
     } finally {
@@ -397,7 +337,7 @@ export default function App() {
             <div className="space-y-4">
               <div className="inline-flex items-center gap-2 text-blue-400 font-bold text-sm tracking-tight">
                 <ShieldCheck className="w-5 h-5" />
-                <span>A B Combo · Commercial SaaS ERP</span>
+                <span>HishabDesk · Commercial Cloud ERP</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
                 {lang === 'bn'
@@ -461,7 +401,7 @@ export default function App() {
           <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-7 sm:p-8 flex flex-col justify-between space-y-6">
             <div className="space-y-3">
               <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                A B Combo Workspace
+                HishabDesk Workspace · 15 Days Free Trial
               </div>
               <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {t.signInTitle}
@@ -476,7 +416,7 @@ export default function App() {
                 <div className="font-semibold text-slate-900 dark:text-white">
                   {lang === 'bn' ? 'দোকানদার ও স্টাফদের জন্য সহজ লগইন:' : 'For Shop Owners & Staff:'}
                 </div>
-                <div>• {lang === 'bn' ? 'নতুন দোকানদার: Google দিয়ে লগইন করে নিজের দোকান তৈরি করুন।' : 'New Shopkeepers: Sign in with Google to register your own isolated store.'}</div>
+                <div>• {lang === 'bn' ? 'নতুন দোকানদার: Google দিয়ে লগইন করে ১৫ দিনের ফ্রি ট্রায়ালে নিজের দোকান চালু করুন।' : 'New Shopkeepers: Sign in with Google to start your 15-day free trial.'}</div>
                 <div>• {lang === 'bn' ? 'স্টাফ: দোকানের Shop ID দিয়ে স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান।' : 'Staff: Enter your Shop ID after login to request counter access.'}</div>
               </div>
 
@@ -495,15 +435,22 @@ export default function App() {
               </button>
             </div>
 
-            <div className="flex items-center justify-between pt-3 border-t border-slate-100 dark:border-slate-800 text-xs text-slate-500">
-              <span>© {new Date().getFullYear()} A B Combo</span>
-              <button
-                type="button"
-                onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-                className="hover:text-slate-900 dark:hover:text-white underline"
-              >
-                {lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন'}
-              </button>
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500">
+              <div className="flex items-center justify-between">
+                <span className="font-medium text-slate-700 dark:text-slate-300">
+                  HishabDesk by RahelITbd
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
+                  className="hover:text-slate-900 dark:hover:text-white underline"
+                >
+                  {lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন'}
+                </button>
+              </div>
+              <div className="text-[11px] text-slate-400">
+                © {new Date().getFullYear()} Al Amin Hardware Academy · All rights reserved.
+              </div>
             </div>
           </div>
         </div>
@@ -532,185 +479,26 @@ export default function App() {
     );
   }
 
-  // 3. Signed-in without a profile -> New Shopkeeper Registration or Join Existing Shop
+  // 3. Signed-in without a profile -> 3-Step Store Setup Wizard (15-Day Free Trial) or Join Existing Shop
   if (!profile) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5">
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <div className="text-xs font-bold text-blue-600 uppercase tracking-wider">
-                A B Combo Commercial Platform
-              </div>
-              <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-                {lang === 'bn'
-                  ? 'নতুন দোকান তৈরি করুন বা স্টাফ হিসেবে যোগ দিন'
-                  : 'Create Your Shop Account or Join as Staff'}
-              </h2>
-              <p className="text-xs font-mono text-slate-500 mt-1">{firebaseUser.email}</p>
-            </div>
-            <button
-              type="button"
-              onClick={handleSignOut}
-              className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white underline shrink-0"
-            >
-              {t.signOut}
-            </button>
-          </div>
-
-          <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-xl text-xs font-semibold">
-            <button
-              type="button"
-              onClick={() => setOnboardMode('new_shop')}
-              className={`py-2 px-3 rounded-lg transition-colors ${
-                onboardMode === 'new_shop'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-500'
-              }`}
-            >
-              {lang === 'bn' ? 'নতুন দোকান খুলুন (Yearly)' : 'Open New Shop (Yearly)'}
-            </button>
-            <button
-              type="button"
-              onClick={() => setOnboardMode('join_staff')}
-              className={`py-2 px-3 rounded-lg transition-colors ${
-                onboardMode === 'join_staff'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-500'
-              }`}
-            >
-              {lang === 'bn' ? 'বিদ্যমান দোকানের স্টাফ' : 'Join Existing Shop'}
-            </button>
-          </div>
-
-          {authError && (
-            <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 break-words">
-              {authError}
-            </div>
-          )}
-
-          {onboardMode === 'new_shop' ? (
-            <form onSubmit={handleRegisterShopSubmit} className="space-y-3 text-xs">
-              <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200">
-                {lang === 'bn'
-                  ? `বার্ষিক সাবস্ক্রিপশন ফি: ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} / বছর। রেজিস্ট্রেশনের পর লাইসেন্স কী অথবা বিকাশ/নগদ TrxID দিয়ে অ্যাক্টিভ করুন।`
-                  : `Yearly Subscription: ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)}/year. Activate immediately after signup with a License Key or bKash/Nagad TrxID.`}
-              </div>
-
-              <div>
-                <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'দোকানের নাম (Shop Name) *' : 'Shop / Business Name *'}
-                </label>
-                <input
-                  required
-                  value={regShopName}
-                  onChange={(e) => setRegShopName(e.target.value)}
-                  placeholder="e.g. Dhaka Touch & Display House"
-                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'মালিকের নাম *' : 'Owner Name *'}
-                  </label>
-                  <input
-                    required
-                    value={regOwnerName}
-                    onChange={(e) => setRegOwnerName(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-                <div>
-                  <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'মোবাইল নম্বর *' : 'Mobile Number *'}
-                  </label>
-                  <input
-                    required
-                    minLength={6}
-                    value={regPhone}
-                    onChange={(e) => setRegPhone(e.target.value)}
-                    placeholder="017XXXXXXXX"
-                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'জেলা *' : 'District *'}
-                  </label>
-                  <select
-                    value={regDistrict}
-                    onChange={(e) => setRegDistrict(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                  >
-                    {BANGLADESH_DISTRICTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'মার্কেট / ঠিকানা' : 'Market / Address'}
-                  </label>
-                  <input
-                    value={regAddress}
-                    onChange={(e) => setRegAddress(e.target.value)}
-                    placeholder="Market / Road"
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-              </div>
-
-              <button
-                type="submit"
-                disabled={regBusy}
-                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl disabled:opacity-50"
-              >
-                <Store className="w-4 h-4" />
-                {regBusy
-                  ? t.loading
-                  : lang === 'bn'
-                  ? 'দোকান অ্যাকাউন্ট তৈরি করুন'
-                  : 'Create Shop Account'}
-              </button>
-            </form>
-          ) : (
-            <form onSubmit={handleJoinStaffSubmit} className="space-y-3 text-xs">
-              <p className="text-slate-600 dark:text-slate-400">
-                {lang === 'bn'
-                  ? 'আপনার দোকানের মালিকের কাছ থেকে Shop ID নিয়ে এখানে দিন অথবা অ্যাডমিনকে আপনার Gmail প্রি-অ্যাপ্রুভ করতে বলুন।'
-                  : 'Enter the Shop ID provided by your shop owner (or use default_store for A B Combo).'}
-              </p>
-              <div>
-                <label className="block font-medium mb-1">Shop ID (orgId) *</label>
-                <input
-                  required
-                  value={joinOrgId}
-                  onChange={(e) => setJoinOrgId(e.target.value)}
-                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                />
-              </div>
-              <button
-                type="submit"
-                disabled={regBusy}
-                className="w-full py-2.5 px-4 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-xl disabled:opacity-50"
-              >
-                {regBusy
-                  ? t.loading
-                  : lang === 'bn'
-                  ? 'স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান'
-                  : 'Request Staff Access'}
-              </button>
-            </form>
-          )}
-        </div>
-      </div>
+      <ShopSetupWizard
+        lang={lang}
+        uid={firebaseUser.uid}
+        email={firebaseUser.email || ''}
+        defaultOwnerName={firebaseUser.displayName || ''}
+        initialError={authError}
+        onShopCreated={(newProf, shop) => {
+          setProfile(newProf);
+          setShopTenant(shop);
+          setActiveTab('dashboard');
+        }}
+        onStaffJoined={(newProf) => {
+          setProfile(newProf);
+        }}
+        onSignOut={handleSignOut}
+        onToggleLang={() => setLang((l) => (l === 'bn' ? 'en' : 'bn'))}
+      />
     );
   }
 
@@ -785,8 +573,8 @@ export default function App() {
           {shopSummary.reason === 'suspended' ? (
             <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
               {lang === 'bn'
-                ? 'আপনার দোকানের সাবস্ক্রিপশন সাময়িকভাবে স্থগিত করা হয়েছে। অনুগ্রহ করে A B Combo অ্যাডমিনের সাথে যোগাযোগ করুন।'
-                : 'This shop subscription has been suspended. Please contact A B Combo support.'}
+                ? 'আপনার দোকানের সাবস্ক্রিপশন সাময়িকভাবে স্থগিত করা হয়েছে। অনুগ্রহ করে HishabDesk অ্যাডমিনের সাথে যোগাযোগ করুন।'
+                : 'This shop subscription has been suspended. Please contact HishabDesk support.'}
             </div>
           ) : isOwner ? (
             <div className="space-y-4 text-xs">
@@ -821,7 +609,7 @@ export default function App() {
                 </div>
               </form>
 
-              {/* Option B: Submit Payment TrxID to A B Combo */}
+              {/* Option B: Submit Payment TrxID to HishabDesk */}
               <form
                 onSubmit={handleSubmitPaymentTrx}
                 className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5"
@@ -840,8 +628,8 @@ export default function App() {
                 </div>
                 <p className="text-slate-500">
                   {lang === 'bn'
-                    ? 'পেমেন্ট করে TrxID সাবমিট করলে A B Combo প্ল্যাটফর্ম অ্যাডমিন যাচাই করে ৩৬৫ দিনের এক্টিভেশন চালু করে দিবেন।'
-                    : 'Submit your payment TrxID so A B Combo Super Admin can verify and activate your 365-day license.'}
+                    ? 'পেমেন্ট করে TrxID সাবমিট করলে HishabDesk প্ল্যাটফর্ম অ্যাডমিন যাচাই করে ৩৬৫ দিনের এক্টিভেশন চালু করে দিবেন।'
+                    : 'Submit your payment TrxID so HishabDesk Super Admin can verify and activate your 365-day license.'}
                 </p>
                 {shopTenant?.paymentTrxId && (
                   <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 font-mono">
@@ -947,7 +735,9 @@ export default function App() {
             {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
           </div>
           <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-            {profile.orgId === DEFAULT_ORG_ID ? settings.shopName : 'Powered by A B Combo'}
+            {profile.orgId === DEFAULT_ORG_ID
+              ? settings.shopName
+              : 'Powered by HishabDesk · RahelITbd'}
           </div>
         </div>
 
@@ -994,6 +784,9 @@ export default function App() {
             <LogOut className="w-3.5 h-3.5" />
             {t.signOut}
           </button>
+          <div className="text-[10px] text-slate-500 leading-tight pt-1">
+            © {new Date().getFullYear()} Al Amin Hardware Academy · RahelITbd
+          </div>
         </div>
       </aside>
 
@@ -1072,7 +865,17 @@ export default function App() {
                 {!isSuperAdmin && shopTenant && (
                   <>
                     <span aria-hidden="true">·</span>
-                    <span className="font-mono">{shopSummary.daysLeft}d license left</span>
+                    <span
+                      className={`font-mono ${
+                        shopTenant.plan === 'trial' ? 'text-emerald-600 dark:text-emerald-400 font-semibold' : ''
+                      }`}
+                    >
+                      {shopTenant.plan === 'trial'
+                        ? lang === 'bn'
+                          ? `১৫ দিন ফ্রি ট্রায়াল (${shopSummary.daysLeft} দিন বাকি)`
+                          : `Free Trial (${shopSummary.daysLeft}d left)`
+                        : `${shopSummary.daysLeft}d license left`}
+                    </span>
                   </>
                 )}
               </div>
@@ -1264,6 +1067,16 @@ export default function App() {
             <SuperAdminPage lang={lang} uid={firebaseUser.uid} />
           )}
         </main>
+
+        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+          <span>
+            © {new Date().getFullYear()} Al Amin Hardware Academy · Developer Copyright
+          </span>
+          <span>
+            HishabDesk Cloud ERP · Software by{' '}
+            <strong className="text-slate-700 dark:text-slate-300">RahelITbd</strong>
+          </span>
+        </footer>
       </div>
 
       <PrintMemoModal

@@ -368,8 +368,16 @@ service cloud.firestore {
           || (
             incoming().ownerUid == request.auth.uid
             && shopId == ('shop_' + request.auth.uid)
-            && incoming().status == 'pending'
-            && incoming().plan == 'yearly_pro'
+            && (
+              (incoming().status == 'pending' && incoming().plan == 'yearly_pro')
+              || (
+                incoming().status == 'active'
+                && incoming().plan == 'trial'
+                && incoming().activatedAt == request.time
+                && incoming().expiresAt > request.time
+                && incoming().expiresAt <= request.time + duration.value(16, 'd')
+              )
+            )
           )
         );
       allow update: if isValidId(shopId)

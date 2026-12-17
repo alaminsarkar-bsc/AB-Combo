@@ -146,7 +146,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
         <div className="space-y-1">
           <div className="flex items-center gap-2 text-blue-600 font-bold text-xs">
             <ShieldCheck className="w-4 h-4" />
-            <span>A B COMBO — COMMERCIAL SAAS CONSOLE</span>
+            <span>HISHABDESK — COMMERCIAL SAAS CONSOLE · RahelITbd</span>
           </div>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">
             {lang === 'bn'
@@ -317,10 +317,10 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleActivateShop(shop, 14)}
+                            onClick={() => handleActivateShop(shop, 15)}
                             className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded text-[11px] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
                           >
-                            14d Trial
+                            15d Trial
                           </button>
                           {sum.reason !== 'suspended' ? (
                             <button
@@ -389,14 +389,14 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                       setDurationDays(365);
                       setPriceBdt(YEARLY_SUBSCRIPTION_FEE_BDT);
                     } else {
-                      setDurationDays(14);
+                      setDurationDays(15);
                       setPriceBdt(0);
                     }
                   }}
                   className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 >
                   <option value="yearly_pro">Yearly Pro (365d)</option>
-                  <option value="trial">Trial (14d)</option>
+                  <option value="trial">Trial (15d)</option>
                 </select>
               </div>
               <div>

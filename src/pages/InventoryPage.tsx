@@ -274,7 +274,7 @@ export function InventoryPage({
       p.damagedQty,
       p.warrantyDays,
     ]);
-    exportCsvFile('displaypro_inventory.csv', headers, rows);
+    exportCsvFile('hishabdesk_inventory.csv', headers, rows);
   };
 
   const parsedCsvProducts = useMemo(() => {

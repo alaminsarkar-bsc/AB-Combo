@@ -457,7 +457,7 @@ export function ReportsCashbookPage({
               type="button"
               onClick={() =>
                 exportCsvFile(
-                  'displaypro_cashbook.csv',
+                  'hishabdesk_cashbook.csv',
                   ['Date', 'Type', 'Category', 'Party', 'Method', 'Amount', 'Notes'],
                   filteredLedger.map((l) => [
                     formatDateTime(l.createdAt),

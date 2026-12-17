@@ -273,8 +273,8 @@ export function SettingsUsersPage({
             <span className="font-semibold text-slate-900 dark:text-white text-sm">
               {isOwnerFlagship
                 ? lang === 'bn'
-                  ? 'A B Combo — প্ল্যাটফর্ম মালিক (লাইফটাইম)'
-                  : 'A B Combo — Platform Owner (Lifetime)'
+                  ? 'HishabDesk — প্ল্যাটফর্ম মালিক (লাইফটাইম)'
+                  : 'HishabDesk — Platform Owner (Lifetime)'
                 : lang === 'bn'
                 ? 'বার্ষিক সাবস্ক্রিপশন ও শপ লাইসেন্স'
                 : 'Yearly Shop Subscription & License'}
@@ -282,6 +282,8 @@ export function SettingsUsersPage({
             <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
               {isOwnerFlagship
                 ? 'OWNER_LIFETIME · ACTIVE'
+                : shopTenant?.plan === 'trial'
+                ? `FREE TRIAL (15D) · ${summary.daysLeft} days left`
                 : `${shopTenant?.plan?.toUpperCase() || 'YEARLY_PRO'} · ${summary.daysLeft} days left`}
             </span>
           </div>
@@ -826,6 +828,30 @@ export function SettingsUsersPage({
                 Only Administrators can modify user roles or shop configuration.
               </div>
             )}
+          </div>
+        </div>
+      </div>
+
+      {/* Software & Copyright Information */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div className="space-y-0.5">
+          <div className="font-bold text-slate-900 dark:text-white text-sm">
+            HishabDesk — Commercial Cloud POS &amp; Wholesale ERP
+          </div>
+          <div className="text-slate-500">
+            Software Company:{' '}
+            <span className="font-semibold text-slate-700 dark:text-slate-300">RahelITbd</span>
+          </div>
+        </div>
+        <div className="text-slate-500 text-right">
+          <div>
+            Developer &amp; Copyright:{' '}
+            <span className="font-semibold text-slate-700 dark:text-slate-300">
+              Al Amin Hardware Academy
+            </span>
+          </div>
+          <div className="text-[11px] text-slate-400 mt-0.5">
+            © {new Date().getFullYear()} Al Amin Hardware Academy. All rights reserved.
           </div>
         </div>
       </div>

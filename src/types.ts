@@ -98,6 +98,10 @@ export interface UserProfile {
   displayName: string;
   role: UserRole;
   designation?: string;
+  photoUrl?: string;
+  bio?: string;
+  phone?: string;
+  location?: string;
   active: boolean;
   orgId: string;
   createdAt?: Timestamp;

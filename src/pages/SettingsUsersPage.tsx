@@ -1,4 +1,6 @@
+import { updateProfile } from 'firebase/auth';
 import {
+  Camera,
   Check,
   CloudUpload,
   Copy,
@@ -6,7 +8,10 @@ import {
   Download,
   Eye,
   KeyRound,
+  Link2,
   MailPlus,
+  MapPin,
+  Phone,
   Save,
   ShieldCheck,
   Smartphone,
@@ -15,7 +20,9 @@ import {
   UserCog,
   Users,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { UserAvatar } from '../components/UserAvatar';
+import { auth } from '../firebase';
 import { useT } from '../i18n';
 import {
   createStaffInvite,
@@ -26,6 +33,7 @@ import {
   listStaffInvites,
   listUsers,
   redeemYearlyLicenseKey,
+  type SanitizedUserProfileUpdate,
   saveSettings,
   updateMyUserProfile,
   updateUserAccess,
@@ -39,12 +47,14 @@ import type {
   UserRole,
 } from '../types';
 import { formatDateOnly } from '../utils/format';
+import { compressProfileImageFile } from '../utils/profileImage';
 
 interface SettingsUsersPageProps {
   lang: LangCode;
   orgId: string;
   uid: string;
   profile: UserProfile;
+  googlePhotoUrl?: string;
   isActualAdmin: boolean;
   staffPreview: boolean;
   onToggleStaffPreview: () => void;
@@ -52,7 +62,7 @@ interface SettingsUsersPageProps {
   shopTenant: ShopTenant | null;
   onRefresh: () => Promise<void>;
   onShopUpdated: (shop: ShopTenant) => void;
-  onProfileUpdated: (displayName: string, designation: string) => void;
+  onProfileUpdated: (updated: SanitizedUserProfileUpdate) => void;
   onSeedDemo: () => Promise<void>;
   seeding: boolean;
   onOpenInstallModal?: () => void;
@@ -64,6 +74,7 @@ export function SettingsUsersPage({
   orgId,
   uid,
   profile,
+  googlePhotoUrl = '',
   isActualAdmin,
   staffPreview,
   onToggleStaffPreview,
@@ -80,8 +91,16 @@ export function SettingsUsersPage({
   const t = useT(lang);
   const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
   const [myDesignation, setMyDesignation] = useState(profile.designation || '');
+  const [myPhotoUrl, setMyPhotoUrl] = useState(profile.photoUrl || '');
+  const [myPhone, setMyPhone] = useState(profile.phone || '');
+  const [myLocation, setMyLocation] = useState(profile.location || '');
+  const [myBio, setMyBio] = useState(profile.bio || '');
+  const [showPhotoUrlInput, setShowPhotoUrlInput] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState('');
+  const [profileErr, setProfileErr] = useState('');
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   const [shopName, setShopName] = useState(settings.shopName);
   const [shopNameBn, setShopNameBn] = useState(settings.shopNameBn || '');
@@ -128,6 +147,10 @@ export function SettingsUsersPage({
   useEffect(() => {
     setMyDisplayName(profile.displayName);
     setMyDesignation(profile.designation || '');
+    setMyPhotoUrl(profile.photoUrl || '');
+    setMyPhone(profile.phone || '');
+    setMyLocation(profile.location || '');
+    setMyBio(profile.bio || '');
   }, [profile]);
 
   useEffect(() => {
@@ -160,21 +183,65 @@ export function SettingsUsersPage({
     loadUsersAndInvites();
   }, [isActualAdmin, orgId]);
 
+  const handlePhotoFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setUploadingPhoto(true);
+    setProfileErr('');
+    setProfileMsg('');
+    try {
+      const compressed = await compressProfileImageFile(file);
+      setMyPhotoUrl(compressed);
+    } catch (err) {
+      setProfileErr(
+        err instanceof Error
+          ? err.message
+          : lang === 'bn'
+          ? 'ছবি প্রসেস করা যায়নি।'
+          : 'Failed to process image.'
+      );
+    } finally {
+      setUploadingPhoto(false);
+    }
+  };
+
   const handleSaveMyProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!myDisplayName.trim()) return;
     setSavingProfile(true);
     setProfileMsg('');
+    setProfileErr('');
     try {
-      await updateMyUserProfile(uid, myDisplayName, myDesignation);
-      onProfileUpdated(myDisplayName.trim(), myDesignation.trim());
+      const updated = await updateMyUserProfile(uid, {
+        displayName: myDisplayName,
+        designation: myDesignation,
+        photoUrl: myPhotoUrl,
+        bio: myBio,
+        phone: myPhone,
+        location: myLocation,
+      });
+      if (auth.currentUser) {
+        const authPhoto = /^https:\/\//i.test(updated.photoUrl)
+          ? updated.photoUrl
+          : undefined;
+        await updateProfile(auth.currentUser, {
+          displayName: updated.displayName,
+          ...(authPhoto ? { photoURL: authPhoto } : {}),
+        }).catch(() => {});
+      }
+      onProfileUpdated(updated);
       if (isActualAdmin) {
         await loadUsersAndInvites();
       }
       setProfileMsg(
         lang === 'bn'
-          ? 'আপনার প্রোফাইল আপডেট হয়েছে।'
+          ? 'আপনার প্রোফাইল (ছবি, বায়ো ও তথ্য) আপডেট হয়েছে।'
           : 'Your profile has been updated.'
+      );
+    } catch (err) {
+      setProfileErr(
+        err instanceof Error ? err.message : 'Profile update failed'
       );
     } finally {
       setSavingProfile(false);
@@ -424,14 +491,103 @@ export function SettingsUsersPage({
         <div className="xl:col-span-6 space-y-6">
           <form
             onSubmit={handleSaveMyProfile}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
           >
-            <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between">
+            <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold flex items-center gap-2">
                 <UserCog className="w-4 h-4 text-blue-600" />
-                {lang === 'bn' ? 'আমার প্রোফাইল (নাম ও পদবি পরিবর্তন)' : 'My Profile (Name & Title)'}
+                {lang === 'bn'
+                  ? 'আমার প্রোফাইল (ছবি, নাম, বায়ো ও তথ্য)'
+                  : 'My Profile (Photo, Name, Bio & Info)'}
               </h3>
-              <span className="font-mono text-[11px] text-slate-500">{profile.email}</span>
+              <span className="font-mono text-[11px] text-slate-500 truncate">{profile.email}</span>
+            </div>
+
+            {/* Profile Photo Picker */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 pb-3 border-b border-slate-100 dark:border-slate-800">
+              <div className="relative self-start sm:self-auto">
+                <UserAvatar
+                  photoUrl={myPhotoUrl}
+                  name={myDisplayName || profile.displayName}
+                  size="lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => photoInputRef.current?.click()}
+                  disabled={uploadingPhoto}
+                  title={lang === 'bn' ? 'ছবি পরিবর্তন করুন' : 'Change photo'}
+                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-sm hover:opacity-90 disabled:opacity-50"
+                >
+                  <Camera className="w-3 h-3" />
+                </button>
+                <input
+                  ref={photoInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp,image/*"
+                  onChange={handlePhotoFileChange}
+                  className="hidden"
+                />
+              </div>
+
+              <div className="flex-1 space-y-2 min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => photoInputRef.current?.click()}
+                    disabled={uploadingPhoto}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-lg hover:opacity-90 disabled:opacity-50"
+                  >
+                    <Camera className="w-3.5 h-3.5" />
+                    {uploadingPhoto
+                      ? lang === 'bn'
+                        ? 'প্রসেস হচ্ছে...'
+                        : 'Processing...'
+                      : lang === 'bn'
+                      ? 'ছবি আপলোড'
+                      : 'Upload Photo'}
+                  </button>
+
+                  {googlePhotoUrl && myPhotoUrl !== googlePhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setMyPhotoUrl(googlePhotoUrl)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      {lang === 'bn' ? 'Google ছবি নিন' : 'Use Google Photo'}
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPhotoUrlInput((v) => !v)}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    <Link2 className="w-3.5 h-3.5" />
+                    {lang === 'bn' ? 'লিংক' : 'Image URL'}
+                  </button>
+
+                  {myPhotoUrl && (
+                    <button
+                      type="button"
+                      onClick={() => setMyPhotoUrl('')}
+                      className="inline-flex items-center gap-1 px-2.5 py-1.5 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60 rounded-lg font-medium hover:bg-red-50 dark:hover:bg-red-950/30"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {lang === 'bn' ? 'মুছুন' : 'Remove'}
+                    </button>
+                  )}
+                </div>
+
+                {showPhotoUrlInput && (
+                  <input
+                    type="url"
+                    value={myPhotoUrl.startsWith('data:') ? '' : myPhotoUrl}
+                    onChange={(e) => setMyPhotoUrl(e.target.value)}
+                    placeholder="https://example.com/avatar.jpg"
+                    className="w-full px-3 py-1.5 font-mono text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -441,6 +597,7 @@ export function SettingsUsersPage({
                 </label>
                 <input
                   required
+                  maxLength={120}
                   value={myDisplayName}
                   onChange={(e) => setMyDisplayName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
@@ -451,19 +608,73 @@ export function SettingsUsersPage({
                   {lang === 'bn' ? 'পদবি / Designation' : 'Designation / Role Title'}
                 </label>
                 <input
+                  maxLength={80}
                   value={myDesignation}
                   onChange={(e) => setMyDesignation(e.target.value)}
                   placeholder="Proprietor / Sales Manager"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'ফোন / WhatsApp নম্বর' : 'Phone / WhatsApp'}
+                </label>
+                <div className="relative">
+                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    maxLength={30}
+                    value={myPhone}
+                    onChange={(e) => setMyPhone(e.target.value)}
+                    placeholder="017XX-XXXXXX"
+                    className="w-full pl-8 pr-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'ঠিকানা / শহর / কাউন্টার' : 'Location / Counter'}
+                </label>
+                <div className="relative">
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <input
+                    maxLength={100}
+                    value={myLocation}
+                    onChange={(e) => setMyLocation(e.target.value)}
+                    placeholder={lang === 'bn' ? 'গুলিস্তান, ঢাকা / কাউন্টার ১' : 'Dhaka / Main Counter'}
+                    className="w-full pl-8 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+              <div className="sm:col-span-2">
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-medium">
+                    {lang === 'bn' ? 'বায়ো / নিজের সম্পর্কে' : 'Bio / About Me'}
+                  </label>
+                  <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                    {myBio.length}/300
+                  </span>
+                </div>
+                <textarea
+                  rows={2}
+                  maxLength={300}
+                  value={myBio}
+                  onChange={(e) => setMyBio(e.target.value)}
+                  placeholder={
+                    lang === 'bn'
+                      ? 'আপনার দোকানের দায়িত্ব, অভিজ্ঞতা বা সংক্ষিপ্ত পরিচিতি লিখুন...'
+                      : 'Short introduction or role focus...'
+                  }
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 resize-none"
+                />
+              </div>
             </div>
 
+            {profileErr && <p className="text-red-600 font-medium">{profileErr}</p>}
             {profileMsg && <p className="text-emerald-600 font-medium">{profileMsg}</p>}
 
             <button
               type="submit"
-              disabled={savingProfile}
+              disabled={savingProfile || uploadingPhoto}
               className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-lg disabled:opacity-50"
             >
               <Save className="w-3.5 h-3.5" />
@@ -806,11 +1017,28 @@ export function SettingsUsersPage({
                       key={u.uid}
                       className="px-5 py-3.5 flex flex-wrap items-center justify-between gap-3"
                     >
-                      <div>
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {u.displayName} {u.uid === uid ? '(You)' : ''}
+                      <div className="flex items-start gap-3 min-w-0">
+                        <UserAvatar
+                          photoUrl={u.photoUrl}
+                          name={u.displayName}
+                          size="sm"
+                        />
+                        <div className="min-w-0">
+                          <div className="font-semibold text-slate-900 dark:text-white truncate">
+                            {u.displayName} {u.uid === uid ? '(You)' : ''}
+                          </div>
+                          <div className="text-[11px] font-mono text-slate-500 truncate">
+                            {u.email}
+                            {u.phone ? ` · ${u.phone}` : ''}
+                          </div>
+                          {(u.designation || u.bio) && (
+                            <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-xs">
+                              {u.designation}
+                              {u.designation && u.bio ? ' · ' : ''}
+                              {u.bio}
+                            </div>
+                          )}
                         </div>
-                        <div className="text-[11px] font-mono text-slate-500">{u.email}</div>
                       </div>
 
                       <div className="flex items-center gap-2">

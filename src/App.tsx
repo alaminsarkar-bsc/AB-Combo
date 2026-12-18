@@ -12,6 +12,7 @@ import {
   Menu,
   Moon,
   Package,
+  Pencil,
   RefreshCw,
   RotateCcw,
   RotateCw,
@@ -31,8 +32,10 @@ import {
 } from './components/AppInstallCenter';
 import { BackupCenterModal } from './components/BackupCenterModal';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
+import { ProfileEditModal } from './components/ProfileEditModal';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
+import { UserAvatar } from './components/UserAvatar';
 import { auth, clearGoogleAccessToken, googleProvider } from './firebase';
 import { useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
@@ -114,6 +117,7 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [driveModalOpen, setDriveModalOpen] = useState(false);
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [publicInfoOpen, setPublicInfoOpen] = useState(false);
   const [publicInfoTab, setPublicInfoTab] = useState<PublicInfoTab>('features');
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -194,6 +198,7 @@ export default function App() {
         uid: user.uid,
         email: user.email || '',
         displayName: user.displayName || 'Store User',
+        photoUrl: user.photoURL || undefined,
       });
       setProfile(userProf);
       setShopTenant(shop);
@@ -1011,17 +1016,40 @@ export default function App() {
         </nav>
 
         <div className="p-4 border-t border-slate-800 space-y-3">
-          <div className="text-xs">
-            <div className="font-semibold text-white truncate">{profile.displayName}</div>
-            <div className="text-[11px] text-slate-400">
-              {isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole}
-              {staffPreview ? ' (Preview)' : ''}
-            </div>
-            {!isSuperAdmin && shopTenant?.expiresAt && (
-              <div className="text-[11px] text-slate-500 font-mono mt-0.5">
-                Valid: {formatDateOnly(shopTenant.expiresAt)}
+          <div className="flex items-start justify-between gap-2.5">
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-left group rounded-lg hover:bg-slate-800/50 p-1 -m-1 transition-colors"
+              title={lang === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
+            >
+              <UserAvatar
+                photoUrl={profile.photoUrl}
+                name={profile.displayName}
+                size="md"
+              />
+              <div className="text-xs min-w-0 flex-1">
+                <div className="font-semibold text-white truncate group-hover:text-blue-300 transition-colors">
+                  {profile.displayName}
+                </div>
+                <div className="text-[11px] text-slate-400 truncate">
+                  {profile.designation ||
+                    (isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole)}
+                  {staffPreview ? ' (Preview)' : ''}
+                </div>
+                {profile.bio && (
+                  <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                    {profile.bio}
+                  </div>
+                )}
+                {!isSuperAdmin && shopTenant?.expiresAt && (
+                  <div className="text-[10px] text-slate-500 font-mono mt-0.5">
+                    Valid: {formatDateOnly(shopTenant.expiresAt)}
+                  </div>
+                )}
               </div>
-            )}
+              <Pencil className="w-3.5 h-3.5 text-slate-400 group-hover:text-white shrink-0" />
+            </button>
           </div>
           <PWAInstallButton
             lang={lang}
@@ -1053,22 +1081,42 @@ export default function App() {
             <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-1" />
 
             <div className="flex items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
-              <div className="min-w-0">
-                <div className="font-bold text-base text-slate-900 dark:text-white truncate">
-                  {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
-                </div>
-                <div className="text-xs text-slate-500 truncate">
-                  {profile.displayName} · {isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole}
+              <div className="flex items-center gap-3 min-w-0">
+                <UserAvatar
+                  photoUrl={profile.photoUrl}
+                  name={profile.displayName}
+                  size="md"
+                />
+                <div className="min-w-0">
+                  <div className="font-bold text-base text-slate-900 dark:text-white truncate">
+                    {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
+                  </div>
+                  <div className="text-xs text-slate-500 truncate">
+                    {profile.displayName} · {profile.designation || (isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole)}
+                  </div>
                 </div>
               </div>
-              <button
-                type="button"
-                onClick={() => setMobileMenuOpen(false)}
-                className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800"
-                aria-label="Close Menu"
-              >
-                <X className="w-4 h-4" />
-              </button>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    setProfileModalOpen(true);
+                  }}
+                  className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'প্রোফাইল' : 'Profile'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800"
+                  aria-label="Close Menu"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
             </div>
 
             <div className="grid grid-cols-2 gap-2.5">
@@ -1226,6 +1274,21 @@ export default function App() {
               title="Toggle Theme"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setProfileModalOpen(true)}
+              className="min-h-[38px] inline-flex items-center gap-2 px-1.5 sm:px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0"
+              title={lang === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
+            >
+              <UserAvatar
+                photoUrl={profile.photoUrl}
+                name={profile.displayName}
+                size="xs"
+              />
+              <span className="hidden xl:inline text-xs font-medium max-w-[110px] truncate">
+                {profile.displayName}
+              </span>
             </button>
             <button
               type="button"
@@ -1396,6 +1459,7 @@ export default function App() {
               orgId={profile.orgId}
               uid={firebaseUser.uid}
               profile={profile}
+              googlePhotoUrl={firebaseUser.photoURL || ''}
               isActualAdmin={isActualAdmin}
               staffPreview={staffPreview}
               onToggleStaffPreview={() => setStaffPreview((v) => !v)}
@@ -1403,9 +1467,9 @@ export default function App() {
               shopTenant={shopTenant}
               onRefresh={refreshAllData}
               onShopUpdated={setShopTenant}
-              onProfileUpdated={(displayName, designation) =>
+              onProfileUpdated={(updated) =>
                 setProfile((prev) =>
-                  prev ? { ...prev, displayName, designation } : prev
+                  prev ? { ...prev, ...updated } : prev
                 )
               }
               onSeedDemo={handleSeedDemo}
@@ -1573,6 +1637,18 @@ export default function App() {
           branches,
           stockTransfers,
         }}
+      />
+
+      <ProfileEditModal
+        open={profileModalOpen}
+        onClose={() => setProfileModalOpen(false)}
+        lang={lang}
+        uid={firebaseUser.uid}
+        profile={profile}
+        googlePhotoUrl={firebaseUser.photoURL || ''}
+        onSaved={(updated) =>
+          setProfile((prev) => (prev ? { ...prev, ...updated } : prev))
+        }
       />
 
       <OfflineIndicator lang={lang} />

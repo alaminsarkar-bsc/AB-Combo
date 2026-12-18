@@ -94,8 +94,13 @@ export async function syncUserProfileOnLogin(params: {
   uid: string;
   email: string;
   displayName: string;
+  photoUrl?: string;
 }): Promise<{ profile: UserProfile | null; shop: ShopTenant | null }> {
   const { uid, email, displayName } = params;
+  const cleanInitialPhoto =
+    params.photoUrl && /^https:\/\//i.test(params.photoUrl.trim())
+      ? params.photoUrl.trim().slice(0, 2000)
+      : '';
   const userPath = `users/${uid}`;
   const normalizedEmail = email.trim().toLowerCase();
   const isRootAdmin = isSuperAdminEmail(normalizedEmail);
@@ -128,6 +133,7 @@ export async function syncUserProfileOnLogin(params: {
         displayName: (displayName || 'HishabDesk Owner').slice(0, 120),
         role: 'admin',
         designation: 'Platform Owner & Super Admin',
+        ...(cleanInitialPhoto ? { photoUrl: cleanInitialPhoto } : {}),
         active: true,
         orgId: DEFAULT_ORG_ID,
       };
@@ -249,6 +255,7 @@ export async function syncUserProfileOnLogin(params: {
         displayName: (displayName || email.split('@')[0] || 'Staff').slice(0, 120),
         role: invite.role,
         designation: invite.designation || (invite.role === 'admin' ? 'Manager / Admin' : 'Sales Staff'),
+        ...(cleanInitialPhoto ? { photoUrl: cleanInitialPhoto } : {}),
         active: true,
         orgId: invite.orgId,
       };
@@ -701,19 +708,69 @@ export async function updateUserAccess(
   }
 }
 
+export interface UpdateMyProfileInput {
+  displayName: string;
+  designation?: string;
+  photoUrl?: string;
+  bio?: string;
+  phone?: string;
+  location?: string;
+}
+
+export interface SanitizedUserProfileUpdate {
+  displayName: string;
+  designation: string;
+  photoUrl: string;
+  bio: string;
+  phone: string;
+  location: string;
+}
+
+export function sanitizeProfilePhotoUrl(raw?: string): string {
+  const trimmed = (raw || '').trim();
+  if (!trimmed) return '';
+  if (/^https:\/\//i.test(trimmed)) {
+    return trimmed.slice(0, 2000);
+  }
+  if (/^data:image\/(jpeg|jpg|png|webp);base64,[a-zA-Z0-9+/=]+$/i.test(trimmed)) {
+    if (trimmed.length > 35000) {
+      throw new Error('Profile image is too large. Please choose a smaller image.');
+    }
+    return trimmed;
+  }
+  throw new Error('Invalid profile image format. Upload an image or paste an https:// link.');
+}
+
 export async function updateMyUserProfile(
   uid: string,
-  displayName: string,
-  designation: string
-): Promise<void> {
-  const cleanName = displayName.trim().slice(0, 120);
+  input: UpdateMyProfileInput
+): Promise<SanitizedUserProfileUpdate> {
+  const cleanName = input.displayName.trim().slice(0, 120);
   if (!cleanName) throw new Error('Display name is required');
+  const cleanDesignation = (input.designation || '').trim().slice(0, 80);
+  const cleanPhotoUrl = sanitizeProfilePhotoUrl(input.photoUrl);
+  const cleanBio = (input.bio || '').trim().slice(0, 300);
+  const cleanPhone = (input.phone || '').trim().slice(0, 30);
+  const cleanLocation = (input.location || '').trim().slice(0, 100);
+
   try {
     await updateDoc(doc(db, 'users', uid), {
       displayName: cleanName,
-      designation: designation.trim().slice(0, 80),
+      designation: cleanDesignation,
+      photoUrl: cleanPhotoUrl,
+      bio: cleanBio,
+      phone: cleanPhone,
+      location: cleanLocation,
       updatedAt: serverTimestamp(),
     });
+    return {
+      displayName: cleanName,
+      designation: cleanDesignation,
+      photoUrl: cleanPhotoUrl,
+      bio: cleanBio,
+      phone: cleanPhone,
+      location: cleanLocation,
+    };
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `users/${uid}`);
   }

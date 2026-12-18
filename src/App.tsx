@@ -63,6 +63,8 @@ import { SuperAdminPage } from './pages/SuperAdminPage';
 import {
   DEFAULT_ORG_ID,
   DEFAULT_SETTINGS,
+  deleteAllStoreBusinessData,
+  deleteDemoErpData,
   fetchAuditLogs,
   fetchBranches,
   fetchCashClosings,
@@ -79,6 +81,7 @@ import {
   fetchStockTransfers,
   fetchSuppliers,
   getShopStatusSummary,
+  isDemoSampleDocId,
   isSuperAdminEmail,
   listUsers,
   loadOrInitSettings,
@@ -422,6 +425,34 @@ export default function App() {
       setSeeding(false);
     }
   };
+
+  const handleDeleteDemoData = async () => {
+    if (!firebaseUser || !profile) return { deletedCount: 0 };
+    const result = await deleteDemoErpData(profile.orgId, firebaseUser.uid, profile.displayName);
+    await refreshAllData();
+    return result;
+  };
+
+  const handleDeleteAllStoreData = async () => {
+    if (!firebaseUser || !profile) {
+      return { deletedCount: 0, skippedReceivedShipments: 0 };
+    }
+    const result = await deleteAllStoreBusinessData(
+      profile.orgId,
+      firebaseUser.uid,
+      profile.displayName
+    );
+    await refreshAllData();
+    return result;
+  };
+
+  const hasDemoData =
+    products.some((x) => isDemoSampleDocId(x.id)) ||
+    dealers.some((x) => isDemoSampleDocId(x.id)) ||
+    sales.some((x) => isDemoSampleDocId(x.id)) ||
+    shipments.some((x) => isDemoSampleDocId(x.id)) ||
+    rmaClaims.some((x) => isDemoSampleDocId(x.id)) ||
+    ledgerEntries.some((x) => isDemoSampleDocId(x.id));
 
   const openPrintModal = (sale: SaleMemo, format: PrintFormat = 'a4', isQuotation = false) => {
     setPrintFormat(format);
@@ -1556,6 +1587,8 @@ export default function App() {
               onNavigate={setActiveTab}
               onPrintSale={(s) => openPrintModal(s, 'a4', false)}
               onSeedDemo={handleSeedDemo}
+              onDeleteDemoData={handleDeleteDemoData}
+              hasDemoData={hasDemoData}
               onRefresh={refreshAllData}
               onOpenPublicInfo={openPublicInfo}
               seeding={seeding}
@@ -1688,6 +1721,9 @@ export default function App() {
                 )
               }
               onSeedDemo={handleSeedDemo}
+              onDeleteDemoData={handleDeleteDemoData}
+              onDeleteAllStoreData={handleDeleteAllStoreData}
+              hasDemoData={hasDemoData}
               seeding={seeding}
               onOpenInstallModal={() => setInstallModalOpen(true)}
               onOpenDriveBackup={() => setDriveModalOpen(true)}

@@ -1,5 +1,6 @@
 import { updateProfile } from 'firebase/auth';
 import {
+  AlertTriangle,
   Camera,
   Check,
   CloudUpload,
@@ -78,6 +79,9 @@ interface SettingsUsersPageProps {
   onShopUpdated: (shop: ShopTenant) => void;
   onProfileUpdated: (updated: SanitizedUserProfileUpdate) => void;
   onSeedDemo: () => Promise<void>;
+  onDeleteDemoData: () => Promise<{ deletedCount: number }>;
+  onDeleteAllStoreData: () => Promise<{ deletedCount: number; skippedReceivedShipments: number }>;
+  hasDemoData?: boolean;
   seeding: boolean;
   onOpenInstallModal?: () => void;
   onOpenDriveBackup?: () => void;
@@ -99,6 +103,9 @@ export function SettingsUsersPage({
   onShopUpdated,
   onProfileUpdated,
   onSeedDemo,
+  onDeleteDemoData,
+  onDeleteAllStoreData,
+  hasDemoData = false,
   seeding,
   onOpenInstallModal,
   onOpenDriveBackup,
@@ -166,6 +173,12 @@ export function SettingsUsersPage({
   const [payMsg, setPayMsg] = useState('');
   const [backingUp, setBackingUp] = useState(false);
   const [backupNotice, setBackupNotice] = useState('');
+  const [confirmDemoDelete, setConfirmDemoDelete] = useState(false);
+  const [deletingDemo, setDeletingDemo] = useState(false);
+  const [demoActionMsg, setDemoActionMsg] = useState('');
+  const [confirmResetAll, setConfirmResetAll] = useState(false);
+  const [resetPhrase, setResetPhrase] = useState('');
+  const [resettingAll, setResettingAll] = useState(false);
 
   useEffect(() => {
     setMyDisplayName(profile.displayName);
@@ -559,72 +572,283 @@ export function SettingsUsersPage({
 
       {/* Admin Controls Strip */}
       {isActualAdmin && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
-          <div className="space-y-1">
-            <h3 className="text-sm font-semibold flex items-center gap-2">
-              <ShieldCheck className="w-4 h-4 text-blue-600" />
-              Administrator Tools
-            </h3>
-            <p className="text-xs text-slate-500">
-              Preview how regular Store Staff see the app (China RMB &amp; profit margins hidden) or load sample inventory.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onToggleStaffPreview}
-              className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border ${
-                staffPreview
-                  ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-800 dark:text-amber-300'
-                  : 'border-slate-200 dark:border-slate-700'
-              }`}
-            >
-              <Eye className="w-4 h-4" />
-              {staffPreview ? t.staffPreviewOn : 'Preview Staff View'}
-            </button>
-            <button
-              type="button"
-              onClick={async () => {
-                setBackingUp(true);
-                setBackupNotice('');
-                try {
-                  const res = await downloadFullShopBackupJson(orgId, settings);
-                  setBackupNotice(
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1">
+              <h3 className="text-sm font-semibold flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-blue-600" />
+                Administrator Tools
+              </h3>
+              <p className="text-xs text-slate-500">
+                Preview how regular Store Staff see the app (China RMB &amp; profit margins hidden) or load / permanently delete demo data.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={onToggleStaffPreview}
+                className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-lg border ${
+                  staffPreview
+                    ? 'bg-amber-50 dark:bg-amber-950/40 border-amber-300 text-amber-800 dark:text-amber-300'
+                    : 'border-slate-200 dark:border-slate-700'
+                }`}
+              >
+                <Eye className="w-4 h-4" />
+                {staffPreview ? t.staffPreviewOn : 'Preview Staff View'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setBackingUp(true);
+                  setBackupNotice('');
+                  try {
+                    const res = await downloadFullShopBackupJson(orgId, settings);
+                    setBackupNotice(
+                      lang === 'bn'
+                        ? `ব্যাকআপ "${res.filename}" ডাউনলোড হয়েছে!`
+                        : `Backup "${res.filename}" downloaded!`
+                    );
+                  } catch (err) {
+                    setBackupNotice(err instanceof Error ? err.message : 'Backup download failed');
+                  } finally {
+                    setBackingUp(false);
+                  }
+                }}
+                disabled={backingUp}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
+              >
+                <Download className="w-4 h-4" />
+                {backingUp
+                  ? t.loading
+                  : lang === 'bn'
+                  ? 'ফুল ডাটা ব্যাকআপ (JSON)'
+                  : 'Download Backup (JSON)'}
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setDemoActionMsg('');
+                  await onSeedDemo();
+                  setDemoActionMsg(
                     lang === 'bn'
-                      ? `ব্যাকআপ "${res.filename}" ডাউনলোড হয়েছে!`
-                      : `Backup "${res.filename}" downloaded!`
+                      ? 'উদাহরণ / ডেমো ডাটা লোড হয়েছে।'
+                      : 'Sample / demo business data loaded.'
                   );
-                } catch (err) {
-                  setBackupNotice(err instanceof Error ? err.message : 'Backup download failed');
-                } finally {
-                  setBackingUp(false);
-                }
-              }}
-              disabled={backingUp}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
-            >
-              <Download className="w-4 h-4" />
-              {backingUp
-                ? t.loading
-                : lang === 'bn'
-                ? 'ফুল ডাটা ব্যাকআপ (JSON)'
-                : 'Download Backup (JSON)'}
-            </button>
-            <button
-              type="button"
-              onClick={onSeedDemo}
-              disabled={seeding}
-              className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-slate-900 dark:bg-blue-600 text-white rounded-lg disabled:opacity-50"
-            >
-              <Database className="w-4 h-4" />
-              {seeding ? t.loading : t.seedDemo}
-            </button>
+                }}
+                disabled={seeding || deletingDemo}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-slate-900 dark:bg-blue-600 text-white rounded-lg disabled:opacity-50"
+              >
+                <Database className="w-4 h-4" />
+                {seeding ? t.loading : t.seedDemo}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDemoDelete((v) => !v);
+                  setConfirmResetAll(false);
+                  setDemoActionMsg('');
+                }}
+                disabled={deletingDemo || resettingAll}
+                className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                {lang === 'bn' ? 'উদাহরণ / ডেমো ডাটা মুছুন' : 'Delete Demo Data'}
+              </button>
+            </div>
           </div>
+
           {backupNotice && (
-            <div className="w-full text-xs font-medium text-emerald-600 dark:text-emerald-400 pt-1">
+            <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
               {backupNotice}
             </div>
           )}
+
+          {/* Demo & Store Data Permanent Delete Panel */}
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-3 text-xs">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Trash2 className="w-3.5 h-3.5 text-red-600" />
+                  <span>
+                    {lang === 'bn'
+                      ? 'উদাহরণ (Demo) ও টেস্ট ডাটা স্থায়ীভাবে মুছুন'
+                      : 'Permanent Delete: Demo / Example & Test Data'}
+                  </span>
+                  {hasDemoData && (
+                    <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
+                      · {lang === 'bn' ? 'ডেমো ডাটা আছে' : 'Demo Data Present'}
+                    </span>
+                  )}
+                </div>
+                <p className="text-slate-500">
+                  {lang === 'bn'
+                    ? 'উদাহরণ ডাটা ডিলিট করলে শুধু সফটওয়্যারের স্যাম্পল আইটেম, ডিলার, শিপমেন্ট, মেমো ও RMA স্থায়ীভাবে মুছে যাবে — আপনার নিজের যোগ করা আসল ডাটা অক্ষত থাকবে।'
+                    : 'Deleting demo data permanently removes only the seeded sample SKUs, dealers, shipment, memo, RMA & ledger entry while keeping your real records safe.'}
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDemoDelete(true);
+                    setConfirmResetAll(false);
+                    setDemoActionMsg('');
+                  }}
+                  disabled={deletingDemo || resettingAll}
+                  className="px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg disabled:opacity-50"
+                >
+                  {lang === 'bn' ? 'ডেমো ডাটা স্থায়ীভাবে মুছুন' : 'Permanent Delete Demo Data'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmResetAll((v) => !v);
+                    setConfirmDemoDelete(false);
+                    setResetPhrase('');
+                    setDemoActionMsg('');
+                  }}
+                  disabled={deletingDemo || resettingAll}
+                  className="px-3.5 py-2 border border-red-300 dark:border-red-900 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold rounded-lg disabled:opacity-50"
+                >
+                  {lang === 'bn' ? 'সব ব্যবসায়িক ডাটা মুছুন (Reset)' : 'Clear All Store Data'}
+                </button>
+              </div>
+            </div>
+
+            {confirmDemoDelete && (
+              <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-2 text-red-800 dark:text-red-200">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === 'bn'
+                      ? 'নিশ্চিত করুন: সফটওয়্যারের সব উদাহরণ / ডেমো ডাটা ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হবে (ফিরিয়ে আনা যাবে না)। আপনার আসল প্রোডাক্ট ও ডিলার ঠিক থাকবে।'
+                      : 'Confirm permanent deletion of all seeded sample/demo records from the database (cannot be undone). Your real store records will remain intact.'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDemoDelete(false)}
+                    disabled={deletingDemo}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingDemo}
+                    onClick={async () => {
+                      setDeletingDemo(true);
+                      setDemoActionMsg('');
+                      try {
+                        const res = await onDeleteDemoData();
+                        setConfirmDemoDelete(false);
+                        setDemoActionMsg(
+                          res.deletedCount > 0
+                            ? lang === 'bn'
+                              ? `সফলভাবে ${res.deletedCount}টি উদাহরণ / ডেমো ডাটা স্থায়ীভাবে মুছে ফেলা হয়েছে!`
+                              : `Permanently deleted ${res.deletedCount} demo/example records.`
+                            : lang === 'bn'
+                            ? 'কোনো উদাহরণ / ডেমো ডাটা পাওয়া যায়নি (ইতিমধ্যে পরিষ্কার আছে)।'
+                            : 'No seeded demo/example records found.'
+                        );
+                      } catch (err) {
+                        setDemoActionMsg(
+                          err instanceof Error ? err.message : 'Failed to delete demo data'
+                        );
+                      } finally {
+                        setDeletingDemo(false);
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
+                  >
+                    {deletingDemo
+                      ? t.loading
+                      : lang === 'bn'
+                      ? 'হ্যাঁ, স্থায়ীভাবে মুছুন'
+                      : 'Yes, Delete Permanently'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {confirmResetAll && (
+              <div className="p-3.5 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 space-y-2.5">
+                <div className="flex items-start gap-2 text-red-800 dark:text-red-200 font-medium">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>
+                    {lang === 'bn'
+                      ? 'সতর্কতা: এটি ডেমোসহ আপনার দোকানের সব প্রোডাক্ট, ডিলার, সেলস মেমো, খরচ, RMA ও পার্চেজ স্থায়ীভাবে মুছে দোকান একদম খালি করে দিবে (দোকানের নাম, সেটিংস ও ইউজার ঠিক থাকবে)। নিশ্চিত করতে নিচে DELETE লিখুন:'
+                      : 'Warning: This permanently deletes ALL products, dealers, sales, expenses, RMA & purchases for this store (keeps settings & users). Type DELETE to confirm:'}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <input
+                    value={resetPhrase}
+                    onChange={(e) => setResetPhrase(e.target.value)}
+                    placeholder="Type DELETE"
+                    className="px-3 py-1.5 font-mono uppercase border border-red-300 dark:border-red-800 rounded-lg bg-white dark:bg-slate-900"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setConfirmResetAll(false);
+                      setResetPhrase('');
+                    }}
+                    disabled={resettingAll}
+                    className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={resettingAll || resetPhrase.trim().toUpperCase() !== 'DELETE'}
+                    onClick={async () => {
+                      setResettingAll(true);
+                      setDemoActionMsg('');
+                      try {
+                        const res = await onDeleteAllStoreData();
+                        setConfirmResetAll(false);
+                        setResetPhrase('');
+                        setDemoActionMsg(
+                          lang === 'bn'
+                            ? `মোট ${res.deletedCount}টি রেকর্ড স্থায়ীভাবে মুছে ফেলা হয়েছে।${
+                                res.skippedReceivedShipments > 0
+                                  ? ` (${res.skippedReceivedShipments}টি রিসিভড শিপমেন্ট সুরক্ষার জন্য রাখা হয়েছে)`
+                                  : ''
+                              }`
+                            : `Permanently cleared ${res.deletedCount} store records.${
+                                res.skippedReceivedShipments > 0
+                                  ? ` (${res.skippedReceivedShipments} received shipment(s) preserved)`
+                                  : ''
+                              }`
+                        );
+                      } catch (err) {
+                        setDemoActionMsg(
+                          err instanceof Error ? err.message : 'Failed to clear store data'
+                        );
+                      } finally {
+                        setResettingAll(false);
+                      }
+                    }}
+                    className="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
+                  >
+                    {resettingAll
+                      ? t.loading
+                      : lang === 'bn'
+                      ? 'সব ডাটা স্থায়ীভাবে মুছুন'
+                      : 'Clear All Data Permanently'}
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {demoActionMsg && (
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-slate-800 dark:text-slate-200 font-medium">
+                {demoActionMsg}
+              </div>
+            )}
+          </div>
         </div>
       )}
 

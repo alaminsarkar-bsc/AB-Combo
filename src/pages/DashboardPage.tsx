@@ -11,9 +11,11 @@ import {
   Ship,
   ShoppingBag,
   ShoppingCart,
+  Trash2,
   TrendingUp,
   Wallet,
 } from 'lucide-react';
+import { useState } from 'react';
 import { useT } from '../i18n';
 import type { PublicInfoTab } from '../components/PublicInfoCenter';
 import { computeWalletBalances, markDealerReminded } from '../services/erpService';
@@ -62,6 +64,8 @@ interface DashboardPageProps {
   onNavigate: (tab: NavTab) => void;
   onPrintSale: (sale: SaleMemo) => void;
   onSeedDemo: () => Promise<void>;
+  onDeleteDemoData?: () => Promise<{ deletedCount: number }>;
+  hasDemoData?: boolean;
   onRefresh?: () => Promise<void>;
   onOpenPublicInfo?: (tab: PublicInfoTab) => void;
   seeding: boolean;
@@ -82,11 +86,15 @@ export function DashboardPage({
   onNavigate,
   onPrintSale,
   onSeedDemo,
+  onDeleteDemoData,
+  hasDemoData = false,
   onRefresh,
   onOpenPublicInfo,
   seeding,
 }: DashboardPageProps) {
   const t = useT(lang);
+  const [confirmClearDemo, setConfirmClearDemo] = useState(false);
+  const [clearingDemo, setClearingDemo] = useState(false);
 
   const todaySalesList = sales.filter(
     (s) => s.paymentStatus !== 'returned' && isSameDay(s.createdAt)
@@ -172,6 +180,67 @@ export function DashboardPage({
               <Database className="w-4 h-4" />
               {seeding ? t.loading : t.seedDemo}
             </button>
+          )}
+        </div>
+      )}
+
+      {/* Active Demo Data Notice Banner (Admin only) */}
+      {!isCompletelyEmpty && isAdminView && hasDemoData && onDeleteDemoData && (
+        <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+            <Database className="w-4 h-4 text-amber-600 shrink-0" />
+            <span>
+              {lang === 'bn'
+                ? 'দোকানে উদাহরণ (Demo) ডাটা চালু আছে — আসল হিসাব শুরুর আগে এক ক্লিকেই স্থায়ীভাবে মুছতে পারেন।'
+                : 'Sample/demo data is currently active — remove it permanently anytime before real operations.'}
+            </span>
+          </div>
+          {confirmClearDemo ? (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmClearDemo(false)}
+                disabled={clearingDemo}
+                className="px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-medium"
+              >
+                {t.cancel}
+              </button>
+              <button
+                type="button"
+                disabled={clearingDemo}
+                onClick={async () => {
+                  setClearingDemo(true);
+                  try {
+                    await onDeleteDemoData();
+                    setConfirmClearDemo(false);
+                  } finally {
+                    setClearingDemo(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{clearingDemo ? t.loading : lang === 'bn' ? 'হ্যাঁ, স্থায়ীভাবে মুছুন' : 'Confirm Delete'}</span>
+              </button>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setConfirmClearDemo(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'ডেমো ডাটা মুছুন' : 'Delete Demo Data'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => onNavigate('settings')}
+                className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-semibold hover:bg-amber-100/60"
+              >
+                {lang === 'bn' ? 'সেটিংস' : 'Settings'}
+              </button>
+            </div>
           )}
         </div>
       )}

@@ -2670,6 +2670,135 @@ export async function seedSampleErpData(
   }
 }
 
+const DEMO_SAMPLE_DEFINITIONS: ReadonlyArray<{ col: string; suffix: string }> = [
+  { col: 'products', suffix: 'prod_sam_a54_sp' },
+  { col: 'products', suffix: 'prod_ip14p_soft' },
+  { col: 'products', suffix: 'prod_redmi_n12_incell' },
+  { col: 'products', suffix: 'prod_vivo_y21_og' },
+  { col: 'products', suffix: 'prod_oppo_a17_tft' },
+  { col: 'products', suffix: 'prod_sam_a14_touch' },
+  { col: 'dealers', suffix: 'dlr_bogura_01' },
+  { col: 'dealers', suffix: 'dlr_ctg_02' },
+  { col: 'dealers', suffix: 'dlr_sylhet_03' },
+  { col: 'dealers', suffix: 'dlr_rajshahi_04' },
+  { col: 'shipments', suffix: 'ship_cn_2026_089' },
+  { col: 'sales', suffix: 'memo_sample_1001' },
+  { col: 'rma_claims', suffix: 'rma_sample_01' },
+  { col: 'ledger_entries', suffix: 'ldg_sample_01' },
+];
+
+export function isDemoSampleDocId(id: string): boolean {
+  return DEMO_SAMPLE_DEFINITIONS.some((item) => id.endsWith(`_${item.suffix}`));
+}
+
+export async function deleteDemoErpData(
+  orgId: string,
+  uid: string,
+  userName: string
+): Promise<{ deletedCount: number }> {
+  const pfx = `${orgId}_`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  try {
+    const snaps = await Promise.all(
+      DEMO_SAMPLE_DEFINITIONS.map((item) =>
+        getDoc(doc(db, item.col, `${pfx}${item.suffix}`)).catch(() => null)
+      )
+    );
+    const existingSnaps = snaps.filter((s): s is NonNullable<typeof s> => Boolean(s && s.exists()));
+    if (existingSnaps.length === 0) {
+      return { deletedCount: 0 };
+    }
+
+    const batch = writeBatch(db);
+    for (const s of existingSnaps) {
+      batch.delete(s.ref);
+    }
+    appendAuditToBatch(batch, {
+      orgId,
+      actorUid: uid,
+      actorName: userName,
+      action: 'DELETE_DEMO_DATA',
+      targetName: 'Sample / Demo Records',
+      details: `Permanently deleted ${existingSnaps.length} demo/example records.`,
+    });
+    await batch.commit();
+    return { deletedCount: existingSnaps.length };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, 'delete_demo_data');
+  }
+}
+
+const STORE_RESET_COLLECTIONS = [
+  'products',
+  'dealers',
+  'sales',
+  'shipments',
+  'rma_claims',
+  'ledger_entries',
+  'suppliers',
+  'purchases',
+  'purchase_returns',
+  'payrolls',
+  'cash_closings',
+  'branches',
+  'stock_transfers',
+] as const;
+
+export async function deleteAllStoreBusinessData(
+  orgId: string,
+  uid: string,
+  userName: string
+): Promise<{ deletedCount: number; skippedReceivedShipments: number }> {
+  try {
+    const snapshots = await Promise.all(
+      STORE_RESET_COLLECTIONS.map((colName) =>
+        getDocs(query(collection(db, colName), where('orgId', '==', orgId), limit(500)))
+      )
+    );
+
+    const refsToDelete: ReturnType<typeof doc>[] = [];
+    let skippedReceivedShipments = 0;
+
+    snapshots.forEach((snap, idx) => {
+      const colName = STORE_RESET_COLLECTIONS[idx];
+      snap.docs.forEach((d) => {
+        if (
+          colName === 'shipments' &&
+          d.data()?.status === 'received' &&
+          !d.id.endsWith('_ship_cn_2026_089')
+        ) {
+          skippedReceivedShipments += 1;
+          return;
+        }
+        refsToDelete.push(d.ref);
+      });
+    });
+
+    for (let i = 0; i < refsToDelete.length; i += 450) {
+      const chunk = refsToDelete.slice(i, i + 450);
+      const batch = writeBatch(db);
+      for (const ref of chunk) {
+        batch.delete(ref);
+      }
+      await batch.commit();
+    }
+
+    if (refsToDelete.length > 0) {
+      await writeAuditLogBestEffort({
+        orgId,
+        actorUid: uid,
+        actorName: userName,
+        action: 'CLEAR_ALL_STORE_DATA',
+        targetName: 'All Store Business Data',
+        details: `Permanently cleared ${refsToDelete.length} store records.`,
+      });
+    }
+
+    return { deletedCount: refsToDelete.length, skippedReceivedShipments };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, 'clear_all_store_data');
+  }
+}
+
 export interface FullShopBackupPayload {
   filename: string;
   jsonString: string;

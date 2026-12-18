@@ -2559,10 +2559,17 @@ export async function seedSampleErpData(
   }
 }
 
-export async function downloadFullShopBackupJson(
+export interface FullShopBackupPayload {
+  filename: string;
+  jsonString: string;
+  exportedAt: string;
+  counts: Record<string, number>;
+}
+
+export async function buildFullShopBackupPayload(
   orgId: string,
   settings: StoreSettings
-): Promise<void> {
+): Promise<FullShopBackupPayload> {
   const [
     products,
     dealers,
@@ -2593,26 +2600,29 @@ export async function downloadFullShopBackupJson(
     fetchStockTransfers(orgId, 500).catch(() => []),
   ]);
 
+  const exportedAt = new Date().toISOString();
+  const counts = {
+    products: products.length,
+    dealers: dealers.length,
+    sales: sales.length,
+    shipments: shipments.length,
+    rmaClaims: rmaClaims.length,
+    ledgerEntries: ledgerEntries.length,
+    suppliers: suppliers.length,
+    purchases: purchases.length,
+    purchaseReturns: purchaseReturns.length,
+    payrolls: payrolls.length,
+    cashClosings: cashClosings.length,
+    branches: branches.length,
+    stockTransfers: stockTransfers.length,
+  };
+
   const backup = {
-    exportedAt: new Date().toISOString(),
+    exportedAt,
     orgId,
     shopName: settings.shopName,
     settings,
-    counts: {
-      products: products.length,
-      dealers: dealers.length,
-      sales: sales.length,
-      shipments: shipments.length,
-      rmaClaims: rmaClaims.length,
-      ledgerEntries: ledgerEntries.length,
-      suppliers: suppliers.length,
-      purchases: purchases.length,
-      purchaseReturns: purchaseReturns.length,
-      payrolls: payrolls.length,
-      cashClosings: cashClosings.length,
-      branches: branches.length,
-      stockTransfers: stockTransfers.length,
-    },
+    counts,
     products,
     dealers,
     sales,
@@ -2628,14 +2638,31 @@ export async function downloadFullShopBackupJson(
     stockTransfers,
   };
 
-  const blob = new Blob([JSON.stringify(backup, null, 2)], {
+  const safeName = settings.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || orgId;
+  const filename = `${safeName}_backup_${exportedAt.slice(0, 10)}_${exportedAt
+    .slice(11, 19)
+    .replace(/:/g, '-')}.json`;
+
+  return {
+    filename,
+    jsonString: JSON.stringify(backup, null, 2),
+    exportedAt,
+    counts,
+  };
+}
+
+export async function downloadFullShopBackupJson(
+  orgId: string,
+  settings: StoreSettings
+): Promise<void> {
+  const payload = await buildFullShopBackupPayload(orgId, settings);
+  const blob = new Blob([payload.jsonString], {
     type: 'application/json;charset=utf-8',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  const safeName = settings.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || orgId;
   a.href = url;
-  a.download = `${safeName}_backup_${new Date().toISOString().slice(0, 10)}.json`;
+  a.download = payload.filename;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

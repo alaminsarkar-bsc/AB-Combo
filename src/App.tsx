@@ -1,8 +1,15 @@
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import {
   BarChart3,
   BookOpen,
   Building2,
+  CloudUpload,
   CreditCard,
   Download,
   KeyRound,
@@ -13,6 +20,7 @@ import {
   Package,
   RefreshCw,
   RotateCcw,
+  RotateCw,
   Settings,
   ShieldCheck,
   Ship,
@@ -27,10 +35,16 @@ import {
   OfflineIndicator,
   PWAInstallButton,
 } from './components/AppInstallCenter';
+import { DriveBackupModal } from './components/DriveBackupModal';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
-import { auth, googleProvider } from './firebase';
+import {
+  auth,
+  clearGoogleAccessToken,
+  googleProvider,
+  setGoogleAccessToken,
+} from './firebase';
 import { useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
@@ -110,6 +124,7 @@ export default function App() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [driveModalOpen, setDriveModalOpen] = useState(false);
   const [publicInfoOpen, setPublicInfoOpen] = useState(false);
   const [publicInfoTab, setPublicInfoTab] = useState<PublicInfoTab>('features');
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
@@ -314,7 +329,11 @@ export default function App() {
   const handleGoogleSignIn = async () => {
     setAuthError('');
     try {
-      await signInWithPopup(auth, googleProvider);
+      const res = await signInWithPopup(auth, googleProvider);
+      const cred = GoogleAuthProvider.credentialFromResult(res);
+      if (cred?.accessToken) {
+        setGoogleAccessToken(cred.accessToken);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed';
       if (msg.includes('popup-blocked')) {
@@ -330,6 +349,7 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    clearGoogleAccessToken();
     await signOut(auth);
     setProfile(null);
     setShopTenant(null);
@@ -975,6 +995,34 @@ export default function App() {
               </button>
             );
           })}
+
+          <div className="pt-3 mt-3 border-t border-slate-800 space-y-1">
+            <button
+              type="button"
+              onClick={refreshAllData}
+              disabled={dataLoading}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors whitespace-nowrap disabled:opacity-60"
+            >
+              <RefreshCw className={`w-4 h-4 shrink-0 ${dataLoading ? 'animate-spin text-blue-400' : ''}`} />
+              <span>{lang === 'bn' ? 'ডাটা রিফ্রেশ (Sync)' : 'Refresh Data'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors whitespace-nowrap"
+            >
+              <RotateCw className="w-4 h-4 shrink-0" />
+              <span>{lang === 'bn' ? 'অ্যাপ রিলোড (Reload)' : 'Reload App'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setDriveModalOpen(true)}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-emerald-300 hover:bg-emerald-950/50 hover:text-emerald-200 transition-colors whitespace-nowrap"
+            >
+              <CloudUpload className="w-4 h-4 shrink-0" />
+              <span>{lang === 'bn' ? 'Gmail / Drive ব্যাকআপ' : 'Gmail Drive Backup'}</span>
+            </button>
+          </div>
         </nav>
 
         <div className="p-4 border-t border-slate-800 space-y-3">
@@ -1064,6 +1112,37 @@ export default function App() {
             </div>
 
             <div className="grid grid-cols-2 gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  void refreshAllData();
+                }}
+                disabled={dataLoading}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold disabled:opacity-60"
+              >
+                <RefreshCw className={`w-4 h-4 ${dataLoading ? 'animate-spin' : ''}`} />
+                <span>{lang === 'bn' ? 'ডাটা রিফ্রেশ' : 'Refresh Data'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold"
+              >
+                <RotateCw className="w-4 h-4" />
+                <span>{lang === 'bn' ? 'অ্যাপ রিলোড' : 'Reload App'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setDriveModalOpen(true);
+                }}
+                className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold"
+              >
+                <CloudUpload className="w-4 h-4" />
+                <span>{lang === 'bn' ? 'Gmail / Google Drive ব্যাকআপ' : 'Backup to Gmail / Google Drive'}</span>
+              </button>
               <button
                 type="button"
                 onClick={() => {
@@ -1347,6 +1426,7 @@ export default function App() {
               onSeedDemo={handleSeedDemo}
               seeding={seeding}
               onOpenInstallModal={() => setInstallModalOpen(true)}
+              onOpenDriveBackup={() => setDriveModalOpen(true)}
             />
           )}
 
@@ -1483,6 +1563,15 @@ export default function App() {
         isSignedIn={true}
         onChangeTab={setPublicInfoTab}
         onClose={() => setPublicInfoOpen(false)}
+      />
+
+      <DriveBackupModal
+        open={driveModalOpen}
+        onClose={() => setDriveModalOpen(false)}
+        lang={lang}
+        orgId={profile.orgId}
+        userEmail={profile.email}
+        settings={settings}
       />
 
       <OfflineIndicator lang={lang} />

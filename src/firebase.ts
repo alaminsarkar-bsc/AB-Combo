@@ -1,5 +1,11 @@
 import { initializeApp } from 'firebase/app';
-import { getAuth, GoogleAuthProvider } from 'firebase/auth';
+import {
+  getAuth,
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  reauthenticateWithPopup,
+  signInWithPopup,
+} from 'firebase/auth';
 import {
   doc,
   getDocFromServer,
@@ -13,6 +19,8 @@ import firebaseConfig from '../firebase-applet-config.json';
 
 const app = initializeApp(firebaseConfig);
 
+const firestoreDbId = (firebaseConfig as { firestoreDatabaseId?: string }).firestoreDatabaseId;
+
 function createSyncedFirestore(): Firestore {
   try {
     if (typeof window !== 'undefined' && 'indexedDB' in window && window.indexedDB) {
@@ -23,19 +31,69 @@ function createSyncedFirestore(): Firestore {
             tabManager: persistentMultipleTabManager(),
           }),
         },
-        firebaseConfig.firestoreDatabaseId
+        firestoreDbId
       );
     }
   } catch {
     // Fallback to standard Firestore instance when persistent cache is unavailable
   }
-  return getFirestore(app, firebaseConfig.firestoreDatabaseId);
+  return firestoreDbId ? getFirestore(app, firestoreDbId) : getFirestore(app);
 }
 
 export const db = createSyncedFirestore();
 export const auth = getAuth(app);
+export const DRIVE_BACKUP_SCOPE = 'https://www.googleapis.com/auth/drive.file';
 export const googleProvider = new GoogleAuthProvider();
+googleProvider.addScope(DRIVE_BACKUP_SCOPE);
 googleProvider.setCustomParameters({ prompt: 'select_account' });
+
+// In-memory cache only for Google Workspace OAuth access token (never stored in localStorage/sessionStorage)
+let cachedGoogleAccessToken: string | null = null;
+
+onAuthStateChanged(auth, (user) => {
+  if (!user) {
+    cachedGoogleAccessToken = null;
+  }
+});
+
+export function setGoogleAccessToken(token: string | null): void {
+  cachedGoogleAccessToken = token || null;
+}
+
+export function getGoogleAccessToken(): string | null {
+  return cachedGoogleAccessToken;
+}
+
+export function clearGoogleAccessToken(): void {
+  cachedGoogleAccessToken = null;
+}
+
+export async function requestGoogleDriveAccessToken(forcePrompt = false): Promise<string> {
+  if (!forcePrompt && cachedGoogleAccessToken) {
+    return cachedGoogleAccessToken;
+  }
+
+  const driveProvider = new GoogleAuthProvider();
+  driveProvider.addScope(DRIVE_BACKUP_SCOPE);
+  if (auth.currentUser?.email) {
+    driveProvider.setCustomParameters({ login_hint: auth.currentUser.email });
+  } else {
+    driveProvider.setCustomParameters({ prompt: 'select_account' });
+  }
+
+  const result = auth.currentUser
+    ? await reauthenticateWithPopup(auth.currentUser, driveProvider)
+    : await signInWithPopup(auth, driveProvider);
+
+  const credential = GoogleAuthProvider.credentialFromResult(result);
+  const accessToken = credential?.accessToken;
+  if (!accessToken) {
+    throw new Error('Could not obtain Google Drive access permission. Please try again.');
+  }
+
+  cachedGoogleAccessToken = accessToken;
+  return accessToken;
+}
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'alaminsarkar.softwarelab@gmail.com';
 export const SUPER_ADMIN_EMAILS = [

@@ -1,5 +1,6 @@
 import {
   Check,
+  CloudUpload,
   Copy,
   Database,
   Download,
@@ -55,6 +56,7 @@ interface SettingsUsersPageProps {
   onSeedDemo: () => Promise<void>;
   seeding: boolean;
   onOpenInstallModal?: () => void;
+  onOpenDriveBackup?: () => void;
 }
 
 export function SettingsUsersPage({
@@ -73,6 +75,7 @@ export function SettingsUsersPage({
   onSeedDemo,
   seeding,
   onOpenInstallModal,
+  onOpenDriveBackup,
 }: SettingsUsersPageProps) {
   const t = useT(lang);
   const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
@@ -834,6 +837,37 @@ export function SettingsUsersPage({
           </div>
         </div>
       </div>
+
+      {/* Gmail / Google Drive Cloud Backup Card */}
+      {onOpenDriveBackup && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
+              <CloudUpload className="w-5 h-5" />
+            </div>
+            <div className="space-y-0.5">
+              <div className="font-bold text-slate-900 dark:text-white text-sm">
+                {lang === 'bn'
+                  ? 'Gmail / Google Drive ক্লাউড ডাটা ব্যাকআপ'
+                  : 'Gmail / Google Drive Cloud Backup'}
+              </div>
+              <p className="text-slate-500">
+                {lang === 'bn'
+                  ? `আপনার লগইন করা অ্যাকাউন্ট (${profile.email}) এর Google Drive-এ দোকানের সম্পূর্ণ ডাটা নিরাপদে ব্যাকআপ রাখুন।`
+                  : `Save & manage full shop snapshots directly inside your signed-in Google Drive (${profile.email}).`}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onOpenDriveBackup}
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
+          >
+            <CloudUpload className="w-4 h-4" />
+            <span>{lang === 'bn' ? 'Google Drive ব্যাকআপ' : 'Open Drive Backup'}</span>
+          </button>
+        </div>
+      )}
 
       {/* Mobile APK & Desktop EXE Install Card */}
       {onOpenInstallModal && (

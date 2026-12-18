@@ -28,6 +28,7 @@ import {
   PWAInstallButton,
 } from './components/AppInstallCenter';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
+import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { auth, googleProvider } from './firebase';
 import { useT } from './i18n';
@@ -109,8 +110,15 @@ export default function App() {
   });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
+  const [publicInfoOpen, setPublicInfoOpen] = useState(false);
+  const [publicInfoTab, setPublicInfoTab] = useState<PublicInfoTab>('features');
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const t = useT(lang);
+
+  const openPublicInfo = (tab: PublicInfoTab) => {
+    setPublicInfoTab(tab);
+    setPublicInfoOpen(true);
+  };
 
   // Auth, Tenant & Profile state
   const [authReady, setAuthReady] = useState(false);
@@ -492,16 +500,25 @@ export default function App() {
                 <div className="text-[11px] uppercase tracking-wider text-slate-400">
                   {lang === 'bn' ? 'বাৎসরিক ব্যবসায়িক প্ল্যান' : 'Commercial Yearly License'}
                 </div>
-                <div className="text-2xl font-bold font-mono text-white">
+                <div className="text-2xl font-bold font-mono tabular-nums text-white">
                   {formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)}{' '}
                   <span className="text-xs font-normal text-slate-400">
                     / {lang === 'bn' ? 'বছর (৩৬৫ দিন)' : 'year (365 days)'}
                   </span>
                 </div>
               </div>
-              <div className="text-xs text-slate-300 space-y-0.5">
-                <div>Unlimited SKUs &amp; Memos</div>
-                <div>bKash / Nagad / License Key Activation</div>
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="text-xs text-slate-300 space-y-0.5">
+                  <div>Unlimited SKUs &amp; Memos</div>
+                  <div>bKash / Nagad / License Key Activation</div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openPublicInfo('features')}
+                  className="min-h-[40px] px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
+                >
+                  {lang === 'bn' ? 'এক নজরে সব ফিচার ও সুবিধা দেখুন →' : 'See All Features & Benefits →'}
+                </button>
               </div>
             </div>
           </div>
@@ -543,11 +560,41 @@ export default function App() {
                 {t.signInBtn}
               </button>
 
+              <button
+                type="button"
+                onClick={() => openPublicInfo('features')}
+                className="w-full min-h-[42px] py-2.5 px-4 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-xl transition-colors"
+              >
+                {lang === 'bn'
+                  ? 'কেনার আগে এক নজরে সব ফিচার ও সুবিধা দেখুন'
+                  : 'Explore All Features & Purchase Benefits'}
+              </button>
+
               <PWAInstallButton
                 lang={lang}
                 variant="full"
                 onOpenCenter={() => setInstallModalOpen(true)}
               />
+
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed text-center pt-1">
+                {lang === 'bn' ? 'সাইন ইন করার মাধ্যমে আপনি আমাদের ' : 'By signing in, you agree to our '}
+                <button
+                  type="button"
+                  onClick={() => openPublicInfo('terms')}
+                  className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                >
+                  {lang === 'bn' ? 'শর্তাবলী (Terms)' : 'Terms & Conditions'}
+                </button>
+                {lang === 'bn' ? ' এবং ' : ' and '}
+                <button
+                  type="button"
+                  onClick={() => openPublicInfo('privacy')}
+                  className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
+                >
+                  {lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
+                </button>
+                {lang === 'bn' ? '-তে সম্মতি দিচ্ছেন।' : '.'}
+              </p>
             </div>
 
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500">
@@ -574,12 +621,45 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <div className="text-[11px] text-slate-400">
-                © {new Date().getFullYear()} Al Amin Hardware Academy · All rights reserved.
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+                <span>© {new Date().getFullYear()} Al Amin Hardware Academy</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openPublicInfo('features')}
+                    className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
+                  >
+                    {lang === 'bn' ? 'সকল ফিচার' : 'Features'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPublicInfo('terms')}
+                    className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
+                  >
+                    {lang === 'bn' ? 'Terms' : 'Terms'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => openPublicInfo('privacy')}
+                    className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
+                  >
+                    {lang === 'bn' ? 'Privacy' : 'Privacy'}
+                  </button>
+                </div>
               </div>
             </div>
           </div>
         </div>
+
+        <PublicInfoModal
+          open={publicInfoOpen}
+          tab={publicInfoTab}
+          lang={lang}
+          isSignedIn={false}
+          onChangeTab={setPublicInfoTab}
+          onClose={() => setPublicInfoOpen(false)}
+          onStartTrial={handleGoogleSignIn}
+        />
 
         <AppInstallModal
           open={installModalOpen}
@@ -1135,6 +1215,7 @@ export default function App() {
               onPrintSale={(s) => openPrintModal(s, 'a4', false)}
               onSeedDemo={handleSeedDemo}
               onRefresh={refreshAllData}
+              onOpenPublicInfo={openPublicInfo}
               seeding={seeding}
             />
           )}
@@ -1274,10 +1355,35 @@ export default function App() {
           )}
         </main>
 
-        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-3">
           <span>
             © {new Date().getFullYear()} Al Amin Hardware Academy · Developer Copyright
           </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => openPublicInfo('features')}
+              className="hover:text-slate-900 dark:hover:text-white hover:underline"
+            >
+              {lang === 'bn' ? 'সকল ফিচার ও সুবিধা' : 'All Features'}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => openPublicInfo('terms')}
+              className="hover:text-slate-900 dark:hover:text-white hover:underline"
+            >
+              {lang === 'bn' ? 'Terms & Conditions' : 'Terms & Conditions'}
+            </button>
+            <span aria-hidden="true">·</span>
+            <button
+              type="button"
+              onClick={() => openPublicInfo('privacy')}
+              className="hover:text-slate-900 dark:hover:text-white hover:underline"
+            >
+              {lang === 'bn' ? 'Privacy Policy' : 'Privacy Policy'}
+            </button>
+          </div>
           <span>
             HishabDesk Cloud ERP · Software by{' '}
             <strong className="text-slate-700 dark:text-slate-300">RahelITbd</strong>
@@ -1368,6 +1474,15 @@ export default function App() {
         open={installModalOpen}
         onClose={() => setInstallModalOpen(false)}
         lang={lang}
+      />
+
+      <PublicInfoModal
+        open={publicInfoOpen}
+        tab={publicInfoTab}
+        lang={lang}
+        isSignedIn={true}
+        onChangeTab={setPublicInfoTab}
+        onClose={() => setPublicInfoOpen(false)}
       />
 
       <OfflineIndicator lang={lang} />

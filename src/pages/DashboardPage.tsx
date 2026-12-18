@@ -15,6 +15,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useT } from '../i18n';
+import type { PublicInfoTab } from '../components/PublicInfoCenter';
 import { computeWalletBalances, markDealerReminded } from '../services/erpService';
 import type {
   ChinaShipment,
@@ -62,6 +63,7 @@ interface DashboardPageProps {
   onPrintSale: (sale: SaleMemo) => void;
   onSeedDemo: () => Promise<void>;
   onRefresh?: () => Promise<void>;
+  onOpenPublicInfo?: (tab: PublicInfoTab) => void;
   seeding: boolean;
 }
 
@@ -81,6 +83,7 @@ export function DashboardPage({
   onPrintSale,
   onSeedDemo,
   onRefresh,
+  onOpenPublicInfo,
   seeding,
 }: DashboardPageProps) {
   const t = useT(lang);
@@ -588,6 +591,46 @@ export function DashboardPage({
           </div>
         </div>
       </div>
+
+      {/* Homepage Features & Legal Policies Strip */}
+      {onOpenPublicInfo && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="text-slate-600 dark:text-slate-300">
+            <span className="font-semibold text-slate-900 dark:text-white">
+              {lang === 'bn' ? 'সফটওয়্যার গাইড ও নীতিমালা' : 'Platform Guide & Legal Policies'}
+            </span>
+            <span className="mx-2 text-slate-400" aria-hidden="true">·</span>
+            <span className="text-slate-500 dark:text-slate-400">
+              {lang === 'bn'
+                ? 'সকল ফিচার তালিকা কপি/প্রিন্ট ও শর্তাবলী দেখুন'
+                : 'View full feature checklist, Terms & Conditions, and Privacy Policy'}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-4 font-medium">
+            <button
+              type="button"
+              onClick={() => onOpenPublicInfo('features')}
+              className="text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
+            >
+              {lang === 'bn' ? 'এক নজরে সব ফিচার' : 'All Features & Benefits'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenPublicInfo('terms')}
+              className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap shrink-0"
+            >
+              {lang === 'bn' ? 'টার্মস অ্যান্ড কন্ডিশনস' : 'Terms & Conditions'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onOpenPublicInfo('privacy')}
+              className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap shrink-0"
+            >
+              {lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

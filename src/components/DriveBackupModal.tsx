@@ -99,6 +99,21 @@ export function DriveBackupModal({
     return token;
   };
 
+  const formatDriveError = (err: unknown, fallbackBn: string, fallbackEn: string): string => {
+    const raw = err instanceof Error ? err.message : '';
+    if (
+      raw.includes('access_denied') ||
+      raw.includes('verification') ||
+      raw.includes('popup-closed-by-user') ||
+      raw.includes('cancelled-popup-request')
+    ) {
+      return lang === 'bn'
+        ? 'Google Drive অনুমোদন সম্পন্ন হয়নি বা এই Gmail অ্যাকাউন্টটি Google Cloud Testing তালিকায় নেই। Google Cloud Console (OAuth Audience)-এ Publish App অথবা Test User যোগ করুন, অথবা আপাতত নিচের "Download Local JSON" ব্যবহার করুন।'
+        : 'Google Drive authorization was cancelled or blocked because the OAuth app is still in Testing mode for this Gmail. Publish the OAuth app (or add this email under Test Users) in Google Cloud Console, or use "Download Local JSON" anytime.';
+    }
+    return raw || (lang === 'bn' ? fallbackBn : fallbackEn);
+  };
+
   const handleConnectDrive = async () => {
     setErrorMsg('');
     setStatusMsg('');
@@ -107,11 +122,11 @@ export function DriveBackupModal({
       await loadDriveList(token);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : lang === 'bn'
-          ? 'Google Drive সংযোগ অনুমোদন সম্পন্ন হয়নি।'
-          : 'Google Drive permission was not granted.'
+        formatDriveError(
+          err,
+          'Google Drive সংযোগ অনুমোদন সম্পন্ন হয়নি।',
+          'Google Drive permission was not granted.'
+        )
       );
     }
   };
@@ -152,11 +167,11 @@ export function DriveBackupModal({
       }
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : lang === 'bn'
-          ? 'Google Drive-এ ব্যাকআপ আপলোড করা যায়নি।'
-          : 'Failed to back up store data to Google Drive.'
+        formatDriveError(
+          err,
+          'Google Drive-এ ব্যাকআপ আপলোড করা যায়নি।',
+          'Failed to back up store data to Google Drive.'
+        )
       );
     } finally {
       setUploading(false);

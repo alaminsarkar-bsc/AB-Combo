@@ -45,8 +45,9 @@ function createSyncedFirestore(): Firestore {
 export const db = createSyncedFirestore();
 export const auth = getAuth(app);
 export const DRIVE_BACKUP_SCOPE = 'https://www.googleapis.com/auth/drive.file';
+// Keep primary login scope minimal (profile/email) so Google OAuth Testing mode never blocks subscriber sign-in;
+// Drive scope is requested incrementally via requestGoogleDriveAccessToken() when user opens Drive Backup.
 export const googleProvider = new GoogleAuthProvider();
-googleProvider.addScope(DRIVE_BACKUP_SCOPE);
 googleProvider.setCustomParameters({ prompt: 'select_account' });
 
 // In-memory cache only for Google Workspace OAuth access token (never stored in localStorage/sessionStorage)

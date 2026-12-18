@@ -583,6 +583,64 @@ export async function listLicenseKeys(maxRows = 200): Promise<LicenseKey[]> {
   }
 }
 
+function createKeyCodeString(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(12);
+  globalThis.crypto.getRandomValues(bytes);
+  const chars = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
+  return `ABC-${new Date().getFullYear()}-${chars.slice(0, 6)}-${chars.slice(6, 12)}`;
+}
+
+export async function adminApprovePaymentAndIssueKey(params: {
+  shop: ShopTenant;
+  adminUid: string;
+  durationDays?: number;
+  plan?: 'yearly_pro' | 'trial';
+}): Promise<string> {
+  const { shop, adminUid } = params;
+  const durationDays = Math.max(1, Math.min(365, Math.round(params.durationDays || 365)));
+  const plan: 'yearly_pro' | 'trial' = params.plan || (durationDays >= 360 ? 'yearly_pro' : 'trial');
+  const keyCode = createKeyCodeString();
+  const nowMs = Date.now();
+  const currentExpMs = tsMillis(shop.expiresAt);
+  const baseMs =
+    shop.status === 'active' && shop.plan === 'yearly_pro' && currentExpMs > nowMs
+      ? currentExpMs
+      : nowMs;
+  const nextExpires = Timestamp.fromMillis(baseMs + durationDays * 86400000);
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'license_keys', keyCode), {
+      keyCode,
+      durationDays,
+      plan,
+      status: 'used',
+      priceBdt: shop.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT,
+      issuedNote: `Auto-approved: ${shop.shopName}${
+        shop.paymentTrxId ? ` (${shop.paymentMethod || 'Pay'}: ${shop.paymentTrxId})` : ''
+      }`.slice(0, 140),
+      redeemedByOrgId: shop.shopId,
+      redeemedByUid: shop.ownerUid,
+      createdBy: adminUid,
+      createdAt: serverTimestamp(),
+      redeemedAt: serverTimestamp(),
+    });
+    batch.update(doc(db, 'shops', shop.shopId), {
+      status: 'active',
+      plan,
+      licenseKey: keyCode,
+      activatedAt: serverTimestamp(),
+      expiresAt: nextExpires,
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+    return keyCode;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `shops/${shop.shopId}`);
+  }
+}
+
 export async function generateLicenseKey(params: {
   durationDays: number;
   plan: 'yearly_pro' | 'trial';
@@ -590,11 +648,7 @@ export async function generateLicenseKey(params: {
   issuedNote?: string;
   createdBy: string;
 }): Promise<string> {
-  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-  const bytes = new Uint8Array(12);
-  globalThis.crypto.getRandomValues(bytes);
-  const chars = Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('');
-  const keyCode = `ABC-${new Date().getFullYear()}-${chars.slice(0, 6)}-${chars.slice(6, 12)}`;
+  const keyCode = createKeyCodeString();
   try {
     await setDoc(doc(db, 'license_keys', keyCode), {
       keyCode,

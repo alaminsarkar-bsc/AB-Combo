@@ -4,14 +4,18 @@ import {
   Check,
   CloudUpload,
   Copy,
+  CreditCard,
   Database,
   Download,
   Eye,
+  Headphones,
   KeyRound,
   Link2,
   MailPlus,
   MapPin,
+  MessageCircle,
   Phone,
+  PhoneCall,
   Save,
   ShieldCheck,
   Smartphone,
@@ -21,6 +25,13 @@ import {
   Users,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import {
+  HishabDeskLogo,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_RAW,
+  SUPPORT_TEL_HREF,
+  SUPPORT_WHATSAPP_HREF,
+} from '../components/HishabDeskLogo';
 import { UserAvatar } from '../components/UserAvatar';
 import { auth } from '../firebase';
 import { useT } from '../i18n';
@@ -28,6 +39,7 @@ import {
   createStaffInvite,
   deleteStaffInvite,
   downloadFullShopBackupJson,
+  fetchShopTenant,
   getShopStatusSummary,
   isSuperAdminEmail,
   listStaffInvites,
@@ -35,8 +47,10 @@ import {
   redeemYearlyLicenseKey,
   type SanitizedUserProfileUpdate,
   saveSettings,
+  submitShopPaymentTrx,
   updateMyUserProfile,
   updateUserAccess,
+  YEARLY_SUBSCRIPTION_FEE_BDT,
 } from '../services/erpService';
 import type {
   LangCode,
@@ -46,7 +60,7 @@ import type {
   UserProfile,
   UserRole,
 } from '../types';
-import { formatDateOnly } from '../utils/format';
+import { formatBdt, formatDateOnly } from '../utils/format';
 import { compressProfileImageFile } from '../utils/profileImage';
 
 interface SettingsUsersPageProps {
@@ -67,6 +81,7 @@ interface SettingsUsersPageProps {
   seeding: boolean;
   onOpenInstallModal?: () => void;
   onOpenDriveBackup?: () => void;
+  onOpenHelpDesk?: () => void;
 }
 
 export function SettingsUsersPage({
@@ -87,6 +102,7 @@ export function SettingsUsersPage({
   seeding,
   onOpenInstallModal,
   onOpenDriveBackup,
+  onOpenHelpDesk,
 }: SettingsUsersPageProps) {
   const t = useT(lang);
   const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
@@ -138,9 +154,16 @@ export function SettingsUsersPage({
   const [inviting, setInviting] = useState(false);
 
   const [copiedId, setCopiedId] = useState(false);
+  const [copiedLicense, setCopiedLicense] = useState(false);
+  const [copiedSupport, setCopiedSupport] = useState(false);
   const [renewKey, setRenewKey] = useState('');
   const [renewing, setRenewing] = useState(false);
   const [renewMsg, setRenewMsg] = useState('');
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [payMethod, setPayMethod] = useState('bKash');
+  const [payTrxId, setPayTrxId] = useState('');
+  const [submittingPay, setSubmittingPay] = useState(false);
+  const [payMsg, setPayMsg] = useState('');
   const [backingUp, setBackingUp] = useState(false);
   const [backupNotice, setBackupNotice] = useState('');
 
@@ -335,81 +358,200 @@ export function SettingsUsersPage({
     }
   };
 
+  const handleSubmitTrialPayment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payTrxId.trim()) return;
+    setSubmittingPay(true);
+    setPayMsg('');
+    try {
+      await submitShopPaymentTrx(orgId, payMethod, payTrxId);
+      const updated = await fetchShopTenant(orgId);
+      if (updated) onShopUpdated(updated);
+      setPayTrxId('');
+      setPayMsg(
+        lang === 'bn'
+          ? 'পেমেন্ট TrxID জমা হয়েছে! অ্যাডমিন এপ্রুভ করলে আপনার অটো লাইসেন্স কী এবং ৩৬৫ দিনের মেয়াদ চালু হয়ে যাবে।'
+          : 'Payment TrxID submitted! Once approved by Admin, your auto-generated license key and 365-day plan will activate.'
+      );
+    } catch (err) {
+      setPayMsg(err instanceof Error ? err.message : 'Failed to submit TrxID');
+    } finally {
+      setSubmittingPay(false);
+    }
+  };
+
   const summary = getShopStatusSummary(shopTenant);
   const isOwnerFlagship = shopTenant?.plan === 'owner_lifetime' || orgId === 'default_store';
 
   return (
     <div className="space-y-6">
       {/* Subscription & Shop ID Panel */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="space-y-1.5">
-          <div className="flex flex-wrap items-center gap-2 text-xs">
-            <span className="font-semibold text-slate-900 dark:text-white text-sm">
-              {isOwnerFlagship
-                ? lang === 'bn'
-                  ? 'HishabDesk — প্ল্যাটফর্ম মালিক (লাইফটাইম)'
-                  : 'HishabDesk — Platform Owner (Lifetime)'
-                : lang === 'bn'
-                ? 'বার্ষিক সাবস্ক্রিপশন ও শপ লাইসেন্স'
-                : 'Yearly Shop Subscription & License'}
-            </span>
-            <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
-              {isOwnerFlagship
-                ? 'OWNER_LIFETIME · ACTIVE'
-                : shopTenant?.plan === 'trial'
-                ? `FREE TRIAL (15D) · ${summary.daysLeft} days left`
-                : `${shopTenant?.plan?.toUpperCase() || 'YEARLY_PRO'} · ${summary.daysLeft} days left`}
-            </span>
-          </div>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
-            <span>
-              Shop ID:{' '}
-              <code className="font-mono text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-950 px-1.5 py-0.5 rounded">
-                {orgId}
-              </code>
-            </span>
-            <button
-              type="button"
-              onClick={() => {
-                navigator.clipboard.writeText(orgId);
-                setCopiedId(true);
-                setTimeout(() => setCopiedId(false), 1800);
-              }}
-              className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
-            >
-              {copiedId ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
-              {copiedId ? 'Copied' : 'Copy Shop ID'}
-            </button>
-            {!isOwnerFlagship && shopTenant?.expiresAt && (
-              <span className="font-mono">
-                Expires: {formatDateOnly(shopTenant.expiresAt)}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <span className="font-semibold text-slate-900 dark:text-white text-sm">
+                {isOwnerFlagship
+                  ? lang === 'bn'
+                    ? 'HishabDesk — প্ল্যাটফর্ম মালিক (লাইফটাইম)'
+                    : 'HishabDesk — Platform Owner (Lifetime)'
+                  : lang === 'bn'
+                  ? 'বার্ষিক সাবস্ক্রিপশন ও শপ লাইসেন্স'
+                  : 'Yearly Shop Subscription & License'}
               </span>
-            )}
+              <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
+                {isOwnerFlagship
+                  ? 'OWNER_LIFETIME · ACTIVE'
+                  : shopTenant?.plan === 'trial'
+                  ? `FREE TRIAL (15D) · ${summary.daysLeft} days left`
+                  : `${shopTenant?.plan?.toUpperCase() || 'YEARLY_PRO'} · ${summary.daysLeft} days left`}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
+              <span>
+                Shop ID:{' '}
+                <code className="font-mono text-slate-800 dark:text-slate-200 bg-slate-100 dark:bg-slate-950 px-1.5 py-0.5 rounded">
+                  {orgId}
+                </code>
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard.writeText(orgId);
+                  setCopiedId(true);
+                  setTimeout(() => setCopiedId(false), 1800);
+                }}
+                className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
+              >
+                {copiedId ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                {copiedId ? 'Copied' : 'Copy Shop ID'}
+              </button>
+              {!isOwnerFlagship && shopTenant?.expiresAt && (
+                <span className="font-mono">
+                  Expires: {formatDateOnly(shopTenant.expiresAt)}
+                </span>
+              )}
+              {!isOwnerFlagship && shopTenant?.licenseKey && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span>Key:</span>
+                  <code className="font-mono font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 px-1.5 py-0.5 rounded">
+                    {shopTenant.licenseKey}
+                  </code>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      navigator.clipboard?.writeText(shopTenant.licenseKey || '');
+                      setCopiedLicense(true);
+                      setTimeout(() => setCopiedLicense(false), 1800);
+                    }}
+                    className="text-blue-600 hover:underline inline-flex items-center gap-0.5"
+                    title="Copy License Key"
+                  >
+                    {copiedLicense ? <Check className="w-3 h-3" /> : <Copy className="w-3 h-3" />}
+                  </button>
+                </span>
+              )}
+            </div>
           </div>
+
+          {!isOwnerFlagship && isActualAdmin && (
+            <div className="flex flex-wrap items-center gap-2 text-xs">
+              <form onSubmit={handleRenewLicense} className="flex flex-wrap items-center gap-2">
+                <div className="relative">
+                  <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <input
+                    value={renewKey}
+                    onChange={(e) => setRenewKey(e.target.value)}
+                    placeholder="ABC-2026-XXXX-XXXX"
+                    className="pl-8 pr-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+                <button
+                  type="submit"
+                  disabled={renewing || !renewKey.trim()}
+                  className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
+                >
+                  {renewing ? t.loading : lang === 'bn' ? 'কী এক্টিভেট' : 'Redeem Key'}
+                </button>
+              </form>
+              <button
+                type="button"
+                onClick={() => setShowPaymentForm((v) => !v)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg"
+              >
+                <CreditCard className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'পেমেন্ট করুন (TrxID)' : 'Pay / Upgrade'}</span>
+              </button>
+              {renewMsg && (
+                <span className="text-xs font-medium text-blue-600 dark:text-blue-400 w-full">
+                  {renewMsg}
+                </span>
+              )}
+            </div>
+          )}
         </div>
 
-        {!isOwnerFlagship && isActualAdmin && (
-          <form onSubmit={handleRenewLicense} className="flex flex-wrap items-center gap-2 text-xs">
-            <div className="relative">
-              <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
-              <input
-                value={renewKey}
-                onChange={(e) => setRenewKey(e.target.value)}
-                placeholder="ABC-2026-XXXX-XXXX"
-                className="pl-8 pr-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-              />
+        {!isOwnerFlagship && isActualAdmin && (showPaymentForm || shopTenant?.plan === 'trial') && (
+          <form
+            onSubmit={handleSubmitTrialPayment}
+            className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5 text-xs"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <CreditCard className="w-4 h-4 text-emerald-600" />
+                <span>
+                  {lang === 'bn'
+                    ? `বার্ষিক সাবস্ক্রিপশন পেমেন্ট (${formatBdt(
+                        shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                      )} / বছর) · bKash / Nagad: ${SUPPORT_PHONE_RAW}`
+                    : `Yearly Plan Payment (${formatBdt(
+                        shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                      )} / year) · bKash / Nagad: ${SUPPORT_PHONE_RAW}`}
+                </span>
+              </div>
+              {shopTenant?.paymentTrxId && (
+                <span className="font-mono text-[11px] text-amber-700 dark:text-amber-300">
+                  Submitted: {shopTenant.paymentMethod || 'Pay'} · {shopTenant.paymentTrxId}
+                </span>
+              )}
             </div>
-            <button
-              type="submit"
-              disabled={renewing || !renewKey.trim()}
-              className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
-            >
-              {renewing ? t.loading : lang === 'bn' ? 'রিনিউ / এক্টিভেট' : 'Renew Key'}
-            </button>
-            {renewMsg && (
-              <span className="text-xs font-medium text-blue-600 dark:text-blue-400 w-full">
-                {renewMsg}
-              </span>
+            <p className="text-slate-500">
+              {lang === 'bn'
+                ? '১৫ দিনের ট্রায়াল চলাকালীন বা শেষে ০১৪১১১৭০৯৫৫ নম্বরে পেমেন্ট করে TrxID দিন। অ্যাডমিন এপ্রুভ করলেই আপনার অটো লাইসেন্স কী জেনারেট হয়ে ১ বছরের জন্য চালু হবে।'
+                : 'Send payment to 01411170955 and submit your TrxID. Admin approval auto-generates your 1-year license key.'}
+            </p>
+            <div className="flex flex-wrap sm:flex-nowrap gap-2">
+              <select
+                value={payMethod}
+                onChange={(e) => setPayMethod(e.target.value)}
+                className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+              >
+                <option value="bKash">bKash</option>
+                <option value="Nagad">Nagad</option>
+                <option value="Rocket">Rocket</option>
+                <option value="Bank Transfer">Bank</option>
+              </select>
+              <input
+                required
+                value={payTrxId}
+                onChange={(e) => setPayTrxId(e.target.value)}
+                placeholder="Payment TrxID (e.g. BL98XYZ123)"
+                className="flex-1 min-w-[160px] px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+              />
+              <button
+                type="submit"
+                disabled={submittingPay || !payTrxId.trim()}
+                className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 text-white font-semibold rounded-lg disabled:opacity-50"
+              >
+                {submittingPay
+                  ? t.loading
+                  : lang === 'bn'
+                  ? 'TrxID জমা দিন'
+                  : 'Submit Payment'}
+              </button>
+            </div>
+            {payMsg && (
+              <div className="text-emerald-600 dark:text-emerald-400 font-medium">{payMsg}</div>
             )}
           </form>
         )}
@@ -1142,15 +1284,82 @@ export function SettingsUsersPage({
         </div>
       )}
 
+      {/* Help Desk Phone & WhatsApp Support Card */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+        <div className="flex items-start gap-3">
+          <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white flex items-center justify-center shrink-0">
+            <Headphones className="w-5 h-5" />
+          </div>
+          <div className="space-y-0.5">
+            <div className="font-bold text-slate-900 dark:text-white text-sm">
+              {lang === 'bn'
+                ? 'HishabDesk হেল্প ডেস্ক — কল ও WhatsApp সাপোর্ট'
+                : 'HishabDesk Help Desk — Phone & WhatsApp Support'}
+            </div>
+            <div className="text-slate-500">
+              {lang === 'bn'
+                ? 'সাপোর্ট নম্বর ও বিকাশ/নগদ পেমেন্ট:'
+                : 'Support Hotline & Payment Number:'}{' '}
+              <strong className="font-mono tabular-nums text-slate-900 dark:text-white">
+                {SUPPORT_PHONE_RAW}
+              </strong>{' '}
+              ({SUPPORT_PHONE_DISPLAY})
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <a
+            href={SUPPORT_TEL_HREF}
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
+            <span>{lang === 'bn' ? 'কল করুন' : 'Call Support'}</span>
+          </a>
+          <a
+            href={SUPPORT_WHATSAPP_HREF}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
+          >
+            <MessageCircle className="w-3.5 h-3.5" />
+            <span>WhatsApp</span>
+          </a>
+          <button
+            type="button"
+            onClick={() => {
+              navigator.clipboard?.writeText(SUPPORT_PHONE_RAW).catch(() => {});
+              setCopiedSupport(true);
+              setTimeout(() => setCopiedSupport(false), 1800);
+            }}
+            className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            {copiedSupport ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+            <span>{copiedSupport ? 'Copied' : lang === 'bn' ? 'কপি' : 'Copy'}</span>
+          </button>
+          {onOpenHelpDesk && (
+            <button
+              type="button"
+              onClick={onOpenHelpDesk}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-xl"
+            >
+              <span>{lang === 'bn' ? 'হেল্প ডেস্ক খুলুন' : 'Open Help Desk'}</span>
+            </button>
+          )}
+        </div>
+      </div>
+
       {/* Software & Copyright Information */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
-        <div className="space-y-0.5">
-          <div className="font-bold text-slate-900 dark:text-white text-sm">
-            HishabDesk — Commercial Cloud POS &amp; Wholesale ERP
-          </div>
-          <div className="text-slate-500">
-            Software Company:{' '}
-            <span className="font-semibold text-slate-700 dark:text-slate-300">RahelITbd</span>
+        <div className="flex items-center gap-3">
+          <HishabDeskLogo size="md" />
+          <div className="space-y-0.5">
+            <div className="font-bold text-slate-900 dark:text-white text-sm">
+              HishabDesk — Commercial Cloud POS &amp; Wholesale ERP
+            </div>
+            <div className="text-slate-500">
+              Software Company:{' '}
+              <span className="font-semibold text-slate-700 dark:text-slate-300">RahelITbd</span>
+            </div>
           </div>
         </div>
         <div className="text-slate-500 text-right">

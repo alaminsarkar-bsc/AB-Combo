@@ -18,6 +18,7 @@ import {
   downloadNodeDesktopExeKit,
   downloadWindowsLauncherBat,
 } from '../utils/desktopKitDownload';
+import { HishabDeskLogo } from './HishabDeskLogo';
 
 const LIVE_APP_URL = 'https://alaminsarkar-bsc.github.io/AB-Combo/';
 const PWABUILDER_URL = 'https://www.pwabuilder.com/';
@@ -85,15 +86,18 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
         <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-2 sm:hidden" />
 
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="text-xs font-bold text-blue-600 uppercase tracking-wider">
-              HishabDesk App Center · RahelITbd
+          <div className="flex items-center gap-3 min-w-0">
+            <HishabDeskLogo size="md" />
+            <div className="min-w-0">
+              <div className="text-xs font-bold text-blue-600 uppercase tracking-wider">
+                HishabDesk App Center · RahelITbd
+              </div>
+              <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5 truncate">
+                {lang === 'bn'
+                  ? 'মোবাইল অ্যাপ (Android APK) ও ডেস্কটপ EXE ডাউনলোড'
+                  : 'Mobile App (Android APK) & Desktop EXE Downloads'}
+              </h3>
             </div>
-            <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5">
-              {lang === 'bn'
-                ? 'মোবাইল অ্যাপ (Android APK) ও ডেস্কটপ EXE ডাউনলোড'
-                : 'Mobile App (Android APK) & Desktop EXE Downloads'}
-            </h3>
           </div>
           <button
             type="button"

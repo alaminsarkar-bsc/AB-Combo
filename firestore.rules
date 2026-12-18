@@ -568,9 +568,17 @@ service cloud.firestore {
         && isSuperAdmin()
         && isValidLicenseKey(incoming())
         && incoming().keyCode == keyId
-        && incoming().status == 'unused'
         && incoming().createdBy == request.auth.uid
-        && incoming().createdAt == request.time;
+        && incoming().createdAt == request.time
+        && (
+          incoming().status == 'unused'
+          || (
+            incoming().status == 'used'
+            && incoming().redeemedAt == request.time
+            && isValidId(incoming().redeemedByOrgId)
+            && isValidId(incoming().redeemedByUid)
+          )
+        );
       allow update: if isValidId(keyId)
         && isVerifiedEmail()
         && isValidLicenseKey(incoming())

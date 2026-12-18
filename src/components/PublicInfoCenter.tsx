@@ -4,7 +4,10 @@ import {
   Check,
   Copy,
   FileText,
+  Headphones,
   Lock,
+  MessageCircle,
+  PhoneCall,
   Printer,
   ShoppingCart,
   Smartphone,
@@ -14,8 +17,15 @@ import { useMemo, useState } from 'react';
 import { YEARLY_SUBSCRIPTION_FEE_BDT } from '../services/erpService';
 import type { LangCode } from '../types';
 import { formatBdt } from '../utils/format';
+import {
+  HishabDeskLogo,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_RAW,
+  SUPPORT_TEL_HREF,
+  SUPPORT_WHATSAPP_HREF,
+} from './HishabDeskLogo';
 
-export type PublicInfoTab = 'features' | 'terms' | 'privacy';
+export type PublicInfoTab = 'features' | 'help' | 'terms' | 'privacy';
 
 interface FeatureCategory {
   id: 'pos' | 'inventory' | 'dealers' | 'finance' | 'platform';
@@ -240,6 +250,7 @@ export function PublicInfoModal({
 }: PublicInfoModalProps) {
   const [featureFilter, setFeatureFilter] = useState<'all' | FeatureCategory['id']>('all');
   const [copiedList, setCopiedList] = useState(false);
+  const [copiedSupport, setCopiedSupport] = useState(false);
 
   const visibleFeatures = useMemo(() => {
     if (featureFilter === 'all') return ALL_FEATURES;
@@ -285,9 +296,10 @@ export function PublicInfoModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 inline-flex items-center gap-2"
+            className="text-base sm:text-lg font-bold tracking-tight text-slate-900 dark:text-white whitespace-nowrap shrink-0 inline-flex items-center gap-2.5"
           >
             <ArrowLeft className="w-4 h-4 text-slate-500" />
+            <HishabDeskLogo size="sm" />
             <span>HishabDesk</span>
           </button>
 
@@ -302,6 +314,17 @@ export function PublicInfoModal({
               }`}
             >
               {lang === 'bn' ? 'সকল ফিচার ও সুবিধা' : 'All Features'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTab('help')}
+              className={`whitespace-nowrap shrink-0 py-1 border-b-2 transition-colors ${
+                tab === 'help'
+                  ? 'border-blue-600 text-blue-600 dark:text-blue-400 font-semibold'
+                  : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              {lang === 'bn' ? 'হেল্প ডেস্ক (সাপোর্ট)' : 'Help Desk'}
             </button>
             <button
               type="button"
@@ -623,6 +646,170 @@ export function PublicInfoModal({
                 </div>
               </div>
             </section>
+
+            {/* Quick Help Desk Bar inside Features */}
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4">
+              <div className="space-y-1">
+                <div className="text-xs font-semibold text-blue-600 flex items-center gap-1.5">
+                  <Headphones className="w-4 h-4" />
+                  <span>{lang === 'bn' ? 'সরাসরি হেল্প ডেস্ক ও সাপোর্ট' : 'Direct Help Desk & Support'}</span>
+                </div>
+                <div className="text-sm font-bold text-slate-900 dark:text-white">
+                  {lang === 'bn'
+                    ? `কল বা WhatsApp করুন: ${SUPPORT_PHONE_RAW} (${SUPPORT_PHONE_DISPLAY})`
+                    : `Call or WhatsApp: ${SUPPORT_PHONE_RAW} (${SUPPORT_PHONE_DISPLAY})`}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-2.5 text-xs">
+                <a
+                  href={SUPPORT_TEL_HREF}
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-xl"
+                >
+                  <PhoneCall className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'সরাসরি কল' : 'Call Support'}</span>
+                </a>
+                <a
+                  href={`${SUPPORT_WHATSAPP_HREF}?text=${encodeURIComponent('Hello HishabDesk Support, I need help with my store account.')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>WhatsApp ({SUPPORT_PHONE_RAW})</span>
+                </a>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {/* TAB 2: HELP DESK & SUPPORT */}
+        {tab === 'help' && (
+          <div className="max-w-4xl mx-auto space-y-6">
+            <section className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-200 dark:border-slate-800 pb-5">
+                <div className="flex items-center gap-3.5">
+                  <HishabDeskLogo size="lg" />
+                  <div>
+                    <div className="text-xs font-medium text-blue-600 dark:text-blue-400">
+                      HishabDesk Help Desk · RahelITbd
+                    </div>
+                    <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
+                      {lang === 'bn'
+                        ? 'সাপোর্ট, পেমেন্ট ও ট্রায়াল এক্টিভেশন হেল্প ডেস্ক'
+                        : 'Help Desk, Support Phone & Activation Guide'}
+                    </h1>
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-slate-600 dark:text-slate-300">
+                    <PhoneCall className="w-4 h-4 text-blue-600" />
+                    <span>{lang === 'bn' ? 'অফিসিয়াল সাপোর্ট ফোন ও পেমেন্ট নম্বর' : 'Official Support Phone Number'}</span>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    {SUPPORT_PHONE_RAW}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {lang === 'bn'
+                      ? 'সফটওয়্যার সেটআপ, স্টাফ অনুমোদন, কিংবা বাৎসরিক লাইসেন্স পেমেন্ট সংক্রান্ত যেকোনো সহায়তার জন্য সরাসরি কল করুন।'
+                      : 'Call directly for onboarding assistance, staff setup, or yearly license activation support.'}
+                  </p>
+                  <div className="flex flex-wrap gap-2 pt-1 text-xs">
+                    <a
+                      href={SUPPORT_TEL_HREF}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg"
+                    >
+                      <PhoneCall className="w-3.5 h-3.5" />
+                      <span>{lang === 'bn' ? 'এখনই কল করুন' : 'Call Now'}</span>
+                    </a>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        navigator.clipboard?.writeText(SUPPORT_PHONE_RAW);
+                        setCopiedSupport(true);
+                        setTimeout(() => setCopiedSupport(false), 2000);
+                      }}
+                      className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-100 dark:hover:bg-slate-800"
+                    >
+                      {copiedSupport ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                      <span>{copiedSupport ? (lang === 'bn' ? 'কপি হয়েছে' : 'Copied') : (lang === 'bn' ? 'নম্বর কপি' : 'Copy Number')}</span>
+                    </button>
+                  </div>
+                </div>
+
+                <div className="p-5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-emerald-700 dark:text-emerald-400">
+                    <MessageCircle className="w-4 h-4" />
+                    <span>{lang === 'bn' ? 'WhatsApp হেল্প ডেস্ক ও TrxID ভেরিফিকেশন' : 'WhatsApp Help Desk & Verification'}</span>
+                  </div>
+                  <div className="text-2xl sm:text-3xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+                    +88 {SUPPORT_PHONE_RAW}
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    {lang === 'bn'
+                      ? 'WhatsApp-এ আপনার দোকানের নাম, Shop ID অথবা পেমেন্ট স্ক্রিনশট/TrxID পাঠালে দ্রুত অ্যাক্টিভেশন করে দেওয়া হয়।'
+                      : 'Send your shop name, Shop ID, or payment TrxID screenshot on WhatsApp for fast approval.'}
+                  </p>
+                  <div className="pt-1 text-xs">
+                    <a
+                      href={`${SUPPORT_WHATSAPP_HREF}?text=${encodeURIComponent('আসসালামু আলাইকুম, আমি HishabDesk সাপোর্ট/লাইসেন্স সংক্রান্ত সহায়তা চাচ্ছি।')}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="min-h-[40px] inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>{lang === 'bn' ? 'WhatsApp-এ মেসেজ দিন' : 'Chat on WhatsApp'}</span>
+                    </a>
+                  </div>
+                </div>
+              </div>
+
+              {/* 15-Day Trial & Yearly Activation Steps */}
+              <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  {lang === 'bn'
+                    ? '১৫ দিনের ফ্রি ট্রায়াল শেষে কীভাবে পেমেন্ট করে ১ বছরের অ্যাক্টিভেশন পাবেন?'
+                    : 'How to Pay & Receive Auto-Activation After Your 15-Day Free Trial'}
+                </h2>
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div className="font-mono font-bold text-blue-600">01</div>
+                    <div className="font-bold text-slate-900 dark:text-white">
+                      {lang === 'bn' ? 'bKash / Nagad-এ পেমেন্ট করুন' : 'Send Yearly Fee'}
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {lang === 'bn'
+                        ? `ট্রায়াল শেষ হলে (অথবা আগেই) ${SUPPORT_PHONE_RAW} নম্বরে bKash / Nagad / Rocket-এ বাৎসরিক ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} পাঠান।`
+                        : `Send ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} via bKash / Nagad / Rocket to ${SUPPORT_PHONE_RAW}.`}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div className="font-mono font-bold text-blue-600">02</div>
+                    <div className="font-bold text-slate-900 dark:text-white">
+                      {lang === 'bn' ? 'অ্যাপে TrxID জমা দিন' : 'Submit TrxID in App'}
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {lang === 'bn'
+                        ? 'আপনার দোকানের এক্টিভেশন স্ক্রিনে অথবা Settings পেজে গিয়ে পেমেন্ট মাধ্যম ও TrxID জমা দিন।'
+                        : 'Submit your payment method and TrxID right inside the renewal screen or Settings.'}
+                    </p>
+                  </div>
+                  <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
+                    <div className="font-mono font-bold text-emerald-600">03</div>
+                    <div className="font-bold text-slate-900 dark:text-white">
+                      {lang === 'bn' ? 'অ্যাডমিন অনুমোদন ও অটো-কী' : 'Admin Approval & Auto Key'}
+                    </div>
+                    <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
+                      {lang === 'bn'
+                        ? 'অ্যাডমিন প্যানেল থেকে Approve করার সাথে সাথেই আপনার অটো-লাইসেন্স কী ইস্যু হবে এবং ৩৬৫ দিনের অ্যাক্সেস চালু হয়ে যাবে!'
+                        : 'As soon as Super Admin approves, your auto-issued license key is attached and 365 days unlock automatically!'}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </section>
           </div>
         )}
 
@@ -794,6 +981,8 @@ export function PublicInfoModal({
           <div className="flex flex-wrap items-center gap-3">
             <span className="font-semibold text-slate-700 dark:text-slate-300">HishabDesk</span>
             <span aria-hidden="true">·</span>
+            <span>Help Desk: {SUPPORT_PHONE_RAW}</span>
+            <span aria-hidden="true">·</span>
             <span>© {new Date().getFullYear()} Al Amin Hardware Academy · RahelITbd</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
@@ -803,6 +992,13 @@ export function PublicInfoModal({
               className="hover:text-slate-900 dark:hover:text-white hover:underline"
             >
               {lang === 'bn' ? 'সকল ফিচার' : 'Features'}
+            </button>
+            <button
+              type="button"
+              onClick={() => onChangeTab('help')}
+              className="hover:text-slate-900 dark:hover:text-white hover:underline"
+            >
+              {lang === 'bn' ? 'হেল্প ডেস্ক' : 'Help Desk'}
             </button>
             <button
               type="button"

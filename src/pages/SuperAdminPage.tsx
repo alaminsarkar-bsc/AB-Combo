@@ -6,14 +6,15 @@ import {
   CheckCircle2,
   Copy,
   KeyRound,
+  MessageCircle,
   Plus,
   RefreshCw,
   Search,
-  ShieldCheck,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { HishabDeskLogo, SUPPORT_PHONE_RAW } from '../components/HishabDeskLogo';
 import {
-  adminActivateOrRenewShop,
+  adminApprovePaymentAndIssueKey,
   adminSetShopStatus,
   DEFAULT_ORG_ID,
   generateLicenseKey,
@@ -37,7 +38,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
-    'all' | 'pending' | 'active' | 'expired' | 'suspended'
+    'all' | 'payment_submitted' | 'pending' | 'active' | 'expired' | 'suspended'
   >('all');
 
   // Generate License Key Form
@@ -48,6 +49,12 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
   const [creatingKey, setCreatingKey] = useState(false);
   const [copiedKey, setCopiedKey] = useState('');
   const [actionBusyId, setActionBusyId] = useState('');
+  const [lastApprovedBanner, setLastApprovedBanner] = useState<{
+    shopName: string;
+    ownerPhone: string;
+    keyCode: string;
+    durationDays: number;
+  } | null>(null);
 
   const loadSaaSData = useCallback(async () => {
     setLoading(true);
@@ -73,7 +80,11 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     const q = search.trim().toLowerCase();
     return subscriberShops.filter((s) => {
       const sum = getShopStatusSummary(s);
-      if (statusFilter !== 'all' && sum.reason !== statusFilter) return false;
+      if (statusFilter === 'payment_submitted') {
+        if (!(Boolean(s.paymentTrxId) && (s.plan === 'trial' || !sum.isActive))) return false;
+      } else if (statusFilter !== 'all' && sum.reason !== statusFilter) {
+        return false;
+      }
       if (!q) return true;
       return (
         s.shopName.toLowerCase().includes(q) ||
@@ -81,15 +92,17 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
         s.ownerEmail.toLowerCase().includes(q) ||
         s.district.toLowerCase().includes(q) ||
         s.phone.toLowerCase().includes(q) ||
-        (s.paymentTrxId || '').toLowerCase().includes(q)
+        (s.paymentTrxId || '').toLowerCase().includes(q) ||
+        (s.licenseKey || '').toLowerCase().includes(q)
       );
     });
   }, [subscriberShops, search, statusFilter]);
 
   const activeSubscribers = subscriberShops.filter((s) => getShopStatusSummary(s).isActive).length;
-  const pendingApprovals = subscriberShops.filter(
-    (s) => getShopStatusSummary(s).reason === 'pending'
-  ).length;
+  const pendingApprovals = subscriberShops.filter((s) => {
+    const sum = getShopStatusSummary(s);
+    return sum.reason === 'pending' || (Boolean(s.paymentTrxId) && (s.plan === 'trial' || !sum.isActive));
+  }).length;
   const unusedKeys = keys.filter((k) => k.status === 'unused').length;
   const licenseRevenue = keys
     .filter((k) => k.status === 'used')
@@ -115,14 +128,23 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     }
   };
 
-  const handleActivateShop = async (shop: ShopTenant, days: number) => {
+  const handleApproveAndIssueKey = async (shop: ShopTenant, days: number) => {
     setActionBusyId(shop.shopId);
     try {
-      await adminActivateOrRenewShop({
+      const keyCode = await adminApprovePaymentAndIssueKey({
         shop,
+        adminUid: uid,
         durationDays: days,
         plan: days >= 360 ? 'yearly_pro' : 'trial',
       });
+      setCopiedKey(keyCode);
+      setLastApprovedBanner({
+        shopName: shop.shopName,
+        ownerPhone: shop.phone || '',
+        keyCode,
+        durationDays: days,
+      });
+      navigator.clipboard?.writeText(keyCode).catch(() => {});
       await loadSaaSData();
     } finally {
       setActionBusyId('');
@@ -139,25 +161,35 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     }
   };
 
+  const formatWaNumber = (rawPhone: string) => {
+    const digits = rawPhone.replace(/\D/g, '');
+    if (!digits) return '';
+    if (digits.startsWith('0')) return `88${digits}`;
+    if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
+    return digits;
+  };
+
   return (
     <div className="space-y-6">
       {/* Header Banner */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2 text-blue-600 font-bold text-xs">
-            <ShieldCheck className="w-4 h-4" />
-            <span>HISHABDESK — COMMERCIAL SAAS CONSOLE · RahelITbd</span>
+        <div className="flex items-start gap-3">
+          <HishabDeskLogo size="md" />
+          <div className="space-y-1">
+            <div className="text-blue-600 font-bold text-xs">
+              HISHABDESK — COMMERCIAL SAAS CONSOLE · RahelITbd · Support: {SUPPORT_PHONE_RAW}
+            </div>
+            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
+              {lang === 'bn'
+                ? 'সাবস্ক্রাইবার দোকানদার ও অটো লাইসেন্স কী অনুমোদন'
+                : 'Subscriber Shops & Auto-Key Payment Approval'}
+            </h2>
+            <p className="text-xs text-slate-500">
+              {lang === 'bn'
+                ? 'দোকানদারের পেমেন্ট TrxID যাচাই করে Approve চাপলেই অটো লাইসেন্স কী তৈরি হয়ে ১ বছরের জন্য দোকান চালু হয়ে যাবে।'
+                : 'Approve bKash/Nagad payment TrxIDs in one click to auto-generate a license key and unlock the store for 365 days.'}
+            </p>
           </div>
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-            {lang === 'bn'
-              ? 'সাবস্ক্রাইবার দোকানদার ও বার্ষিক অ্যাক্টিভেশন ম্যানেজমেন্ট'
-              : 'Subscriber Shops & Yearly License Activation'}
-          </h2>
-          <p className="text-xs text-slate-500">
-            {lang === 'bn'
-              ? 'অন্য দোকানদাররা রেজিস্ট্রেশন করলে এখান থেকে পেমেন্ট TrxID যাচাই করে ১ বছরের (৩৬৫ দিন) অ্যাক্টিভেশন বা লাইসেন্স কী দিন।'
-              : 'Approve bKash/Nagad payment TrxIDs for 365-day shop activation or issue instant yearly license keys.'}
-          </p>
         </div>
 
         <button
@@ -206,6 +238,53 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
         </div>
       </div>
 
+      {lastApprovedBanner && (
+        <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="space-y-0.5">
+            <div className="font-bold text-emerald-800 dark:text-emerald-300">
+              {lang === 'bn'
+                ? `অনুমোদন সম্পন্ন ও অটো লাইসেন্স কী তৈরি হয়েছে — ${lastApprovedBanner.shopName}`
+                : `Approved & Auto-Key Issued — ${lastApprovedBanner.shopName}`}
+            </div>
+            <div className="text-slate-700 dark:text-slate-300">
+              Key:{' '}
+              <code className="font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                {lastApprovedBanner.keyCode}
+              </code>{' '}
+              · {lastApprovedBanner.durationDays} days active
+            </div>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                navigator.clipboard?.writeText(lastApprovedBanner.keyCode).catch(() => {});
+                setCopiedKey(lastApprovedBanner.keyCode);
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg font-semibold text-emerald-700 dark:text-emerald-300"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{lang === 'bn' ? 'কী কপি করুন' : 'Copy Key'}</span>
+            </button>
+            {formatWaNumber(lastApprovedBanner.ownerPhone) && (
+              <a
+                href={`https://wa.me/${formatWaNumber(
+                  lastApprovedBanner.ownerPhone
+                )}?text=${encodeURIComponent(
+                  `HishabDesk: ${lastApprovedBanner.shopName} approved for ${lastApprovedBanner.durationDays} days! Auto License Key: ${lastApprovedBanner.keyCode}`
+                )}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>{lang === 'bn' ? 'WhatsApp-এ কী পাঠান' : 'Send Key on WhatsApp'}</span>
+              </a>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Main Split: Subscriber Shops Table + License Key Generator */}
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Subscriber Shops */}
@@ -235,6 +314,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <option value="all">All Status</option>
+                <option value="payment_submitted">Payment Submitted (Review)</option>
                 <option value="pending">Pending Approval</option>
                 <option value="active">Active</option>
                 <option value="expired">Expired</option>
@@ -270,19 +350,36 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                           {shop.ownerEmail}
                         </div>
                       </td>
-                      <td className="px-4 py-3">
+                      <td className="px-4 py-3 space-y-1">
                         {shop.paymentTrxId ? (
                           <div>
                             <div className="font-mono font-semibold text-blue-600 dark:text-blue-400">
                               {shop.paymentMethod || 'bKash'}: {shop.paymentTrxId}
                             </div>
+                            {(shop.plan === 'trial' || !sum.isActive) && (
+                              <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                                Payment Submitted · Ready to Approve
+                              </div>
+                            )}
                           </div>
-                        ) : shop.licenseKey ? (
-                          <div className="font-mono text-slate-700 dark:text-slate-300">
-                            Key: {shop.licenseKey}
-                          </div>
-                        ) : (
+                        ) : !shop.licenseKey ? (
                           <span className="text-slate-400">No TrxID submitted yet</span>
+                        ) : null}
+                        {shop.licenseKey && (
+                          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+                            <span>Key: {shop.licenseKey}</span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                navigator.clipboard?.writeText(shop.licenseKey || '').catch(() => {});
+                                setCopiedKey(shop.licenseKey || '');
+                              }}
+                              className="p-0.5 hover:text-blue-600"
+                              title="Copy Key"
+                            >
+                              <Copy className="w-3 h-3" />
+                            </button>
+                          </div>
                         )}
                       </td>
                       <td className="px-4 py-3">
@@ -295,7 +392,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                               : 'text-red-600'
                           }`}
                         >
-                          {sum.reason}
+                          {shop.plan === 'trial' && sum.isActive ? '15D TRIAL' : sum.reason}
                         </div>
                         <div className="text-[11px] font-mono text-slate-500">
                           {sum.isActive
@@ -308,16 +405,24 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleActivateShop(shop, 365)}
-                            className="inline-flex items-center gap-1 px-2.5 py-1 bg-blue-600 hover:bg-blue-700 text-white rounded text-[11px] font-semibold disabled:opacity-50"
+                            onClick={() => handleApproveAndIssueKey(shop, 365)}
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-white rounded text-[11px] font-semibold disabled:opacity-50 ${
+                              shop.paymentTrxId && (shop.plan === 'trial' || !sum.isActive)
+                                ? 'bg-emerald-600 hover:bg-emerald-700'
+                                : 'bg-blue-600 hover:bg-blue-700'
+                            }`}
                           >
                             <CalendarPlus className="w-3 h-3" />
-                            {sum.isActive ? '+1 Year' : 'Activate 1 Yr'}
+                            {shop.paymentTrxId && (shop.plan === 'trial' || !sum.isActive)
+                              ? 'Approve & Auto Key (1 Yr)'
+                              : sum.isActive && shop.plan === 'yearly_pro'
+                              ? '+1 Yr & Key'
+                              : 'Activate 1 Yr + Key'}
                           </button>
                           <button
                             type="button"
                             disabled={busy}
-                            onClick={() => handleActivateShop(shop, 15)}
+                            onClick={() => handleApproveAndIssueKey(shop, 15)}
                             className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded text-[11px] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
                           >
                             15d Trial

@@ -1,5 +1,11 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, Sparkles, Store, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, MessageCircle, PhoneCall, Store, UserPlus } from 'lucide-react';
 import { useState } from 'react';
+import {
+  HishabDeskLogo,
+  SUPPORT_PHONE_RAW,
+  SUPPORT_TEL_HREF,
+  SUPPORT_WHATSAPP_HREF,
+} from './HishabDeskLogo';
 import { DEFAULT_ORG_ID, DEFAULT_SETTINGS, registerNewShopTenant, requestStaffJoinShop, seedSampleErpData, YEARLY_SUBSCRIPTION_FEE_BDT } from '../services/erpService';
 import { BANGLADESH_DISTRICTS, type LangCode, type ShopTenant, type UserProfile } from '../types';
 import { formatBdt } from '../utils/format';
@@ -153,17 +159,19 @@ export function ShopSetupWizard({
       <div className="max-w-xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5 shadow-xs">
         {/* Header */}
         <div className="flex items-start justify-between gap-3">
-          <div>
-            <div className="inline-flex items-center gap-1.5 text-xs font-bold text-blue-600 uppercase tracking-wider">
-              <Sparkles className="w-3.5 h-3.5" />
-              <span>HishabDesk · 15-Day Free Trial</span>
+          <div className="flex items-start gap-3">
+            <HishabDeskLogo size="md" />
+            <div>
+              <div className="text-xs font-bold text-blue-600 uppercase tracking-wider">
+                HishabDesk · 15-Day Free Trial
+              </div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
+                {lang === 'bn'
+                  ? 'আপনার দোকান সেটআপ করুন'
+                  : 'Set Up Your Store Workspace'}
+              </h2>
+              <p className="text-xs font-mono text-slate-500 mt-0.5">{email}</p>
             </div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-1">
-              {lang === 'bn'
-                ? 'আপনার দোকান সেটআপ করুন'
-                : 'Set Up Your Store Workspace'}
-            </h2>
-            <p className="text-xs font-mono text-slate-500 mt-0.5">{email}</p>
           </div>
           <div className="flex items-center gap-3 shrink-0 text-xs">
             <button
@@ -591,10 +599,36 @@ export function ShopSetupWizard({
           </form>
         )}
 
-        {/* Copyright Footer */}
-        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-center text-slate-500">
-          © {new Date().getFullYear()} Al Amin Hardware Academy · Software by{' '}
-          <span className="font-semibold text-slate-700 dark:text-slate-300">RahelITbd</span>
+        {/* Help Desk & Copyright Footer */}
+        <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-[11px] text-slate-500">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {lang === 'bn' ? 'হেল্প ডেস্ক:' : 'Help Desk:'}{' '}
+              <strong className="font-mono text-slate-800 dark:text-slate-200">{SUPPORT_PHONE_RAW}</strong>
+            </span>
+            <div className="flex items-center gap-3">
+              <a
+                href={SUPPORT_TEL_HREF}
+                className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
+              >
+                <PhoneCall className="w-3 h-3" />
+                <span>{lang === 'bn' ? 'কল' : 'Call'}</span>
+              </a>
+              <a
+                href={SUPPORT_WHATSAPP_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-emerald-600 hover:underline font-medium"
+              >
+                <MessageCircle className="w-3 h-3" />
+                <span>WhatsApp</span>
+              </a>
+            </div>
+          </div>
+          <div className="text-center text-slate-400">
+            © {new Date().getFullYear()} Al Amin Hardware Academy · Software by{' '}
+            <span className="font-semibold text-slate-600 dark:text-slate-300">RahelITbd</span>
+          </div>
         </div>
       </div>
     </div>

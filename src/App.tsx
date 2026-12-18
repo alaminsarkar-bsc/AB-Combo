@@ -1,23 +1,28 @@
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import { doc, onSnapshot } from 'firebase/firestore';
 import {
   BarChart3,
   BookOpen,
   Building2,
+  Check,
   CloudUpload,
+  Copy,
   CreditCard,
   Download,
+  Headphones,
   KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
+  MessageCircle,
   Moon,
   Package,
   Pencil,
+  PhoneCall,
   RefreshCw,
   RotateCcw,
   RotateCw,
   Settings,
-  ShieldCheck,
   Ship,
   ShoppingBag,
   ShoppingCart,
@@ -31,12 +36,19 @@ import {
   PWAInstallButton,
 } from './components/AppInstallCenter';
 import { BackupCenterModal } from './components/BackupCenterModal';
+import {
+  HishabDeskLogo,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_RAW,
+  SUPPORT_TEL_HREF,
+  SUPPORT_WHATSAPP_HREF,
+} from './components/HishabDeskLogo';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { ProfileEditModal } from './components/ProfileEditModal';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { UserAvatar } from './components/UserAvatar';
-import { auth, clearGoogleAccessToken, googleProvider } from './firebase';
+import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
 import { useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
@@ -143,6 +155,13 @@ export default function App() {
   const [payTrxId, setPayTrxId] = useState('');
   const [actBusy, setActBusy] = useState(false);
   const [actMsg, setActMsg] = useState('');
+  const [copiedSupport, setCopiedSupport] = useState(false);
+
+  const handleCopySupport = () => {
+    navigator.clipboard?.writeText(SUPPORT_PHONE_RAW).catch(() => {});
+    setCopiedSupport(true);
+    window.setTimeout(() => setCopiedSupport(false), 1800);
+  };
 
   // ERP Data state
   const [dataLoading, setDataLoading] = useState(false);
@@ -251,6 +270,32 @@ export default function App() {
       profile?.active &&
       (isSuperAdmin || profile.orgId === DEFAULT_ORG_ID || shopSummary.isActive)
   );
+
+  // Live single-doc listener ONLY while locked on Activation Gate so admin approval unlocks immediately
+  useEffect(() => {
+    if (
+      !firebaseUser ||
+      !profile?.active ||
+      isSuperAdmin ||
+      profile.orgId === DEFAULT_ORG_ID ||
+      shopSummary.isActive
+    ) {
+      return;
+    }
+    const shopRef = doc(db, 'shops', profile.orgId);
+    const unsub = onSnapshot(
+      shopRef,
+      (snap) => {
+        if (snap.exists()) {
+          setShopTenant(snap.data() as ShopTenant);
+        }
+      },
+      () => {
+        // Silent listener error; manual Check Activation button remains available
+      }
+    );
+    return () => unsub();
+  }, [firebaseUser, profile?.active, profile?.orgId, isSuperAdmin, shopSummary.isActive]);
 
   const refreshAllData = useCallback(async () => {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
@@ -462,9 +507,12 @@ export default function App() {
           {/* Left: Commercial Marketing Showcase */}
           <div className="lg:col-span-7 bg-slate-900 text-slate-100 rounded-2xl p-7 sm:p-9 flex flex-col justify-between space-y-6 border border-slate-800">
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 text-blue-400 font-bold text-sm tracking-tight">
-                <ShieldCheck className="w-5 h-5" />
-                <span>HishabDesk · Commercial Cloud ERP</span>
+              <div className="flex items-center gap-3 text-blue-400 font-bold text-sm tracking-tight">
+                <HishabDeskLogo size="md" />
+                <div>
+                  <div className="text-white font-bold text-base leading-tight">HishabDesk</div>
+                  <div className="text-[11px] text-blue-400 font-medium">Commercial Cloud ERP</div>
+                </div>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
                 {lang === 'bn'
@@ -580,6 +628,45 @@ export default function App() {
                   : 'Explore All Features & Purchase Benefits'}
               </button>
 
+              <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <div className="flex items-center gap-2 min-w-0">
+                  <Headphones className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white">
+                      {lang === 'bn' ? 'হেল্প ডেস্ক সাপোর্ট' : 'Help Desk Support'}
+                    </div>
+                    <div className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
+                      {SUPPORT_PHONE_RAW}
+                    </div>
+                  </div>
+                </div>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <a
+                    href={SUPPORT_TEL_HREF}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-50"
+                  >
+                    <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
+                    <span>{lang === 'bn' ? 'কল' : 'Call'}</span>
+                  </a>
+                  <a
+                    href={SUPPORT_WHATSAPP_HREF}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+                  >
+                    <MessageCircle className="w-3.5 h-3.5" />
+                    <span>WhatsApp</span>
+                  </a>
+                  <button
+                    type="button"
+                    onClick={() => openPublicInfo('help')}
+                    className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-semibold hover:bg-emerald-100/60"
+                  >
+                    {lang === 'bn' ? 'গাইড' : 'Desk'}
+                  </button>
+                </div>
+              </div>
+
               <PWAInstallButton
                 lang={lang}
                 variant="full"
@@ -634,6 +721,13 @@ export default function App() {
               <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                 <span>© {new Date().getFullYear()} Al Amin Hardware Academy</span>
                 <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    onClick={() => openPublicInfo('help')}
+                    className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline font-medium text-emerald-600 dark:text-emerald-400"
+                  >
+                    {lang === 'bn' ? `হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}` : `Help Desk · ${SUPPORT_PHONE_RAW}`}
+                  </button>
                   <button
                     type="button"
                     onClick={() => openPublicInfo('features')}
@@ -766,6 +860,25 @@ export default function App() {
               {t.signOut}
             </button>
           </div>
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500">
+            <span>
+              Help Desk: <strong className="font-mono text-slate-800 dark:text-slate-200">{SUPPORT_PHONE_RAW}</strong>
+            </span>
+            <div className="flex items-center gap-2">
+              <a href={SUPPORT_TEL_HREF} className="text-blue-600 hover:underline font-medium">
+                {lang === 'bn' ? 'কল' : 'Call'}
+              </a>
+              <span aria-hidden="true">·</span>
+              <a
+                href={SUPPORT_WHATSAPP_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-emerald-600 hover:underline font-medium"
+              >
+                WhatsApp
+              </a>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -774,30 +887,50 @@ export default function App() {
   // 4. Yearly Subscription Activation Gate for Subscriber Shops
   if (!isSuperAdmin && profile.orgId !== DEFAULT_ORG_ID && !shopSummary.isActive) {
     const isOwner = shopTenant?.ownerUid === firebaseUser.uid || profile.role === 'admin';
+    const isTrialEnded = shopTenant?.plan === 'trial' && shopSummary.reason === 'expired';
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6">
         <div className="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5">
-          <div className="space-y-1">
-            <div className="text-xs font-bold text-amber-600 uppercase tracking-wider">
-              {shopSummary.reason === 'suspended'
-                ? 'ACCOUNT SUSPENDED'
-                : shopSummary.reason === 'expired'
-                ? 'YEARLY LICENSE EXPIRED'
-                : 'YEARLY ACTIVATION REQUIRED'}
+          <div className="flex items-start gap-3">
+            <HishabDeskLogo size="md" />
+            <div className="space-y-1 min-w-0 flex-1">
+              <div className="text-xs font-bold text-amber-600 uppercase tracking-wider">
+                {shopSummary.reason === 'suspended'
+                  ? 'ACCOUNT SUSPENDED'
+                  : isTrialEnded
+                  ? lang === 'bn'
+                    ? '১৫ দিনের ফ্রি ট্রায়াল শেষ হয়েছে'
+                    : '15-DAY FREE TRIAL ENDED'
+                  : shopSummary.reason === 'expired'
+                  ? 'YEARLY LICENSE EXPIRED'
+                  : 'YEARLY ACTIVATION REQUIRED'}
+              </div>
+              <h2 className="text-xl font-bold text-slate-900 dark:text-white truncate">
+                {shopTenant?.shopName || 'Subscriber Store'}
+              </h2>
+              <p className="text-xs text-slate-500 font-mono truncate">
+                Shop ID: {profile.orgId} · {profile.email}
+              </p>
             </div>
-            <h2 className="text-xl font-bold text-slate-900 dark:text-white">
-              {shopTenant?.shopName || 'Subscriber Store'}
-            </h2>
-            <p className="text-xs text-slate-500 font-mono">
-              Shop ID: {profile.orgId} · {profile.email}
-            </p>
           </div>
+
+          {isTrialEnded && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
+              {lang === 'bn'
+                ? `আপনার ১৫ দিনের ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে। দোকানের সকল ডাটা নিরাপদ আছে — ${formatBdt(
+                    shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                  )} পেমেন্ট করে TrxID জমা দিন। HishabDesk অ্যাডমিন প্যানেল থেকে এপ্রুভ করার সাথে সাথেই আপনার অটো লাইসেন্স কী তৈরি হয়ে দোকান চালু হয়ে যাবে।`
+                : `Your 15-day free trial has ended. All store records are safe. Send ${formatBdt(
+                    shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                  )} and submit your TrxID below — once approved in Admin Panel, your auto-generated license key activates your store instantly.`}
+            </div>
+          )}
 
           {shopSummary.reason === 'suspended' ? (
             <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
               {lang === 'bn'
-                ? 'আপনার দোকানের সাবস্ক্রিপশন সাময়িকভাবে স্থগিত করা হয়েছে। অনুগ্রহ করে HishabDesk অ্যাডমিনের সাথে যোগাযোগ করুন।'
-                : 'This shop subscription has been suspended. Please contact HishabDesk support.'}
+                ? 'আপনার দোকানের সাবস্ক্রিপশন সাময়িকভাবে স্থগিত করা হয়েছে। অনুগ্রহ করে HishabDesk হেল্প ডেস্কে যোগাযোগ করুন।'
+                : 'This shop subscription has been suspended. Please contact HishabDesk Help Desk.'}
             </div>
           ) : isOwner ? (
             <div className="space-y-4 text-xs">
@@ -832,10 +965,10 @@ export default function App() {
                 </div>
               </form>
 
-              {/* Option B: Submit Payment TrxID to HishabDesk */}
+              {/* Option B: Pay to 01411170955 & Submit Payment TrxID to HishabDesk */}
               <form
                 onSubmit={handleSubmitPaymentTrx}
-                className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5"
+                className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3"
               >
                 <div className="font-semibold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
                   <CreditCard className="w-4 h-4 text-emerald-600" />
@@ -844,22 +977,49 @@ export default function App() {
                       ? `২. বিকাশ / নগদ পেমেন্ট TrxID জমা দিন (${formatBdt(
                           shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
                         )} / বছর)`
-                      : `2. Submit bKash / Nagad TrxID (${formatBdt(
+                      : `2. Pay & Submit bKash / Nagad TrxID (${formatBdt(
                           shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
                         )} / year)`}
                   </span>
                 </div>
-                <p className="text-slate-500">
+
+                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">
+                      {lang === 'bn'
+                        ? 'পেমেন্ট ও হেল্প ডেস্ক নম্বর (bKash / Nagad / Rocket):'
+                        : 'Payment & Support Number (bKash / Nagad / Rocket):'}
+                    </div>
+                    <div className="text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
+                      {SUPPORT_PHONE_RAW}{' '}
+                      <span className="text-[11px] font-sans font-normal text-slate-500">
+                        ({SUPPORT_PHONE_DISPLAY})
+                      </span>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleCopySupport}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold"
+                  >
+                    {copiedSupport ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
+                    <span>{copiedSupport ? 'Copied' : lang === 'bn' ? 'নম্বর কপি' : 'Copy'}</span>
+                  </button>
+                </div>
+
+                <p className="text-slate-500 leading-relaxed">
                   {lang === 'bn'
-                    ? 'পেমেন্ট করে TrxID সাবমিট করলে HishabDesk প্ল্যাটফর্ম অ্যাডমিন যাচাই করে ৩৬৫ দিনের এক্টিভেশন চালু করে দিবেন।'
-                    : 'Submit your payment TrxID so HishabDesk Super Admin can verify and activate your 365-day license.'}
+                    ? 'উপরের নম্বরে পেমেন্ট করে TrxID সাবমিট করলে HishabDesk অ্যাডমিন প্যানেল থেকে এপ্রুভ করার সাথে সাথেই অটো লাইসেন্স কী জেনারেট হয়ে আপনার দোকান চালু হয়ে যাবে।'
+                    : 'Send fee to the number above and submit TrxID. When HishabDesk Admin approves it, an auto-generated license key activates your store automatically.'}
                 </p>
+
                 {shopTenant?.paymentTrxId && (
-                  <div className="p-2 rounded bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 font-mono">
-                    Submitted: {shopTenant.paymentMethod} · {shopTenant.paymentTrxId} (Pending Review)
+                  <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 font-mono">
+                    Submitted: {shopTenant.paymentMethod} · {shopTenant.paymentTrxId} (Pending Admin Approval)
                   </div>
                 )}
-                <div className="flex gap-2">
+
+                <div className="flex flex-wrap sm:flex-nowrap gap-2">
                   <select
                     value={payMethod}
                     onChange={(e) => setPayMethod(e.target.value)}
@@ -875,12 +1035,12 @@ export default function App() {
                     value={payTrxId}
                     onChange={(e) => setPayTrxId(e.target.value)}
                     placeholder="Payment TrxID"
-                    className="flex-1 px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                    className="flex-1 min-w-[140px] px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
                   />
                   <button
                     type="submit"
                     disabled={actBusy}
-                    className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 text-white font-semibold rounded-lg disabled:opacity-50"
+                    className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 text-white font-semibold rounded-lg disabled:opacity-50 whitespace-nowrap"
                   >
                     {lang === 'bn' ? 'জমা দিন' : 'Submit'}
                   </button>
@@ -890,8 +1050,8 @@ export default function App() {
           ) : (
             <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
               {lang === 'bn'
-                ? 'এই দোকানের বার্ষিক সাবস্ক্রিপশন এখনো চালু হয়নি। অনুগ্রহ করে দোকানের মালিককে লাইসেন্স এক্টিভ করতে বলুন।'
-                : 'This shop yearly subscription is currently inactive. Ask your shop owner to activate it.'}
+                ? 'এই দোকানের বার্ষিক সাবস্ক্রিপশন এখনো চালু হয়নি। অনুগ্রহ করে দোকানের মালিককে পেমেন্ট বা লাইসেন্স এক্টিভ করতে বলুন।'
+                : 'This shop yearly subscription is currently inactive. Ask your shop owner to submit payment or activate a key.'}
             </div>
           )}
 
@@ -900,6 +1060,35 @@ export default function App() {
               {actMsg}
             </div>
           )}
+
+          {/* Direct Help Desk Support Bar */}
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <div className="flex items-center gap-2">
+              <Headphones className="w-4 h-4 text-blue-600 shrink-0" />
+              <span className="text-slate-600 dark:text-slate-300">
+                {lang === 'bn' ? 'সাপোর্ট / WhatsApp:' : 'Help Desk:'}{' '}
+                <strong className="font-mono text-slate-900 dark:text-white">{SUPPORT_PHONE_RAW}</strong>
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <a
+                href={SUPPORT_TEL_HREF}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold hover:bg-slate-100"
+              >
+                <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
+                <span>{lang === 'bn' ? 'কল করুন' : 'Call'}</span>
+              </a>
+              <a
+                href={SUPPORT_WHATSAPP_HREF}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+              >
+                <MessageCircle className="w-3.5 h-3.5" />
+                <span>WhatsApp</span>
+              </a>
+            </div>
+          </div>
 
           <div className="flex flex-col sm:flex-row gap-2 pt-1">
             <button
@@ -954,14 +1143,17 @@ export default function App() {
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex">
       {/* Desktop Sidebar */}
       <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col bg-slate-900 text-slate-200 border-r border-slate-800 shrink-0">
-        <div className="px-5 py-5 border-b border-slate-800">
-          <div className="text-base font-bold tracking-tight text-white truncate">
-            {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
-          </div>
-          <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-            {profile.orgId === DEFAULT_ORG_ID
-              ? settings.shopName
-              : 'Powered by HishabDesk · RahelITbd'}
+        <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
+          <HishabDeskLogo size="md" />
+          <div className="min-w-0 flex-1">
+            <div className="text-base font-bold tracking-tight text-white truncate">
+              {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
+            </div>
+            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+              {profile.orgId === DEFAULT_ORG_ID
+                ? settings.shopName
+                : 'HishabDesk · RahelITbd'}
+            </div>
           </div>
         </div>
 
@@ -1011,6 +1203,16 @@ export default function App() {
             >
               <CloudUpload className="w-4 h-4 shrink-0" />
               <span>{lang === 'bn' ? 'Google Drive / ব্যাকআপ' : 'Drive & Cloud Backup'}</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => openPublicInfo('help')}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-blue-300 hover:bg-blue-950/50 hover:text-blue-200 transition-colors whitespace-nowrap"
+            >
+              <Headphones className="w-4 h-4 shrink-0" />
+              <span className="truncate">
+                {lang === 'bn' ? `হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}` : `Help Desk · ${SUPPORT_PHONE_RAW}`}
+              </span>
             </button>
           </div>
         </nav>
@@ -1180,6 +1382,21 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
+                  openPublicInfo('help');
+                }}
+                className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold"
+              >
+                <Headphones className="w-4 h-4 text-blue-600" />
+                <span>
+                  {lang === 'bn'
+                    ? `হেল্প ডেস্ক & WhatsApp · ${SUPPORT_PHONE_RAW}`
+                    : `Help Desk & WhatsApp · ${SUPPORT_PHONE_RAW}`}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
                   setInstallModalOpen(true);
                 }}
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"
@@ -1212,9 +1429,7 @@ export default function App() {
       <div className="flex-1 flex flex-col min-w-0">
         <header className="no-print sticky top-0 z-30 lg:static bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 h-14 lg:h-auto lg:py-3 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="lg:hidden w-8 h-8 rounded-xl bg-slate-900 dark:bg-blue-600 text-white font-bold text-xs flex items-center justify-center shrink-0">
-              HD
-            </div>
+            <HishabDeskLogo size="sm" className="lg:hidden" />
             <div className="min-w-0">
               <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
                 {activeTitle}
@@ -1476,6 +1691,7 @@ export default function App() {
               seeding={seeding}
               onOpenInstallModal={() => setInstallModalOpen(true)}
               onOpenDriveBackup={() => setDriveModalOpen(true)}
+              onOpenHelpDesk={() => openPublicInfo('help')}
             />
           )}
 
@@ -1489,6 +1705,14 @@ export default function App() {
             © {new Date().getFullYear()} Al Amin Hardware Academy · Developer Copyright
           </span>
           <div className="flex flex-wrap items-center gap-3">
+            <button
+              type="button"
+              onClick={() => openPublicInfo('help')}
+              className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+            >
+              {lang === 'bn' ? `হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}` : `Help Desk · ${SUPPORT_PHONE_RAW}`}
+            </button>
+            <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => openPublicInfo('features')}

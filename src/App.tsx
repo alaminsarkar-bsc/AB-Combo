@@ -33,7 +33,7 @@ import { BackupCenterModal } from './components/BackupCenterModal';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
-import { auth, googleProvider } from './firebase';
+import { auth, clearGoogleAccessToken, googleProvider } from './firebase';
 import { useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
@@ -334,6 +334,7 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    clearGoogleAccessToken();
     await signOut(auth);
     setProfile(null);
     setShopTenant(null);
@@ -1004,7 +1005,7 @@ export default function App() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-emerald-300 hover:bg-emerald-950/50 hover:text-emerald-200 transition-colors whitespace-nowrap"
             >
               <CloudUpload className="w-4 h-4 shrink-0" />
-              <span>{lang === 'bn' ? 'ডাটা ব্যাকআপ ও মার্জ' : 'Cloud & Merge Backup'}</span>
+              <span>{lang === 'bn' ? 'Google Drive / ব্যাকআপ' : 'Drive & Cloud Backup'}</span>
             </button>
           </div>
         </nav>
@@ -1125,7 +1126,7 @@ export default function App() {
                 className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold"
               >
                 <CloudUpload className="w-4 h-4" />
-                <span>{lang === 'bn' ? 'ডাটা ব্যাকআপ ও মার্জ (Cloud Sync)' : 'Cloud Sync & Merge Backup'}</span>
+                <span>{lang === 'bn' ? 'Google Drive ও মাস্টার ব্যাকআপ' : 'Google Drive & Master Backup'}</span>
               </button>
               <button
                 type="button"

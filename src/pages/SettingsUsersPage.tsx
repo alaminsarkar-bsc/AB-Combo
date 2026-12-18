@@ -852,7 +852,7 @@ export function SettingsUsersPage({
         </div>
       </div>
 
-      {/* Cloud Sync & Master Merge Backup Card */}
+      {/* Google Drive & Master Merge Backup Card */}
       {onOpenDriveBackup && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-start gap-3">
@@ -862,13 +862,13 @@ export function SettingsUsersPage({
             <div className="space-y-0.5">
               <div className="font-bold text-slate-900 dark:text-white text-sm">
                 {lang === 'bn'
-                  ? 'ক্লাউড সিঙ্ক ও মাস্টার ডাটা ব্যাকআপ (Merge)'
-                  : 'Cloud Sync & Master Backup (Merge)'}
+                  ? 'Google Drive ও মাস্টার ডাটা ব্যাকআপ (Merge)'
+                  : 'Google Drive & Master Backup (Merge)'}
               </div>
               <p className="text-slate-500">
                 {lang === 'bn'
-                  ? `আপনার লগইন করা Gmail (${profile.email}) ক্লাউডে ডাটা অটো-সিঙ্ক থাকে। এছাড়া আগের ব্যাকআপ ফাইলের সাথে নতুন ডাটা মার্জ করে সেভ করতে পারবেন।`
-                  : `Your data auto-syncs to your Gmail (${profile.email}) cloud account, and you can merge new records into your master JSON backup anytime.`}
+                  ? `আপনার লগইন করা Gmail (${profile.email}) এর Google Drive-এ এক ফাইলেই আগের ব্যাকআপের সাথে নতুন ডাটা মার্জ করে রাখুন, অথবা মাস্টার JSON সেভ করুন।`
+                  : `Merge & save your store backup directly inside your Google Drive (${profile.email}) or download a Master JSON file anytime.`}
               </p>
             </div>
           </div>
@@ -878,7 +878,7 @@ export function SettingsUsersPage({
             className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
           >
             <CloudUpload className="w-4 h-4" />
-            <span>{lang === 'bn' ? 'ব্যাকআপ ও মার্জ সেন্টার' : 'Open Backup & Merge'}</span>
+            <span>{lang === 'bn' ? 'Google Drive ব্যাকআপ' : 'Open Drive Backup'}</span>
           </button>
         </div>
       )}

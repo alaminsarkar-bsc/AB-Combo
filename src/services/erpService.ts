@@ -2566,9 +2566,26 @@ export interface FullShopBackupPayload {
   counts: Record<string, number>;
 }
 
+export interface BackupFallbackSnapshot {
+  products?: Product[];
+  dealers?: Dealer[];
+  sales?: SaleMemo[];
+  shipments?: ChinaShipment[];
+  rmaClaims?: RmaClaim[];
+  ledgerEntries?: LedgerTransaction[];
+  suppliers?: Supplier[];
+  purchases?: LocalPurchase[];
+  purchaseReturns?: PurchaseReturn[];
+  payrolls?: StaffPayroll[];
+  cashClosings?: CashClosing[];
+  branches?: Branch[];
+  stockTransfers?: StockTransfer[];
+}
+
 export async function buildFullShopBackupPayload(
   orgId: string,
-  settings: StoreSettings
+  settings: StoreSettings,
+  fallback?: BackupFallbackSnapshot
 ): Promise<FullShopBackupPayload> {
   const [
     products,
@@ -2585,19 +2602,19 @@ export async function buildFullShopBackupPayload(
     branches,
     stockTransfers,
   ] = await Promise.all([
-    fetchProducts(orgId, 1000),
-    fetchDealers(orgId, 1000),
-    fetchSales(orgId, 1000),
-    fetchShipments(orgId, 500),
-    fetchRmaClaims(orgId, 500),
-    fetchLedgerEntries(orgId, 1000),
-    fetchSuppliers(orgId, 500).catch(() => []),
-    fetchLocalPurchases(orgId, 500).catch(() => []),
-    fetchPurchaseReturns(orgId, 500).catch(() => []),
-    fetchPayrolls(orgId, 500).catch(() => []),
-    fetchCashClosings(orgId, 500).catch(() => []),
-    fetchBranches(orgId, 100).catch(() => []),
-    fetchStockTransfers(orgId, 500).catch(() => []),
+    fetchProducts(orgId, 1000).catch(() => fallback?.products || []),
+    fetchDealers(orgId, 1000).catch(() => fallback?.dealers || []),
+    fetchSales(orgId, 1000).catch(() => fallback?.sales || []),
+    fetchShipments(orgId, 500).catch(() => fallback?.shipments || []),
+    fetchRmaClaims(orgId, 500).catch(() => fallback?.rmaClaims || []),
+    fetchLedgerEntries(orgId, 1000).catch(() => fallback?.ledgerEntries || []),
+    fetchSuppliers(orgId, 500).catch(() => fallback?.suppliers || []),
+    fetchLocalPurchases(orgId, 500).catch(() => fallback?.purchases || []),
+    fetchPurchaseReturns(orgId, 500).catch(() => fallback?.purchaseReturns || []),
+    fetchPayrolls(orgId, 500).catch(() => fallback?.payrolls || []),
+    fetchCashClosings(orgId, 500).catch(() => fallback?.cashClosings || []),
+    fetchBranches(orgId, 100).catch(() => fallback?.branches || []),
+    fetchStockTransfers(orgId, 500).catch(() => fallback?.stockTransfers || []),
   ]);
 
   const exportedAt = new Date().toISOString();
@@ -2639,9 +2656,7 @@ export async function buildFullShopBackupPayload(
   };
 
   const safeName = settings.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || orgId;
-  const filename = `${safeName}_backup_${exportedAt.slice(0, 10)}_${exportedAt
-    .slice(11, 19)
-    .replace(/:/g, '-')}.json`;
+  const filename = `${safeName}_master_backup.json`;
 
   return {
     filename,
@@ -2651,20 +2666,143 @@ export async function buildFullShopBackupPayload(
   };
 }
 
-export async function downloadFullShopBackupJson(
-  orgId: string,
-  settings: StoreSettings
-): Promise<void> {
-  const payload = await buildFullShopBackupPayload(orgId, settings);
-  const blob = new Blob([payload.jsonString], {
+function triggerJsonFileDownload(filename: string, jsonString: string): void {
+  const blob = new Blob([jsonString], {
     type: 'application/json;charset=utf-8',
   });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = payload.filename;
+  a.download = filename;
+  a.rel = 'noopener noreferrer';
+  a.style.display = 'none';
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+  // Delay revocation so browsers/Electron/iframes have time to start the blob download
+  window.setTimeout(() => URL.revokeObjectURL(url), 15000);
+}
+
+export async function downloadFullShopBackupJson(
+  orgId: string,
+  settings: StoreSettings,
+  fallback?: BackupFallbackSnapshot
+): Promise<{ filename: string; counts: Record<string, number>; jsonString: string }> {
+  const payload = await buildFullShopBackupPayload(orgId, settings, fallback);
+  triggerJsonFileDownload(payload.filename, payload.jsonString);
+  return { filename: payload.filename, counts: payload.counts, jsonString: payload.jsonString };
+}
+
+const MERGE_BACKUP_KEYS = [
+  'products',
+  'dealers',
+  'sales',
+  'shipments',
+  'rmaClaims',
+  'ledgerEntries',
+  'suppliers',
+  'purchases',
+  'purchaseReturns',
+  'payrolls',
+  'cashClosings',
+  'branches',
+  'stockTransfers',
+] as const;
+
+function getBackupRecordKey(item: unknown, fallbackIdx: number): string {
+  if (item && typeof item === 'object') {
+    const rec = item as Record<string, unknown>;
+    if (typeof rec.id === 'string' && rec.id.trim()) return `id:${rec.id}`;
+    if (typeof rec.memoNo === 'string' && rec.memoNo.trim()) return `memo:${rec.memoNo}`;
+    if (typeof rec.sku === 'string' && rec.sku.trim()) return `sku:${rec.sku}`;
+    if (typeof rec.shipmentNo === 'string' && rec.shipmentNo.trim()) return `shp:${rec.shipmentNo}`;
+    if (typeof rec.claimNo === 'string' && rec.claimNo.trim()) return `rma:${rec.claimNo}`;
+    if (typeof rec.invoiceNo === 'string' && rec.invoiceNo.trim()) return `inv:${rec.invoiceNo}`;
+  }
+  return `idx:${fallbackIdx}`;
+}
+
+export async function mergeAndDownloadShopBackupJson(params: {
+  orgId: string;
+  settings: StoreSettings;
+  previousFile: File;
+  fallback?: BackupFallbackSnapshot;
+}): Promise<{
+  filename: string;
+  counts: Record<string, number>;
+  addedRecords: number;
+  updatedRecords: number;
+  mergeCount: number;
+  jsonString: string;
+}> {
+  const { orgId, settings, previousFile, fallback } = params;
+  const previousText = await previousFile.text();
+  let previousRaw: Record<string, unknown>;
+  try {
+    previousRaw = JSON.parse(previousText) as Record<string, unknown>;
+  } catch {
+    throw new Error('Invalid JSON backup file. Please select a valid HishabDesk backup (.json).');
+  }
+
+  if (!previousRaw || typeof previousRaw !== 'object') {
+    throw new Error('Invalid HishabDesk backup file format.');
+  }
+
+  const currentPayload = await buildFullShopBackupPayload(orgId, settings, fallback);
+  const currentRaw = JSON.parse(currentPayload.jsonString) as Record<string, unknown>;
+
+  let addedRecords = 0;
+  let updatedRecords = 0;
+  const mergedCollections: Record<string, unknown[]> = {};
+  const counts: Record<string, number> = {};
+
+  for (const key of MERGE_BACKUP_KEYS) {
+    const prevList = Array.isArray(previousRaw[key]) ? (previousRaw[key] as unknown[]) : [];
+    const currList = Array.isArray(currentRaw[key]) ? (currentRaw[key] as unknown[]) : [];
+    const mergedMap = new Map<string, unknown>();
+
+    prevList.forEach((item, idx) => {
+      mergedMap.set(getBackupRecordKey(item, idx), item);
+    });
+    currList.forEach((item, idx) => {
+      const k = getBackupRecordKey(item, idx);
+      if (mergedMap.has(k)) updatedRecords += 1;
+      else addedRecords += 1;
+      mergedMap.set(k, item);
+    });
+
+    const combined = Array.from(mergedMap.values());
+    mergedCollections[key] = combined;
+    counts[key] = combined.length;
+  }
+
+  const mergeCount = (Number(previousRaw.mergeCount) || 1) + 1;
+  const nowIso = String(currentRaw.exportedAt || new Date().toISOString());
+
+  const mergedPayload = {
+    exportedAt: nowIso,
+    firstBackedUpAt: previousRaw.firstBackedUpAt || previousRaw.exportedAt || nowIso,
+    lastMergedAt: nowIso,
+    mergeCount,
+    orgId,
+    shopName: settings.shopName,
+    settings: {
+      ...((previousRaw.settings as Record<string, unknown>) || {}),
+      ...((currentRaw.settings as Record<string, unknown>) || {}),
+    },
+    counts,
+    ...mergedCollections,
+  };
+
+  const mergedJsonString = JSON.stringify(mergedPayload, null, 2);
+  triggerJsonFileDownload(currentPayload.filename, mergedJsonString);
+
+  return {
+    filename: currentPayload.filename,
+    counts,
+    addedRecords,
+    updatedRecords,
+    mergeCount,
+    jsonString: mergedJsonString,
+  };
 }

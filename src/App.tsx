@@ -1,10 +1,4 @@
-import {
-  GoogleAuthProvider,
-  onAuthStateChanged,
-  signInWithPopup,
-  signOut,
-  type User,
-} from 'firebase/auth';
+import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import {
   BarChart3,
   BookOpen,
@@ -35,16 +29,11 @@ import {
   OfflineIndicator,
   PWAInstallButton,
 } from './components/AppInstallCenter';
-import { DriveBackupModal } from './components/DriveBackupModal';
+import { BackupCenterModal } from './components/BackupCenterModal';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
-import {
-  auth,
-  clearGoogleAccessToken,
-  googleProvider,
-  setGoogleAccessToken,
-} from './firebase';
+import { auth, googleProvider } from './firebase';
 import { useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
@@ -329,11 +318,7 @@ export default function App() {
   const handleGoogleSignIn = async () => {
     setAuthError('');
     try {
-      const res = await signInWithPopup(auth, googleProvider);
-      const cred = GoogleAuthProvider.credentialFromResult(res);
-      if (cred?.accessToken) {
-        setGoogleAccessToken(cred.accessToken);
-      }
+      await signInWithPopup(auth, googleProvider);
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Sign-in failed';
       if (msg.includes('popup-blocked')) {
@@ -349,7 +334,6 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
-    clearGoogleAccessToken();
     await signOut(auth);
     setProfile(null);
     setShopTenant(null);
@@ -1020,7 +1004,7 @@ export default function App() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-emerald-300 hover:bg-emerald-950/50 hover:text-emerald-200 transition-colors whitespace-nowrap"
             >
               <CloudUpload className="w-4 h-4 shrink-0" />
-              <span>{lang === 'bn' ? 'Gmail / Drive ব্যাকআপ' : 'Gmail Drive Backup'}</span>
+              <span>{lang === 'bn' ? 'ডাটা ব্যাকআপ ও মার্জ' : 'Cloud & Merge Backup'}</span>
             </button>
           </div>
         </nav>
@@ -1141,7 +1125,7 @@ export default function App() {
                 className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold"
               >
                 <CloudUpload className="w-4 h-4" />
-                <span>{lang === 'bn' ? 'Gmail / Google Drive ব্যাকআপ' : 'Backup to Gmail / Google Drive'}</span>
+                <span>{lang === 'bn' ? 'ডাটা ব্যাকআপ ও মার্জ (Cloud Sync)' : 'Cloud Sync & Merge Backup'}</span>
               </button>
               <button
                 type="button"
@@ -1565,13 +1549,29 @@ export default function App() {
         onClose={() => setPublicInfoOpen(false)}
       />
 
-      <DriveBackupModal
+      <BackupCenterModal
         open={driveModalOpen}
         onClose={() => setDriveModalOpen(false)}
         lang={lang}
         orgId={profile.orgId}
         userEmail={profile.email}
         settings={settings}
+        onRefreshSync={refreshAllData}
+        fallbackSnapshot={{
+          products,
+          dealers,
+          sales,
+          shipments,
+          rmaClaims,
+          ledgerEntries,
+          suppliers,
+          purchases,
+          purchaseReturns,
+          payrolls,
+          cashClosings,
+          branches,
+          stockTransfers,
+        }}
       />
 
       <OfflineIndicator lang={lang} />

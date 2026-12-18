@@ -123,6 +123,7 @@ export function SettingsUsersPage({
   const [renewing, setRenewing] = useState(false);
   const [renewMsg, setRenewMsg] = useState('');
   const [backingUp, setBackingUp] = useState(false);
+  const [backupNotice, setBackupNotice] = useState('');
 
   useEffect(() => {
     setMyDisplayName(profile.displayName);
@@ -376,8 +377,16 @@ export function SettingsUsersPage({
               type="button"
               onClick={async () => {
                 setBackingUp(true);
+                setBackupNotice('');
                 try {
-                  await downloadFullShopBackupJson(orgId, settings);
+                  const res = await downloadFullShopBackupJson(orgId, settings);
+                  setBackupNotice(
+                    lang === 'bn'
+                      ? `ব্যাকআপ "${res.filename}" ডাউনলোড হয়েছে!`
+                      : `Backup "${res.filename}" downloaded!`
+                  );
+                } catch (err) {
+                  setBackupNotice(err instanceof Error ? err.message : 'Backup download failed');
                 } finally {
                   setBackingUp(false);
                 }
@@ -402,6 +411,11 @@ export function SettingsUsersPage({
               {seeding ? t.loading : t.seedDemo}
             </button>
           </div>
+          {backupNotice && (
+            <div className="w-full text-xs font-medium text-emerald-600 dark:text-emerald-400 pt-1">
+              {backupNotice}
+            </div>
+          )}
         </div>
       )}
 
@@ -838,7 +852,7 @@ export function SettingsUsersPage({
         </div>
       </div>
 
-      {/* Gmail / Google Drive Cloud Backup Card */}
+      {/* Cloud Sync & Master Merge Backup Card */}
       {onOpenDriveBackup && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-start gap-3">
@@ -848,13 +862,13 @@ export function SettingsUsersPage({
             <div className="space-y-0.5">
               <div className="font-bold text-slate-900 dark:text-white text-sm">
                 {lang === 'bn'
-                  ? 'Gmail / Google Drive ক্লাউড ডাটা ব্যাকআপ'
-                  : 'Gmail / Google Drive Cloud Backup'}
+                  ? 'ক্লাউড সিঙ্ক ও মাস্টার ডাটা ব্যাকআপ (Merge)'
+                  : 'Cloud Sync & Master Backup (Merge)'}
               </div>
               <p className="text-slate-500">
                 {lang === 'bn'
-                  ? `আপনার লগইন করা অ্যাকাউন্ট (${profile.email}) এর Google Drive-এ দোকানের সম্পূর্ণ ডাটা নিরাপদে ব্যাকআপ রাখুন।`
-                  : `Save & manage full shop snapshots directly inside your signed-in Google Drive (${profile.email}).`}
+                  ? `আপনার লগইন করা Gmail (${profile.email}) ক্লাউডে ডাটা অটো-সিঙ্ক থাকে। এছাড়া আগের ব্যাকআপ ফাইলের সাথে নতুন ডাটা মার্জ করে সেভ করতে পারবেন।`
+                  : `Your data auto-syncs to your Gmail (${profile.email}) cloud account, and you can merge new records into your master JSON backup anytime.`}
               </p>
             </div>
           </div>
@@ -864,7 +878,7 @@ export function SettingsUsersPage({
             className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
           >
             <CloudUpload className="w-4 h-4" />
-            <span>{lang === 'bn' ? 'Google Drive ব্যাকআপ' : 'Open Drive Backup'}</span>
+            <span>{lang === 'bn' ? 'ব্যাকআপ ও মার্জ সেন্টার' : 'Open Backup & Merge'}</span>
           </button>
         </div>
       )}

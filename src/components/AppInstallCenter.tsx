@@ -373,10 +373,12 @@ export function PWAInstallButton({
     <button
       type="button"
       onClick={handleClick}
-      className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 whitespace-nowrap shrink-0"
+      aria-label={lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Get App'}
+      title={lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Get App'}
+      className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 whitespace-nowrap shrink-0"
     >
       <Download className="w-3.5 h-3.5 shrink-0" />
-      <span>{lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Get App'}</span>
+      <span className="hidden sm:inline">{lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Get App'}</span>
     </button>
   );
 }

@@ -25,7 +25,7 @@ export function ButtonHint({ text, children, className = '' }: ButtonHintProps) 
   if (!showHints) return <>{children}</>;
   return (
     <div className={`inline-flex flex-col items-start gap-0.5 ${className}`}>
-      <span className="text-[10px] leading-tight text-slate-500 dark:text-slate-400 max-w-[200px] truncate">
+      <span className="hidden sm:block text-[10px] leading-tight text-slate-500 dark:text-slate-400 max-w-[200px] truncate">
         {text}
       </span>
       {children}
@@ -48,6 +48,7 @@ export function TabGuideBar({
   onHideGuide,
   onOpenFullManual,
 }: TabGuideBarProps) {
+  const [detailsOpen, setDetailsOpen] = useState(false);
   const [tableOpen, setTableOpen] = useState(false);
   const manual = TAB_MANUALS[tab];
 
@@ -56,22 +57,75 @@ export function TabGuideBar({
   return (
     <section
       aria-label={lang === 'bn' ? 'ট্যাব ব্যবহার গাইড' : 'Tab Usage Guide'}
-      className="no-print mb-4 rounded-xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 overflow-hidden"
+      className="no-print mb-3 rounded-xl bg-slate-50/90 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-800 overflow-hidden"
     >
-      <div className="px-4 py-3 flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1 space-y-1">
-          <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs">
-            <span className="font-semibold text-slate-900 dark:text-white inline-flex items-center gap-1.5">
-              <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
-              {lang === 'bn' ? `${manual.titleBn} — ব্যবহার গাইড` : `${manual.titleEn} — Quick Guide`}
+      <div className="px-3 sm:px-4 py-2 sm:py-2.5 flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 flex items-center gap-2 text-xs">
+          <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
+          <div className="min-w-0 truncate">
+            <span className="font-semibold text-slate-900 dark:text-white">
+              {lang === 'bn' ? `${manual.titleBn} গাইড` : `${manual.titleEn} Guide`}
             </span>
-            <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
-            <span className="text-slate-600 dark:text-slate-300">
+            <span aria-hidden="true" className="hidden sm:inline mx-1.5 text-slate-300 dark:text-slate-700">·</span>
+            <span className="hidden sm:inline text-slate-600 dark:text-slate-300">
               {lang === 'bn' ? manual.oneLineBn : manual.oneLineEn}
             </span>
           </div>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-1.5 pt-1 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button
+            type="button"
+            onClick={() => setDetailsOpen((v) => !v)}
+            className="inline-flex items-center gap-1 px-2 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <span>{detailsOpen ? (lang === 'bn' ? 'কম' : 'Less') : (lang === 'bn' ? 'বিস্তারিত' : 'Tips')}</span>
+            {detailsOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setTableOpen((v) => !v)}
+            className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+          >
+            <Table2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+            <span>
+              {lang === 'bn'
+                ? `বাটন গাইড (${manual.buttons.length})`
+                : `Buttons (${manual.buttons.length})`}
+            </span>
+            {tableOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onOpenFullManual(tab)}
+            title={lang === 'bn' ? 'পূর্ণাঙ্গ ম্যানুয়াল' : 'Full Manual'}
+            aria-label={lang === 'bn' ? 'পূর্ণাঙ্গ ম্যানুয়াল' : 'Full Manual'}
+            className="inline-flex items-center gap-1 px-2 sm:px-2.5 py-1 text-[11px] font-medium rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:opacity-90 whitespace-nowrap"
+          >
+            <BookOpen className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
+            <span className="hidden sm:inline">{lang === 'bn' ? 'ম্যানুয়াল' : 'Manual'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={onHideGuide}
+            title={lang === 'bn' ? 'গাইড লুকান (হেডার থেকে আবার চালু করতে পারবেন)' : 'Hide guides'}
+            aria-label={lang === 'bn' ? 'গাইড লুকান' : 'Hide guides'}
+            className="inline-flex items-center justify-center p-1 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800"
+          >
+            <EyeOff className="w-3.5 h-3.5" />
+          </button>
+        </div>
+      </div>
+
+      {detailsOpen && (
+        <div className="px-3 sm:px-4 pb-3 pt-1 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
+          <p className="sm:hidden text-[11px] text-slate-600 dark:text-slate-300">
+            {lang === 'bn' ? manual.oneLineBn : manual.oneLineEn}
+          </p>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
             <div>
               <strong className="text-slate-800 dark:text-slate-200">
                 {lang === 'bn' ? 'কীভাবে এড করবেন: ' : 'How to Add: '}
@@ -91,13 +145,10 @@ export function TabGuideBar({
               <span>{lang === 'bn' ? manual.benefitBn : manual.benefitEn}</span>
             </div>
           </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
           <button
             type="button"
             onClick={() => setTableOpen((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+            className="sm:hidden inline-flex items-center gap-1.5 px-2.5 py-1 text-[11px] font-medium rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-700 dark:text-slate-200"
           >
             <Table2 className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
             <span>
@@ -105,28 +156,10 @@ export function TabGuideBar({
                 ? `বাটন গাইড (${manual.buttons.length})`
                 : `Buttons (${manual.buttons.length})`}
             </span>
-            {tableOpen ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => onOpenFullManual(tab)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-medium rounded-lg bg-slate-900 dark:bg-blue-600 text-white hover:opacity-90 whitespace-nowrap"
-          >
-            <BookOpen className="w-3.5 h-3.5" />
-            <span>{lang === 'bn' ? 'পূর্ণাঙ্গ ম্যানুয়াল' : 'Full Manual'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={onHideGuide}
-            title={lang === 'bn' ? 'গাইড লুকান (হেডার থেকে আবার চালু করতে পারবেন)' : 'Hide guides'}
-            className="inline-flex items-center justify-center p-1.5 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 rounded-lg hover:bg-slate-200/60 dark:hover:bg-slate-800"
-          >
-            <EyeOff className="w-3.5 h-3.5" />
+            {tableOpen ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
           </button>
         </div>
-      </div>
+      )}
 
       {tableOpen && (
         <div className="border-t border-slate-200 dark:border-slate-800 overflow-x-auto bg-white dark:bg-slate-950/60">

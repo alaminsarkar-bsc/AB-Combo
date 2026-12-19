@@ -454,69 +454,71 @@ export function PurchasesPage({
       </div>
 
       {/* Sub-navigation */}
-      <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 w-fit">
+      <div className="w-full max-w-full overflow-x-auto">
+      <div className="inline-flex flex-nowrap sm:flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 min-w-max sm:min-w-0">
         <button
           type="button"
           onClick={() => setSubTab('new_bill')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             subTab === 'new_bill'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          <PackagePlus className="w-3.5 h-3.5" />
+          <PackagePlus className="w-3.5 h-3.5 shrink-0" />
           {lang === 'bn' ? 'নতুন ক্রয় বিল' : 'New Purchase Bill'}
         </button>
         <button
           type="button"
           onClick={() => setSubTab('po')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             subTab === 'po'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          <ClipboardList className="w-3.5 h-3.5" />
+          <ClipboardList className="w-3.5 h-3.5 shrink-0" />
           {lang === 'bn' ? `PO ও GRN (${purchaseOrders.length})` : `PO & GRN (${purchaseOrders.length})`}
         </button>
         <button
           type="button"
           onClick={() => setSubTab('suppliers')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             subTab === 'suppliers'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          <Building2 className="w-3.5 h-3.5" />
+          <Building2 className="w-3.5 h-3.5 shrink-0" />
           {lang === 'bn' ? `সাপ্লায়ার খাতা (${suppliers.length})` : `Suppliers (${suppliers.length})`}
         </button>
         <button
           type="button"
           onClick={() => setSubTab('history')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             subTab === 'history'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          <History className="w-3.5 h-3.5" />
+          <History className="w-3.5 h-3.5 shrink-0" />
           {lang === 'bn' ? `ক্রয় ইতিহাস (${purchases.length})` : `History (${purchases.length})`}
         </button>
         <button
           type="button"
           onClick={() => setSubTab('purchase_return')}
-          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             subTab === 'purchase_return'
               ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
               : 'text-slate-600 dark:text-slate-400'
           }`}
         >
-          <RotateCcw className="w-3.5 h-3.5" />
+          <RotateCcw className="w-3.5 h-3.5 shrink-0" />
           {lang === 'bn'
             ? `পারচেজ রিটার্ন (${purchaseReturns.length})`
             : `Purchase Return (${purchaseReturns.length})`}
         </button>
+      </div>
       </div>
 
       {/* Tab 1: New Purchase Bill */}

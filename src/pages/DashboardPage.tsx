@@ -15,7 +15,7 @@ import {
   TrendingUp,
   Wallet,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useT } from '../i18n';
 import type { PublicInfoTab } from '../components/PublicInfoCenter';
 import type { BusinessPreset } from '../config/businessPresets';
@@ -101,16 +101,29 @@ export function DashboardPage({
   const t = useT(lang);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [clearingDemo, setClearingDemo] = useState(false);
+  const [showAllReminders, setShowAllReminders] = useState(false);
+
+  const getSaleNetTotal = (s: SaleMemo) =>
+    (s.subtotal || 0) -
+    (s.discount || 0) +
+    (s.courierCharge || 0) +
+    (s.vatAmount || 0) -
+    (s.loyaltyDiscountAmount || 0);
+
+  const walletBalances = useMemo(
+    () => computeWalletBalances(sales, ledgerEntries).slice(0, 6),
+    [sales, ledgerEntries]
+  );
 
   const todaySalesList = sales.filter(
     (s) => s.paymentStatus !== 'returned' && isSameDay(s.createdAt)
   );
   const todayWholesale = todaySalesList
     .filter((s) => s.saleType === 'wholesale')
-    .reduce((sum, s) => sum + (s.subtotal - s.discount + s.courierCharge), 0);
+    .reduce((sum, s) => sum + getSaleNetTotal(s), 0);
   const todayRetail = todaySalesList
     .filter((s) => s.saleType === 'retail')
-    .reduce((sum, s) => sum + (s.subtotal - s.discount + s.courierCharge), 0);
+    .reduce((sum, s) => sum + getSaleNetTotal(s), 0);
   const todayTotal = todayWholesale + todayRetail;
 
   const totalReceivable = dealers.reduce((sum, d) => sum + Math.max(0, d.currentDue), 0);
@@ -164,10 +177,10 @@ export function DashboardPage({
     products.length === 0 && dealers.length === 0 && sales.length === 0;
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-5 min-w-0 w-full">
       {/* Empty Store Onboarding Banner (Hidden once demo loaded/deleted or payment/license done) */}
       {showDemoBanner && isCompletelyEmpty && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
               {lang === 'bn'
@@ -280,61 +293,61 @@ export function DashboardPage({
       )}
 
       {/* Primary KPI Strip */}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+      <div className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 min-w-0 space-y-1">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="truncate">{t.todaySales}</span>
-            <TrendingUp className="w-4 h-4 text-blue-600 shrink-0" />
+            <TrendingUp className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-blue-600 shrink-0" />
           </div>
-          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
+          <div className="text-base sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
             {formatBdt(todayTotal)}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-1 font-mono tabular-nums">
-            <span>W: {formatBdt(todayWholesale)}</span>
+          <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 font-mono tabular-nums truncate">
+            <span className="truncate">W:{formatBdt(todayWholesale)}</span>
             <span aria-hidden="true">·</span>
-            <span>R: {formatBdt(todayRetail)}</span>
+            <span className="truncate">R:{formatBdt(todayRetail)}</span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 min-w-0 space-y-1">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="truncate">{t.totalReceivable}</span>
-            <MapPin className="w-4 h-4 text-amber-600 shrink-0" />
+            <MapPin className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-amber-600 shrink-0" />
           </div>
-          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
+          <div className="text-base sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
             {formatBdt(totalReceivable)}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+          <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
             <span>{dealers.filter((d) => d.currentDue > 0).length} due</span>
             <span aria-hidden="true">·</span>
-            <span>{dealers.length} dealers</span>
+            <span>{dealers.length} {lang === 'bn' ? 'ডিলার' : 'dealers'}</span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 min-w-0 space-y-1">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="truncate">{isAdminView ? t.chinaCostValue : t.inventoryValue}</span>
-            <Package className="w-4 h-4 text-emerald-600 shrink-0" />
+            <Package className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600 shrink-0" />
           </div>
-          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
+          <div className="text-base sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
             {formatBdt(isAdminView ? totalLandedStockVal : totalWholesaleStockVal)}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 font-mono tabular-nums">
+          <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 font-mono tabular-nums truncate">
             <span>{totalStockUnits.toLocaleString()} pcs</span>
             <span aria-hidden="true">·</span>
-            <span>{products.length} SKUs</span>
+            <span>{products.length} SKU</span>
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-4 sm:p-5 space-y-1.5 sm:space-y-2">
-          <div className="flex items-center justify-between text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 min-w-0 space-y-1">
+          <div className="flex items-center justify-between gap-1 text-[11px] sm:text-xs font-medium text-slate-500 dark:text-slate-400">
             <span className="truncate">{t.lowStockCount} &amp; RMA</span>
-            <AlertTriangle className="w-4 h-4 text-red-600 shrink-0" />
+            <AlertTriangle className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-600 shrink-0" />
           </div>
-          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
+          <div className="text-base sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
             {lowStockProducts.length} / {pendingRmaCount}
           </div>
-          <div className="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1">
+          <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
             <span>{lowStockProducts.length} low</span>
             <span aria-hidden="true">·</span>
             <span>{activeShipments.length} cargo</span>
@@ -343,11 +356,11 @@ export function DashboardPage({
       </div>
 
       {/* Live Wallet Balances Strip */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl sm:rounded-xl p-3.5 sm:p-4 space-y-2.5">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 space-y-2">
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-200">
-            <Wallet className="w-4 h-4 text-blue-600" />
-            <span>
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">
+            <Wallet className="w-4 h-4 text-blue-600 shrink-0" />
+            <span className="truncate">
               {lang === 'bn'
                 ? 'ক্যাশ ও ডিজিটাল ওয়ালেট ব্যালেন্স'
                 : 'Live Cash & Wallet Balances'}
@@ -356,63 +369,61 @@ export function DashboardPage({
           <button
             type="button"
             onClick={() => onNavigate('reports')}
-            className="text-xs font-medium text-blue-600 hover:underline"
+            className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0"
           >
             {t.navReports} →
           </button>
         </div>
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-          {computeWalletBalances(sales, ledgerEntries)
-            .slice(0, 6)
-            .map((w) => (
-              <div
-                key={w.method}
-                className="px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800"
-              >
-                <div className="text-[10px] text-slate-500 truncate">{w.method}</div>
-                <div className="text-xs sm:text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
-                  {formatBdt(w.balance)}
-                </div>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2">
+          {walletBalances.map((w) => (
+            <div
+              key={w.method}
+              className="min-w-0 px-2.5 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-100 dark:border-slate-800"
+            >
+              <div className="text-[11px] text-slate-500 truncate">{w.method}</div>
+              <div className="text-xs sm:text-sm font-bold font-mono tabular-nums text-slate-900 dark:text-white truncate">
+                {formatBdt(w.balance)}
               </div>
-            ))}
+            </div>
+          ))}
         </div>
       </div>
 
       {/* Automated Due Deadline Reminder Strip */}
       {dueAlertDealers.length > 0 && (
-        <div className="bg-rose-50/80 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 rounded-2xl sm:rounded-xl p-4 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-bold text-rose-800 dark:text-rose-200">
+        <div className="bg-rose-50/80 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 rounded-xl p-3 sm:p-4 space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 dark:text-rose-200 min-w-0">
               <BellRing className="w-4 h-4 text-rose-600 shrink-0" />
-              <span>
+              <span className="truncate">
                 {lang === 'bn'
-                  ? `বকেয়া ডেডলাইন অ্যালার্ট — ${dueAlertDealers.length} জন ডিলারের তাগাদা প্রয়োজন`
-                  : `Automated Due Reminders — ${dueAlertDealers.length} Dealer(s) Overdue or Upcoming`}
+                  ? `বকেয়া তাগাদা (${dueAlertDealers.length} জন ডিলার)`
+                  : `Due Reminders (${dueAlertDealers.length})`}
               </span>
             </div>
             <button
               type="button"
               onClick={() => onNavigate('dealers')}
-              className="text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline"
+              className="text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline whitespace-nowrap shrink-0"
             >
               {t.navDealers} →
             </button>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
-            {dueAlertDealers.slice(0, 6).map(({ dealer: d, dueInfo }) => (
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2">
+            {(showAllReminders ? dueAlertDealers.slice(0, 12) : dueAlertDealers.slice(0, 3)).map(({ dealer: d, dueInfo }) => (
               <div
                 key={d.id}
-                className="bg-white dark:bg-slate-900 border border-rose-200/80 dark:border-rose-900/50 rounded-xl px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs"
+                className="bg-white dark:bg-slate-900 border border-rose-200/80 dark:border-rose-900/50 rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs min-w-0"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="font-semibold text-slate-900 dark:text-white truncate">
                     {d.shopName}
                   </div>
-                  <div className="text-[11px] text-slate-500 flex items-center gap-1.5">
-                    <span>{d.district}</span>
-                    <span>·</span>
+                  <div className="text-[11px] text-slate-500 flex items-center gap-1 truncate">
+                    <span className="truncate">{d.district}</span>
+                    <span aria-hidden="true">·</span>
                     <span
-                      className={`font-semibold ${
+                      className={`font-semibold whitespace-nowrap ${
                         dueInfo.status === 'overdue'
                           ? 'text-rose-600 dark:text-rose-400'
                           : 'text-amber-600 dark:text-amber-400'
@@ -420,16 +431,16 @@ export function DashboardPage({
                     >
                       {dueInfo.status === 'overdue'
                         ? lang === 'bn'
-                          ? `${Math.abs(dueInfo.daysLeft ?? 0)} দিন মেয়াদোত্তীর্ণ`
-                          : `${Math.abs(dueInfo.daysLeft ?? 0)}d Overdue`
+                          ? `${Math.abs(dueInfo.daysLeft ?? 0)} দিন ওভারডিউ`
+                          : `${Math.abs(dueInfo.daysLeft ?? 0)}d overdue`
                         : lang === 'bn'
                         ? `${dueInfo.daysLeft} দিন বাকি`
-                        : `Due in ${dueInfo.daysLeft}d`}
+                        : `${dueInfo.daysLeft}d left`}
                     </span>
                   </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                  <span className="font-mono font-bold text-rose-700 dark:text-rose-300">
+                <div className="flex flex-col items-end gap-1 shrink-0">
+                  <span className="font-mono font-bold text-rose-700 dark:text-rose-300 text-xs tabular-nums">
                     {formatBdt(d.currentDue)}
                   </span>
                   <a
@@ -445,7 +456,7 @@ export function DashboardPage({
                     onClick={() => {
                       void markDealerReminded(d.id).then(() => onRefresh?.());
                     }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-semibold whitespace-nowrap"
                   >
                     <MessageCircle className="w-3 h-3" />
                     {lang === 'bn' ? 'তাগাদা' : 'Remind'}
@@ -454,21 +465,36 @@ export function DashboardPage({
               </div>
             ))}
           </div>
+          {dueAlertDealers.length > 3 && (
+            <button
+              type="button"
+              onClick={() => setShowAllReminders((v) => !v)}
+              className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:underline"
+            >
+              {showAllReminders
+                ? lang === 'bn'
+                  ? 'কম দেখান ↑'
+                  : 'Show fewer ↑'
+                : lang === 'bn'
+                ? `আরো ${dueAlertDealers.length - 3} জন দেখুন ↓`
+                : `View all ${dueAlertDealers.length} reminders ↓`}
+            </button>
+          )}
         </div>
       )}
 
       {/* Quick Action Bar */}
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-2.5 sm:gap-3">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-2 sm:gap-3">
         <button
           type="button"
           onClick={() => onNavigate('pos')}
-          className="min-h-[48px] flex items-center justify-between px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-2xl sm:rounded-xl text-xs sm:text-sm font-semibold active:scale-[0.98] transition-all"
+          className="col-span-2 md:col-span-1 min-h-[44px] flex items-center justify-between px-3.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold active:scale-[0.98] transition-all"
         >
           <span className="flex items-center gap-2 truncate">
             <ShoppingCart className="w-4 h-4 shrink-0" />
             <span className="truncate">{t.newMemo}</span>
           </span>
-          <ArrowUpRight className="w-4 h-4 opacity-80" />
+          <ArrowUpRight className="w-4 h-4 opacity-80 shrink-0" />
         </button>
         <button
           type="button"
@@ -517,22 +543,77 @@ export function DashboardPage({
       </div>
 
       {/* Main Split: Recent Memos + District Wholesale & Low Stock */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 min-w-0">
         {/* Recent Memos */}
-        <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden min-w-0">
+          <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
               {lang === 'bn' ? 'সাম্প্রতিক পাইকারি ও খুচরা মেমো' : 'Recent Memos & POS Invoices'}
             </h3>
             <button
               type="button"
               onClick={() => onNavigate('pos')}
-              className="text-xs font-medium text-blue-600 hover:underline"
+              className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0"
             >
               {t.newMemo}
             </button>
           </div>
-          <div className="overflow-x-auto">
+          {/* Mobile Compact Memo Card List */}
+          <div className="sm:hidden divide-y divide-slate-100 dark:divide-slate-800/80">
+            {sales.slice(0, 5).map((sale) => (
+              <div key={sale.id} className="px-4 py-2.5 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center gap-1.5 min-w-0">
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white truncate">
+                      {sale.memoNo}
+                    </span>
+                    <span className="text-slate-300 dark:text-slate-700" aria-hidden="true">·</span>
+                    <span className="text-[11px] text-slate-500 truncate">
+                      {sale.customerShop || sale.customerName}
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 truncate mt-0.5">
+                    {sale.district || 'Counter'} · {formatDateTime(sale.createdAt)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="text-right font-mono tabular-nums">
+                    <div className="font-semibold text-slate-900 dark:text-white">
+                      {formatBdt(getSaleNetTotal(sale))}
+                    </div>
+                    <div
+                      className={`text-[10px] font-semibold ${
+                        sale.paymentStatus === 'returned'
+                          ? 'text-red-600 dark:text-red-400'
+                          : sale.dueAmount > 0
+                          ? 'text-amber-600 dark:text-amber-400'
+                          : 'text-emerald-600'
+                      }`}
+                    >
+                      {sale.paymentStatus === 'returned'
+                        ? 'Returned'
+                        : sale.dueAmount > 0
+                        ? `Due ${formatBdt(sale.dueAmount)}`
+                        : 'Paid'}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => onPrintSale(sale)}
+                    aria-label="Print Memo"
+                    className="min-h-[34px] min-w-[34px] inline-flex items-center justify-center border border-slate-200 dark:border-slate-700 rounded-md hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                  >
+                    <Printer className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+            {sales.length === 0 && (
+              <div className="px-4 py-6 text-center text-xs text-slate-500">{t.noData}</div>
+            )}
+          </div>
+          {/* Desktop / Tablet Memo Table */}
+          <div className="hidden sm:block overflow-x-auto">
             <table className="w-full text-xs">
               <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                 <tr>
@@ -565,7 +646,7 @@ export function DashboardPage({
                       </div>
                     </td>
                     <td className="px-4 py-2.5 text-right font-mono tabular-nums font-medium">
-                      {formatBdt(sale.subtotal - sale.discount + sale.courierCharge)}
+                      {formatBdt(getSaleNetTotal(sale))}
                     </td>
                     <td
                       className={`px-4 py-2.5 text-right font-mono tabular-nums font-semibold ${
@@ -607,16 +688,16 @@ export function DashboardPage({
         </div>
 
         {/* Right Column: District Wholesale + Low Stock */}
-        <div className="xl:col-span-5 space-y-6">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+        <div className="xl:col-span-5 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-4 sm:gap-5 min-w-0">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden min-w-0">
+            <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                 {lang === 'bn' ? 'জেলাভিত্তিক পাইকারি হিসাব' : 'District Wholesale Volume'}
               </h3>
               <button
                 type="button"
                 onClick={() => onNavigate('dealers')}
-                className="text-xs font-medium text-blue-600 hover:underline"
+                className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0"
               >
                 {t.navDealers}
               </button>
@@ -625,34 +706,34 @@ export function DashboardPage({
               {topDistricts.map(([district, stats]) => (
                 <div
                   key={district}
-                  className="px-5 py-3 flex items-center justify-between text-xs"
+                  className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2 text-xs"
                 >
-                  <div>
-                    <div className="font-semibold text-slate-900 dark:text-white">{district}</div>
-                    <div className="text-[11px] text-slate-500">
+                  <div className="min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white truncate">{district}</div>
+                    <div className="text-[11px] text-slate-500 truncate">
                       {stats.dealers} dealers · Due {formatBdt(stats.due)}
                     </div>
                   </div>
-                  <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100">
+                  <div className="font-mono tabular-nums font-semibold text-slate-900 dark:text-slate-100 shrink-0">
                     {formatBdt(stats.purchased)}
                   </div>
                 </div>
               ))}
               {topDistricts.length === 0 && (
-                <div className="px-5 py-6 text-center text-xs text-slate-500">{t.noData}</div>
+                <div className="px-4 py-5 text-center text-xs text-slate-500">{t.noData}</div>
               )}
             </div>
           </div>
 
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden min-w-0">
+            <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                 {lang === 'bn' ? 'লো-স্টক ও রি-অর্ডার লিস্ট' : 'Low Stock Reorder Watch'}
               </h3>
               <button
                 type="button"
                 onClick={() => onNavigate('shipments')}
-                className="text-xs font-medium text-blue-600 hover:underline"
+                className="text-xs font-medium text-blue-600 hover:underline whitespace-nowrap shrink-0"
               >
                 Import Order
               </button>
@@ -661,13 +742,13 @@ export function DashboardPage({
               {lowStockProducts.slice(0, 5).map((item) => (
                 <div
                   key={item.id}
-                  className="px-5 py-3 flex items-center justify-between text-xs"
+                  className="px-4 sm:px-5 py-2.5 flex items-center justify-between gap-2 text-xs"
                 >
-                  <div className="min-w-0 pr-3">
+                  <div className="min-w-0 pr-2 flex-1">
                     <div className="font-medium text-slate-900 dark:text-white truncate">
                       {item.brand} {item.modelName}
                     </div>
-                    <div className="text-[11px] text-slate-500 font-mono">
+                    <div className="text-[11px] text-slate-500 font-mono truncate">
                       {item.sku} · {item.qualityGrade}
                     </div>
                   </div>
@@ -686,7 +767,7 @@ export function DashboardPage({
                 </div>
               ))}
               {lowStockProducts.length === 0 && (
-                <div className="px-5 py-6 text-center text-xs text-emerald-600">
+                <div className="px-4 py-5 text-center text-xs text-emerald-600">
                   All SKUs are above reorder levels.
                 </div>
               )}
@@ -697,7 +778,7 @@ export function DashboardPage({
 
       {/* Homepage Features & Legal Policies Strip */}
       {onOpenPublicInfo && (
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div className="text-slate-600 dark:text-slate-300">
             <span className="font-semibold text-slate-900 dark:text-white">
               {lang === 'bn' ? 'সফটওয়্যার গাইড ও নীতিমালা' : 'Platform Guide & Legal Policies'}

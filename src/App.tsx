@@ -1319,9 +1319,9 @@ export default function App() {
   const activeTitle = navItems.find((n) => n.id === activeTab)?.label || t.appName;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex">
+    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 flex">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col bg-slate-900 text-slate-200 border-r border-slate-800 shrink-0">
+      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-slate-900 text-slate-200 border-r border-slate-800 shrink-0">
         <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
           <HishabDeskLogo size="md" />
           <div className="min-w-0 flex-1">
@@ -1623,15 +1623,15 @@ export default function App() {
       )}
 
       {/* Main Content Area */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="no-print sticky top-0 z-30 lg:static bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-4 lg:px-6 h-14 lg:h-auto lg:py-3 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <HishabDeskLogo size="sm" className="lg:hidden" />
-            <div className="min-w-0">
-              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
+      <div className="flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-clip">
+        <header className="no-print sticky top-0 z-30 lg:static bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-6 h-14 lg:h-auto lg:py-3 flex items-center justify-between gap-2 min-w-0 w-full">
+          <div className="flex items-center gap-2 min-w-0 flex-1">
+            <HishabDeskLogo size="sm" className="lg:hidden shrink-0" />
+            <div className="min-w-0 flex-1">
+              <h1 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate leading-tight">
                 {activeTitle}
               </h1>
-              <div className="text-[11px] text-slate-500 flex items-center gap-1.5 truncate">
+              <div className="text-[11px] text-slate-500 flex items-center gap-1.5 truncate leading-tight">
                 <span className="truncate">{settings.shopName}</span>
                 <span aria-hidden="true" className="hidden sm:inline">·</span>
                 <span className="hidden sm:inline">
@@ -1657,7 +1657,7 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1 sm:gap-2 shrink-0">
             <PWAInstallButton
               lang={lang}
               variant="compact"
@@ -1675,7 +1675,8 @@ export default function App() {
                   ? 'ব্যবহার গাইড চালু করুন'
                   : 'Show inline guides'
               }
-              className={`min-h-[38px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+              aria-label={lang === 'bn' ? 'ব্যবহার গাইড' : 'Toggle Guide'}
+              className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                 guideEnabled
                   ? 'border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
@@ -1697,29 +1698,31 @@ export default function App() {
               onClick={refreshAllData}
               disabled={dataLoading}
               title="Sync Database"
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+              aria-label="Sync Database"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
             >
               <RefreshCw className={`w-4 h-4 ${dataLoading ? 'animate-spin' : ''}`} />
             </button>
             <button
               type="button"
               onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-              className="hidden sm:inline-flex px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex min-h-[36px] items-center px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
             >
               {lang === 'bn' ? 'EN' : 'বাংলা'}
             </button>
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
-              className="min-h-[38px] min-w-[38px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+              className="min-h-[36px] min-w-[36px] flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
               title="Toggle Theme"
+              aria-label="Toggle Theme"
             >
               {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
             </button>
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
-              className="min-h-[38px] inline-flex items-center gap-2 px-1.5 sm:px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0"
+              className="hidden sm:inline-flex min-h-[36px] items-center gap-2 px-1.5 sm:px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0"
               title={lang === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
             >
               <UserAvatar
@@ -1734,7 +1737,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveTab('pos')}
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
+              className="hidden sm:inline-flex min-h-[36px] items-center gap-1.5 px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
             >
               <ShoppingCart className="w-3.5 h-3.5" />
               {t.newMemo}
@@ -1769,7 +1772,7 @@ export default function App() {
           )}
 
         <GuideHintsContext.Provider value={guideEnabled}>
-        <main className="no-print flex-1 p-3.5 sm:p-4 lg:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full mx-auto">
+        <main className="no-print flex-1 p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full min-w-0 mx-auto overflow-x-clip">
           <TabGuideBar
             tab={activeTab}
             lang={lang}
@@ -1959,46 +1962,45 @@ export default function App() {
         </main>
         </GuideHintsContext.Provider>
 
-        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-3">
-          <span>
-            © {new Date().getFullYear()} Al Amin Hardware Academy · Developer Copyright
+        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-2 text-center sm:text-left">
+          <span className="truncate max-w-full">
+            © {new Date().getFullYear()} Al Amin Hardware Academy
           </span>
-          <div className="flex flex-wrap items-center gap-3">
+          <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1">
             <button
               type="button"
               onClick={() => openPublicInfo('help')}
-              className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline"
+              className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap"
             >
-              {lang === 'bn' ? `হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}` : `Help Desk · ${SUPPORT_PHONE_RAW}`}
+              {lang === 'bn' ? `হেল্প · ${SUPPORT_PHONE_RAW}` : `Help · ${SUPPORT_PHONE_RAW}`}
             </button>
             <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => openPublicInfo('features')}
-              className="hover:text-slate-900 dark:hover:text-white hover:underline"
+              className="hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap"
             >
-              {lang === 'bn' ? 'সকল ফিচার ও সুবিধা' : 'All Features'}
+              {lang === 'bn' ? 'ফিচার' : 'Features'}
             </button>
             <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => openPublicInfo('terms')}
-              className="hover:text-slate-900 dark:hover:text-white hover:underline"
+              className="hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap"
             >
-              {lang === 'bn' ? 'Terms & Conditions' : 'Terms & Conditions'}
+              Terms
             </button>
             <span aria-hidden="true">·</span>
             <button
               type="button"
               onClick={() => openPublicInfo('privacy')}
-              className="hover:text-slate-900 dark:hover:text-white hover:underline"
+              className="hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap"
             >
-              {lang === 'bn' ? 'Privacy Policy' : 'Privacy Policy'}
+              Privacy
             </button>
           </div>
           <span>
-            HishabDesk Cloud ERP · Software by{' '}
-            <strong className="text-slate-700 dark:text-slate-300">RahelITbd</strong>
+            HishabDesk · <strong className="text-slate-700 dark:text-slate-300">RahelITbd</strong>
           </span>
         </footer>
       </div>

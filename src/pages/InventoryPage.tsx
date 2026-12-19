@@ -740,18 +740,18 @@ export function InventoryPage({
   return (
     <div className="space-y-4">
       {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+      <div className="w-full max-w-full overflow-x-auto">
+        <div className="inline-flex flex-nowrap sm:flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800 min-w-max sm:min-w-0">
           <button
             type="button"
             onClick={() => setSubTab('catalog')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'catalog'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400'
             }`}
           >
-            <Package className="w-3.5 h-3.5" />
+            <Package className="w-3.5 h-3.5 shrink-0" />
             {lang === 'bn'
               ? `প্রোডাক্ট ক্যাটালগ (${products.length})`
               : `Product Catalog (${products.length})`}
@@ -826,7 +826,7 @@ export function InventoryPage({
           </div>
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="relative flex-1 min-w-[240px]">
+          <div className="relative w-full sm:flex-1 sm:min-w-[220px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
@@ -937,7 +937,8 @@ export function InventoryPage({
 
         {/* Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
+          <div className="w-full sm:w-auto overflow-x-auto">
+          <div className="inline-flex flex-nowrap sm:flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg min-w-max sm:min-w-0">
             {(
               [
                 ['all', `All (${products.length})`],
@@ -962,6 +963,7 @@ export function InventoryPage({
                 {label}
               </button>
             ))}
+          </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

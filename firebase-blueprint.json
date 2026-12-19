@@ -121,6 +121,14 @@
         "paymentBkashNagad": { "type": "string", "maxLength": 120 },
         "signLeftLabel": { "type": "string", "maxLength": 60 },
         "signRightLabel": { "type": "string", "maxLength": 60 },
+        "vatEnabled": { "type": "boolean" },
+        "vatPercent": { "type": "number" },
+        "vatLabel": { "type": "string", "maxLength": 40 },
+        "subDealerDiscountPct": { "type": "number" },
+        "technicianDiscountPct": { "type": "number" },
+        "loyaltyEnabled": { "type": "boolean" },
+        "loyaltySpendPerPoint": { "type": "number" },
+        "loyaltyPointValueBdt": { "type": "number" },
         "updatedBy": { "type": "string", "maxLength": 128 },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
@@ -154,6 +162,11 @@
         "trackSerial": { "type": "boolean" },
         "supplierName": { "type": "string", "maxLength": 100 },
         "branchStocks": { "type": "object" },
+        "baseUnit": { "type": "string", "maxLength": 24 },
+        "purchaseUnit": { "type": "string", "maxLength": 24 },
+        "unitConversionFactor": { "type": "number" },
+        "batches": { "type": "array" },
+        "availableSerials": { "type": "array" },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
         "updatedAt": { "type": "string", "format": "date-time" }
@@ -177,6 +190,7 @@
         "currentDue": { "type": "number" },
         "totalPurchased": { "type": "number" },
         "dueDate": { "type": "string", "maxLength": 20 },
+        "loyaltyPoints": { "type": "number" },
         "lastRemindedAt": { "type": "string", "format": "date-time" },
         "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
         "createdAt": { "type": "string", "format": "date-time" },
@@ -204,6 +218,11 @@
         "items": { "type": "array" },
         "subtotal": { "type": "number" },
         "discount": { "type": "number" },
+        "vatPercent": { "type": "number" },
+        "vatAmount": { "type": "number" },
+        "loyaltyPointsEarned": { "type": "number" },
+        "loyaltyPointsRedeemed": { "type": "number" },
+        "loyaltyDiscountAmount": { "type": "number" },
         "courierCharge": { "type": "number" },
         "previousDue": { "type": "number" },
         "grandTotal": { "type": "number" },
@@ -454,6 +473,90 @@
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["orgId", "returnNo", "supplierId", "supplierName", "items", "totalAmount", "refundMode", "paymentMethod", "createdBy", "createdAt", "updatedAt"]
+    },
+    "StockAdjustment": {
+      "title": "StockAdjustment",
+      "description": "Immutable physical stocktake variance and damage/expiry write-off log.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "adjustmentNo": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "brand": { "type": "string", "minLength": 1, "maxLength": 60 },
+        "systemQty": { "type": "integer" },
+        "countedQty": { "type": "integer" },
+        "varianceQty": { "type": "integer" },
+        "unitCostBdt": { "type": "number" },
+        "varianceValueBdt": { "type": "number" },
+        "reason": { "type": "string", "enum": ["stocktake", "damaged", "expired", "theft_loss", "found", "manual"] },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "adjustmentNo", "productId", "sku", "modelName", "brand", "systemQty", "countedQty", "varianceQty", "unitCostBdt", "varianceValueBdt", "reason", "createdBy", "createdAt"]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Immutable SKU-level stock ledger movement entry.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "productId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "sku": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "modelName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "movementType": { "type": "string", "enum": ["opening", "purchase", "sale", "sale_return", "purchase_return", "transfer_in", "transfer_out", "stocktake", "damage_writeoff", "shipment_in", "grn_in", "bundle_sale"] },
+        "qtyDelta": { "type": "integer" },
+        "balanceAfter": { "type": "integer" },
+        "referenceNo": { "type": "string", "maxLength": 60 },
+        "note": { "type": "string", "maxLength": 240 },
+        "actorName": { "type": "string", "maxLength": 120 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "productId", "sku", "modelName", "movementType", "qtyDelta", "balanceAfter", "createdBy", "createdAt"]
+    },
+    "PurchaseOrder": {
+      "title": "PurchaseOrder",
+      "description": "Formal supplier Purchase Order supporting partial and full GRN receiving.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "poNo": { "type": "string", "minLength": 2, "maxLength": 40 },
+        "supplierId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "status": { "type": "string", "enum": ["draft", "ordered", "partial", "received", "cancelled"] },
+        "items": { "type": "array" },
+        "expectedDate": { "type": "string", "maxLength": 20, "pattern": "^(|\\d{4}-\\d{2}-\\d{2})$" },
+        "totalEstimatedBdt": { "type": "number" },
+        "notes": { "type": "string", "maxLength": 300 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "poNo", "supplierId", "supplierName", "status", "items", "totalEstimatedBdt", "createdBy", "createdAt", "updatedAt"]
+    },
+    "ProductBundle": {
+      "title": "ProductBundle",
+      "description": "Combo kit grouping multiple SKUs for one-click POS sale with component stock deduction.",
+      "type": "object",
+      "properties": {
+        "orgId": { "type": "string", "minLength": 3, "maxLength": 128 },
+        "name": { "type": "string", "minLength": 1, "maxLength": 140 },
+        "sku": { "type": "string", "minLength": 2, "maxLength": 64 },
+        "bundlePrice": { "type": "number" },
+        "retailPrice": { "type": "number" },
+        "components": { "type": "array" },
+        "active": { "type": "boolean" },
+        "notes": { "type": "string", "maxLength": 240 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["orgId", "name", "sku", "bundlePrice", "retailPrice", "components", "active", "createdBy", "createdAt", "updatedAt"]
     }
   },
   "firestore": {
@@ -536,6 +639,22 @@
     "/purchase_returns/{returnId}": {
       "schema": { "$ref": "#/entities/PurchaseReturn" },
       "description": "Supplier purchase returns per shop."
+    },
+    "/stock_adjustments/{adjId}": {
+      "schema": { "$ref": "#/entities/StockAdjustment" },
+      "description": "Physical stocktake variance and damage/expiry write-off logs per shop."
+    },
+    "/stock_movements/{movId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Item-wise stock ledger movement trail per shop."
+    },
+    "/purchase_orders/{poId}": {
+      "schema": { "$ref": "#/entities/PurchaseOrder" },
+      "description": "Formal purchase orders with partial GRN receiving per shop."
+    },
+    "/product_bundles/{bundleId}": {
+      "schema": { "$ref": "#/entities/ProductBundle" },
+      "description": "Combo product bundles and kits per shop."
     }
   }
 }

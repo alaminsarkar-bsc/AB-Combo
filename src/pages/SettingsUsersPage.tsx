@@ -157,6 +157,22 @@ export function SettingsUsersPage({
   const [signRightLabel, setSignRightLabel] = useState(
     settings.signRightLabel || 'Authorized Signature'
   );
+  const [vatEnabled, setVatEnabled] = useState(Boolean(settings.vatEnabled));
+  const [vatLabel, setVatLabel] = useState(settings.vatLabel || 'VAT');
+  const [vatPercent, setVatPercent] = useState(Number(settings.vatPercent) || 0);
+  const [subDealerDiscountPct, setSubDealerDiscountPct] = useState(
+    Number(settings.subDealerDiscountPct) || 0
+  );
+  const [technicianDiscountPct, setTechnicianDiscountPct] = useState(
+    Number(settings.technicianDiscountPct) || 0
+  );
+  const [loyaltyEnabled, setLoyaltyEnabled] = useState(Boolean(settings.loyaltyEnabled));
+  const [loyaltySpendPerPoint, setLoyaltySpendPerPoint] = useState(
+    Number(settings.loyaltySpendPerPoint) || 100
+  );
+  const [loyaltyPointValueBdt, setLoyaltyPointValueBdt] = useState(
+    Number(settings.loyaltyPointValueBdt) || 1
+  );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
@@ -214,6 +230,14 @@ export function SettingsUsersPage({
     setMemoFooterText(settings.memoFooterText || 'Thank you for your business!');
     setSignLeftLabel(settings.signLeftLabel || 'Customer / Receiver Signature');
     setSignRightLabel(settings.signRightLabel || 'Authorized Signature');
+    setVatEnabled(Boolean(settings.vatEnabled));
+    setVatLabel(settings.vatLabel || 'VAT');
+    setVatPercent(Number(settings.vatPercent) || 0);
+    setSubDealerDiscountPct(Number(settings.subDealerDiscountPct) || 0);
+    setTechnicianDiscountPct(Number(settings.technicianDiscountPct) || 0);
+    setLoyaltyEnabled(Boolean(settings.loyaltyEnabled));
+    setLoyaltySpendPerPoint(Number(settings.loyaltySpendPerPoint) || 100);
+    setLoyaltyPointValueBdt(Number(settings.loyaltyPointValueBdt) || 1);
   }, [settings]);
 
   const loadUsersAndInvites = async () => {
@@ -315,6 +339,14 @@ export function SettingsUsersPage({
         memoFooterText,
         signLeftLabel,
         signRightLabel,
+        vatEnabled,
+        vatLabel: vatLabel.trim() || 'VAT',
+        vatPercent: Math.max(0, Math.min(100, Number(vatPercent) || 0)),
+        subDealerDiscountPct: Number(subDealerDiscountPct) || 0,
+        technicianDiscountPct: Number(technicianDiscountPct) || 0,
+        loyaltyEnabled,
+        loyaltySpendPerPoint: Math.max(1, Number(loyaltySpendPerPoint) || 100),
+        loyaltyPointValueBdt: Math.max(0.1, Number(loyaltyPointValueBdt) || 1),
         updatedBy: uid,
       });
       await onRefresh();
@@ -1290,6 +1322,134 @@ export function SettingsUsersPage({
                   placeholder="Thank you for your business! / আবার আসবেন!"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+              </div>
+
+              {/* Advanced Inventory: VAT / Tax, Dealer Tiers & Loyalty Points */}
+              <div className="sm:col-span-2 pt-3 mt-1 border-t border-slate-200 dark:border-slate-800 space-y-3">
+                <div className="font-semibold text-slate-900 dark:text-white text-xs">
+                  {lang === 'bn'
+                    ? 'অ্যাডভান্সড প্রাইসিং: ভ্যাট/ট্যাক্স, ডিলার টিয়ার ও লয়ালটি পয়েন্ট'
+                    : 'Advanced Pricing: VAT/Tax, Dealer Tiers & Loyalty Points'}
+                </div>
+
+                {/* VAT / Tax */}
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="checkbox"
+                      disabled={!isActualAdmin}
+                      checked={vatEnabled}
+                      onChange={(e) => setVatEnabled(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>{lang === 'bn' ? 'POS মেমোতে ঐচ্ছিক ভ্যাট / ট্যাক্স চালু করুন' : 'Enable Optional VAT / Tax on POS'}</span>
+                  </label>
+                  {vatEnabled && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Label (e.g. VAT / GST)</label>
+                        <input
+                          maxLength={24}
+                          disabled={!isActualAdmin}
+                          value={vatLabel}
+                          onChange={(e) => setVatLabel(e.target.value)}
+                          className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">Rate (%)</label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.5"
+                          disabled={!isActualAdmin}
+                          value={vatPercent}
+                          onChange={(e) => setVatPercent(Number(e.target.value) || 0)}
+                          className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Dealer Tier Pricing */}
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                  <div className="font-medium text-slate-700 dark:text-slate-300">
+                    {lang === 'bn'
+                      ? 'ডিলার টিয়ার অটো রেট (+ মানে ডিসকাউন্ট, - মানে বাড়তি %)'
+                      : 'Auto Tier Pricing Adjustment (+% discount, -% markup vs Wholesale)'}
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-0.5">Sub-Dealer (%)</label>
+                      <input
+                        type="number"
+                        min={-50}
+                        max={50}
+                        step="0.5"
+                        disabled={!isActualAdmin}
+                        value={subDealerDiscountPct}
+                        onChange={(e) => setSubDealerDiscountPct(Number(e.target.value) || 0)}
+                        className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-0.5">Technician (%)</label>
+                      <input
+                        type="number"
+                        min={-50}
+                        max={50}
+                        step="0.5"
+                        disabled={!isActualAdmin}
+                        value={technicianDiscountPct}
+                        onChange={(e) => setTechnicianDiscountPct(Number(e.target.value) || 0)}
+                        className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Customer Loyalty Points */}
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="checkbox"
+                      disabled={!isActualAdmin}
+                      checked={loyaltyEnabled}
+                      onChange={(e) => setLoyaltyEnabled(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>{lang === 'bn' ? 'কাস্টমার লয়ালটি / রিওয়ার্ড পয়েন্ট চালু করুন' : 'Enable Customer Loyalty / Reward Points'}</span>
+                  </label>
+                  {loyaltyEnabled && (
+                    <div className="grid grid-cols-2 gap-2 pt-1">
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">BDT spent per 1 pt</label>
+                        <input
+                          type="number"
+                          min={1}
+                          disabled={!isActualAdmin}
+                          value={loyaltySpendPerPoint}
+                          onChange={(e) => setLoyaltySpendPerPoint(Number(e.target.value) || 100)}
+                          className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">1 pt redeem value (৳)</label>
+                        <input
+                          type="number"
+                          min={0.1}
+                          step="0.5"
+                          disabled={!isActualAdmin}
+                          value={loyaltyPointValueBdt}
+                          onChange={(e) => setLoyaltyPointValueBdt(Number(e.target.value) || 1)}
+                          className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
               </div>
             </div>
 

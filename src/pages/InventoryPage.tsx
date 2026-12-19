@@ -1,14 +1,19 @@
 import {
   AlertTriangle,
   ArrowRightLeft,
+  BarChart3,
   Building2,
   Camera,
   Check,
+  ClipboardCheck,
   Copy,
   Download,
   Edit3,
+  History,
+  Layers,
   Minus,
   Package,
+  PackagePlus,
   Plus,
   Printer,
   ScanBarcode,
@@ -18,6 +23,13 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useRef, useState } from 'react';
+import {
+  BatchSerialModal,
+  InventoryAnalyticsPanel,
+  ProductBundlesPanel,
+  StockCardModal,
+  StocktakePanel,
+} from '../components/AdvancedInventoryPanels';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
 import { ButtonHint } from '../components/UserManualCenter';
@@ -35,10 +47,17 @@ import {
 import type {
   Branch,
   BranchType,
+  ChinaShipment,
   LangCode,
+  LocalPurchase,
   PartType,
   Product,
+  ProductBundle,
+  PurchaseReturn,
   QualityGrade,
+  SaleMemo,
+  StockAdjustment,
+  StockMovement,
   StockTransfer,
   StockTransferItem,
 } from '../types';
@@ -64,6 +83,13 @@ interface InventoryPageProps {
   products: Product[];
   branches: Branch[];
   stockTransfers: StockTransfer[];
+  sales?: SaleMemo[];
+  purchases?: LocalPurchase[];
+  purchaseReturns?: PurchaseReturn[];
+  shipments?: ChinaShipment[];
+  stockAdjustments?: StockAdjustment[];
+  stockMovements?: StockMovement[];
+  bundles?: ProductBundle[];
   onRefresh: () => Promise<void>;
 }
 
@@ -81,11 +107,20 @@ export function InventoryPage({
   products,
   branches,
   stockTransfers,
+  sales = [],
+  purchases = [],
+  purchaseReturns = [],
+  shipments = [],
+  stockAdjustments = [],
+  stockMovements = [],
+  bundles = [],
   onRefresh,
 }: InventoryPageProps) {
   const t = useT(lang);
   const preset = businessPreset || getBusinessPreset('mobile_parts');
-  const [subTab, setSubTab] = useState<'catalog' | 'branches'>('catalog');
+  const [subTab, setSubTab] = useState<'catalog' | 'branches' | 'stocktake' | 'analytics' | 'bundles'>('catalog');
+  const [stockCardProduct, setStockCardProduct] = useState<Product | null>(null);
+  const [batchModalProduct, setBatchModalProduct] = useState<Product | null>(null);
   const [search, setSearch] = useState('');
   const [scanNotice, setScanNotice] = useState('');
   const [restockTarget, setRestockTarget] = useState<Product | null>(null);
@@ -147,6 +182,9 @@ export function InventoryPage({
   const [batchNo, setBatchNo] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [trackSerial, setTrackSerial] = useState(false);
+  const [baseUnit, setBaseUnit] = useState('pcs');
+  const [purchaseUnit, setPurchaseUnit] = useState('');
+  const [unitConversionFactor, setUnitConversionFactor] = useState(1);
   const [supplierName, setSupplierName] = useState('');
 
   const expiringProductsCount = useMemo(
@@ -229,6 +267,9 @@ export function InventoryPage({
     setBatchNo('');
     setExpiryDate('');
     setTrackSerial(false);
+    setBaseUnit(preset.defaultUnit || 'pcs');
+    setPurchaseUnit('');
+    setUnitConversionFactor(1);
     setSupplierName('');
     setModalOpen(true);
     setTimeout(() => {
@@ -325,6 +366,9 @@ export function InventoryPage({
     setBatchNo(p.batchNo || '');
     setExpiryDate(p.expiryDate || '');
     setTrackSerial(Boolean(p.trackSerial));
+    setBaseUnit(p.baseUnit || preset.defaultUnit || 'pcs');
+    setPurchaseUnit(p.purchaseUnit || '');
+    setUnitConversionFactor(Math.max(1, Number(p.unitConversionFactor) || 1));
     setSupplierName(p.supplierName || '');
     setModalOpen(true);
   };
@@ -364,6 +408,9 @@ export function InventoryPage({
           batchNo,
           expiryDate,
           trackSerial,
+          baseUnit: baseUnit.trim() || 'pcs',
+          purchaseUnit: purchaseUnit.trim(),
+          unitConversionFactor: Math.max(1, Number(unitConversionFactor) || 1),
           supplierName,
           createdBy: editing ? editing.createdBy : uid,
         },
@@ -712,7 +759,7 @@ export function InventoryPage({
           <button
             type="button"
             onClick={() => setSubTab('branches')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'branches'
                 ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-400'
@@ -720,8 +767,44 @@ export function InventoryPage({
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
             {lang === 'bn'
-              ? `ব্রাঞ্চ / গোডাউন ও স্টক ট্রান্সফার (${branches.length})`
-              : `Branches & Transfers (${branches.length})`}
+              ? `ব্রাঞ্চ/ট্রান্সফার (${branches.length})`
+              : `Branches (${branches.length})`}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('stocktake')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              subTab === 'stocktake'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <ClipboardCheck className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'স্টকটেক / অডিট' : 'Stocktake'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('analytics')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              subTab === 'analytics'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <BarChart3 className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'ডেড স্টক / অ্যানালিটিক্স' : 'Analytics'}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('bundles')}
+            className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+              subTab === 'bundles'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <Layers className="w-3.5 h-3.5" />
+            {lang === 'bn' ? `বান্ডেল কিট (${bundles.length})` : `Bundles (${bundles.length})`}
           </button>
         </div>
       </div>
@@ -1078,6 +1161,22 @@ export function InventoryPage({
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
+                            onClick={() => setStockCardProduct(p)}
+                            className="p-1.5 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                            title={lang === 'bn' ? 'স্টক কার্ড / মুভমেন্ট লেজার' : 'Stock Movement Card'}
+                          >
+                            <History className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBatchModalProduct(p)}
+                            className="p-1.5 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+                            title={lang === 'bn' ? 'মাল্টি-ব্যাচ ও IMEI পুল' : 'Batches & IMEI Pool'}
+                          >
+                            <PackagePlus className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
                             onClick={() => openEditModal(p)}
                             className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
                             title="Edit SKU"
@@ -1110,6 +1209,63 @@ export function InventoryPage({
         </div>
       </div>
         </>
+      )}
+
+      {subTab === 'stocktake' && (
+        <StocktakePanel
+          lang={lang}
+          isAdminView={isAdminView}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          products={products}
+          stockAdjustments={stockAdjustments}
+          onRefresh={onRefresh}
+        />
+      )}
+
+      {subTab === 'analytics' && (
+        <InventoryAnalyticsPanel
+          lang={lang}
+          isAdminView={isAdminView}
+          products={products}
+          sales={sales}
+        />
+      )}
+
+      {subTab === 'bundles' && (
+        <ProductBundlesPanel
+          lang={lang}
+          isAdminView={isAdminView}
+          orgId={orgId}
+          uid={uid}
+          products={products}
+          bundles={bundles}
+          onRefresh={onRefresh}
+        />
+      )}
+
+      <StockCardModal
+        lang={lang}
+        product={stockCardProduct}
+        movements={stockMovements}
+        sales={sales}
+        purchases={purchases}
+        purchaseReturns={purchaseReturns}
+        shipments={shipments}
+        stockTransfers={stockTransfers}
+        onClose={() => setStockCardProduct(null)}
+      />
+
+      {batchModalProduct && (
+        <BatchSerialModal
+          key={batchModalProduct.id}
+          lang={lang}
+          orgId={orgId}
+          product={batchModalProduct}
+          onClose={() => setBatchModalProduct(null)}
+          onSaved={onRefresh}
+        />
       )}
 
       {/* TAB 2: Multi-Branch / Godown Management & Stock Transfer */}
@@ -1783,6 +1939,42 @@ export function InventoryPage({
                     ? 'IMEI / সিরিয়াল নম্বর ট্র্যাক করুন (POS মেমো ও QR ভেরিফিকেশনে দেখাবে)'
                     : 'Track IMEI / Serial Number on POS memos & QR verification'}
                 </label>
+              </div>
+              <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
+                <div>
+                  <label className="block font-medium mb-1">
+                    {lang === 'bn' ? 'বেস ইউনিট (বিক্রি)' : 'Base Unit (Sell)'}
+                  </label>
+                  <input
+                    value={baseUnit}
+                    onChange={(e) => setBaseUnit(e.target.value)}
+                    placeholder="pcs"
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">
+                    {lang === 'bn' ? 'বড় ইউনিট (ক্রয়/কার্টন)' : 'Bulk Unit (Optional)'}
+                  </label>
+                  <input
+                    value={purchaseUnit}
+                    onChange={(e) => setPurchaseUnit(e.target.value)}
+                    placeholder="Carton / Box / Dozen"
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">
+                    {lang === 'bn' ? '১ বড় ইউনিটে কয়টি?' : 'Qty per Bulk Unit'}
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    value={unitConversionFactor}
+                    onChange={(e) => setUnitConversionFactor(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
               </div>
             </div>
 

@@ -5,7 +5,9 @@ import {
   CheckCircle2,
   Download,
   FileText,
+  Gift,
   History,
+  Layers,
   MessageCircle,
   Minus,
   Plus,
@@ -35,6 +37,7 @@ import {
   type LangCode,
   type PaymentMethod,
   type Product,
+  type ProductBundle,
   type SaleMemo,
   type SaleMemoItem,
   type StoreSettings,
@@ -46,6 +49,11 @@ import {
   formatBdt,
   formatDateTime,
 } from '../utils/format';
+import {
+  computeBundleMaxQty,
+  getTierUnitPrice,
+  pickFefoBatch,
+} from '../utils/inventoryAnalytics';
 
 interface PosMemoPageProps {
   lang: LangCode;
@@ -57,6 +65,7 @@ interface PosMemoPageProps {
   products: Product[];
   dealers: Dealer[];
   sales: SaleMemo[];
+  bundles?: ProductBundle[];
   onRefresh: () => Promise<void>;
   onPrintSale: (sale: SaleMemo, format?: PrintFormat, isQuotation?: boolean) => void;
 }
@@ -71,6 +80,7 @@ export function PosMemoPage({
   products,
   dealers,
   sales,
+  bundles = [],
   onRefresh,
   onPrintSale,
 }: PosMemoPageProps) {
@@ -96,7 +106,15 @@ export function PosMemoPage({
   const [paidAmount, setPaidAmount] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState<PaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
+  const [applyVat, setApplyVat] = useState(
+    Boolean(settings.vatEnabled && (settings.vatPercent || 0) > 0)
+  );
+  const [redeemPoints, setRedeemPoints] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  useEffect(() => {
+    setApplyVat(Boolean(settings.vatEnabled && (settings.vatPercent || 0) > 0));
+  }, [settings.vatEnabled, settings.vatPercent]);
 
   // History filter & actions
   const [historySearch, setHistorySearch] = useState('');
@@ -125,6 +143,11 @@ export function PosMemoPage({
     }
   }, [heldBills, heldStorageKey]);
 
+  const productMap = useMemo(
+    () => new Map(products.map((p) => [p.id, p])),
+    [products]
+  );
+
   const selectedDealer = useMemo(
     () => dealers.find((d) => d.id === selectedDealerId) || null,
     [dealers, selectedDealerId]
@@ -132,9 +155,21 @@ export function PosMemoPage({
 
   const handleSelectDealer = (id: string) => {
     setSelectedDealerId(id);
+    setRedeemPoints(0);
     const d = dealers.find((x) => x.id === id);
     if (d && d.preferredCourier) {
       setCourierName(d.preferredCourier);
+    }
+    if (saleType === 'wholesale' && cart.length > 0) {
+      setCart((prev) =>
+        prev.map((item) => {
+          if (item.bundleName) return item;
+          const p = productMap.get(item.productId);
+          if (!p) return item;
+          const nextPrice = getTierUnitPrice(p, 'wholesale', d?.tier, settings);
+          return { ...item, unitPrice: nextPrice, lineTotal: nextPrice * item.qty };
+        })
+      );
     }
   };
 
@@ -144,8 +179,8 @@ export function PosMemoPage({
         setScanToast(`Out of stock: ${product.brand} ${product.modelName}`);
         return;
       }
-      const price =
-        saleType === 'wholesale' ? product.wholesalePrice : product.retailPrice;
+      const price = getTierUnitPrice(product, saleType, selectedDealer?.tier, settings);
+      const autoBatch = pickFefoBatch(product);
 
       setCart((prev) => {
         const existing = prev.find((it) => it.productId === product.id);
@@ -172,13 +207,93 @@ export function PosMemoPage({
             landedCost: product.landedCostBdt,
             lineTotal: price,
             warrantyDays: product.warrantyDays,
+            ...(autoBatch ? { batchId: autoBatch.id, batchNo: autoBatch.batchNo } : {}),
+            ...(product.baseUnit ? { unitLabel: product.baseUnit, unitFactor: 1 } : {}),
           },
         ];
       });
-      setScanToast(`Added: ${product.brand} ${product.modelName}`);
+      setScanToast(
+        `Added: ${product.brand} ${product.modelName}${autoBatch ? ` (Batch ${autoBatch.batchNo})` : ''}`
+      );
       setTimeout(() => setScanToast(''), 2500);
     },
-    [saleType]
+    [saleType, selectedDealer?.tier, settings]
+  );
+
+  const addBundleToCart = useCallback(
+    (bundle: ProductBundle) => {
+      const maxBuild = computeBundleMaxQty(bundle, productMap);
+      if (maxBuild <= 0) {
+        setScanToast(
+          lang === 'bn'
+            ? `"${bundle.name}" বান্ডেলের পর্যাপ্ত কম্পোনেন্ট স্টকে নেই।`
+            : `Not enough component stock for bundle "${bundle.name}".`
+        );
+        return;
+      }
+      const refValueSum = bundle.components.reduce((sum, c) => {
+        const p = productMap.get(c.productId);
+        const unitRef = p ? (saleType === 'wholesale' ? p.wholesalePrice : p.retailPrice) : 0;
+        return sum + Math.max(0, unitRef) * Math.max(1, c.qty);
+      }, 0);
+
+      setCart((prev) => {
+        const next = [...prev];
+        let allocatedSoFar = 0;
+        bundle.components.forEach((c, idx) => {
+          const prod = productMap.get(c.productId);
+          if (!prod) return;
+          const compQty = Math.max(1, Math.round(c.qty));
+          const isLast = idx === bundle.components.length - 1;
+          const unitRef = saleType === 'wholesale' ? prod.wholesalePrice : prod.retailPrice;
+          const compLineTarget = isLast
+            ? Math.max(0, bundle.bundlePrice - allocatedSoFar)
+            : refValueSum > 0
+            ? Math.round((bundle.bundlePrice * unitRef * compQty) / refValueSum)
+            : Math.round(bundle.bundlePrice / bundle.components.length);
+          allocatedSoFar += compLineTarget;
+          const unitPrice = Math.max(0, Math.round(compLineTarget / compQty));
+          const autoBatch = pickFefoBatch(prod);
+
+          const existingIdx = next.findIndex((x) => x.productId === prod.id);
+          if (existingIdx >= 0) {
+            const ex = next[existingIdx];
+            const nextQty = Math.min(prod.stockQty, ex.qty + compQty);
+            next[existingIdx] = {
+              ...ex,
+              qty: nextQty,
+              lineTotal: nextQty * ex.unitPrice,
+              bundleName: bundle.name,
+            };
+          } else {
+            next.push({
+              productId: prod.id,
+              sku: prod.sku,
+              barcode: prod.barcode,
+              modelName: prod.modelName,
+              brand: prod.brand,
+              qualityGrade: prod.qualityGrade,
+              partType: prod.partType,
+              qty: compQty,
+              unitPrice,
+              landedCost: prod.landedCostBdt,
+              lineTotal: unitPrice * compQty,
+              warrantyDays: prod.warrantyDays,
+              bundleName: bundle.name,
+              ...(autoBatch ? { batchId: autoBatch.id, batchNo: autoBatch.batchNo } : {}),
+            });
+          }
+        });
+        return next;
+      });
+      setScanToast(
+        lang === 'bn'
+          ? `কম্বো কিট যোগ হয়েছে: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`
+          : `Added bundle: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`
+      );
+      setTimeout(() => setScanToast(''), 2500);
+    },
+    [productMap, saleType, lang]
   );
 
   const handleBarcodeMatch = useCallback(
@@ -202,11 +317,18 @@ export function PosMemoPage({
 
   const handleModeSwitch = (mode: 'wholesale' | 'retail') => {
     setSaleType(mode);
+    setRedeemPoints(0);
     setCart((prev) =>
       prev.map((item) => {
+        if (item.bundleName) return item;
         const p = products.find((x) => x.id === item.productId);
         if (!p) return item;
-        const nextPrice = mode === 'wholesale' ? p.wholesalePrice : p.retailPrice;
+        const nextPrice = getTierUnitPrice(
+          p,
+          mode,
+          mode === 'wholesale' ? selectedDealer?.tier : undefined,
+          settings
+        );
         return { ...item, unitPrice: nextPrice, lineTotal: nextPrice * item.qty };
       })
     );
@@ -228,7 +350,24 @@ export function PosMemoPage({
   }, [products, search]);
 
   const subtotal = cart.reduce((s, it) => s + it.lineTotal, 0);
-  const currentBillNet = Math.max(0, subtotal - discount + courierCharge);
+  const spendPerPoint = Math.max(1, Number(settings.loyaltySpendPerPoint) || 100);
+  const pointValueBdt = Math.max(0.1, Number(settings.loyaltyPointValueBdt) || 1);
+  const loyaltyActive = Boolean(settings.loyaltyEnabled && saleType === 'wholesale' && selectedDealer);
+  const availableLoyaltyPoints = loyaltyActive ? Math.max(0, Math.floor(selectedDealer?.loyaltyPoints || 0)) : 0;
+  const maxRedeemByBill = Math.floor(Math.max(0, subtotal - discount) / pointValueBdt);
+  const cleanRedeemPoints = loyaltyActive
+    ? Math.min(availableLoyaltyPoints, maxRedeemByBill, Math.max(0, Math.floor(redeemPoints)))
+    : 0;
+  const loyaltyDiscountAmount = Math.round(cleanRedeemPoints * pointValueBdt);
+  const taxableBase = Math.max(0, subtotal - discount - loyaltyDiscountAmount);
+  const vatPercent =
+    applyVat && settings.vatEnabled ? Math.max(0, Number(settings.vatPercent) || 0) : 0;
+  const vatAmount = vatPercent > 0 ? Math.round((taxableBase * vatPercent) / 100) : 0;
+  const loyaltyPointsEarned = loyaltyActive ? Math.floor(taxableBase / spendPerPoint) : 0;
+  const currentBillNet = Math.max(
+    0,
+    subtotal - discount - loyaltyDiscountAmount + vatAmount + (saleType === 'wholesale' ? courierCharge : 0)
+  );
   const previousDue = saleType === 'wholesale' && selectedDealer ? selectedDealer.currentDue : 0;
   const grandTotal = currentBillNet + previousDue;
   const closingDue = Math.max(0, grandTotal - paidAmount);
@@ -274,6 +413,14 @@ export function PosMemoPage({
         items: cart,
         subtotal,
         discount,
+        ...(vatPercent > 0 ? { vatPercent, vatAmount } : {}),
+        ...(loyaltyActive
+          ? {
+              loyaltyPointsEarned,
+              loyaltyPointsRedeemed: cleanRedeemPoints,
+              loyaltyDiscountAmount,
+            }
+          : {}),
         courierCharge: saleType === 'wholesale' ? courierCharge : 0,
         previousDue,
         grandTotal,
@@ -290,11 +437,13 @@ export function PosMemoPage({
       const newId = await commitSaleMemo(
         orgId,
         memoPayload,
-        (settings.nextMemoSeq || 1001) + 1
+        (settings.nextMemoSeq || 1001) + 1,
+        products
       );
 
       setCart([]);
       setDiscount(0);
+      setRedeemPoints(0);
       setCourierCharge(0);
       setPaidAmount(0);
       setCourierSlipNo('');
@@ -530,6 +679,36 @@ export function PosMemoPage({
               )}
             </div>
 
+            {bundles.length > 0 && (
+              <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-2">
+                <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
+                  <Layers className="w-3.5 h-3.5 text-blue-600" />
+                  <span>{lang === 'bn' ? 'কম্বো / বান্ডেল কিট (১ ক্লিকে যোগ করুন)' : 'Combo / Bundle Kits'}</span>
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {bundles.map((b) => {
+                    const maxBuild = computeBundleMaxQty(b, productMap);
+                    return (
+                      <button
+                        key={b.id}
+                        type="button"
+                        disabled={maxBuild <= 0}
+                        onClick={() => addBundleToCart(b)}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-blue-400 hover:bg-blue-50/50 dark:hover:bg-blue-950/30 disabled:opacity-45 text-left transition-colors"
+                      >
+                        <div className="text-[11px] font-semibold text-slate-900 dark:text-white leading-tight">
+                          {b.name}
+                        </div>
+                        <div className="text-[10px] font-mono text-slate-500">
+                          {formatBdt(b.bundlePrice)} · Max {maxBuild}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
               <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold text-slate-500 flex justify-between">
                 <span>Touch &amp; Display Catalog</span>
@@ -537,8 +716,12 @@ export function PosMemoPage({
               </div>
               <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[540px] overflow-y-auto">
                 {filteredProducts.map((p) => {
-                  const activePrice =
-                    saleType === 'wholesale' ? p.wholesalePrice : p.retailPrice;
+                  const activePrice = getTierUnitPrice(
+                    p,
+                    saleType,
+                    saleType === 'wholesale' ? selectedDealer?.tier : undefined,
+                    settings
+                  );
                   return (
                     <button
                       key={p.id}
@@ -669,6 +852,27 @@ export function PosMemoPage({
                       </option>
                     ))}
                   </select>
+                  {selectedDealer && (
+                    <div className="flex flex-wrap items-center gap-3 mt-1 text-[11px] text-slate-500">
+                      <span>Tier: <strong className="text-slate-700 dark:text-slate-300">{selectedDealer.tier}</strong></span>
+                      {selectedDealer.tier === 'Sub-Dealer' && (settings.subDealerDiscountPct || 0) !== 0 && (
+                        <span className="text-blue-600 font-mono">
+                          Auto {settings.subDealerDiscountPct! > 0 ? `-${settings.subDealerDiscountPct}%` : `+${Math.abs(settings.subDealerDiscountPct!)}%`}
+                        </span>
+                      )}
+                      {selectedDealer.tier === 'Technician' && (settings.technicianDiscountPct || 0) !== 0 && (
+                        <span className="text-blue-600 font-mono">
+                          Auto {settings.technicianDiscountPct! > 0 ? `-${settings.technicianDiscountPct}%` : `+${Math.abs(settings.technicianDiscountPct!)}%`}
+                        </span>
+                      )}
+                      {settings.loyaltyEnabled && (
+                        <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400 font-mono font-semibold">
+                          <Gift className="w-3 h-3" />
+                          {availableLoyaltyPoints} pts
+                        </span>
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Courier / Transport</label>
@@ -738,11 +942,43 @@ export function PosMemoPage({
                   <div key={item.productId} className="p-2.5 text-xs space-y-1.5">
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {item.brand} {item.modelName}
+                        <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-1.5">
+                          <span>{item.brand} {item.modelName}</span>
+                          {item.bundleName && (
+                            <span className="text-[10px] font-mono text-blue-600 dark:text-blue-400">
+                              [Kit: {item.bundleName}]
+                            </span>
+                          )}
                         </div>
-                        <div className="text-[11px] text-slate-500 font-mono">
-                          {item.qualityGrade} · Warranty {item.warrantyDays}d
+                        <div className="text-[11px] text-slate-500 font-mono flex flex-wrap items-center gap-2">
+                          <span>{item.qualityGrade} · Warranty {item.warrantyDays}d</span>
+                          {item.batchNo && (
+                            <span className="text-emerald-700 dark:text-emerald-400">
+                              Batch: {item.batchNo}
+                            </span>
+                          )}
+                          {prod?.purchaseUnit && (prod.unitConversionFactor || 0) > 1 && (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const factor = Math.max(1, Math.round(prod.unitConversionFactor || 1));
+                                setCart((prev) =>
+                                  prev.map((x) => {
+                                    if (x.productId !== item.productId) return x;
+                                    const isBulk = (x.unitFactor || 1) > 1;
+                                    return {
+                                      ...x,
+                                      unitLabel: isBulk ? prod.baseUnit || 'pcs' : prod.purchaseUnit,
+                                      unitFactor: isBulk ? 1 : factor,
+                                    };
+                                  })
+                                );
+                              }}
+                              className="px-1.5 py-0.5 rounded border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 text-[10px]"
+                            >
+                              Step: {(item.unitFactor || 1) > 1 ? `${prod.purchaseUnit} (×${prod.unitConversionFactor})` : prod.baseUnit || 'pcs'}
+                            </button>
+                          )}
                         </div>
                       </div>
                       <button
@@ -764,15 +1000,12 @@ export function PosMemoPage({
                           type="button"
                           onClick={() =>
                             setCart((prev) =>
-                              prev.map((x) =>
-                                x.productId === item.productId && x.qty > 1
-                                  ? {
-                                      ...x,
-                                      qty: x.qty - 1,
-                                      lineTotal: (x.qty - 1) * x.unitPrice,
-                                    }
-                                  : x
-                              )
+                              prev.map((x) => {
+                                const step = Math.max(1, x.unitFactor || 1);
+                                if (x.productId !== item.productId || x.qty <= step) return x;
+                                const nextQty = x.qty - step;
+                                return { ...x, qty: nextQty, lineTotal: nextQty * x.unitPrice };
+                              })
                             )
                           }
                           className="p-1 border border-slate-200 dark:border-slate-700 rounded"
@@ -803,16 +1036,13 @@ export function PosMemoPage({
                           type="button"
                           onClick={() =>
                             setCart((prev) =>
-                              prev.map((x) =>
-                                x.productId === item.productId &&
-                                x.qty < (prod?.stockQty || 999)
-                                  ? {
-                                      ...x,
-                                      qty: x.qty + 1,
-                                      lineTotal: (x.qty + 1) * x.unitPrice,
-                                    }
-                                  : x
-                              )
+                              prev.map((x) => {
+                                const step = Math.max(1, x.unitFactor || 1);
+                                const maxQty = prod?.stockQty || 999;
+                                if (x.productId !== item.productId || x.qty >= maxQty) return x;
+                                const nextQty = Math.min(maxQty, x.qty + step);
+                                return { ...x, qty: nextQty, lineTotal: nextQty * x.unitPrice };
+                              })
                             )
                           }
                           className="p-1 border border-slate-200 dark:border-slate-700 rounded"
@@ -844,7 +1074,40 @@ export function PosMemoPage({
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      {prod?.availableSerials && prod.availableSerials.length > 0 && (
+                        <select
+                          value=""
+                          onChange={(e) => {
+                            const picked = e.target.value;
+                            if (!picked) return;
+                            setCart((prev) =>
+                              prev.map((x) => {
+                                if (x.productId !== item.productId) return x;
+                                const existingList = (x.serialNo || '')
+                                  .split(',')
+                                  .map((s) => s.trim())
+                                  .filter(Boolean);
+                                if (existingList.includes(picked)) return x;
+                                const merged = [...existingList, picked].join(', ').slice(0, 64);
+                                return { ...x, serialNo: merged };
+                              })
+                            );
+                          }}
+                          className="px-2 py-1 text-[11px] font-mono rounded bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-800 max-w-[165px]"
+                        >
+                          <option value="">
+                            {lang === 'bn'
+                              ? `স্টক IMEI বাছুন (${prod.availableSerials.length})`
+                              : `Pick IMEI (${prod.availableSerials.length})`}
+                          </option>
+                          {prod.availableSerials.map((sn) => (
+                            <option key={sn} value={sn}>
+                              {sn}
+                            </option>
+                          ))}
+                        </select>
+                      )}
                       <input
                         type="text"
                         value={item.serialNo || ''}
@@ -865,7 +1128,7 @@ export function PosMemoPage({
                             ? 'IMEI / সিরিয়াল নং (ঐচ্ছিক)'
                             : 'IMEI / Serial # (optional)'
                         }
-                        className={`w-full px-2 py-1 text-[11px] font-mono rounded bg-slate-50 dark:bg-slate-950 border ${
+                        className={`flex-1 min-w-[150px] px-2 py-1 text-[11px] font-mono rounded bg-slate-50 dark:bg-slate-950 border ${
                           prod?.trackSerial && !item.serialNo
                             ? 'border-amber-400 dark:border-amber-600'
                             : 'border-slate-200 dark:border-slate-700'
@@ -1016,8 +1279,61 @@ export function PosMemoPage({
               </div>
             )}
 
+            {/* Optional VAT & Loyalty Redeem Row */}
+            {(settings.vatEnabled && (settings.vatPercent || 0) > 0) ||
+            (loyaltyActive && availableLoyaltyPoints > 0) ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs">
+                {settings.vatEnabled && (settings.vatPercent || 0) > 0 && (
+                  <label className="inline-flex items-center gap-2 cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={applyVat}
+                      onChange={(e) => setApplyVat(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span className="font-medium">
+                      {settings.vatLabel || 'VAT'} ({settings.vatPercent}%)
+                    </span>
+                  </label>
+                )}
+                {loyaltyActive && availableLoyaltyPoints > 0 && (
+                  <div className="flex items-center gap-2">
+                    <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
+                      {lang === 'bn' ? 'পয়েন্ট রিডিম:' : 'Redeem pts:'}
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={Math.min(availableLoyaltyPoints, maxRedeemByBill)}
+                      value={redeemPoints || ''}
+                      onChange={(e) => setRedeemPoints(Math.max(0, Number(e.target.value) || 0))}
+                      placeholder={`Max ${Math.min(availableLoyaltyPoints, maxRedeemByBill)}`}
+                      className="w-20 px-2 py-1 text-[11px] font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                    />
+                    {cleanRedeemPoints > 0 && (
+                      <span className="font-mono text-[11px] text-emerald-600 font-semibold">
+                        -{formatBdt(loyaltyDiscountAmount)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            ) : null}
+
             {/* Financial Breakdown */}
             <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-1 text-xs font-mono tabular-nums">
+              {loyaltyDiscountAmount > 0 && (
+                <div className="flex justify-between text-emerald-600">
+                  <span>Loyalty Discount ({cleanRedeemPoints} pts):</span>
+                  <span>-{formatBdt(loyaltyDiscountAmount)}</span>
+                </div>
+              )}
+              {vatAmount > 0 && (
+                <div className="flex justify-between text-slate-600 dark:text-slate-400">
+                  <span>{settings.vatLabel || 'VAT'} ({vatPercent}%):</span>
+                  <span>+{formatBdt(vatAmount)}</span>
+                </div>
+              )}
               <div className="flex justify-between">
                 <span>Current Bill:</span>
                 <span>{formatBdt(currentBillNet)}</span>
@@ -1036,10 +1352,16 @@ export function PosMemoPage({
                 <span>Closing Due (বর্তমান বকেয়া):</span>
                 <span>{formatBdt(closingDue)}</span>
               </div>
+              {loyaltyActive && loyaltyPointsEarned > 0 && (
+                <div className="flex justify-between text-[11px] text-blue-600 dark:text-blue-400">
+                  <span>Points Earned This Bill:</span>
+                  <span>+{loyaltyPointsEarned} pts</span>
+                </div>
+              )}
               {isAdminView && cart.length > 0 && (
                 <div className="flex justify-between text-[11px] text-emerald-600 pt-1">
                   <span>Est. Gross Profit (Admin):</span>
-                  <span>{formatBdt(subtotal - discount - totalLandedCost)}</span>
+                  <span>{formatBdt(subtotal - discount - loyaltyDiscountAmount - totalLandedCost)}</span>
                 </div>
               )}
             </div>

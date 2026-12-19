@@ -80,11 +80,15 @@ import {
   fetchLocalPurchases,
   fetchPayrolls,
   fetchProducts,
+  fetchProductBundles,
+  fetchPurchaseOrders,
   fetchPurchaseReturns,
   fetchRmaClaims,
   fetchSales,
   fetchShipments,
   fetchShopTenant,
+  fetchStockAdjustments,
+  fetchStockMovements,
   fetchStockTransfers,
   fetchSuppliers,
   getShopStatusSummary,
@@ -108,11 +112,15 @@ import type {
   LedgerTransaction,
   LocalPurchase,
   Product,
+  ProductBundle,
+  PurchaseOrder,
   PurchaseReturn,
   RmaClaim,
   SaleMemo,
   ShopTenant,
   StaffPayroll,
+  StockAdjustment,
+  StockMovement,
   StockTransfer,
   StoreSettings,
   Supplier,
@@ -246,6 +254,10 @@ export default function App() {
   const [branches, setBranches] = useState<Branch[]>([]);
   const [stockTransfers, setStockTransfers] = useState<StockTransfer[]>([]);
   const [purchaseReturns, setPurchaseReturns] = useState<PurchaseReturn[]>([]);
+  const [stockAdjustments, setStockAdjustments] = useState<StockAdjustment[]>([]);
+  const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
+  const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
+  const [productBundles, setProductBundles] = useState<ProductBundle[]>([]);
 
   // Print Modal state
   const [printSale, setPrintSale] = useState<SaleMemo | null>(null);
@@ -381,6 +393,10 @@ export default function App() {
         brns,
         transfers,
         pret,
+        stAdj,
+        stMov,
+        pos,
+        bndls,
       ] = await Promise.all([
         loadOrInitSettings(orgId, firebaseUser.uid, isAdmin),
         fetchProducts(orgId),
@@ -398,6 +414,10 @@ export default function App() {
         fetchBranches(orgId).catch(() => []),
         fetchStockTransfers(orgId).catch(() => []),
         fetchPurchaseReturns(orgId).catch(() => []),
+        fetchStockAdjustments(orgId).catch(() => []),
+        fetchStockMovements(orgId).catch(() => []),
+        fetchPurchaseOrders(orgId).catch(() => []),
+        fetchProductBundles(orgId).catch(() => []),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -415,6 +435,10 @@ export default function App() {
       setBranches(brns);
       setStockTransfers(transfers);
       setPurchaseReturns(pret);
+      setStockAdjustments(stAdj);
+      setStockMovements(stMov);
+      setPurchaseOrders(pos);
+      setProductBundles(bndls);
     } finally {
       setDataLoading(false);
     }
@@ -466,6 +490,10 @@ export default function App() {
     setBranches([]);
     setStockTransfers([]);
     setPurchaseReturns([]);
+    setStockAdjustments([]);
+    setStockMovements([]);
+    setPurchaseOrders([]);
+    setProductBundles([]);
   };
 
   const handleSwitchAccount = async () => {
@@ -1786,6 +1814,7 @@ export default function App() {
               products={products}
               dealers={dealers}
               sales={sales}
+              bundles={productBundles}
               onRefresh={refreshAllData}
               onPrintSale={openPrintModal}
             />
@@ -1804,6 +1833,13 @@ export default function App() {
               products={products}
               branches={branches}
               stockTransfers={stockTransfers}
+              sales={sales}
+              purchases={purchases}
+              purchaseReturns={purchaseReturns}
+              shipments={shipments}
+              stockAdjustments={stockAdjustments}
+              stockMovements={stockMovements}
+              bundles={productBundles}
               onRefresh={refreshAllData}
             />
           )}
@@ -1819,6 +1855,7 @@ export default function App() {
               suppliers={suppliers}
               purchases={purchases}
               purchaseReturns={purchaseReturns}
+              purchaseOrders={purchaseOrders}
               onRefresh={refreshAllData}
             />
           )}
@@ -1881,6 +1918,7 @@ export default function App() {
               auditLogs={auditLogs}
               cashClosings={cashClosings}
               staffUsers={staffUsers}
+              stockAdjustments={stockAdjustments}
               onRefresh={refreshAllData}
             />
           )}
@@ -2090,6 +2128,10 @@ export default function App() {
           cashClosings,
           branches,
           stockTransfers,
+          stockAdjustments,
+          stockMovements,
+          purchaseOrders,
+          productBundles,
         }}
       />
 

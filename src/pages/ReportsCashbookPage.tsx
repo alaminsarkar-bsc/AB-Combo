@@ -35,6 +35,7 @@ import {
   type PayrollPayoutType,
   type SaleMemo,
   type StaffPayroll,
+  type StockAdjustment,
   type UserProfile,
 } from '../types';
 import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
@@ -51,6 +52,7 @@ interface ReportsCashbookPageProps {
   auditLogs: AuditLog[];
   cashClosings: CashClosing[];
   staffUsers: UserProfile[];
+  stockAdjustments?: StockAdjustment[];
   onRefresh: () => Promise<void>;
 }
 
@@ -74,6 +76,7 @@ export function ReportsCashbookPage({
   auditLogs,
   cashClosings,
   staffUsers,
+  stockAdjustments = [],
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
@@ -167,9 +170,20 @@ export function ReportsCashbookPage({
     .filter((l) => l.entryType === 'supplier_payment')
     .reduce((s, l) => s + l.amount, 0);
 
+  const filteredStockLoss = useMemo(() => {
+    const list =
+      period === 'all'
+        ? stockAdjustments
+        : stockAdjustments.filter((a) => tsMillis(a.createdAt) >= periodStartMs);
+    return list.reduce(
+      (sum, a) => sum + (a.varianceValueBdt < 0 ? Math.abs(a.varianceValueBdt) : 0),
+      0
+    );
+  }, [stockAdjustments, period, periodStartMs]);
+
   const totalCogs = activeSales.reduce((s, m) => s + m.totalLandedCost, 0);
   const grossProfit = grossSales - totalCogs;
-  const netProfit = grossProfit - totalExpensesAndSalary;
+  const netProfit = grossProfit - totalExpensesAndSalary - filteredStockLoss;
   const netCashInflow =
     totalCashCollectedFromSales +
     totalDueCollections +
@@ -552,6 +566,11 @@ export function ReportsCashbookPage({
                 </div>
                 <div className="text-xs text-slate-500 font-mono">
                   Gross Margin: {formatBdt(grossProfit)} (COGS {formatBdt(totalCogs)})
+                  {filteredStockLoss > 0 && (
+                    <span className="block text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">
+                      Stock Loss / Write-off (Non-cash): -{formatBdt(filteredStockLoss)}
+                    </span>
+                  )}
                 </div>
               </div>
             ) : (

@@ -135,6 +135,14 @@ export interface StoreSettings {
   paymentBkashNagad?: string;
   signLeftLabel?: string;
   signRightLabel?: string;
+  vatEnabled?: boolean;
+  vatPercent?: number;
+  vatLabel?: string;
+  subDealerDiscountPct?: number;
+  technicianDiscountPct?: number;
+  loyaltyEnabled?: boolean;
+  loyaltySpendPerPoint?: number;
+  loyaltyPointValueBdt?: number;
   updatedBy: string;
   updatedAt?: Timestamp;
 }
@@ -164,9 +172,23 @@ export interface Product {
   trackSerial?: boolean;
   supplierName?: string;
   branchStocks?: Record<string, number>;
+  baseUnit?: string;
+  purchaseUnit?: string;
+  unitConversionFactor?: number;
+  batches?: ProductBatch[];
+  availableSerials?: string[];
   createdBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export interface ProductBatch {
+  id: string;
+  batchNo: string;
+  expiryDate?: string;
+  qty: number;
+  unitCostBdt?: number;
+  receivedAt?: string;
 }
 
 export interface Dealer {
@@ -183,6 +205,7 @@ export interface Dealer {
   currentDue: number;
   totalPurchased: number;
   dueDate?: string;
+  loyaltyPoints?: number;
   lastRemindedAt?: Timestamp;
   createdBy: string;
   createdAt?: Timestamp;
@@ -203,6 +226,11 @@ export interface SaleMemoItem {
   lineTotal: number;
   warrantyDays: number;
   serialNo?: string;
+  batchId?: string;
+  batchNo?: string;
+  unitLabel?: string;
+  unitFactor?: number;
+  bundleName?: string;
 }
 
 export interface SaleMemo {
@@ -222,6 +250,11 @@ export interface SaleMemo {
   items: SaleMemoItem[];
   subtotal: number;
   discount: number;
+  vatPercent?: number;
+  vatAmount?: number;
+  loyaltyPointsEarned?: number;
+  loyaltyPointsRedeemed?: number;
+  loyaltyDiscountAmount?: number;
   courierCharge: number;
   previousDue: number;
   grandTotal: number;
@@ -484,6 +517,120 @@ export interface PurchaseReturn {
   notes?: string;
   createdBy: string;
   createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+// ------------------------------------------------------------------
+// Advanced Inventory Management Types
+// ------------------------------------------------------------------
+export type StockAdjustmentReason =
+  | 'stocktake'
+  | 'damaged'
+  | 'expired'
+  | 'theft_loss'
+  | 'found'
+  | 'manual';
+
+export interface StockAdjustment {
+  id: string;
+  orgId: string;
+  adjustmentNo: string;
+  productId: string;
+  sku: string;
+  modelName: string;
+  brand: string;
+  systemQty: number;
+  countedQty: number;
+  varianceQty: number;
+  unitCostBdt: number;
+  varianceValueBdt: number;
+  reason: StockAdjustmentReason;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+}
+
+export type StockMovementType =
+  | 'opening'
+  | 'purchase'
+  | 'sale'
+  | 'sale_return'
+  | 'purchase_return'
+  | 'transfer_in'
+  | 'transfer_out'
+  | 'stocktake'
+  | 'damage_writeoff'
+  | 'shipment_in'
+  | 'grn_in'
+  | 'bundle_sale';
+
+export interface StockMovement {
+  id: string;
+  orgId: string;
+  productId: string;
+  sku: string;
+  modelName: string;
+  movementType: StockMovementType;
+  qtyDelta: number;
+  balanceAfter: number;
+  referenceNo?: string;
+  note?: string;
+  actorName?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+}
+
+export type PurchaseOrderStatus = 'draft' | 'ordered' | 'partial' | 'received' | 'cancelled';
+
+export interface PurchaseOrderItem {
+  productId: string;
+  sku: string;
+  modelName: string;
+  brand: string;
+  qualityGrade: QualityGrade;
+  orderedQty: number;
+  receivedQty: number;
+  unitCostBdt: number;
+}
+
+export interface PurchaseOrder {
+  id: string;
+  orgId: string;
+  poNo: string;
+  supplierId: string;
+  supplierName: string;
+  status: PurchaseOrderStatus;
+  items: PurchaseOrderItem[];
+  expectedDate?: string;
+  totalEstimatedBdt: number;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface BundleComponent {
+  productId: string;
+  sku: string;
+  modelName: string;
+  brand: string;
+  qty: number;
+}
+
+export interface ProductBundle {
+  id: string;
+  orgId: string;
+  name: string;
+  sku: string;
+  bundlePrice: number;
+  retailPrice: number;
+  components: BundleComponent[];
+  active: boolean;
+  notes?: string;
+  createdBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

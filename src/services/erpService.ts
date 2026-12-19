@@ -32,6 +32,11 @@ import type {
   LocalPurchase,
   PaymentMethod,
   Product,
+  ProductBatch,
+  ProductBundle,
+  PurchaseOrder,
+  PurchaseOrderItem,
+  PurchaseOrderStatus,
   PurchaseReturn,
   RmaClaim,
   RmaResolution,
@@ -42,6 +47,10 @@ import type {
   ShopTenant,
   StaffInvite,
   StaffPayroll,
+  StockAdjustment,
+  StockAdjustmentReason,
+  StockMovement,
+  StockMovementType,
   StockTransfer,
   StoreSettings,
   Supplier,
@@ -1004,6 +1013,26 @@ export async function saveSettings(
         signRightLabel: (settings.signRightLabel || 'Authorized Signature')
           .trim()
           .slice(0, 60),
+        vatEnabled: Boolean(settings.vatEnabled),
+        vatPercent: Math.min(50, Math.max(0, Number(settings.vatPercent) || 0)),
+        vatLabel: (settings.vatLabel || 'VAT').trim().slice(0, 40),
+        subDealerDiscountPct: Math.min(
+          50,
+          Math.max(-50, Number(settings.subDealerDiscountPct) || 0)
+        ),
+        technicianDiscountPct: Math.min(
+          50,
+          Math.max(-50, Number(settings.technicianDiscountPct) || 0)
+        ),
+        loyaltyEnabled: Boolean(settings.loyaltyEnabled),
+        loyaltySpendPerPoint: Math.min(
+          100000,
+          Math.max(1, Number(settings.loyaltySpendPerPoint) || 100)
+        ),
+        loyaltyPointValueBdt: Math.min(
+          10000,
+          Math.max(0, Number(settings.loyaltyPointValueBdt) || 1)
+        ),
         updatedBy: settings.updatedBy,
         updatedAt: serverTimestamp(),
       },
@@ -1204,6 +1233,99 @@ export async function fetchPurchaseReturns(
   }
 }
 
+export async function fetchStockAdjustments(
+  orgId: string,
+  maxRows = 200
+): Promise<StockAdjustment[]> {
+  try {
+    const q = query(collection(db, 'stock_adjustments'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as StockAdjustment))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'stock_adjustments');
+  }
+}
+
+export async function fetchStockMovements(
+  orgId: string,
+  maxRows = 350
+): Promise<StockMovement[]> {
+  try {
+    const q = query(collection(db, 'stock_movements'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as StockMovement))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'stock_movements');
+  }
+}
+
+export async function fetchPurchaseOrders(
+  orgId: string,
+  maxRows = 150
+): Promise<PurchaseOrder[]> {
+  try {
+    const q = query(collection(db, 'purchase_orders'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as PurchaseOrder))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'purchase_orders');
+  }
+}
+
+export async function fetchProductBundles(
+  orgId: string,
+  maxRows = 100
+): Promise<ProductBundle[]> {
+  try {
+    const q = query(collection(db, 'product_bundles'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as ProductBundle))
+      .sort((a, b) => a.name.localeCompare(b.name));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'product_bundles');
+  }
+}
+
+function appendStockMovementToBatch(
+  batch: ReturnType<typeof writeBatch>,
+  params: {
+    orgId: string;
+    productId: string;
+    sku: string;
+    modelName: string;
+    movementType: StockMovementType;
+    qtyDelta: number;
+    balanceAfter: number;
+    referenceNo?: string;
+    note?: string;
+    actorName?: string;
+    createdBy: string;
+  }
+): void {
+  const movId = makeId('mov');
+  batch.set(doc(db, 'stock_movements', movId), {
+    orgId: params.orgId,
+    productId: params.productId,
+    sku: (params.sku || 'SKU').trim().slice(0, 64),
+    modelName: (params.modelName || 'Product').trim().slice(0, 140),
+    movementType: params.movementType,
+    qtyDelta: Math.round(params.qtyDelta),
+    balanceAfter: Math.max(0, Math.round(params.balanceAfter)),
+    referenceNo: (params.referenceNo || '').trim().slice(0, 60),
+    note: (params.note || '').trim().slice(0, 240),
+    actorName: (params.actorName || '').trim().slice(0, 120),
+    createdBy: params.createdBy,
+    createdAt: serverTimestamp(),
+  });
+}
+
 function appendAuditToBatch(
   batch: ReturnType<typeof writeBatch>,
   params: {
@@ -1283,6 +1405,35 @@ export async function saveProduct(
     expiryDate: (input.expiryDate || '').trim().slice(0, 20),
     trackSerial: Boolean(input.trackSerial),
     supplierName: (input.supplierName || '').slice(0, 100),
+    baseUnit: (input.baseUnit || 'pcs').trim().slice(0, 24) || 'pcs',
+    purchaseUnit: (input.purchaseUnit || '').trim().slice(0, 24),
+    unitConversionFactor: Math.min(
+      100000,
+      Math.max(1, Number(input.unitConversionFactor) || 1)
+    ),
+    ...(Array.isArray(input.batches)
+      ? {
+          batches: input.batches.slice(0, 25).map((b) => ({
+            id: (b.id || makeId('bat')).slice(0, 64),
+            batchNo: (b.batchNo || '').trim().slice(0, 60),
+            expiryDate: (b.expiryDate || '').trim().slice(0, 20),
+            qty: Math.max(0, Math.round(Number(b.qty) || 0)),
+            unitCostBdt: Math.max(0, Number(b.unitCostBdt) || 0),
+            receivedAt: (b.receivedAt || '').trim().slice(0, 20),
+          })),
+        }
+      : {}),
+    ...(Array.isArray(input.availableSerials)
+      ? {
+          availableSerials: Array.from(
+            new Set(
+              input.availableSerials
+                .map((s) => String(s).trim().slice(0, 80))
+                .filter(Boolean)
+            )
+          ).slice(0, 150),
+        }
+      : {}),
     createdBy: input.createdBy,
   };
 
@@ -1386,6 +1537,9 @@ export async function saveProductsBulk(
           batchNo: (input.batchNo || '').trim().slice(0, 60),
           expiryDate: (input.expiryDate || '').trim().slice(0, 20),
           trackSerial: Boolean(input.trackSerial),
+          baseUnit: (input.baseUnit || 'pcs').trim().slice(0, 24) || 'pcs',
+          purchaseUnit: (input.purchaseUnit || '').trim().slice(0, 24),
+          unitConversionFactor: Math.min(100000, Math.max(1, Number(input.unitConversionFactor) || 1)),
           supplierName: (input.supplierName || '').slice(0, 100),
           createdBy: uid,
           createdAt: serverTimestamp(),
@@ -1462,11 +1616,17 @@ export async function markDealerReminded(dealerId: string): Promise<void> {
 export async function commitSaleMemo(
   orgId: string,
   memoInput: Omit<SaleMemo, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
-  nextMemoSeq: number
+  nextMemoSeq: number,
+  currentProducts: Product[] = []
 ): Promise<string> {
   const saleId = makeId('memo');
+  const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
   try {
     const batch = writeBatch(db);
+    const vatAmount = Math.max(0, Number(memoInput.vatAmount) || 0);
+    const loyaltyDiscountAmount = Math.max(0, Number(memoInput.loyaltyDiscountAmount) || 0);
+    const loyaltyEarned = Math.max(0, Math.round(Number(memoInput.loyaltyPointsEarned) || 0));
+    const loyaltyRedeemed = Math.max(0, Math.round(Number(memoInput.loyaltyPointsRedeemed) || 0));
 
     batch.set(doc(db, 'sales', saleId), {
       orgId,
@@ -1484,6 +1644,11 @@ export async function commitSaleMemo(
       items: memoInput.items.slice(0, 100),
       subtotal: Number(memoInput.subtotal) || 0,
       discount: Math.max(0, Number(memoInput.discount) || 0),
+      vatPercent: Math.max(0, Number(memoInput.vatPercent) || 0),
+      vatAmount,
+      loyaltyPointsEarned: loyaltyEarned,
+      loyaltyPointsRedeemed: loyaltyRedeemed,
+      loyaltyDiscountAmount,
       courierCharge: Math.max(0, Number(memoInput.courierCharge) || 0),
       previousDue: Number(memoInput.previousDue) || 0,
       grandTotal: Number(memoInput.grandTotal) || 0,
@@ -1499,20 +1664,106 @@ export async function commitSaleMemo(
       updatedAt: serverTimestamp(),
     });
 
+    // Aggregate per-product stock, batch & serial deductions so repeated SKU rows commit cleanly
+    const prodAgg = new Map<
+      string,
+      { qty: number; sku: string; modelName: string; isBundle: boolean; batchId?: string; serials: string[] }
+    >();
     for (const item of memoInput.items) {
-      if (item.productId) {
-        batch.update(doc(db, 'products', item.productId), {
-          stockQty: increment(-Math.abs(Math.round(item.qty))),
-          updatedAt: serverTimestamp(),
-        });
+      if (!item.productId) continue;
+      const qty = Math.abs(Math.round(item.qty));
+      const existingAgg = prodAgg.get(item.productId) || {
+        qty: 0,
+        sku: item.sku,
+        modelName: item.modelName,
+        isBundle: Boolean(item.bundleName),
+        batchId: item.batchId,
+        serials: [],
+      };
+      existingAgg.qty += qty;
+      if (item.batchId && !existingAgg.batchId) existingAgg.batchId = item.batchId;
+      if (item.serialNo) {
+        item.serialNo
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean)
+          .forEach((s) => existingAgg.serials.push(s));
       }
+      prodAgg.set(item.productId, existingAgg);
+    }
+
+    for (const [productId, agg] of prodAgg.entries()) {
+      const prod = prodMap.get(productId);
+      const updatePayload: Record<string, unknown> = {
+        stockQty: increment(-agg.qty),
+        updatedAt: serverTimestamp(),
+      };
+
+      // FEFO / selected batch deduction when product tracks multi-batch stock
+      if (prod?.batches && prod.batches.length > 0) {
+        let remaining = agg.qty;
+        const nextBatches: ProductBatch[] = prod.batches.map((b) => ({ ...b }));
+        if (agg.batchId) {
+          const target = nextBatches.find((b) => b.id === agg.batchId);
+          if (target && target.qty > 0) {
+            const take = Math.min(target.qty, remaining);
+            target.qty -= take;
+            remaining -= take;
+          }
+        }
+        if (remaining > 0) {
+          const ordered = [...nextBatches].sort((a, b) =>
+            (a.expiryDate || '9999-12-31').localeCompare(b.expiryDate || '9999-12-31')
+          );
+          for (const b of ordered) {
+            if (remaining <= 0) break;
+            if (b.qty <= 0) continue;
+            const take = Math.min(b.qty, remaining);
+            b.qty -= take;
+            remaining -= take;
+          }
+        }
+        updatePayload.batches = nextBatches.slice(0, 25);
+      }
+
+      // Remove sold IMEI/serial(s) from availableSerials pool
+      if (prod?.availableSerials && prod.availableSerials.length > 0 && agg.serials.length > 0) {
+        const soldSet = new Set(agg.serials.map((s) => s.toLowerCase()));
+        updatePayload.availableSerials = prod.availableSerials
+          .filter((s) => !soldSet.has(s.toLowerCase()))
+          .slice(0, 150);
+      }
+
+      batch.update(doc(db, 'products', productId), updatePayload);
+
+      const estBalance = Math.max(0, (prod?.stockQty ?? agg.qty) - agg.qty);
+      appendStockMovementToBatch(batch, {
+        orgId,
+        productId,
+        sku: agg.sku,
+        modelName: agg.modelName,
+        movementType: agg.isBundle ? 'bundle_sale' : 'sale',
+        qtyDelta: -agg.qty,
+        balanceAfter: estBalance,
+        referenceNo: memoInput.memoNo,
+        note: `${memoInput.customerShop || memoInput.customerName} (${memoInput.saleType})`,
+        actorName: memoInput.createdByName || 'Store Staff',
+        createdBy: memoInput.createdBy,
+      });
     }
 
     if (memoInput.customerId) {
-      const currentBillNet = memoInput.subtotal - memoInput.discount + memoInput.courierCharge;
+      const currentBillNet =
+        memoInput.subtotal -
+        memoInput.discount -
+        loyaltyDiscountAmount +
+        vatAmount +
+        memoInput.courierCharge;
+      const netPtsDelta = loyaltyEarned - loyaltyRedeemed;
       batch.update(doc(db, 'dealers', memoInput.customerId), {
         currentDue: memoInput.dueAmount,
         totalPurchased: increment(Math.max(0, currentBillNet)),
+        ...(netPtsDelta !== 0 ? { loyaltyPoints: increment(netPtsDelta) } : {}),
         updatedAt: serverTimestamp(),
       });
     }
@@ -1588,6 +1839,10 @@ export async function reverseSaleMemo(sale: SaleMemo, uid: string): Promise<void
       productSnaps.filter((s) => s.exists()).map((s) => s.id)
     );
 
+    const prodDataMap = new Map(
+      productSnaps.filter((s) => s.exists()).map((s) => [s.id, s.data() as Product])
+    );
+
     const batch = writeBatch(db);
     const returnNote = `${sale.notes ? `${sale.notes} | ` : ''}RETURNED (${uid.slice(0, 6)})`.slice(0, 300);
 
@@ -1600,21 +1855,62 @@ export async function reverseSaleMemo(sale: SaleMemo, uid: string): Promise<void
 
     for (const item of sale.items) {
       if (item.productId && existingProductIds.has(item.productId)) {
-        batch.update(doc(db, 'products', item.productId), {
-          stockQty: increment(Math.max(0, Math.round(item.qty))),
+        const prod = prodDataMap.get(item.productId);
+        const retQty = Math.max(0, Math.round(item.qty));
+        const updateObj: Record<string, unknown> = {
+          stockQty: increment(retQty),
           updatedAt: serverTimestamp(),
+        };
+        if (prod?.trackSerial && item.serialNo) {
+          const toRestore = item.serialNo
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean);
+          if (toRestore.length > 0) {
+            updateObj.availableSerials = Array.from(
+              new Set([...(prod.availableSerials || []), ...toRestore])
+            ).slice(0, 150);
+          }
+        }
+        batch.update(doc(db, 'products', item.productId), updateObj);
+        appendStockMovementToBatch(batch, {
+          orgId: sale.orgId,
+          productId: item.productId,
+          sku: item.sku,
+          modelName: item.modelName,
+          movementType: 'sale_return',
+          qtyDelta: retQty,
+          balanceAfter: Math.max(0, (prod?.stockQty || 0) + retQty),
+          referenceNo: sale.memoNo,
+          note: `Returned memo · ${sale.customerShop || sale.customerName}`,
+          actorName: 'Admin',
+          createdBy: uid,
         });
       }
     }
 
     if (sale.customerId && dealerSnap && dealerSnap.exists()) {
       const dealer = dealerSnap.data() as Dealer;
-      const billNet = Math.max(0, sale.subtotal - sale.discount + sale.courierCharge);
+      const billNet = Math.max(
+        0,
+        sale.subtotal -
+          sale.discount -
+          (sale.loyaltyDiscountAmount || 0) +
+          (sale.vatAmount || 0) +
+          sale.courierCharge
+      );
       const nextPurchased = Math.max(0, (dealer.totalPurchased || 0) - billNet);
       const nextDue = Math.max(0, (dealer.currentDue || 0) - Math.max(0, sale.dueAmount || 0));
+      const nextLoyalty = Math.max(
+        0,
+        (dealer.loyaltyPoints || 0) -
+          (sale.loyaltyPointsEarned || 0) +
+          (sale.loyaltyPointsRedeemed || 0)
+      );
       batch.update(doc(db, 'dealers', sale.customerId), {
         currentDue: nextDue,
         totalPurchased: nextPurchased,
+        loyaltyPoints: nextLoyalty,
         updatedAt: serverTimestamp(),
       });
     }
@@ -2304,6 +2600,355 @@ export async function createPurchaseReturn(
 }
 
 // ------------------------------------------------------------------
+// Advanced Inventory: Stocktake, Damage Write-Off, PO/GRN & Bundles
+// ------------------------------------------------------------------
+export interface StocktakeAdjustmentInput {
+  product: Product;
+  countedQty: number;
+  reason: StockAdjustmentReason;
+  notes?: string;
+}
+
+export async function applyStocktakeAdjustments(params: {
+  orgId: string;
+  uid: string;
+  userName: string;
+  adjustmentNo: string;
+  items: StocktakeAdjustmentInput[];
+}): Promise<number> {
+  const changed = params.items.filter(
+    (it) => Math.max(0, Math.round(it.countedQty)) !== Math.max(0, Math.round(it.product.stockQty || 0))
+  );
+  if (changed.length === 0) return 0;
+
+  try {
+    const batch = writeBatch(db);
+    for (const entry of changed.slice(0, 120)) {
+      const sysQty = Math.max(0, Math.round(entry.product.stockQty || 0));
+      const cntQty = Math.max(0, Math.round(entry.countedQty));
+      const varianceQty = cntQty - sysQty;
+      const unitCost = Math.max(0, Number(entry.product.landedCostBdt) || 0);
+      const varianceValue = Math.round(varianceQty * unitCost);
+      const adjId = makeId('adj');
+
+      batch.set(doc(db, 'stock_adjustments', adjId), {
+        orgId: params.orgId,
+        adjustmentNo: params.adjustmentNo.trim().slice(0, 40),
+        productId: entry.product.id,
+        sku: entry.product.sku.slice(0, 64),
+        modelName: entry.product.modelName.slice(0, 140),
+        brand: entry.product.brand.slice(0, 60),
+        systemQty: sysQty,
+        countedQty: cntQty,
+        varianceQty,
+        unitCostBdt: unitCost,
+        varianceValueBdt: varianceValue,
+        reason: entry.reason,
+        notes: (entry.notes || '').trim().slice(0, 300),
+        createdBy: params.uid,
+        createdByName: (params.userName || 'Admin').slice(0, 120),
+        createdAt: serverTimestamp(),
+      });
+
+      batch.update(doc(db, 'products', entry.product.id), {
+        stockQty: cntQty,
+        updatedAt: serverTimestamp(),
+      });
+
+      appendStockMovementToBatch(batch, {
+        orgId: params.orgId,
+        productId: entry.product.id,
+        sku: entry.product.sku,
+        modelName: entry.product.modelName,
+        movementType: 'stocktake',
+        qtyDelta: varianceQty,
+        balanceAfter: cntQty,
+        referenceNo: params.adjustmentNo,
+        note: `Audit (${entry.reason}): ${sysQty} → ${cntQty}${entry.notes ? ` · ${entry.notes}` : ''}`,
+        actorName: params.userName,
+        createdBy: params.uid,
+      });
+    }
+
+    appendAuditToBatch(batch, {
+      orgId: params.orgId,
+      actorUid: params.uid,
+      actorName: params.userName,
+      action: 'STOCKTAKE_APPLIED',
+      targetName: `${params.adjustmentNo} (${changed.length} SKUs)`,
+      details: `Applied physical stocktake variance adjustments`,
+    });
+
+    await batch.commit();
+    return changed.length;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, 'stock_adjustments');
+  }
+}
+
+export async function writeOffDamagedStock(params: {
+  orgId: string;
+  uid: string;
+  userName: string;
+  product: Product;
+  qty: number;
+  reason: 'damaged' | 'expired';
+  notes?: string;
+}): Promise<void> {
+  const maxDmg = Math.max(0, Math.round(params.product.damagedQty || 0));
+  const writeQty = Math.min(maxDmg, Math.max(1, Math.round(params.qty)));
+  if (writeQty <= 0) throw new Error('No damaged quantity to write off');
+
+  const unitCost = Math.max(0, Number(params.product.landedCostBdt) || 0);
+  const lossValue = Math.round(writeQty * unitCost);
+  const adjNo = `WO-${String(Date.now()).slice(-6)}`;
+  const adjId = makeId('adj');
+
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'stock_adjustments', adjId), {
+      orgId: params.orgId,
+      adjustmentNo: adjNo,
+      productId: params.product.id,
+      sku: params.product.sku.slice(0, 64),
+      modelName: params.product.modelName.slice(0, 140),
+      brand: params.product.brand.slice(0, 60),
+      systemQty: maxDmg,
+      countedQty: maxDmg - writeQty,
+      varianceQty: -writeQty,
+      unitCostBdt: unitCost,
+      varianceValueBdt: -lossValue,
+      reason: params.reason,
+      notes: (params.notes || `Disposed ${writeQty} ${params.reason} unit(s)`).trim().slice(0, 300),
+      createdBy: params.uid,
+      createdByName: (params.userName || 'Admin').slice(0, 120),
+      createdAt: serverTimestamp(),
+    });
+
+    batch.update(doc(db, 'products', params.product.id), {
+      damagedQty: Math.max(0, maxDmg - writeQty),
+      updatedAt: serverTimestamp(),
+    });
+
+    appendStockMovementToBatch(batch, {
+      orgId: params.orgId,
+      productId: params.product.id,
+      sku: params.product.sku,
+      modelName: params.product.modelName,
+      movementType: 'damage_writeoff',
+      qtyDelta: -writeQty,
+      balanceAfter: Math.max(0, params.product.stockQty || 0),
+      referenceNo: adjNo,
+      note: `${params.reason} write-off (loss ৳${lossValue})${params.notes ? ` · ${params.notes}` : ''}`,
+      actorName: params.userName,
+      createdBy: params.uid,
+    });
+
+    appendAuditToBatch(batch, {
+      orgId: params.orgId,
+      actorUid: params.uid,
+      actorName: params.userName,
+      action: 'DAMAGE_WRITEOFF',
+      targetName: `${params.product.brand} ${params.product.modelName}`,
+      details: `${writeQty} unit(s) written off (${params.reason}) · Non-cash loss ৳${lossValue}`,
+    });
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `products/${params.product.id}`);
+  }
+}
+
+export async function createPurchaseOrder(
+  orgId: string,
+  input: Omit<PurchaseOrder, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const poId = makeId('po');
+  try {
+    await setDoc(doc(db, 'purchase_orders', poId), {
+      orgId,
+      poNo: input.poNo.trim().slice(0, 40),
+      supplierId: input.supplierId,
+      supplierName: input.supplierName.trim().slice(0, 140),
+      status: input.status,
+      items: input.items.slice(0, 100),
+      expectedDate: (input.expectedDate || '').trim().slice(0, 20),
+      totalEstimatedBdt: Math.max(0, Number(input.totalEstimatedBdt) || 0),
+      notes: (input.notes || '').trim().slice(0, 300),
+      createdBy: input.createdBy,
+      createdByName: (input.createdByName || 'Admin').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    return poId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `purchase_orders/${poId}`);
+  }
+}
+
+export async function updatePurchaseOrderStatus(
+  poId: string,
+  status: PurchaseOrderStatus
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'purchase_orders', poId), {
+      status,
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `purchase_orders/${poId}`);
+  }
+}
+
+export async function receivePurchaseOrderGrn(params: {
+  orgId: string;
+  uid: string;
+  userName: string;
+  po: PurchaseOrder;
+  receiveQtyMap: Record<string, number>;
+  currentProducts: Product[];
+  addSupplierDue?: boolean;
+}): Promise<void> {
+  const { po, receiveQtyMap, currentProducts } = params;
+  const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
+  const updatedItems: PurchaseOrderItem[] = [];
+  let totalReceivedNow = 0;
+  let totalReceivedValueNow = 0;
+
+  for (const item of po.items) {
+    const remaining = Math.max(0, item.orderedQty - item.receivedQty);
+    const rcvNow = Math.min(remaining, Math.max(0, Math.round(receiveQtyMap[item.productId] || 0)));
+    updatedItems.push({
+      ...item,
+      receivedQty: item.receivedQty + rcvNow,
+    });
+    totalReceivedNow += rcvNow;
+    totalReceivedValueNow += rcvNow * Math.max(0, Number(item.unitCostBdt) || 0);
+  }
+
+  if (totalReceivedNow <= 0) {
+    throw new Error('Enter at least 1 unit to receive');
+  }
+
+  const allDone = updatedItems.every((it) => it.receivedQty >= it.orderedQty);
+  const nextStatus: PurchaseOrderStatus = allDone ? 'received' : 'partial';
+  const grnNo = `GRN-${String(Date.now()).slice(-6)}`;
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'purchase_orders', po.id), {
+      items: updatedItems,
+      status: nextStatus,
+      updatedAt: serverTimestamp(),
+    });
+
+    for (const item of po.items) {
+      const remaining = Math.max(0, item.orderedQty - item.receivedQty);
+      const rcvNow = Math.min(remaining, Math.max(0, Math.round(receiveQtyMap[item.productId] || 0)));
+      if (rcvNow <= 0 || !item.productId) continue;
+
+      const existingProd = prodMap.get(item.productId);
+      const oldQty = Math.max(0, existingProd?.stockQty || 0);
+      const oldCost = Math.max(0, existingProd?.landedCostBdt || 0);
+      const newCost = Math.max(0, Number(item.unitCostBdt) || 0);
+      const weightedCost =
+        oldQty + rcvNow > 0
+          ? Math.round((oldQty * oldCost + rcvNow * newCost) / (oldQty + rcvNow))
+          : Math.round(newCost);
+
+      batch.update(doc(db, 'products', item.productId), {
+        stockQty: increment(rcvNow),
+        landedCostBdt: weightedCost,
+        updatedAt: serverTimestamp(),
+      });
+
+      appendStockMovementToBatch(batch, {
+        orgId: params.orgId,
+        productId: item.productId,
+        sku: item.sku,
+        modelName: item.modelName,
+        movementType: 'grn_in',
+        qtyDelta: rcvNow,
+        balanceAfter: oldQty + rcvNow,
+        referenceNo: `${po.poNo}/${grnNo}`,
+        note: `GRN received from ${po.supplierName}`,
+        actorName: params.userName,
+        createdBy: params.uid,
+      });
+    }
+
+    if (params.addSupplierDue && totalReceivedValueNow > 0 && po.supplierId) {
+      batch.update(doc(db, 'suppliers', po.supplierId), {
+        totalPurchased: increment(Math.round(totalReceivedValueNow)),
+        currentDue: increment(Math.round(totalReceivedValueNow)),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    appendAuditToBatch(batch, {
+      orgId: params.orgId,
+      actorUid: params.uid,
+      actorName: params.userName,
+      action: 'PO_GRN_RECEIVED',
+      targetName: `${po.poNo} → ${grnNo}`,
+      details: `Received ${totalReceivedNow} pcs (${nextStatus}) · Est. ৳${Math.round(totalReceivedValueNow)}`,
+    });
+
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `purchase_orders/${po.id}`);
+  }
+}
+
+export async function saveProductBundle(
+  orgId: string,
+  input: Omit<ProductBundle, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  existingId?: string
+): Promise<string> {
+  const id = existingId || makeId('bnd');
+  const payload = {
+    orgId,
+    name: input.name.trim().slice(0, 140),
+    sku: input.sku.trim().slice(0, 64),
+    bundlePrice: Math.max(0, Number(input.bundlePrice) || 0),
+    retailPrice: Math.max(0, Number(input.retailPrice) || 0),
+    components: input.components.slice(0, 30),
+    active: Boolean(input.active),
+    notes: (input.notes || '').trim().slice(0, 240),
+    createdBy: input.createdBy,
+  };
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'product_bundles', existingId), {
+        ...payload,
+        updatedAt: serverTimestamp(),
+      });
+    } else {
+      await setDoc(doc(db, 'product_bundles', id), {
+        ...payload,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      existingId ? OperationType.UPDATE : OperationType.CREATE,
+      `product_bundles/${id}`
+    );
+  }
+}
+
+export async function deleteProductBundle(bundleId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'product_bundles', bundleId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `product_bundles/${bundleId}`);
+  }
+}
+
+// ------------------------------------------------------------------
 // RMA & Warranty Claims
 // ------------------------------------------------------------------
 export async function createRmaClaim(
@@ -2826,6 +3471,10 @@ const STORE_RESET_COLLECTIONS = [
   'cash_closings',
   'branches',
   'stock_transfers',
+  'stock_adjustments',
+  'stock_movements',
+  'purchase_orders',
+  'product_bundles',
 ] as const;
 
 export async function deleteAllStoreBusinessData(
@@ -2905,6 +3554,10 @@ export interface BackupFallbackSnapshot {
   cashClosings?: CashClosing[];
   branches?: Branch[];
   stockTransfers?: StockTransfer[];
+  stockAdjustments?: StockAdjustment[];
+  stockMovements?: StockMovement[];
+  purchaseOrders?: PurchaseOrder[];
+  productBundles?: ProductBundle[];
 }
 
 export async function buildFullShopBackupPayload(
@@ -2926,6 +3579,10 @@ export async function buildFullShopBackupPayload(
     cashClosings,
     branches,
     stockTransfers,
+    stockAdjustments,
+    stockMovements,
+    purchaseOrders,
+    productBundles,
   ] = await Promise.all([
     fetchProducts(orgId, 1000).catch(() => fallback?.products || []),
     fetchDealers(orgId, 1000).catch(() => fallback?.dealers || []),
@@ -2940,6 +3597,10 @@ export async function buildFullShopBackupPayload(
     fetchCashClosings(orgId, 500).catch(() => fallback?.cashClosings || []),
     fetchBranches(orgId, 100).catch(() => fallback?.branches || []),
     fetchStockTransfers(orgId, 500).catch(() => fallback?.stockTransfers || []),
+    fetchStockAdjustments(orgId, 1000).catch(() => fallback?.stockAdjustments || []),
+    fetchStockMovements(orgId, 2000).catch(() => fallback?.stockMovements || []),
+    fetchPurchaseOrders(orgId, 500).catch(() => fallback?.purchaseOrders || []),
+    fetchProductBundles(orgId, 500).catch(() => fallback?.productBundles || []),
   ]);
 
   const exportedAt = new Date().toISOString();
@@ -2957,6 +3618,10 @@ export async function buildFullShopBackupPayload(
     cashClosings: cashClosings.length,
     branches: branches.length,
     stockTransfers: stockTransfers.length,
+    stockAdjustments: stockAdjustments.length,
+    stockMovements: stockMovements.length,
+    purchaseOrders: purchaseOrders.length,
+    productBundles: productBundles.length,
   };
 
   const backup = {
@@ -2978,6 +3643,10 @@ export async function buildFullShopBackupPayload(
     cashClosings,
     branches,
     stockTransfers,
+    stockAdjustments,
+    stockMovements,
+    purchaseOrders,
+    productBundles,
   };
 
   const safeName = settings.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || orgId;
@@ -3032,6 +3701,10 @@ const MERGE_BACKUP_KEYS = [
   'cashClosings',
   'branches',
   'stockTransfers',
+  'stockAdjustments',
+  'stockMovements',
+  'purchaseOrders',
+  'productBundles',
 ] as const;
 
 function getBackupRecordKey(item: unknown, fallbackIdx: number): string {

@@ -297,7 +297,7 @@ export function DealersPage({
                 onClick={() =>
                   exportCsvFile(
                     'district_dealers_khata.csv',
-                    ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Due Deadline', 'Total Purchased', 'Current Due'],
+                    ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Due Deadline', 'Total Purchased', 'Current Due', 'Loyalty Points'],
                     filtered.map((d) => [
                       d.district,
                       d.shopName,
@@ -307,6 +307,7 @@ export function DealersPage({
                       d.dueDate || '',
                       d.totalPurchased,
                       d.currentDue,
+                      d.loyaltyPoints || 0,
                     ])
                   )
                 }
@@ -374,7 +375,14 @@ export function DealersPage({
                     </td>
                     <td className="px-4 py-3">
                       <div>{d.preferredCourier || 'Sundarban Courier'}</div>
-                      <div className="text-[11px] text-slate-500">{d.tier}</div>
+                      <div className="text-[11px] text-slate-500">
+                        {d.tier}
+                        {(d.loyaltyPoints || 0) > 0 && (
+                          <span className="ml-1.5 font-mono text-emerald-600 dark:text-emerald-400">
+                            · {Math.floor(d.loyaltyPoints || 0)} pts
+                          </span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right font-mono tabular-nums">
                       {formatBdt(d.totalPurchased)}
@@ -659,6 +667,11 @@ export function DealersPage({
                 <h3 className="text-base font-semibold">{activeDealer.shopName}</h3>
                 <p className="text-xs text-slate-500">
                   {activeDealer.district} · {activeDealer.name} · {activeDealer.phone}
+                  {(activeDealer.loyaltyPoints || 0) > 0 && (
+                    <span className="ml-2 font-mono font-semibold text-emerald-600 dark:text-emerald-400">
+                      · {Math.floor(activeDealer.loyaltyPoints || 0)} pts
+                    </span>
+                  )}
                 </p>
               </div>
               <div className="flex items-center gap-2">

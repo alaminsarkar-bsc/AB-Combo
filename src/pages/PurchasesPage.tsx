@@ -1,6 +1,7 @@
 import {
   Banknote,
   Building2,
+  ClipboardList,
   Download,
   Edit3,
   History,
@@ -16,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { PurchaseOrdersPanel } from '../components/PurchaseOrdersPanel';
 import { ButtonHint } from '../components/UserManualCenter';
 import { useT } from '../i18n';
 import {
@@ -32,6 +34,7 @@ import type {
   LocalPurchase,
   LocalPurchaseItem,
   Product,
+  PurchaseOrder,
   PurchaseReturn,
   Supplier,
 } from '../types';
@@ -47,6 +50,7 @@ interface PurchasesPageProps {
   suppliers: Supplier[];
   purchases: LocalPurchase[];
   purchaseReturns: PurchaseReturn[];
+  purchaseOrders?: PurchaseOrder[];
   onRefresh: () => Promise<void>;
 }
 
@@ -60,12 +64,14 @@ export function PurchasesPage({
   suppliers,
   purchases,
   purchaseReturns,
+  purchaseOrders = [],
   onRefresh,
 }: PurchasesPageProps) {
   const t = useT(lang);
-  const [subTab, setSubTab] = useState<'new_bill' | 'suppliers' | 'history' | 'purchase_return'>('new_bill');
+  const [subTab, setSubTab] = useState<'new_bill' | 'po' | 'suppliers' | 'history' | 'purchase_return'>('new_bill');
   const [supCsvOpen, setSupCsvOpen] = useState(false);
   const [purCsvOpen, setPurCsvOpen] = useState(false);
+  const [unitModeMap, setUnitModeMap] = useState<Record<string, 'base' | 'purchase'>>({});
 
   // Purchase Bill builder
   const [supplierId, setSupplierId] = useState('');
@@ -281,13 +287,30 @@ export function PurchasesPage({
     setSubmitting(true);
     setFeedbackMsg('');
     try {
+      const normalizedItems: LocalPurchaseItem[] = cart.map((item) => {
+        const prod = products.find((p) => p.id === item.productId);
+        const factor =
+          prod?.purchaseUnit && (prod.unitConversionFactor || 0) > 1
+            ? Math.round(prod.unitConversionFactor || 1)
+            : 1;
+        const isBulk = unitModeMap[item.productId] === 'purchase' && factor > 1;
+        if (!isBulk) return item;
+        const baseQty = item.qty * factor;
+        const baseUnitCost = Math.round((item.unitCostBdt / factor) * 100) / 100;
+        return {
+          ...item,
+          qty: baseQty,
+          unitCostBdt: baseUnitCost,
+          lineTotal: Math.round(item.qty * item.unitCostBdt),
+        };
+      });
       await createLocalPurchase(
         orgId,
         {
           invoiceNo: invoiceNo.trim() || `LP-${Date.now().toString().slice(-5)}`,
           supplierId: sup.id,
           supplierName: sup.shopName,
-          items: cart,
+          items: normalizedItems,
           subtotal,
           discount,
           grandTotal,
@@ -301,6 +324,7 @@ export function PurchasesPage({
         products
       );
       setCart([]);
+      setUnitModeMap({});
       setDiscount(0);
       setPaidAmount(0);
       setNotes('');
@@ -442,6 +466,18 @@ export function PurchasesPage({
         >
           <PackagePlus className="w-3.5 h-3.5" />
           {lang === 'bn' ? 'নতুন ক্রয় বিল' : 'New Purchase Bill'}
+        </button>
+        <button
+          type="button"
+          onClick={() => setSubTab('po')}
+          className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            subTab === 'po'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <ClipboardList className="w-3.5 h-3.5" />
+          {lang === 'bn' ? `PO ও GRN (${purchaseOrders.length})` : `PO & GRN (${purchaseOrders.length})`}
         </button>
         <button
           type="button"
@@ -602,16 +638,49 @@ export function PurchasesPage({
 
             {/* Items in Purchase Cart */}
             <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 max-h-60 overflow-y-auto">
-              {cart.map((item) => (
+              {cart.map((item) => {
+                const prod = products.find((p) => p.id === item.productId);
+                const hasUom = Boolean(prod?.purchaseUnit && (prod.unitConversionFactor || 0) > 1);
+                const factor = hasUom ? Math.round(prod!.unitConversionFactor || 1) : 1;
+                const mode = hasUom ? unitModeMap[item.productId] || 'base' : 'base';
+                const baseLabel = prod?.baseUnit || 'pcs';
+                return (
                 <div key={item.productId} className="p-2.5 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div>
                       <div className="font-semibold text-slate-900 dark:text-white">
                         {item.brand} {item.modelName}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-500">
-                        {item.sku} · {item.qualityGrade}
+                      <div className="text-[11px] font-mono text-slate-500 flex flex-wrap items-center gap-2">
+                        <span>{item.sku} · {item.qualityGrade}</span>
+                        {hasUom && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const nextMode = mode === 'base' ? 'purchase' : 'base';
+                              setUnitModeMap((prev) => ({ ...prev, [item.productId]: nextMode }));
+                              setCart((prev) =>
+                                prev.map((x) => {
+                                  if (x.productId !== item.productId) return x;
+                                  const nextCost =
+                                    nextMode === 'purchase'
+                                      ? Math.round(x.unitCostBdt * factor)
+                                      : Math.round(x.unitCostBdt / factor);
+                                  return { ...x, unitCostBdt: nextCost, lineTotal: x.qty * nextCost };
+                                })
+                              );
+                            }}
+                            className="px-1.5 py-0.5 rounded border border-blue-200 dark:border-blue-800 text-blue-600 dark:text-blue-400 font-semibold"
+                          >
+                            {mode === 'purchase' ? `${prod!.purchaseUnit} (×${factor})` : baseLabel}
+                          </button>
+                        )}
                       </div>
+                      {hasUom && mode === 'purchase' && (
+                        <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400">
+                          = {item.qty * factor} {baseLabel} @ {formatBdt(item.unitCostBdt / factor)}/{baseLabel}
+                        </div>
+                      )}
                     </div>
                     <button
                       type="button"
@@ -695,7 +764,8 @@ export function PurchasesPage({
                     </div>
                   </div>
                 </div>
-              ))}
+                );
+              })}
               {cart.length === 0 && (
                 <div className="p-6 text-center text-slate-400">
                   {lang === 'bn'
@@ -797,6 +867,21 @@ export function PurchasesPage({
             </button>
           </form>
         </div>
+      )}
+
+      {/* Tab: Formal PO -> GRN */}
+      {subTab === 'po' && (
+        <PurchaseOrdersPanel
+          lang={lang}
+          isAdminView={isAdminView}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          products={products}
+          suppliers={suppliers}
+          purchaseOrders={purchaseOrders}
+          onRefresh={onRefresh}
+        />
       )}
 
       {/* Tab 2: Suppliers Directory */}

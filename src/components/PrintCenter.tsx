@@ -59,7 +59,12 @@ export function PrintMemoModal({
     );
   }
 
-  const currentBillNet = sale.subtotal - sale.discount + sale.courierCharge;
+  const currentBillNet =
+    sale.subtotal -
+    sale.discount -
+    (sale.loyaltyDiscountAmount || 0) +
+    (sale.vatAmount || 0) +
+    sale.courierCharge;
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/75 overflow-y-auto p-4 print:p-0 print:bg-white print:static">
@@ -316,6 +321,18 @@ export function PrintMemoModal({
                   <span className="font-mono tabular-nums">- {formatBdt(sale.discount)}</span>
                 </div>
               )}
+              {(sale.loyaltyDiscountAmount || 0) > 0 && (
+                <div className="flex justify-between px-3 py-1.5 border-b border-slate-200 text-emerald-700">
+                  <span>Loyalty Redeem ({sale.loyaltyPointsRedeemed || 0} pts)</span>
+                  <span className="font-mono tabular-nums">- {formatBdt(sale.loyaltyDiscountAmount || 0)}</span>
+                </div>
+              )}
+              {(sale.vatAmount || 0) > 0 && (
+                <div className="flex justify-between px-3 py-1.5 border-b border-slate-200 text-slate-700">
+                  <span>{settings.vatLabel || 'VAT'} ({sale.vatPercent || 0}%)</span>
+                  <span className="font-mono tabular-nums">+ {formatBdt(sale.vatAmount || 0)}</span>
+                </div>
+              )}
               {sale.courierCharge > 0 && (
                 <div className="flex justify-between px-3 py-1.5 border-b border-slate-200">
                   <span>Courier / Packing</span>
@@ -346,6 +363,12 @@ export function PrintMemoModal({
                     <span>Closing Due (বকেয়া)</span>
                     <span className="font-mono tabular-nums">{formatBdt(sale.dueAmount)}</span>
                   </div>
+                  {(sale.loyaltyPointsEarned || 0) > 0 && (
+                    <div className="flex justify-between px-3 py-1 bg-slate-50 text-[10px] text-emerald-700 font-semibold">
+                      <span>Loyalty Points Earned</span>
+                      <span className="font-mono tabular-nums">+{sale.loyaltyPointsEarned} pts</span>
+                    </div>
+                  )}
                 </>
               )}
               {isQuotation && (
@@ -425,6 +448,18 @@ export function PrintMemoModal({
                 <span>-{formatBdt(sale.discount)}</span>
               </div>
             )}
+            {(sale.loyaltyDiscountAmount || 0) > 0 && (
+              <div className="flex justify-between">
+                <span>Points ({sale.loyaltyPointsRedeemed || 0}):</span>
+                <span>-{formatBdt(sale.loyaltyDiscountAmount || 0)}</span>
+              </div>
+            )}
+            {(sale.vatAmount || 0) > 0 && (
+              <div className="flex justify-between">
+                <span>{settings.vatLabel || 'VAT'} ({sale.vatPercent || 0}%):</span>
+                <span>+{formatBdt(sale.vatAmount || 0)}</span>
+              </div>
+            )}
             {sale.courierCharge > 0 && (
               <div className="flex justify-between">
                 <span>Courier:</span>
@@ -449,6 +484,12 @@ export function PrintMemoModal({
               <span>CLOSING DUE:</span>
               <span>{formatBdt(sale.dueAmount)}</span>
             </div>
+            {(sale.loyaltyPointsEarned || 0) > 0 && (
+              <div className="flex justify-between text-[10px]">
+                <span>Points Earned:</span>
+                <span>+{sale.loyaltyPointsEarned} pts</span>
+              </div>
+            )}
           </div>
 
           <div className="text-center space-y-2">

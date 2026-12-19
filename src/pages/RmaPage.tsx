@@ -1,7 +1,9 @@
-import { CheckCircle2, Plus, RotateCcw, ShieldAlert, X } from 'lucide-react';
+import { CheckCircle2, Download, Plus, RotateCcw, ShieldAlert, Upload, X } from 'lucide-react';
 import { useState } from 'react';
+import { CsvImportModal } from '../components/CsvImportModal';
+import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
-import { createRmaClaim, resolveRmaClaim } from '../services/erpService';
+import { createRmaClaim, resolveRmaClaim, saveRmaClaimsBulk } from '../services/erpService';
 import type {
   Dealer,
   LangCode,
@@ -10,38 +12,34 @@ import type {
   RmaIssueType,
   RmaResolution,
 } from '../types';
-import { formatDateTime } from '../utils/format';
+import { exportCsvFile, formatDateTime } from '../utils/format';
 
 interface RmaPageProps {
   lang: LangCode;
   orgId: string;
   uid: string;
+  businessPreset?: BusinessPreset;
   products: Product[];
   dealers: Dealer[];
   rmaClaims: RmaClaim[];
   onRefresh: () => Promise<void>;
 }
 
-const ISSUE_TYPES: RmaIssueType[] = [
-  'Touch Not Working',
-  'No Display / Black',
-  'Line / Spot on LCD',
-  'Flickering',
-  'Transit Broken',
-  'Wrong Model',
-];
-
 export function RmaPage({
   lang,
   orgId,
   uid,
+  businessPreset,
   products,
   dealers,
   rmaClaims,
   onRefresh,
 }: RmaPageProps) {
   const t = useT(lang);
+  const preset = businessPreset || getBusinessPreset('mobile_parts');
+  const issueTypes = preset.issueTypes;
   const [modalOpen, setModalOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'pending' | 'resolved'>('all');
   const [saving, setSaving] = useState(false);
 
@@ -50,7 +48,7 @@ export function RmaPage({
   const [customerName, setCustomerName] = useState('');
   const [productId, setProductId] = useState(products[0]?.id || '');
   const [qty, setQty] = useState(1);
-  const [issueType, setIssueType] = useState<RmaIssueType>('Touch Not Working');
+  const [issueType, setIssueType] = useState<RmaIssueType>(issueTypes[0] || 'Return Request');
   const [sealIntact, setSealIntact] = useState(true);
   const [notPasted, setNotPasted] = useState(true);
   const [notes, setNotes] = useState('');
@@ -111,15 +109,17 @@ export function RmaPage({
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
             {lang === 'bn'
-              ? 'ডিসপ্লে ওয়ারেন্টি ও RMA ম্যানেজমেন্ট'
-              : 'Display Warranty, Defective Exchange & RMA'}
+              ? preset.navRmaBn
+              : preset.navRmaEn}
           </h2>
           <p className="text-xs text-slate-500">
-            Verify warranty sticker seal &amp; non-pasted condition before instant replacement or China return lot
+            {lang === 'bn'
+              ? 'রিটার্ন, রিপ্লেসমেন্ট ও ওয়ারেন্টি ক্লেইম ট্র্যাকিং এবং CSV ইমপোর্ট/এক্সপোর্ট।'
+              : 'Verify condition & manage returns, exchanges, or warranty claims with CSV tools.'}
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
             {(['all', 'pending', 'resolved'] as const).map((k) => (
               <button
@@ -139,8 +139,45 @@ export function RmaPage({
 
           <button
             type="button"
+            onClick={() =>
+              exportCsvFile(
+                'hishabdesk_rma_returns.csv',
+                ['Claim No', 'Memo No', 'Customer', 'Product', 'SKU', 'Qty', 'Issue Type', 'Seal Intact', 'Not Pasted', 'Status', 'Notes'],
+                filtered.map((c) => [
+                  c.claimNo,
+                  c.memoNo || '',
+                  c.customerName,
+                  c.productName,
+                  c.sku || '',
+                  c.qty,
+                  c.issueType,
+                  c.sealIntact ? 'Yes' : 'No',
+                  c.notPasted ? 'Yes' : 'No',
+                  c.resolution,
+                  c.notes || '',
+                ])
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <Download className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'CSV' : 'Export'}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCsvImportOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+          >
+            <Upload className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
+          </button>
+
+          <button
+            type="button"
             onClick={() => {
               if (!productId && products[0]) setProductId(products[0].id);
+              setIssueType(issueTypes[0] || 'Return Request');
               setModalOpen(true);
             }}
             className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
@@ -347,7 +384,7 @@ export function RmaPage({
                     onChange={(e) => setIssueType(e.target.value as RmaIssueType)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   >
-                    {ISSUE_TYPES.map((it) => (
+                    {issueTypes.map((it) => (
                       <option key={it} value={it}>
                         {it}
                       </option>
@@ -415,6 +452,87 @@ export function RmaPage({
           </form>
         </div>
       )}
+
+      <CsvImportModal
+        open={csvImportOpen}
+        onClose={() => setCsvImportOpen(false)}
+        lang={lang}
+        title={
+          lang === 'bn'
+            ? `${preset.navRmaBn} তালিকা ইমপোর্ট (CSV)`
+            : `Bulk Import ${preset.navRmaEn} (CSV)`
+        }
+        templateFilename="hishabdesk_rma_template.csv"
+        templateHeaders={[
+          'Claim No',
+          'Memo No',
+          'Customer Name',
+          'Product Name',
+          'SKU',
+          'Qty',
+          'Issue Type',
+          'Seal Intact',
+          'Not Pasted',
+          'Status',
+          'Notes',
+        ]}
+        templateSampleRows={[
+          ['RMA-2001', 'HD-1001', 'Rahim Store', preset.sampleCsvRows[0]?.model || 'Sample Product', preset.sampleCsvRows[0]?.sku || 'SKU-01', 1, issueTypes[0] || 'Return Request', 'Yes', 'Yes', 'pending', ''],
+        ]}
+        previewColumns={[
+          { key: 'claimNo', label: 'Claim No' },
+          { key: 'customerName', label: 'Customer' },
+          { key: 'productName', label: 'Product' },
+          { key: 'qty', label: 'Qty', align: 'right' },
+          { key: 'issueType', label: 'Issue' },
+        ]}
+        parseRows={(rows) => {
+          const firstLower = rows[0].map((c) => c.toLowerCase());
+          const hasHeader = firstLower.some(
+            (c) => c.includes('claim') || c.includes('customer') || c.includes('product')
+          );
+          const dataRows = hasHeader ? rows.slice(1) : rows;
+          const col = (aliases: string[], fb: number) => {
+            if (!hasHeader) return fb;
+            const i = firstLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+            return i >= 0 ? i : fb;
+          };
+          const items: Array<Record<string, unknown>> = [];
+          let skippedCount = 0;
+          for (const r of dataRows) {
+            const productName = (r[col(['product'], 3)] || '').trim();
+            if (!productName) {
+              skippedCount += 1;
+              continue;
+            }
+            const sealStr = (r[col(['seal'], 7)] || 'yes').toLowerCase();
+            const pasteStr = (r[col(['paste'], 8)] || 'yes').toLowerCase();
+            items.push({
+              claimNo: (r[col(['claim'], 0)] || `RMA-${Math.floor(1000 + Math.random() * 8999)}`).trim(),
+              memoNo: (r[col(['memo'], 1)] || '').trim(),
+              customerName: (r[col(['customer'], 2)] || 'Walk-in Customer').trim(),
+              productName,
+              sku: (r[col(['sku'], 4)] || '').trim(),
+              qty: Math.max(1, Number(r[col(['qty'], 5)]) || 1),
+              issueType: (r[col(['issue'], 6)] || issueTypes[0] || 'Return Request').trim(),
+              sealIntact: sealStr !== 'no' && sealStr !== 'false',
+              notPasted: pasteStr !== 'no' && pasteStr !== 'false',
+              resolution: (r[col(['status', 'resolution'], 9)] || 'pending').trim(),
+              notes: (r[col(['note'], 10)] || '').trim(),
+            });
+          }
+          return { items, skippedCount };
+        }}
+        onImport={async (items) => {
+          const count = await saveRmaClaimsBulk(
+            orgId,
+            uid,
+            items as Parameters<typeof saveRmaClaimsBulk>[2]
+          );
+          await onRefresh();
+          return count;
+        }}
+      />
     </div>
   );
 }

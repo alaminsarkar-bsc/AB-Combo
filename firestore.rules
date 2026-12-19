@@ -102,7 +102,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     function isValidShopTenant(data) {
       return data.keys().hasAll(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'plan', 'status', 'annualFeeBdt', 'expiresAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'plan', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'businessType', 'plan', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
         && isValidId(data.shopId)
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
         && isValidId(data.ownerUid)
@@ -111,6 +111,7 @@ service cloud.firestore {
         && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
         && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
         && (!('address' in data) || (data.address is string && data.address.size() <= 250))
+        && (!('businessType' in data) || (data.businessType is string && data.businessType.size() <= 40))
         && data.plan in ['owner_lifetime', 'yearly_pro', 'trial']
         && data.status in ['pending', 'active', 'expired', 'suspended']
         && (!('licenseKey' in data) || (data.licenseKey is string && data.licenseKey.size() <= 64))
@@ -179,8 +180,9 @@ service cloud.firestore {
 
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['orgId', 'shopName', 'address', 'phone', 'defaultRmbRate', 'nextMemoSeq', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'businessType', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'updatedBy', 'updatedAt'])
         && isValidId(data.orgId)
+        && (!('businessType' in data) || (data.businessType is string && data.businessType.size() <= 40))
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
         && (!('shopNameBn' in data) || (data.shopNameBn is string && data.shopNameBn.size() <= 120))
         && (!('tagline' in data) || (data.tagline is string && data.tagline.size() <= 160))
@@ -209,8 +211,8 @@ service cloud.firestore {
         && data.barcode is string && data.barcode.size() >= 2 && data.barcode.size() <= 64
         && data.brand is string && data.brand.size() >= 1 && data.brand.size() <= 60
         && data.modelName is string && data.modelName.size() >= 1 && data.modelName.size() <= 140
-        && data.partType in ['Full Display', 'Touch Glass', 'Touch Digitizer', 'Flex & Sub-Board', 'Frame / Housing', 'OCA & Tools']
-        && data.qualityGrade in ['Service Pack', 'Soft OLED', 'Hard OLED', 'OG / Diamond', 'Incell', 'TFT / Crown', 'Touch Only']
+        && data.partType is string && data.partType.size() >= 1 && data.partType.size() <= 60
+        && data.qualityGrade is string && data.qualityGrade.size() >= 1 && data.qualityGrade.size() <= 60
         && (!('colorVariant' in data) || (data.colorVariant is string && data.colorVariant.size() <= 60))
         && (!('rackLocation' in data) || (data.rackLocation is string && data.rackLocation.size() <= 40))
         && data.chinaPriceRmb is number && data.chinaPriceRmb >= 0
@@ -318,7 +320,7 @@ service cloud.firestore {
         && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 140
         && (!('sku' in data) || (data.sku is string && data.sku.size() <= 64))
         && data.qty is int && data.qty >= 1 && data.qty <= 1000
-        && data.issueType in ['Touch Not Working', 'No Display / Black', 'Line / Spot on LCD', 'Flickering', 'Transit Broken', 'Wrong Model']
+        && data.issueType is string && data.issueType.size() >= 1 && data.issueType.size() <= 60
         && data.sealIntact is bool
         && data.notPasted is bool
         && data.resolution in ['pending', 'replaced', 'credited', 'china_return', 'rejected']

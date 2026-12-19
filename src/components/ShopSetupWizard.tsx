@@ -6,6 +6,7 @@ import {
   SUPPORT_TEL_HREF,
   SUPPORT_WHATSAPP_HREF,
 } from './HishabDeskLogo';
+import { BUSINESS_PRESETS, getBusinessPreset, type BusinessType } from '../config/businessPresets';
 import { DEFAULT_ORG_ID, DEFAULT_SETTINGS, registerNewShopTenant, requestStaffJoinShop, seedSampleErpData, YEARLY_SUBSCRIPTION_FEE_BDT } from '../services/erpService';
 import { BANGLADESH_DISTRICTS, type LangCode, type ShopTenant, type UserProfile } from '../types';
 import { formatBdt } from '../utils/format';
@@ -38,7 +39,8 @@ export function ShopSetupWizard({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
 
-  // Step 1: Store Information
+  // Step 1: Business Type & Store Information
+  const [businessType, setBusinessType] = useState<BusinessType>('mobile_parts');
   const [shopName, setShopName] = useState('');
   const [shopNameBn, setShopNameBn] = useState('');
   const [ownerName, setOwnerName] = useState(defaultOwnerName || '');
@@ -49,10 +51,22 @@ export function ShopSetupWizard({
   // Step 2: Memo & Currency Customization
   const [memoPrefix, setMemoPrefix] = useState('HD');
   const [defaultRmbRate, setDefaultRmbRate] = useState(17.2);
-  const [tagline, setTagline] = useState('Mobile Touch, Display & Parts Store');
+  const [tagline, setTagline] = useState(BUSINESS_PRESETS[0].taglineDefault);
   const [paymentBkashNagad, setPaymentBkashNagad] = useState('');
-  const [warrantyNotice, setWarrantyNotice] = useState(DEFAULT_SETTINGS.warrantyNotice || '');
+  const [warrantyNotice, setWarrantyNotice] = useState(
+    DEFAULT_SETTINGS.warrantyNotice || BUSINESS_PRESETS[0].warrantyNoticeDefault
+  );
   const [memoFooterText, setMemoFooterText] = useState('Thank you for your business!');
+
+  const activePreset = getBusinessPreset(businessType);
+
+  const handleSelectBusinessType = (nextType: BusinessType) => {
+    const preset = getBusinessPreset(nextType);
+    setBusinessType(nextType);
+    setTagline(preset.taglineDefault);
+    setMemoPrefix(preset.defaultSkuPrefix);
+    setWarrantyNotice(preset.warrantyNoticeDefault);
+  };
 
   // Step 3: Trial Options
   const [seedDemo, setSeedDemo] = useState(false);
@@ -102,12 +116,13 @@ export function ShopSetupWizard({
         ownerName: ownerName.trim() || defaultOwnerName || 'Shop Owner',
         shopName: shopName.trim(),
         shopNameBn: shopNameBn.trim() || shopName.trim(),
+        businessType,
         tagline: tagline.trim(),
         phone: phone.trim(),
         district,
         address: address.trim() || `${district}, Bangladesh`,
         defaultRmbRate,
-        memoPrefix: memoPrefix.trim() || 'HD',
+        memoPrefix: memoPrefix.trim() || activePreset.defaultSkuPrefix || 'HD',
         paymentBkashNagad: paymentBkashNagad.trim(),
         warrantyNotice: warrantyNotice.trim(),
         memoFooterText: memoFooterText.trim(),
@@ -266,8 +281,41 @@ export function ShopSetupWizard({
               <div className="space-y-3 text-xs">
                 <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-200">
                   {lang === 'bn'
-                    ? 'Google লগইন সম্পন্ন! ৩টি সহজ ধাপে দোকান সেটআপ করলেই সাথে সাথে ১৫ দিনের ফ্রি ট্রায়াল চালু হয়ে ড্যাশবোর্ডে চলে যাবেন।'
-                    : 'Complete 3 quick steps to unlock your 15-day full free trial and enter your dashboard immediately.'}
+                    ? 'Google লগইন সম্পন্ন! আপনার ব্যবসার ধরন নির্বাচন করে ৩টি সহজ ধাপে দোকান সেটআপ করলেই ১৫ দিনের ফ্রি ট্রায়াল চালু হয়ে যাবে।'
+                    : 'Choose your business type and complete 3 quick steps to unlock your 15-day full free trial immediately.'}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block font-semibold text-slate-800 dark:text-slate-200">
+                    {lang === 'bn' ? 'আপনার ব্যবসার ধরন নির্বাচন করুন *' : 'Select Your Business Type *'}
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                    {BUSINESS_PRESETS.map((preset) => {
+                      const selected = businessType === preset.id;
+                      return (
+                        <button
+                          key={preset.id}
+                          type="button"
+                          onClick={() => handleSelectBusinessType(preset.id)}
+                          className={`text-left px-3 py-2 rounded-lg border transition-colors ${
+                            selected
+                              ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200'
+                              : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-700'
+                          }`}
+                        >
+                          <div className="font-semibold text-[11px] flex items-center justify-between gap-2">
+                            <span className="truncate">
+                              {lang === 'bn' ? preset.shortBn : preset.shortEn}
+                            </span>
+                            {selected && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
+                          </div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                            {lang === 'bn' ? preset.descriptionBn : preset.descriptionEn}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -484,6 +532,10 @@ export function ShopSetupWizard({
                   )}
                   <div className="grid grid-cols-2 gap-2 pt-1 text-slate-600 dark:text-slate-400">
                     <div>
+                      <span className="text-slate-400">{lang === 'bn' ? 'ব্যবসা:' : 'Business:'}</span>{' '}
+                      {lang === 'bn' ? activePreset.shortBn : activePreset.shortEn}
+                    </div>
+                    <div>
                       <span className="text-slate-400">Owner:</span> {ownerName}
                     </div>
                     <div className="font-mono">
@@ -492,8 +544,8 @@ export function ShopSetupWizard({
                     <div>
                       <span className="text-slate-400">District:</span> {district}
                     </div>
-                    <div className="font-mono">
-                      <span className="text-slate-400">Memo:</span> {(memoPrefix || 'HD').toUpperCase()}-1001
+                    <div className="font-mono col-span-2">
+                      <span className="text-slate-400">Memo:</span> {(memoPrefix || activePreset.defaultSkuPrefix || 'HD').toUpperCase()}-1001
                     </div>
                   </div>
                 </div>

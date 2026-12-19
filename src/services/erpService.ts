@@ -19,19 +19,25 @@ import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAILS } from '../
 import type {
   AuditLog,
   Branch,
+  BusinessType,
   CashClosing,
   ChinaShipment,
   Dealer,
+  DealerTier,
+  LedgerEntryType,
   LedgerPaymentMethod,
   LedgerTransaction,
   LicenseKey,
   LocalPurchase,
+  PaymentMethod,
   Product,
   PurchaseReturn,
   RmaClaim,
   RmaResolution,
   SaleMemo,
   ShipmentItem,
+  ShipmentStatus,
+  ShippingMode,
   ShopTenant,
   StaffInvite,
   StaffPayroll,
@@ -290,6 +296,7 @@ export async function registerNewShopTenant(params: {
   ownerName: string;
   shopName: string;
   shopNameBn?: string;
+  businessType?: BusinessType;
   tagline?: string;
   phone: string;
   district: string;
@@ -324,6 +331,8 @@ export async function registerNewShopTenant(params: {
     const batch = writeBatch(db);
     const trialExpiresAt = Timestamp.fromMillis(Date.now() + 15 * 86400000);
 
+    const cleanBusinessType: BusinessType = params.businessType || 'mobile_parts';
+
     const shopDoc: Omit<ShopTenant, 'createdAt' | 'updatedAt'> = {
       shopId,
       shopName: cleanShop,
@@ -333,6 +342,7 @@ export async function registerNewShopTenant(params: {
       phone: cleanPhone,
       district: cleanDistrict,
       address: cleanAddress,
+      businessType: cleanBusinessType,
       plan: 'trial',
       status: 'active',
       annualFeeBdt: YEARLY_SUBSCRIPTION_FEE_BDT,
@@ -378,9 +388,10 @@ export async function registerNewShopTenant(params: {
 
     batch.set(doc(db, 'settings', shopId), {
       orgId: shopId,
+      businessType: cleanBusinessType,
       shopName: cleanShop,
       shopNameBn: cleanShopBn,
-      tagline: (params.tagline || 'Mobile Touch, Display & Parts Store').trim().slice(0, 160),
+      tagline: (params.tagline || 'Wholesale & Retail Business Store').trim().slice(0, 160),
       address: cleanAddress,
       phone: cleanPhone,
       tradeLicense: '',
@@ -899,6 +910,7 @@ export async function saveSettings(
       doc(db, 'settings', orgId),
       {
         orgId,
+        businessType: (settings.businessType || 'mobile_parts').slice(0, 40),
         shopName: settings.shopName.trim().slice(0, 120) || 'My Store',
         shopNameBn: (settings.shopNameBn || '').trim().slice(0, 120),
         tagline: (settings.tagline || '').trim().slice(0, 160),
@@ -1187,8 +1199,8 @@ export async function saveProduct(
     barcode: input.barcode.trim().slice(0, 64),
     brand: input.brand.trim().slice(0, 60),
     modelName: input.modelName.trim().slice(0, 140),
-    partType: input.partType,
-    qualityGrade: input.qualityGrade,
+    partType: (input.partType || 'General').trim().slice(0, 60) || 'General',
+    qualityGrade: (input.qualityGrade || 'Standard').trim().slice(0, 60) || 'Standard',
     colorVariant: (input.colorVariant || 'Black').slice(0, 60),
     rackLocation: (input.rackLocation || '').slice(0, 40),
     chinaPriceRmb: Number(input.chinaPriceRmb) || 0,
@@ -1288,8 +1300,8 @@ export async function saveProductsBulk(
           barcode: cleanBarcode.length >= 2 ? cleanBarcode : `${cleanBarcode}01`,
           brand: (input.brand.trim() || 'Generic').slice(0, 60),
           modelName: input.modelName.trim().slice(0, 140),
-          partType: input.partType,
-          qualityGrade: input.qualityGrade,
+          partType: (input.partType || 'General').trim().slice(0, 60) || 'General',
+          qualityGrade: (input.qualityGrade || 'Standard').trim().slice(0, 60) || 'Standard',
           colorVariant: (input.colorVariant || 'Black').slice(0, 60),
           rackLocation: (input.rackLocation || '').slice(0, 40),
           chinaPriceRmb: Math.max(0, Number(input.chinaPriceRmb) || 0),
@@ -3046,3 +3058,552 @@ export async function mergeAndDownloadShopBackupJson(params: {
     jsonString: mergedJsonString,
   };
 }
+
+// ------------------------------------------------------------------
+// Bulk CSV Importers for Multi-Business ERP Sections
+// ------------------------------------------------------------------
+
+const VALID_DEALER_TIERS: DealerTier[] = ['District Wholesale', 'Sub-Dealer', 'Technician'];
+const VALID_SALE_PAYMENT_METHODS: PaymentMethod[] = [
+  'Cash',
+  'bKash',
+  'Nagad',
+  'Rocket',
+  'Bank Transfer',
+  'Card',
+  'Due / Credit',
+  'Mixed',
+];
+const VALID_LEDGER_METHODS: LedgerPaymentMethod[] = [
+  'Cash',
+  'bKash',
+  'Nagad',
+  'Rocket',
+  'Bank Transfer',
+  'Courier Condition',
+];
+const VALID_SHIPPING_MODES: ShippingMode[] = [
+  'Air Express',
+  'Air Cargo',
+  'Sea Freight',
+  'Hand Carry',
+];
+const VALID_SHIPMENT_STATUSES: ShipmentStatus[] = [
+  'ordered',
+  'in_transit',
+  'customs',
+  'received',
+];
+
+function normalizePhoneStrict(raw: string): string {
+  const trimmed = (raw || '').trim();
+  if (trimmed.length >= 6) return trimmed.slice(0, 30);
+  return '01700000000';
+}
+
+export async function saveDealersBulk(
+  orgId: string,
+  uid: string,
+  rows: Array<{
+    name: string;
+    shopName: string;
+    phone: string;
+    district: string;
+    address?: string;
+    preferredCourier?: string;
+    tier?: string;
+    creditLimit?: number;
+    currentDue?: number;
+    totalPurchased?: number;
+    dueDate?: string;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  let saved = 0;
+  const chunkSize = 400;
+  try {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const r of chunk) {
+        const cleanName = (r.name || r.shopName || '').trim().slice(0, 120);
+        if (!cleanName) continue;
+        const cleanShop = (r.shopName || cleanName).trim().slice(0, 140);
+        const tier =
+          VALID_DEALER_TIERS.find((t) => t.toLowerCase() === (r.tier || '').trim().toLowerCase()) ||
+          'District Wholesale';
+        const id = makeId('dlr');
+        batch.set(doc(db, 'dealers', id), {
+          orgId,
+          name: cleanName,
+          shopName: cleanShop,
+          phone: normalizePhoneStrict(r.phone),
+          district: (r.district || 'Dhaka').trim().slice(0, 60) || 'Dhaka',
+          address: (r.address || '').trim().slice(0, 250),
+          preferredCourier: (r.preferredCourier || 'Sundarban Courier').trim().slice(0, 80),
+          tier,
+          creditLimit: Math.max(0, Number(r.creditLimit) || 0),
+          currentDue: Number(r.currentDue) || 0,
+          totalPurchased: Math.max(0, Number(r.totalPurchased) || 0),
+          dueDate: (r.dueDate || '').trim().slice(0, 20),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        saved += 1;
+      }
+      await batch.commit();
+    }
+    return saved;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'dealers_bulk');
+  }
+}
+
+export async function saveSuppliersBulk(
+  orgId: string,
+  uid: string,
+  rows: Array<{
+    name: string;
+    shopName: string;
+    phone: string;
+    address?: string;
+    notes?: string;
+    currentDue?: number;
+    totalPurchased?: number;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  let saved = 0;
+  const chunkSize = 400;
+  try {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const r of chunk) {
+        const cleanName = (r.name || r.shopName || '').trim().slice(0, 120);
+        if (!cleanName) continue;
+        const cleanShop = (r.shopName || cleanName).trim().slice(0, 140);
+        const id = makeId('sup');
+        batch.set(doc(db, 'suppliers', id), {
+          orgId,
+          name: cleanName,
+          shopName: cleanShop,
+          phone: normalizePhoneStrict(r.phone),
+          address: (r.address || '').trim().slice(0, 250),
+          notes: (r.notes || '').trim().slice(0, 300),
+          currentDue: Number(r.currentDue) || 0,
+          totalPurchased: Math.max(0, Number(r.totalPurchased) || 0),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        saved += 1;
+      }
+      await batch.commit();
+    }
+    return saved;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'suppliers_bulk');
+  }
+}
+
+export async function savePurchasesBulk(
+  orgId: string,
+  uid: string,
+  userName: string,
+  rows: Array<{
+    invoiceNo: string;
+    supplierName: string;
+    itemName?: string;
+    qty?: number;
+    unitCostBdt?: number;
+    discount?: number;
+    paidAmount?: number;
+    paymentMethod?: string;
+    notes?: string;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  let saved = 0;
+  const chunkSize = 400;
+  try {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const r of chunk) {
+        const inv = (r.invoiceNo || `PB-${Math.floor(1000 + Math.random() * 8999)}`).trim().slice(0, 40);
+        const supName = (r.supplierName || '').trim().slice(0, 140);
+        if (!supName || inv.length < 2) continue;
+        const qty = Math.max(1, Math.round(Number(r.qty) || 1));
+        const unitCost = Math.max(0, Number(r.unitCostBdt) || 0);
+        const subtotal = qty * unitCost;
+        const discount = Math.max(0, Number(r.discount) || 0);
+        const grandTotal = Math.max(0, subtotal - discount);
+        const paidAmount = Math.max(0, Number(r.paidAmount) || 0);
+        const dueAmount = grandTotal - paidAmount;
+        const paymentMethod =
+          VALID_LEDGER_METHODS.find((m) => m.toLowerCase() === (r.paymentMethod || '').trim().toLowerCase()) ||
+          'Cash';
+        const id = makeId('pur');
+        batch.set(doc(db, 'local_purchases', id), {
+          orgId,
+          invoiceNo: inv,
+          supplierId: 'csv_import_supplier',
+          supplierName: supName,
+          items: [
+            {
+              productId: 'csv_import',
+              sku: 'CSV-ITEM',
+              modelName: (r.itemName || 'Imported Purchase Item').trim().slice(0, 120),
+              brand: 'Imported',
+              qualityGrade: 'Standard',
+              qty,
+              unitCostBdt: unitCost,
+              lineTotal: subtotal,
+            },
+          ],
+          subtotal,
+          discount,
+          grandTotal,
+          paidAmount,
+          dueAmount,
+          paymentMethod,
+          notes: (r.notes || 'CSV Import').trim().slice(0, 300),
+          createdBy: uid,
+          createdByName: (userName || 'Admin').slice(0, 120),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        saved += 1;
+      }
+      await batch.commit();
+    }
+    return saved;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'local_purchases_bulk');
+  }
+}
+
+export async function saveSalesBulk(
+  orgId: string,
+  uid: string,
+  userName: string,
+  rows: Array<{
+    memoNo: string;
+    saleType?: string;
+    customerName: string;
+    customerShop?: string;
+    customerPhone?: string;
+    district?: string;
+    itemName?: string;
+    qty?: number;
+    unitPrice?: number;
+    discount?: number;
+    courierCharge?: number;
+    paidAmount?: number;
+    paymentMethod?: string;
+    notes?: string;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  let saved = 0;
+  const chunkSize = 400;
+  try {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const r of chunk) {
+        const memoNo = (r.memoNo || `IMP-${Math.floor(1000 + Math.random() * 8999)}`).trim().slice(0, 40);
+        const customerName = (r.customerName || r.customerShop || 'Walk-in Customer').trim().slice(0, 120);
+        if (memoNo.length < 3 || !customerName) continue;
+        const saleType: 'wholesale' | 'retail' =
+          (r.saleType || '').toLowerCase().includes('whole') ? 'wholesale' : 'retail';
+        const qty = Math.max(1, Math.round(Number(r.qty) || 1));
+        const unitPrice = Math.max(0, Number(r.unitPrice) || 0);
+        const subtotal = qty * unitPrice;
+        const discount = Math.max(0, Number(r.discount) || 0);
+        const courierCharge = Math.max(0, Number(r.courierCharge) || 0);
+        const grandTotal = Math.max(0, subtotal - discount + courierCharge);
+        const paidAmount = Math.max(0, Number(r.paidAmount) || 0);
+        const dueAmount = Math.max(0, grandTotal - paidAmount);
+        const paymentStatus: 'paid' | 'partial' | 'due' =
+          dueAmount <= 0 ? 'paid' : paidAmount > 0 ? 'partial' : 'due';
+        const paymentMethod =
+          VALID_SALE_PAYMENT_METHODS.find(
+            (m) => m.toLowerCase() === (r.paymentMethod || '').trim().toLowerCase()
+          ) || 'Cash';
+        const id = makeId('sale');
+        batch.set(doc(db, 'sales', id), {
+          orgId,
+          memoNo,
+          saleType,
+          customerName,
+          customerShop: (r.customerShop || '').trim().slice(0, 140),
+          customerPhone: (r.customerPhone || '').trim().slice(0, 30),
+          district: (r.district || '').trim().slice(0, 60),
+          items: [
+            {
+              productId: 'csv_import',
+              sku: 'CSV-ITEM',
+              brand: 'Imported',
+              modelName: (r.itemName || 'Imported Sale Item').trim().slice(0, 120),
+              qualityGrade: 'Standard',
+              partType: 'General',
+              qty,
+              unitPrice,
+              landedCost: 0,
+              warrantyDays: 0,
+              lineTotal: subtotal,
+            },
+          ],
+          subtotal,
+          discount,
+          courierCharge,
+          previousDue: 0,
+          grandTotal,
+          paidAmount,
+          dueAmount,
+          totalLandedCost: 0,
+          paymentMethod,
+          paymentStatus,
+          notes: (r.notes || 'CSV Import').trim().slice(0, 300),
+          createdBy: uid,
+          createdByName: (userName || 'Admin').slice(0, 120),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        saved += 1;
+      }
+      await batch.commit();
+    }
+    return saved;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'sales_bulk');
+  }
+}
+
+export async function saveShipmentsBulk(
+  orgId: string,
+  uid: string,
+  rows: Array<{
+    shipmentNo: string;
+    supplierName: string;
+    supplierCity?: string;
+    shippingMode?: string;
+    cargoAgent?: string;
+    rmbRate?: number;
+    weightKg?: number;
+    freightCostBdt?: number;
+    customsOtherBdt?: number;
+    totalGoodsRmb?: number;
+    itemName?: string;
+    qtyOrdered?: number;
+    status?: string;
+    notes?: string;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  let saved = 0;
+  const chunkSize = 400;
+  try {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const r of chunk) {
+        const shipNo = (r.shipmentNo || `LOT-${Math.floor(100 + Math.random() * 899)}`).trim().slice(0, 40);
+        const supName = (r.supplierName || '').trim().slice(0, 120);
+        if (shipNo.length < 3 || !supName) continue;
+        const rmbRate = Number(r.rmbRate) > 0 ? Number(r.rmbRate) : 17.2;
+        const weightKg = Math.max(0, Number(r.weightKg) || 0);
+        const freightCostBdt = Math.max(0, Number(r.freightCostBdt) || 0);
+        const customsOtherBdt = Math.max(0, Number(r.customsOtherBdt) || 0);
+        const totalGoodsRmb = Math.max(0, Number(r.totalGoodsRmb) || 0);
+        const totalLandedBdt = Math.max(0, Math.round(totalGoodsRmb * rmbRate + freightCostBdt + customsOtherBdt));
+        const shippingMode =
+          VALID_SHIPPING_MODES.find((m) => m.toLowerCase() === (r.shippingMode || '').trim().toLowerCase()) ||
+          'Air Express';
+        const status =
+          VALID_SHIPMENT_STATUSES.find((s) => s.toLowerCase() === (r.status || '').trim().toLowerCase()) ||
+          'ordered';
+        const qtyOrdered = Math.max(1, Math.round(Number(r.qtyOrdered) || 1));
+        const id = makeId('ship');
+        batch.set(doc(db, 'shipments', id), {
+          orgId,
+          shipmentNo: shipNo,
+          supplierName: supName,
+          supplierCity: (r.supplierCity || '').trim().slice(0, 80),
+          shippingMode,
+          cargoAgent: (r.cargoAgent || '').trim().slice(0, 100),
+          rmbRate,
+          weightKg,
+          freightCostBdt,
+          customsOtherBdt,
+          totalGoodsRmb,
+          totalLandedBdt,
+          status,
+          items: [
+            {
+              productId: 'csv_import',
+              sku: 'CSV-LOT',
+              modelName: (r.itemName || 'Imported Lot Item').trim().slice(0, 120),
+              qualityGrade: 'Standard',
+              qtyOrdered,
+              qtyReceived: status === 'received' ? qtyOrdered : 0,
+              qtyDamaged: 0,
+              unitRmb: qtyOrdered > 0 ? Number((totalGoodsRmb / qtyOrdered).toFixed(2)) : 0,
+              allocatedCostBdt: qtyOrdered > 0 ? Math.round(totalLandedBdt / qtyOrdered) : 0,
+            },
+          ],
+          notes: (r.notes || 'CSV Import').trim().slice(0, 300),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        saved += 1;
+      }
+      await batch.commit();
+    }
+    return saved;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'shipments_bulk');
+  }
+}
+
+export async function saveRmaClaimsBulk(
+  orgId: string,
+  uid: string,
+  rows: Array<{
+    claimNo: string;
+    memoNo?: string;
+    customerName: string;
+    productName: string;
+    sku?: string;
+    qty?: number;
+    issueType?: string;
+    sealIntact?: boolean;
+    notPasted?: boolean;
+    resolution?: string;
+    notes?: string;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const validResolutions: RmaResolution[] = ['pending', 'replaced', 'credited', 'china_return', 'rejected'];
+  let saved = 0;
+  const chunkSize = 400;
+  try {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const r of chunk) {
+        const claimNo = (r.claimNo || `RMA-${Math.floor(1000 + Math.random() * 8999)}`).trim().slice(0, 40);
+        const customerName = (r.customerName || 'Walk-in Customer').trim().slice(0, 120);
+        const productName = (r.productName || '').trim().slice(0, 140);
+        if (claimNo.length < 3 || !customerName || !productName) continue;
+        const resolution =
+          validResolutions.find((x) => x === (r.resolution || '').trim().toLowerCase().replace(/\s+/g, '_')) ||
+          'pending';
+        const id = makeId('rma');
+        batch.set(doc(db, 'rma_claims', id), {
+          orgId,
+          claimNo,
+          memoNo: (r.memoNo || '').trim().slice(0, 40),
+          customerName,
+          productId: 'csv_import',
+          productName,
+          sku: (r.sku || '').trim().slice(0, 64),
+          qty: Math.min(1000, Math.max(1, Math.round(Number(r.qty) || 1))),
+          issueType: (r.issueType || 'Return Request').trim().slice(0, 60) || 'Return Request',
+          sealIntact: r.sealIntact !== false,
+          notPasted: r.notPasted !== false,
+          resolution,
+          notes: (r.notes || 'CSV Import').trim().slice(0, 300),
+          createdBy: uid,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        saved += 1;
+      }
+      await batch.commit();
+    }
+    return saved;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'rma_claims_bulk');
+  }
+}
+
+export async function saveLedgerEntriesBulk(
+  orgId: string,
+  uid: string,
+  userName: string,
+  rows: Array<{
+    entryType?: string;
+    partyName?: string;
+    category: string;
+    amount: number;
+    paymentMethod?: string;
+    referenceNo?: string;
+    notes?: string;
+  }>
+): Promise<number> {
+  if (rows.length === 0) return 0;
+  const validTypes: LedgerEntryType[] = [
+    'dealer_payment',
+    'expense',
+    'cash_adjustment',
+    'supplier_payment',
+    'salary_payout',
+  ];
+  let saved = 0;
+  const chunkSize = 400;
+  try {
+    for (let i = 0; i < rows.length; i += chunkSize) {
+      const chunk = rows.slice(i, i + chunkSize);
+      const batch = writeBatch(db);
+      for (const r of chunk) {
+        const amount = Number(r.amount) || 0;
+        const category = (r.category || '').trim().slice(0, 80);
+        if (amount <= 0 || !category) continue;
+        const rawType = (r.entryType || 'expense').trim().toLowerCase().replace(/\s+/g, '_');
+        const entryType: LedgerEntryType =
+          validTypes.find((t) => t === rawType) ||
+          (rawType.includes('due') || rawType.includes('dealer') || rawType.includes('collect')
+            ? 'dealer_payment'
+            : rawType.includes('sup')
+            ? 'supplier_payment'
+            : rawType.includes('sal')
+            ? 'salary_payout'
+            : rawType.includes('cash') || rawType.includes('adj')
+            ? 'cash_adjustment'
+            : 'expense');
+        const paymentMethod =
+          VALID_LEDGER_METHODS.find((m) => m.toLowerCase() === (r.paymentMethod || '').trim().toLowerCase()) ||
+          'Cash';
+        const partyName = (r.partyName || '').trim().slice(0, 120);
+        const id = makeId('led');
+        const docData: Record<string, unknown> = {
+          orgId,
+          entryType,
+          category,
+          amount,
+          paymentMethod,
+          referenceNo: (r.referenceNo || '').trim().slice(0, 80),
+          notes: (r.notes || 'CSV Import').trim().slice(0, 250),
+          createdBy: uid,
+          createdByName: (userName || 'Admin').slice(0, 120),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (entryType === 'dealer_payment' && partyName) docData.dealerName = partyName;
+        if (partyName) docData.partyName = partyName;
+        batch.set(doc(db, 'ledger_transactions', id), docData);
+        saved += 1;
+      }
+      await batch.commit();
+    }
+    return saved;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, 'ledger_transactions_bulk');
+  }
+}
+

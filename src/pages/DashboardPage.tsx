@@ -18,6 +18,7 @@ import {
 import { useState } from 'react';
 import { useT } from '../i18n';
 import type { PublicInfoTab } from '../components/PublicInfoCenter';
+import type { BusinessPreset } from '../config/businessPresets';
 import { computeWalletBalances, markDealerReminded } from '../services/erpService';
 import type {
   ChinaShipment,
@@ -53,6 +54,7 @@ interface DashboardPageProps {
   lang: LangCode;
   isAdminView: boolean;
   shopName?: string;
+  businessPreset?: BusinessPreset;
   paymentBkashNagad?: string;
   storePhone?: string;
   products: Product[];
@@ -66,6 +68,7 @@ interface DashboardPageProps {
   onSeedDemo: () => Promise<void>;
   onDeleteDemoData?: () => Promise<{ deletedCount: number }>;
   hasDemoData?: boolean;
+  showDemoBanner?: boolean;
   onRefresh?: () => Promise<void>;
   onOpenPublicInfo?: (tab: PublicInfoTab) => void;
   seeding: boolean;
@@ -75,6 +78,7 @@ export function DashboardPage({
   lang,
   isAdminView,
   shopName = 'HishabDesk',
+  businessPreset,
   paymentBkashNagad,
   storePhone,
   products,
@@ -88,6 +92,7 @@ export function DashboardPage({
   onSeedDemo,
   onDeleteDemoData,
   hasDemoData = false,
+  showDemoBanner = true,
   onRefresh,
   onOpenPublicInfo,
   seeding,
@@ -155,8 +160,8 @@ export function DashboardPage({
 
   return (
     <div className="space-y-6">
-      {/* Empty Store Onboarding Banner (Admin only) */}
-      {isCompletelyEmpty && (
+      {/* Empty Store Onboarding Banner (Hidden once demo loaded/deleted or payment/license done) */}
+      {showDemoBanner && isCompletelyEmpty && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
@@ -165,7 +170,11 @@ export function DashboardPage({
                 : 'Your store workspace is ready — add SKUs or load sample data'}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
-              {lang === 'bn'
+              {businessPreset && businessPreset.id !== 'mobile_parts'
+                ? lang === 'bn'
+                  ? `${businessPreset.labelBn} এর জন্য বারকোড স্ক্যান বা CSV ফাইল আপলোড করে দ্রুত প্রোডাক্ট ও কাস্টমার যোগ করুন।`
+                  : `Add products & customers for ${businessPreset.labelEn} quickly via barcode scan or CSV import.`
+                : lang === 'bn'
                 ? 'চায়না ইমপোর্ট আইটেম, ৬৪ জেলা ডিলার, স্যাম্পল মেমো এবং ওয়ারেন্টি RMA দেখতে এক ক্লিকেই ডেমো ডাটা লোড করতে পারেন।'
                 : 'Populate sample touch/display SKUs, district dealers, a China air shipment, and wholesale memos to test printing & scanning immediately.'}
             </p>
@@ -184,8 +193,8 @@ export function DashboardPage({
         </div>
       )}
 
-      {/* Active Demo Data Notice Banner (Admin only) */}
-      {!isCompletelyEmpty && isAdminView && hasDemoData && onDeleteDemoData && (
+      {/* Active Demo Data Notice Banner (Hidden once demo loaded/deleted or payment/license done) */}
+      {showDemoBanner && !isCompletelyEmpty && isAdminView && hasDemoData && onDeleteDemoData && (
         <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
             <Database className="w-4 h-4 text-amber-600 shrink-0" />

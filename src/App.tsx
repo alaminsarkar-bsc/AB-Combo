@@ -48,6 +48,7 @@ import { ProfileEditModal } from './components/ProfileEditModal';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { UserAvatar } from './components/UserAvatar';
+import { getBusinessPreset } from './config/businessPresets';
 import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
 import { useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
@@ -159,6 +160,7 @@ export default function App() {
   const [actBusy, setActBusy] = useState(false);
   const [actMsg, setActMsg] = useState('');
   const [copiedSupport, setCopiedSupport] = useState(false);
+  const [, setDemoHandledTick] = useState(0);
 
   const handleCopySupport = () => {
     navigator.clipboard?.writeText(SUPPORT_PHONE_RAW).catch(() => {});
@@ -415,11 +417,21 @@ export default function App() {
     await handleGoogleSignIn();
   };
 
+  const markDemoHandled = (orgId: string) => {
+    try {
+      localStorage.setItem(`hishabdesk_demo_handled_${orgId}`, '1');
+    } catch {
+      // ignore storage errors
+    }
+    setDemoHandledTick((n) => n + 1);
+  };
+
   const handleSeedDemo = async () => {
     if (!firebaseUser || !profile) return;
     setSeeding(true);
     try {
       await seedSampleErpData(profile.orgId, firebaseUser.uid, profile.displayName);
+      markDemoHandled(profile.orgId);
       await refreshAllData();
     } finally {
       setSeeding(false);
@@ -429,6 +441,7 @@ export default function App() {
   const handleDeleteDemoData = async () => {
     if (!firebaseUser || !profile) return { deletedCount: 0 };
     const result = await deleteDemoErpData(profile.orgId, firebaseUser.uid, profile.displayName);
+    markDemoHandled(profile.orgId);
     await refreshAllData();
     return result;
   };
@@ -442,6 +455,7 @@ export default function App() {
       firebaseUser.uid,
       profile.displayName
     );
+    markDemoHandled(profile.orgId);
     await refreshAllData();
     return result;
   };
@@ -1152,15 +1166,47 @@ export default function App() {
 
   const isActualAdmin = profile.role === 'admin';
   const isAdminView = isActualAdmin && !staffPreview;
+  const businessPreset = getBusinessPreset(settings.businessType || shopTenant?.businessType);
+
+  let demoHandledInStorage = false;
+  try {
+    demoHandledInStorage = localStorage.getItem(`hishabdesk_demo_handled_${profile.orgId}`) === '1';
+  } catch {
+    demoHandledInStorage = false;
+  }
+  const hasPaymentOrLicense = Boolean(
+    shopTenant?.plan === 'yearly_pro' ||
+      shopTenant?.plan === 'owner_lifetime' ||
+      shopTenant?.paymentTrxId ||
+      shopTenant?.licenseKey ||
+      profile.orgId === DEFAULT_ORG_ID
+  );
+  const showDashboardDemoBanner = !demoHandledInStorage && !hasPaymentOrLicense;
 
   const navItems: { id: NavTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: 'dashboard', label: t.navDashboard, icon: LayoutDashboard },
     { id: 'pos', label: t.navPos, icon: ShoppingCart },
-    { id: 'inventory', label: t.navInventory, icon: Package },
+    {
+      id: 'inventory',
+      label: lang === 'bn' ? businessPreset.navInventoryBn : businessPreset.navInventoryEn,
+      icon: Package,
+    },
     { id: 'purchases', label: t.navPurchases, icon: ShoppingBag },
-    { id: 'shipments', label: t.navShipments, icon: Ship },
-    { id: 'dealers', label: t.navDealers, icon: BookOpen },
-    { id: 'rma', label: t.navRma, icon: RotateCcw },
+    {
+      id: 'shipments',
+      label: lang === 'bn' ? businessPreset.navShipmentsBn : businessPreset.navShipmentsEn,
+      icon: Ship,
+    },
+    {
+      id: 'dealers',
+      label: lang === 'bn' ? businessPreset.navDealersBn : businessPreset.navDealersEn,
+      icon: BookOpen,
+    },
+    {
+      id: 'rma',
+      label: lang === 'bn' ? businessPreset.navRmaBn : businessPreset.navRmaEn,
+      icon: RotateCcw,
+    },
     { id: 'reports', label: t.navReports, icon: BarChart3 },
     { id: 'settings', label: t.navSettings, icon: Settings },
     ...(isSuperAdmin
@@ -1181,9 +1227,8 @@ export default function App() {
               {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-              {profile.orgId === DEFAULT_ORG_ID
-                ? settings.shopName
-                : 'HishabDesk · RahelITbd'}
+              {lang === 'bn' ? businessPreset.shortBn : businessPreset.shortEn} ·{' '}
+              {profile.orgId === DEFAULT_ORG_ID ? settings.shopName : 'HishabDesk'}
             </div>
           </div>
         </div>
@@ -1550,6 +1595,9 @@ export default function App() {
         {!isSuperAdmin &&
           profile.orgId !== DEFAULT_ORG_ID &&
           shopTenant &&
+          shopTenant.plan !== 'owner_lifetime' &&
+          !shopTenant.paymentTrxId &&
+          !shopTenant.licenseKey &&
           shopSummary.daysLeft <= 7 && (
             <div className="no-print bg-amber-50 dark:bg-amber-950/40 border-b border-amber-200 dark:border-amber-800 px-4 lg:px-6 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-900 dark:text-amber-200">
               <div className="flex items-center gap-2 font-medium">
@@ -1576,6 +1624,7 @@ export default function App() {
               lang={lang}
               isAdminView={isAdminView}
               shopName={settings.shopName}
+              businessPreset={businessPreset}
               paymentBkashNagad={settings.paymentBkashNagad}
               storePhone={settings.phone}
               products={products}
@@ -1589,6 +1638,7 @@ export default function App() {
               onSeedDemo={handleSeedDemo}
               onDeleteDemoData={handleDeleteDemoData}
               hasDemoData={hasDemoData}
+              showDemoBanner={showDashboardDemoBanner}
               onRefresh={refreshAllData}
               onOpenPublicInfo={openPublicInfo}
               seeding={seeding}
@@ -1619,6 +1669,7 @@ export default function App() {
               uid={firebaseUser.uid}
               userName={profile.displayName}
               shopName={settings.shopName}
+              businessPreset={businessPreset}
               defaultRmbRate={settings.defaultRmbRate}
               products={products}
               branches={branches}
@@ -1649,6 +1700,7 @@ export default function App() {
               orgId={profile.orgId}
               uid={firebaseUser.uid}
               defaultRmbRate={settings.defaultRmbRate}
+              businessPreset={businessPreset}
               products={products}
               shipments={shipments}
               onRefresh={refreshAllData}
@@ -1662,6 +1714,7 @@ export default function App() {
               uid={firebaseUser.uid}
               userName={profile.displayName}
               shopName={settings.shopName}
+              businessPreset={businessPreset}
               paymentBkashNagad={settings.paymentBkashNagad}
               storePhone={settings.phone}
               dealers={dealers}
@@ -1677,6 +1730,7 @@ export default function App() {
               lang={lang}
               orgId={profile.orgId}
               uid={firebaseUser.uid}
+              businessPreset={businessPreset}
               products={products}
               dealers={dealers}
               rmaClaims={rmaClaims}

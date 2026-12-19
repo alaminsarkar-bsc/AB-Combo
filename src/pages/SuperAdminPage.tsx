@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HishabDeskLogo, SUPPORT_PHONE_RAW } from '../components/HishabDeskLogo';
+import { BUSINESS_PRESETS, getBusinessPreset } from '../config/businessPresets';
 import {
   adminApprovePaymentAndIssueKey,
   adminSetShopStatus,
@@ -40,6 +41,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
   const [statusFilter, setStatusFilter] = useState<
     'all' | 'payment_submitted' | 'pending' | 'active' | 'expired' | 'suspended'
   >('all');
+  const [businessFilter, setBusinessFilter] = useState<string>('all');
 
   // Generate License Key Form
   const [plan, setPlan] = useState<'yearly_pro' | 'trial'>('yearly_pro');
@@ -85,18 +87,23 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
       } else if (statusFilter !== 'all' && sum.reason !== statusFilter) {
         return false;
       }
+      if (businessFilter !== 'all' && (s.businessType || 'mobile_parts') !== businessFilter) {
+        return false;
+      }
       if (!q) return true;
+      const btLabel = getBusinessPreset(s.businessType).shortEn.toLowerCase();
       return (
         s.shopName.toLowerCase().includes(q) ||
         s.ownerName.toLowerCase().includes(q) ||
         s.ownerEmail.toLowerCase().includes(q) ||
         s.district.toLowerCase().includes(q) ||
         s.phone.toLowerCase().includes(q) ||
+        btLabel.includes(q) ||
         (s.paymentTrxId || '').toLowerCase().includes(q) ||
         (s.licenseKey || '').toLowerCase().includes(q)
       );
     });
-  }, [subscriberShops, search, statusFilter]);
+  }, [subscriberShops, search, statusFilter, businessFilter]);
 
   const activeSubscribers = subscriberShops.filter((s) => getShopStatusSummary(s).isActive).length;
   const pendingApprovals = subscriberShops.filter((s) => {
@@ -307,6 +314,19 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
               </div>
 
               <select
+                value={businessFilter}
+                onChange={(e) => setBusinessFilter(e.target.value)}
+                className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <option value="all">All Businesses</option>
+                {BUSINESS_PRESETS.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.shortEn}
+                  </option>
+                ))}
+              </select>
+
+              <select
                 value={statusFilter}
                 onChange={(e) =>
                   setStatusFilter(e.target.value as typeof statusFilter)
@@ -344,7 +364,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                           {shop.shopName}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {shop.ownerName} · {shop.district} · {shop.phone}
+                          {getBusinessPreset(shop.businessType).shortEn} · {shop.ownerName} · {shop.district} · {shop.phone}
                         </div>
                         <div className="text-[11px] font-mono text-slate-400">
                           {shop.ownerEmail}

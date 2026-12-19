@@ -11,15 +11,19 @@ import {
   Search,
   ShoppingBag,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CsvImportModal } from '../components/CsvImportModal';
 import { useT } from '../i18n';
 import {
   createLocalPurchase,
   createPurchaseReturn,
   recordSupplierDuePayment,
+  savePurchasesBulk,
   saveSupplier,
+  saveSuppliersBulk,
 } from '../services/erpService';
 import type {
   LangCode,
@@ -59,6 +63,8 @@ export function PurchasesPage({
 }: PurchasesPageProps) {
   const t = useT(lang);
   const [subTab, setSubTab] = useState<'new_bill' | 'suppliers' | 'history' | 'purchase_return'>('new_bill');
+  const [supCsvOpen, setSupCsvOpen] = useState(false);
+  const [purCsvOpen, setPurCsvOpen] = useState(false);
 
   // Purchase Bill builder
   const [supplierId, setSupplierId] = useState('');
@@ -803,14 +809,46 @@ export function PurchasesPage({
                 className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
               />
             </div>
-            <button
-              type="button"
-              onClick={openNewSupplier}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
-            >
-              <Plus className="w-4 h-4" />
-              Add Supplier
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'hishabdesk_suppliers.csv',
+                    ['Name', 'Shop Name', 'Phone', 'Address', 'Total Purchased', 'Current Due', 'Notes'],
+                    filteredSuppliers.map((s) => [
+                      s.name,
+                      s.shopName,
+                      s.phone,
+                      s.address || '',
+                      s.totalPurchased,
+                      s.currentDue,
+                      s.notes || '',
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'CSV' : 'Export'}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSupCsvOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
+              </button>
+              <button
+                type="button"
+                onClick={openNewSupplier}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+              >
+                <Plus className="w-4 h-4" />
+                Add Supplier
+              </button>
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
@@ -903,29 +941,41 @@ export function PurchasesPage({
                 className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
               />
             </div>
-            <button
-              type="button"
-              onClick={() =>
-                exportCsvFile(
-                  'hishabdesk_local_purchases.csv',
-                  ['Date', 'Invoice', 'Supplier', 'Items', 'Total', 'Paid', 'Due', 'Method'],
-                  filteredPurchases.map((p) => [
-                    formatDateTime(p.createdAt),
-                    p.invoiceNo,
-                    p.supplierName,
-                    p.items.length,
-                    p.grandTotal,
-                    p.paidAmount,
-                    p.dueAmount,
-                    p.paymentMethod,
-                  ])
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {t.exportCsv}
-            </button>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'hishabdesk_local_purchases.csv',
+                    ['Date', 'Invoice', 'Supplier', 'Items', 'Total', 'Paid', 'Due', 'Method'],
+                    filteredPurchases.map((p) => [
+                      formatDateTime(p.createdAt),
+                      p.invoiceNo,
+                      p.supplierName,
+                      p.items.length,
+                      p.grandTotal,
+                      p.paidAmount,
+                      p.dueAmount,
+                      p.paymentMethod,
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t.exportCsv}
+              </button>
+              {isAdminView && (
+                <button
+                  type="button"
+                  onClick={() => setPurCsvOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
+                </button>
+              )}
+            </div>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
@@ -1568,6 +1618,128 @@ export function PurchasesPage({
           </form>
         </div>
       )}
+
+      <CsvImportModal
+        open={supCsvOpen}
+        onClose={() => setSupCsvOpen(false)}
+        lang={lang}
+        title={lang === 'bn' ? 'সাপ্লায়ার তালিকা ইমপোর্ট (CSV)' : 'Bulk Import Suppliers (CSV)'}
+        templateFilename="hishabdesk_suppliers_template.csv"
+        templateHeaders={['Name', 'Shop Name', 'Phone', 'Address', 'Total Purchased', 'Current Due', 'Notes']}
+        templateSampleRows={[
+          ['Md. Rafiq', 'Rafiq Wholesale', '01711334455', 'Gulistan Market', 150000, 12000, 'Regular supplier'],
+        ]}
+        previewColumns={[
+          { key: 'shopName', label: 'Supplier Shop' },
+          { key: 'name', label: 'Contact' },
+          { key: 'phone', label: 'Phone' },
+          { key: 'currentDue', label: 'Due', align: 'right' },
+        ]}
+        parseRows={(rows) => {
+          const firstLower = rows[0].map((c) => c.toLowerCase());
+          const hasHeader = firstLower.some(
+            (c) => c.includes('name') || c.includes('shop') || c.includes('phone')
+          );
+          const dataRows = hasHeader ? rows.slice(1) : rows;
+          const col = (aliases: string[], fb: number) => {
+            if (!hasHeader) return fb;
+            const i = firstLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+            return i >= 0 ? i : fb;
+          };
+          const items: Array<Record<string, unknown>> = [];
+          let skippedCount = 0;
+          for (const r of dataRows) {
+            const name = (r[col(['name'], 0)] || '').trim();
+            const shopName = (r[col(['shop'], 1)] || name).trim();
+            if (!name && !shopName) {
+              skippedCount += 1;
+              continue;
+            }
+            items.push({
+              name: name || shopName,
+              shopName: shopName || name,
+              phone: (r[col(['phone'], 2)] || '01700000000').trim(),
+              address: (r[col(['address'], 3)] || '').trim(),
+              totalPurchased: Math.max(0, Number(r[col(['total'], 4)]) || 0),
+              currentDue: Number(r[col(['due'], 5)]) || 0,
+              notes: (r[col(['note'], 6)] || '').trim(),
+            });
+          }
+          return { items, skippedCount };
+        }}
+        onImport={async (items) => {
+          const count = await saveSuppliersBulk(
+            orgId,
+            uid,
+            items as Parameters<typeof saveSuppliersBulk>[2]
+          );
+          await onRefresh();
+          return count;
+        }}
+      />
+
+      <CsvImportModal
+        open={purCsvOpen}
+        onClose={() => setPurCsvOpen(false)}
+        lang={lang}
+        title={lang === 'bn' ? 'ক্রয় বিল হিস্টোরি ইমপোর্ট (CSV)' : 'Bulk Import Purchase Bills (CSV)'}
+        templateFilename="hishabdesk_purchases_template.csv"
+        templateHeaders={['Invoice No', 'Supplier Name', 'Item Summary', 'Qty', 'Unit Cost BDT', 'Discount', 'Paid Amount', 'Method', 'Notes']}
+        templateSampleRows={[
+          ['LP-2026-201', 'Rafiq Wholesale', 'Bulk Stock Restock', 20, 450, 0, 9000, 'Cash', 'Imported history'],
+        ]}
+        previewColumns={[
+          { key: 'invoiceNo', label: 'Invoice' },
+          { key: 'supplierName', label: 'Supplier' },
+          { key: 'qty', label: 'Qty', align: 'right' },
+          { key: 'unitCostBdt', label: 'Unit Cost', align: 'right' },
+          { key: 'paidAmount', label: 'Paid', align: 'right' },
+        ]}
+        parseRows={(rows) => {
+          const firstLower = rows[0].map((c) => c.toLowerCase());
+          const hasHeader = firstLower.some(
+            (c) => c.includes('invoice') || c.includes('supplier')
+          );
+          const dataRows = hasHeader ? rows.slice(1) : rows;
+          const col = (aliases: string[], fb: number) => {
+            if (!hasHeader) return fb;
+            const i = firstLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+            return i >= 0 ? i : fb;
+          };
+          const items: Array<Record<string, unknown>> = [];
+          let skippedCount = 0;
+          for (const r of dataRows) {
+            const invoiceNo = (r[col(['invoice'], 0)] || '').trim();
+            const supplierName = (r[col(['supplier'], 1)] || '').trim();
+            if (!supplierName) {
+              skippedCount += 1;
+              continue;
+            }
+            items.push({
+              invoiceNo: invoiceNo || `LP-${Math.floor(1000 + Math.random() * 8999)}`,
+              supplierName,
+              itemName: (r[col(['item', 'summary'], 2)] || 'Imported Purchase Item').trim(),
+              qty: Math.max(1, Number(r[col(['qty'], 3)]) || 1),
+              unitCostBdt: Math.max(0, Number(r[col(['cost', 'unit', 'total'], 4)]) || 0),
+              discount: Math.max(0, Number(r[col(['discount'], 5)]) || 0),
+              paidAmount: Math.max(0, Number(r[col(['paid'], 6)]) || 0),
+              paymentMethod: (r[col(['method'], 7)] || 'Cash').trim(),
+              notes: (r[col(['note'], 8)] || '').trim(),
+            });
+          }
+          return { items, skippedCount };
+        }}
+        onImport={async (items) => {
+          const count = await savePurchasesBulk(
+            orgId,
+            uid,
+            userName,
+            items as Parameters<typeof savePurchasesBulk>[3]
+          );
+          await onRefresh();
+          return count;
+        }}
+      />
     </div>
   );
 }

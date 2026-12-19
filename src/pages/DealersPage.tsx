@@ -9,11 +9,19 @@ import {
   Plus,
   Printer,
   Search,
+  Upload,
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CsvImportModal } from '../components/CsvImportModal';
+import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
-import { markDealerReminded, recordLedgerEntry, saveDealer } from '../services/erpService';
+import {
+  markDealerReminded,
+  recordLedgerEntry,
+  saveDealer,
+  saveDealersBulk,
+} from '../services/erpService';
 import {
   BANGLADESH_DISTRICTS,
   COURIERS,
@@ -39,6 +47,7 @@ interface DealersPageProps {
   uid: string;
   userName: string;
   shopName?: string;
+  businessPreset?: BusinessPreset;
   paymentBkashNagad?: string;
   storePhone?: string;
   dealers: Dealer[];
@@ -54,6 +63,7 @@ export function DealersPage({
   uid,
   userName,
   shopName: storeShopName = 'HishabDesk',
+  businessPreset,
   paymentBkashNagad,
   storePhone,
   dealers,
@@ -63,10 +73,12 @@ export function DealersPage({
   onPrintSale,
 }: DealersPageProps) {
   const t = useT(lang);
+  const preset = businessPreset || getBusinessPreset('mobile_parts');
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('all');
   const [dueOnly, setDueOnly] = useState(false);
   const [attentionOnly, setAttentionOnly] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
 
   // Add/Edit Dealer modal
   const [modalOpen, setModalOpen] = useState(false);
@@ -299,7 +311,16 @@ export function DealersPage({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
             >
               <Download className="w-3.5 h-3.5" />
-              CSV
+              {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setCsvImportOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
             </button>
 
             <button
@@ -308,7 +329,7 @@ export function DealersPage({
               className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
             >
               <Plus className="w-4 h-4" />
-              {t.addDealer}
+              {lang === 'bn' ? `${preset.dealerSingularBn} যোগ করুন` : `Add ${preset.dealerSingularEn}`}
             </button>
           </div>
         </div>
@@ -781,6 +802,104 @@ export function DealersPage({
           </div>
         </div>
       )}
+
+      <CsvImportModal
+        open={csvImportOpen}
+        onClose={() => setCsvImportOpen(false)}
+        lang={lang}
+        title={
+          lang === 'bn'
+            ? `বাল্ক ${preset.dealerSingularBn} তালিকা ইমপোর্ট (CSV)`
+            : `Bulk Import ${preset.dealerSingularEn} List (CSV)`
+        }
+        subtitle={
+          lang === 'bn'
+            ? 'Excel/CSV ফাইল আপলোড করে একসাথে শত শত কাস্টমার/ডিলার ও তাদের বকেয়া যোগ করুন।'
+            : 'Upload a CSV file to import customers, dealers, districts, phones, and opening dues.'
+        }
+        templateFilename="hishabdesk_customers_template.csv"
+        templateHeaders={[
+          'Name',
+          'Shop Name',
+          'Phone',
+          'District',
+          'Address',
+          'Courier',
+          'Tier',
+          'Credit Limit',
+          'Current Due',
+          'Total Purchased',
+          'Due Date',
+        ]}
+        templateSampleRows={[
+          ['Md. Karim Hossain', 'Karim Enterprise', '01711223344', 'Bogura', 'Station Road', 'Sundarban Courier', 'District Wholesale', 200000, 15000, 120000, '2026-12-30'],
+          ['Sadia Rahman', 'Rahman Point', '01812334455', 'Chattogram', 'Agrabad', 'Steadfast Courier', 'Sub-Dealer', 100000, 0, 54000, ''],
+        ]}
+        previewColumns={[
+          { key: 'shopName', label: 'Shop / Party' },
+          { key: 'name', label: 'Owner' },
+          { key: 'phone', label: 'Phone' },
+          { key: 'district', label: 'District' },
+          { key: 'currentDue', label: 'Due', align: 'right' },
+        ]}
+        parseRows={(rows) => {
+          const firstLower = rows[0].map((c) => c.toLowerCase());
+          const hasHeader = firstLower.some(
+            (c) => c.includes('name') || c.includes('phone') || c.includes('shop')
+          );
+          const dataRows = hasHeader ? rows.slice(1) : rows;
+          const col = (aliases: string[], fallback: number) => {
+            if (!hasHeader) return fallback;
+            const i = firstLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+            return i >= 0 ? i : fallback;
+          };
+          const iName = col(['owner', 'name'], 0);
+          const iShop = col(['shop', 'business', 'store'], 1);
+          const iPhone = col(['phone', 'mobile'], 2);
+          const iDist = col(['district', 'city'], 3);
+          const iAddr = col(['address'], 4);
+          const iCour = col(['courier'], 5);
+          const iTier = col(['tier', 'type'], 6);
+          const iLimit = col(['limit'], 7);
+          const iDue = col(['current due', 'due'], 8);
+          const iTotal = col(['total'], 9);
+          const iDueDate = col(['deadline', 'due date'], 10);
+
+          const items: Array<Record<string, unknown>> = [];
+          let skippedCount = 0;
+          for (const r of dataRows) {
+            const owner = (r[iName] || '').trim();
+            const shop = (r[iShop] || owner).trim();
+            if (!owner && !shop) {
+              skippedCount += 1;
+              continue;
+            }
+            items.push({
+              name: owner || shop,
+              shopName: shop || owner,
+              phone: (r[iPhone] || '01700000000').trim(),
+              district: (r[iDist] || 'Dhaka').trim(),
+              address: (r[iAddr] || '').trim(),
+              preferredCourier: (r[iCour] || 'Sundarban Courier').trim(),
+              tier: (r[iTier] || 'District Wholesale').trim(),
+              creditLimit: Math.max(0, Number(r[iLimit]) || 0),
+              currentDue: Number(r[iDue]) || 0,
+              totalPurchased: Math.max(0, Number(r[iTotal]) || 0),
+              dueDate: (r[iDueDate] || '').trim(),
+            });
+          }
+          return { items, skippedCount };
+        }}
+        onImport={async (items) => {
+          const count = await saveDealersBulk(
+            orgId,
+            uid,
+            items as Parameters<typeof saveDealersBulk>[2]
+          );
+          await onRefresh();
+          return count;
+        }}
+      />
     </div>
   );
 }

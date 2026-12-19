@@ -8,16 +8,19 @@ import {
   PlusCircle,
   Search,
   TrendingUp,
+  Upload,
   Users,
   Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CsvImportModal } from '../components/CsvImportModal';
 import { useT } from '../i18n';
 import {
   computeWalletBalances,
   recordCashClosing,
   recordLedgerEntry,
   recordStaffPayroll,
+  saveLedgerEntriesBulk,
   tsMillis,
 } from '../services/erpService';
 import {
@@ -77,6 +80,7 @@ export function ReportsCashbookPage({
     'cashbook'
   );
   const [period, setPeriod] = useState<PeriodFilter>('all');
+  const [ledgerCsvOpen, setLedgerCsvOpen] = useState(false);
 
   // Cashbook Expense / Deposit form
   const [entryType, setEntryType] = useState<'expense' | 'cash_adjustment'>('expense');
@@ -760,30 +764,42 @@ export function ReportsCashbookPage({
             </form>
 
             <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">Cashbook &amp; Ledger Vouchers</h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    exportCsvFile(
-                      'hishabdesk_cashbook.csv',
-                      ['Date', 'Type', 'Category', 'Party', 'Method', 'Amount', 'Notes'],
-                      filteredLedger.map((l) => [
-                        formatDateTime(l.createdAt),
-                        l.entryType,
-                        l.category,
-                        l.dealerName || l.partyName || 'Shop',
-                        l.paymentMethod,
-                        l.amount,
-                        l.notes || '',
-                      ])
-                    )
-                  }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
-                >
-                  <Download className="w-3.5 h-3.5" />
-                  {t.exportCsv}
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      exportCsvFile(
+                        'hishabdesk_cashbook.csv',
+                        ['Date', 'Type', 'Category', 'Party', 'Method', 'Amount', 'Notes'],
+                        filteredLedger.map((l) => [
+                          formatDateTime(l.createdAt),
+                          l.entryType,
+                          l.category,
+                          l.dealerName || l.partyName || 'Shop',
+                          l.paymentMethod,
+                          l.amount,
+                          l.notes || '',
+                        ])
+                      )
+                    }
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    {t.exportCsv}
+                  </button>
+                  {isAdminView && (
+                    <button
+                      type="button"
+                      onClick={() => setLedgerCsvOpen(true)}
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                    >
+                      <Upload className="w-3.5 h-3.5" />
+                      {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+                    </button>
+                  )}
+                </div>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
@@ -1404,6 +1420,73 @@ export function ReportsCashbookPage({
           </div>
         </div>
       )}
+
+      <CsvImportModal
+        open={ledgerCsvOpen}
+        onClose={() => setLedgerCsvOpen(false)}
+        lang={lang}
+        title={
+          lang === 'bn'
+            ? 'ক্যাশবুক ও খরচ তালিকা ইমপোর্ট (CSV)'
+            : 'Bulk Import Cashbook & Expenses (CSV)'
+        }
+        templateFilename="hishabdesk_cashbook_template.csv"
+        templateHeaders={['Type', 'Category', 'Party', 'Method', 'Amount', 'Reference No', 'Notes']}
+        templateSampleRows={[
+          ['expense', 'Shop Rent', 'Landlord', 'Bank Transfer', 25000, 'RENT-DEC', 'Monthly shop rent'],
+          ['expense', 'Electricity Bill', 'DESCO', 'bKash', 4200, 'ELEC-12', 'Shop meter bill'],
+          ['dealer_payment', 'Due Collection', 'Karim Enterprise', 'Nagad', 10000, 'TRX8899', 'Partial due'],
+        ]}
+        previewColumns={[
+          { key: 'entryType', label: 'Type' },
+          { key: 'category', label: 'Category' },
+          { key: 'partyName', label: 'Party' },
+          { key: 'paymentMethod', label: 'Method' },
+          { key: 'amount', label: 'Amount', align: 'right' },
+        ]}
+        parseRows={(rows) => {
+          const firstLower = rows[0].map((c) => c.toLowerCase());
+          const hasHeader = firstLower.some(
+            (c) => c.includes('category') || c.includes('amount') || c.includes('type')
+          );
+          const dataRows = hasHeader ? rows.slice(1) : rows;
+          const col = (aliases: string[], fb: number) => {
+            if (!hasHeader) return fb;
+            const i = firstLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+            return i >= 0 ? i : fb;
+          };
+          const items: Array<Record<string, unknown>> = [];
+          let skippedCount = 0;
+          for (const r of dataRows) {
+            const amount = Number(r[col(['amount'], 4)]) || 0;
+            const category = (r[col(['category'], 1)] || '').trim();
+            if (amount <= 0 || !category) {
+              skippedCount += 1;
+              continue;
+            }
+            items.push({
+              entryType: (r[col(['type'], 0)] || 'expense').trim(),
+              category,
+              partyName: (r[col(['party'], 2)] || '').trim(),
+              paymentMethod: (r[col(['method'], 3)] || 'Cash').trim(),
+              amount,
+              referenceNo: (r[col(['ref'], 5)] || '').trim(),
+              notes: (r[col(['note'], 6)] || '').trim(),
+            });
+          }
+          return { items, skippedCount };
+        }}
+        onImport={async (items) => {
+          const count = await saveLedgerEntriesBulk(
+            orgId,
+            uid,
+            userName,
+            items as Parameters<typeof saveLedgerEntriesBulk>[3]
+          );
+          await onRefresh();
+          return count;
+        }}
+      />
     </div>
   );
 }

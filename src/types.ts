@@ -3,22 +3,20 @@ import type { Timestamp } from 'firebase/firestore';
 export type UserRole = 'admin' | 'staff';
 export type LangCode = 'bn' | 'en';
 
-export type PartType =
-  | 'Full Display'
-  | 'Touch Glass'
-  | 'Touch Digitizer'
-  | 'Flex & Sub-Board'
-  | 'Frame / Housing'
-  | 'OCA & Tools';
+export type BusinessType =
+  | 'mobile_parts'
+  | 'electronics'
+  | 'pharmacy'
+  | 'grocery'
+  | 'fashion'
+  | 'hardware'
+  | 'cosmetics'
+  | 'computer'
+  | 'auto_parts'
+  | 'general';
 
-export type QualityGrade =
-  | 'Service Pack'
-  | 'Soft OLED'
-  | 'Hard OLED'
-  | 'OG / Diamond'
-  | 'Incell'
-  | 'TFT / Crown'
-  | 'Touch Only';
+export type PartType = string;
+export type QualityGrade = string;
 
 export type DealerTier = 'District Wholesale' | 'Sub-Dealer' | 'Technician';
 
@@ -43,13 +41,7 @@ export type LedgerPaymentMethod =
 export type ShippingMode = 'Air Express' | 'Air Cargo' | 'Sea Freight' | 'Hand Carry';
 export type ShipmentStatus = 'ordered' | 'in_transit' | 'customs' | 'received';
 
-export type RmaIssueType =
-  | 'Touch Not Working'
-  | 'No Display / Black'
-  | 'Line / Spot on LCD'
-  | 'Flickering'
-  | 'Transit Broken'
-  | 'Wrong Model';
+export type RmaIssueType = string;
 
 export type RmaResolution = 'pending' | 'replaced' | 'credited' | 'china_return' | 'rejected';
 
@@ -66,6 +58,7 @@ export interface ShopTenant {
   phone: string;
   district: string;
   address?: string;
+  businessType?: BusinessType;
   plan: ShopPlan;
   status: ShopStatus;
   licenseKey?: string;
@@ -120,6 +113,7 @@ export interface StaffInvite {
 
 export interface StoreSettings {
   orgId: string;
+  businessType?: BusinessType;
   shopName: string;
   shopNameBn?: string;
   tagline?: string;

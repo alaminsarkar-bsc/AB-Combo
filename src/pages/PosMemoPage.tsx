@@ -3,6 +3,7 @@ import {
   Bookmark,
   Camera,
   CheckCircle2,
+  Download,
   FileText,
   History,
   MessageCircle,
@@ -14,14 +15,17 @@ import {
   Search,
   ShoppingCart,
   Trash2,
+  Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
+import { CsvImportModal } from '../components/CsvImportModal';
 import type { PrintFormat } from '../components/PrintCenter';
 import { useT } from '../i18n';
 import {
   commitSaleMemo,
   reverseSaleMemo,
+  saveSalesBulk,
   updateSaleDispatchOrPayment,
 } from '../services/erpService';
 import {
@@ -38,6 +42,7 @@ import {
 import {
   buildMemoWhatsAppText,
   buildWhatsAppUrl,
+  exportCsvFile,
   formatBdt,
   formatDateTime,
 } from '../utils/format';
@@ -75,6 +80,7 @@ export function PosMemoPage({
   const [search, setSearch] = useState('');
   const [scanToast, setScanToast] = useState('');
   const [showCamera, setShowCamera] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
 
   // Cart & Buyer state
   const [cart, setCart] = useState<SaleMemoItem[]>([]);
@@ -1078,6 +1084,48 @@ export function PosMemoPage({
                 </button>
               ))}
             </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'hishabdesk_sales_memos.csv',
+                    ['Date', 'Memo No', 'Type', 'Customer', 'Shop', 'Phone', 'District', 'Subtotal', 'Discount', 'Courier', 'Grand Total', 'Paid', 'Due', 'Method', 'Status'],
+                    filteredHistory.map((s) => [
+                      formatDateTime(s.createdAt),
+                      s.memoNo,
+                      s.saleType,
+                      s.customerName,
+                      s.customerShop || '',
+                      s.customerPhone || '',
+                      s.district || '',
+                      s.subtotal,
+                      s.discount,
+                      s.courierCharge,
+                      s.grandTotal,
+                      s.paidAmount,
+                      s.dueAmount,
+                      s.paymentMethod,
+                      s.paymentStatus,
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'CSV' : 'Export'}
+              </button>
+              {isAdminView && (
+                <button
+                  type="button"
+                  onClick={() => setCsvImportOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
@@ -1284,6 +1332,98 @@ export function PosMemoPage({
         open={showCamera}
         onClose={() => setShowCamera(false)}
         onDetected={handleBarcodeMatch}
+      />
+
+      <CsvImportModal
+        open={csvImportOpen}
+        onClose={() => setCsvImportOpen(false)}
+        lang={lang}
+        title={
+          lang === 'bn'
+            ? 'পুরোনো বিক্রয় মেমো ইমপোর্ট (CSV)'
+            : 'Bulk Import Sales Memos (CSV)'
+        }
+        subtitle={
+          lang === 'bn'
+            ? 'পূর্ববর্তী বিক্রয় বা ইনভয়েস রেকর্ড CSV থেকে সংরক্ষণ করুন।'
+            : 'Import historical sales invoices/memos from Excel or CSV.'
+        }
+        templateFilename="hishabdesk_sales_template.csv"
+        templateHeaders={[
+          'Memo No',
+          'Type',
+          'Customer Name',
+          'Shop',
+          'Phone',
+          'District',
+          'Item Summary',
+          'Qty',
+          'Unit Price',
+          'Discount',
+          'Courier Charge',
+          'Paid Amount',
+          'Payment Method',
+          'Notes',
+        ]}
+        templateSampleRows={[
+          ['HD-0901', 'wholesale', 'Md. Rahim', 'Rahim Store', '01711002233', 'Dhaka', 'Assorted Goods', 10, 500, 0, 120, 5120, 'Cash', 'Opening history'],
+        ]}
+        previewColumns={[
+          { key: 'memoNo', label: 'Memo No' },
+          { key: 'customerName', label: 'Customer' },
+          { key: 'saleType', label: 'Type' },
+          { key: 'unitPrice', label: 'Unit Price', align: 'right' },
+          { key: 'paidAmount', label: 'Paid', align: 'right' },
+        ]}
+        parseRows={(rows) => {
+          const firstLower = rows[0].map((c) => c.toLowerCase());
+          const hasHeader = firstLower.some(
+            (c) => c.includes('memo') || c.includes('customer') || c.includes('price')
+          );
+          const dataRows = hasHeader ? rows.slice(1) : rows;
+          const col = (aliases: string[], fb: number) => {
+            if (!hasHeader) return fb;
+            const i = firstLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+            return i >= 0 ? i : fb;
+          };
+          const items: Array<Record<string, unknown>> = [];
+          let skippedCount = 0;
+          for (const r of dataRows) {
+            const memoNo = (r[col(['memo', 'invoice'], 0)] || '').trim();
+            const customerName = (r[col(['customer', 'name'], 2)] || 'Walk-in Customer').trim();
+            if (!memoNo) {
+              skippedCount += 1;
+              continue;
+            }
+            items.push({
+              memoNo,
+              saleType: (r[col(['type'], 1)] || 'retail').trim(),
+              customerName,
+              customerShop: (r[col(['shop'], 3)] || '').trim(),
+              customerPhone: (r[col(['phone'], 4)] || '').trim(),
+              district: (r[col(['district'], 5)] || '').trim(),
+              itemName: (r[col(['item', 'summary'], 6)] || 'Imported Sale Item').trim(),
+              qty: Math.max(1, Number(r[col(['qty'], 7)]) || 1),
+              unitPrice: Math.max(0, Number(r[col(['price', 'subtotal', 'total'], 8)]) || 0),
+              discount: Math.max(0, Number(r[col(['discount'], 9)]) || 0),
+              courierCharge: Math.max(0, Number(r[col(['courier'], 10)]) || 0),
+              paidAmount: Math.max(0, Number(r[col(['paid'], 11)]) || 0),
+              paymentMethod: (r[col(['method'], 12)] || 'Cash').trim(),
+              notes: (r[col(['note'], 13)] || '').trim(),
+            });
+          }
+          return { items, skippedCount };
+        }}
+        onImport={async (items) => {
+          const count = await saveSalesBulk(
+            orgId,
+            uid,
+            userName,
+            items as Parameters<typeof saveSalesBulk>[3]
+          );
+          await onRefresh();
+          return count;
+        }}
       />
     </div>
   );

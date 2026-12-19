@@ -11,14 +11,16 @@ import {
   Package,
   Plus,
   Printer,
+  ScanBarcode,
   Search,
   Trash2,
   Upload,
   X,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { CameraScannerModal } from '../components/BarcodeTools';
+import { useMemo, useRef, useState } from 'react';
+import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
+import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
 import {
   createStockTransfer,
@@ -29,18 +31,15 @@ import {
   saveProduct,
   saveProductsBulk,
 } from '../services/erpService';
-import {
-  BRANDS,
-  PART_TYPES,
-  QUALITY_GRADES,
-  type Branch,
-  type BranchType,
-  type LangCode,
-  type PartType,
-  type Product,
-  type QualityGrade,
-  type StockTransfer,
-  type StockTransferItem,
+import type {
+  Branch,
+  BranchType,
+  LangCode,
+  PartType,
+  Product,
+  QualityGrade,
+  StockTransfer,
+  StockTransferItem,
 } from '../types';
 import {
   exportCsvFile,
@@ -58,6 +57,7 @@ interface InventoryPageProps {
   uid: string;
   userName: string;
   shopName?: string;
+  businessPreset?: BusinessPreset;
   defaultRmbRate: number;
   products: Product[];
   branches: Branch[];
@@ -74,6 +74,7 @@ export function InventoryPage({
   uid,
   userName,
   shopName,
+  businessPreset,
   defaultRmbRate,
   products,
   branches,
@@ -81,8 +82,15 @@ export function InventoryPage({
   onRefresh,
 }: InventoryPageProps) {
   const t = useT(lang);
+  const preset = businessPreset || getBusinessPreset('mobile_parts');
   const [subTab, setSubTab] = useState<'catalog' | 'branches'>('catalog');
   const [search, setSearch] = useState('');
+  const [scanNotice, setScanNotice] = useState('');
+  const [restockTarget, setRestockTarget] = useState<Product | null>(null);
+  const [restockQty, setRestockQty] = useState(1);
+  const [restockBusy, setRestockBusy] = useState(false);
+  const [scanModeForCamera, setScanModeForCamera] = useState<'search' | 'add'>('add');
+  const modelInputRef = useRef<HTMLInputElement | null>(null);
   const [brandFilter, setBrandFilter] = useState('all');
   const [gradeFilter, setGradeFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState<StockFilter>('all');
@@ -155,27 +163,122 @@ export function InventoryPage({
     });
   }, [products, search, brandFilter, gradeFilter, stockFilter]);
 
-  const openNewModal = () => {
+  const availableBrands = useMemo(
+    () =>
+      Array.from(
+        new Set([...preset.brands, ...products.map((p) => p.brand).filter(Boolean)])
+      ),
+    [preset.brands, products]
+  );
+
+  const availableCategories = useMemo(
+    () =>
+      Array.from(
+        new Set([...preset.categories, ...products.map((p) => p.partType).filter(Boolean)])
+      ),
+    [preset.categories, products]
+  );
+
+  const availableVariants = useMemo(
+    () =>
+      Array.from(
+        new Set([...preset.variants, ...products.map((p) => p.qualityGrade).filter(Boolean)])
+      ),
+    [preset.variants, products]
+  );
+
+  const openNewModal = (prefillBarcode?: string) => {
     setEditing(null);
-    setSku(`DP-${Math.floor(1000 + Math.random() * 8999)}`);
-    setBarcode(generateBarcodeDigits());
-    setBrand('Samsung');
+    const cleanCode = (prefillBarcode || '').trim();
+    setSku(`${preset.defaultSkuPrefix}-${Math.floor(1000 + Math.random() * 8999)}`);
+    setBarcode(cleanCode || generateBarcodeDigits());
+    setBrand(preset.brands[0] || 'General');
     setModelName('');
-    setPartType('Full Display');
-    setQualityGrade('Incell');
-    setColorVariant('Black');
+    setPartType(preset.categories[0] || 'General');
+    setQualityGrade(preset.variants[0] || 'Standard');
+    setColorVariant('Standard');
     setRackLocation('A-01');
     setChinaPriceRmb(0);
     setLandedCostBdt(0);
     setWholesalePrice(0);
     setDealerMinPrice(0);
     setRetailPrice(0);
-    setStockQty(0);
+    setStockQty(cleanCode ? 1 : 0);
     setDamagedQty(0);
     setReorderLevel(10);
-    setWarrantyDays(7);
-    setSupplierName('Shenzhen Huaqiang OLED Tech');
+    setWarrantyDays(preset.defaultWarrantyDays);
+    setSupplierName('');
     setModalOpen(true);
+    setTimeout(() => {
+      modelInputRef.current?.focus();
+    }, 80);
+  };
+
+  const handleBarcodeScan = (rawCode: string) => {
+    const code = rawCode.trim();
+    if (!code) return;
+    const lowered = code.toLowerCase();
+    const matched = products.find(
+      (p) =>
+        p.barcode.trim().toLowerCase() === lowered ||
+        p.sku.trim().toLowerCase() === lowered
+    );
+    if (matched) {
+      setSearch(matched.sku);
+      if (isAdminView) {
+        setRestockTarget(matched);
+        setRestockQty(1);
+        setScanNotice(
+          lang === 'bn'
+            ? `বারকোড পাওয়া গেছে: ${matched.brand} ${matched.modelName} (স্টক: ${matched.stockQty})`
+            : `Found existing SKU: ${matched.brand} ${matched.modelName} (Stock: ${matched.stockQty})`
+        );
+      } else {
+        setScanNotice(
+          `${matched.brand} ${matched.modelName} · ${matched.stockQty} ${preset.defaultUnit}`
+        );
+      }
+      return;
+    }
+
+    if (isAdminView) {
+      setScanNotice(
+        lang === 'bn'
+          ? `নতুন বারকোড (${code}) পাওয়া গেছে — প্রোডাক্ট তথ্য দিয়ে সেভ করুন!`
+          : `New barcode (${code}) ready — enter product details and save!`
+      );
+      openNewModal(code);
+    } else {
+      setSearch(code);
+      setScanNotice(
+        lang === 'bn'
+          ? `এই বারকোড (${code}) স্টকে নেই। নতুন পণ্য যোগ করতে অ্যাডমিন অ্যাক্সেস প্রয়োজন।`
+          : `Barcode ${code} not found in stock.`
+      );
+    }
+  };
+
+  useBarcodeWedge(
+    handleBarcodeScan,
+    subTab === 'catalog' && !modalOpen && !csvModalOpen && !showCamera && !restockTarget
+  );
+
+  const handleConfirmRestock = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!restockTarget || restockQty === 0) return;
+    setRestockBusy(true);
+    try {
+      await quickAdjustProductStock(restockTarget, restockQty, 0);
+      setScanNotice(
+        lang === 'bn'
+          ? `সফলভাবে ${restockTarget.modelName} এর স্টক ${restockQty > 0 ? `+${restockQty}` : restockQty} আপডেট হয়েছে।`
+          : `Stock updated for ${restockTarget.modelName} (${restockQty > 0 ? `+${restockQty}` : restockQty}).`
+      );
+      setRestockTarget(null);
+      await onRefresh();
+    } finally {
+      setRestockBusy(false);
+    }
   };
 
   const openEditModal = (p: Product) => {
@@ -327,15 +430,15 @@ export function InventoryPage({
 
     const iSku = colIdx(['sku'], 0);
     const iBar = colIdx(['barcode', 'ean'], 1);
-    const iBrand = colIdx(['brand'], 2);
-    const iModel = colIdx(['model'], 3);
-    const iPart = colIdx(['part'], 4);
-    const iGrade = colIdx(['grade', 'quality'], 5);
-    const iRack = colIdx(['rack', 'bin'], 6);
+    const iBrand = colIdx(['brand', 'company'], 2);
+    const iModel = colIdx(['model', 'product', 'name', 'item'], 3);
+    const iPart = colIdx(['part', 'category', 'type'], 4);
+    const iGrade = colIdx(['grade', 'quality', 'variant', 'size', 'pack'], 5);
+    const iRack = colIdx(['rack', 'bin', 'shelf'], 6);
     const iRmb = colIdx(['rmb'], 7);
-    const iLanded = colIdx(['landed', 'cost'], 8);
+    const iLanded = colIdx(['landed', 'cost', 'buy'], 8);
     const iWhole = colIdx(['wholesale'], 9);
-    const iRetail = colIdx(['retail'], 10);
+    const iRetail = colIdx(['retail', 'mrp', 'sale'], 10);
     const iStock = colIdx(['stock', 'qty'], 11);
     const iWar = colIdx(['warranty'], 12);
 
@@ -343,15 +446,13 @@ export function InventoryPage({
       .map((r, idx): Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'> | null => {
         const modelName = (r[iModel] || '').trim();
         if (!modelName) return null;
-        const rawSku = (r[iSku] || `IMP-${Date.now().toString().slice(-4)}${idx}`).trim();
+        const rawSku = (
+          r[iSku] || `${preset.defaultSkuPrefix}-${Date.now().toString().slice(-4)}${idx}`
+        ).trim();
         const rawBarcode = (r[iBar] || generateBarcodeDigits()).trim();
-        const rawBrand = (r[iBrand] || 'Samsung').trim();
-        const rawPart = (r[iPart] || '').trim();
-        const matchedPart =
-          PART_TYPES.find((pt) => pt.toLowerCase() === rawPart.toLowerCase()) || 'Full Display';
-        const rawGrade = (r[iGrade] || '').trim();
-        const matchedGrade =
-          QUALITY_GRADES.find((qg) => qg.toLowerCase() === rawGrade.toLowerCase()) || 'Incell';
+        const rawBrand = (r[iBrand] || preset.brands[0] || 'General').trim();
+        const rawPart = (r[iPart] || preset.categories[0] || 'General').trim();
+        const rawGrade = (r[iGrade] || preset.variants[0] || 'Standard').trim();
         const rmb = Math.max(0, Number(r[iRmb]) || 0);
         const rawLanded = Math.max(0, Number(r[iLanded]) || 0);
         const landed =
@@ -359,15 +460,18 @@ export function InventoryPage({
         const wholesale = Math.max(0, Number(r[iWhole]) || Math.round(landed * 1.2));
         const retail = Math.max(0, Number(r[iRetail]) || Math.round(wholesale * 1.25));
         const stockQty = Math.max(0, Math.round(Number(r[iStock]) || 0));
-        const warrantyDays = Math.min(365, Math.max(0, Math.round(Number(r[iWar]) || 7)));
+        const warrantyDays = Math.min(
+          365,
+          Math.max(0, Math.round(Number(r[iWar]) || preset.defaultWarrantyDays))
+        );
 
         return {
           sku: rawSku,
           barcode: rawBarcode,
           brand: rawBrand,
           modelName,
-          partType: matchedPart,
-          qualityGrade: matchedGrade,
+          partType: rawPart.slice(0, 60) || 'General',
+          qualityGrade: rawGrade.slice(0, 60) || 'Standard',
           colorVariant: 'Black',
           rackLocation: (r[iRack] || 'A-01').trim(),
           chinaPriceRmb: rmb,
@@ -582,6 +686,18 @@ export function InventoryPage({
         <>
       {/* Toolbar */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
+        {scanNotice && (
+          <div className="px-3 py-2 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs text-blue-800 dark:text-blue-200 flex items-center justify-between gap-2">
+            <span className="font-medium">{scanNotice}</span>
+            <button
+              type="button"
+              onClick={() => setScanNotice('')}
+              className="p-0.5 hover:bg-blue-100 dark:hover:bg-blue-900 rounded"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[240px]">
             <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
@@ -590,16 +706,29 @@ export function InventoryPage({
               data-barcode-input="true"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={t.scanPlaceholder}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && search.trim().length >= 3) {
+                  e.preventDefault();
+                  handleBarcodeScan(search.trim());
+                }
+              }}
+              placeholder={
+                lang === 'bn'
+                  ? 'বারকোড স্ক্যান করে Enter চাপুন (নতুন হলে অ্যাড ফর্ম খুলবে)...'
+                  : 'Scan barcode & press Enter to add or restock product...'
+              }
               className="w-full pl-9 pr-24 py-2 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <button
               type="button"
-              onClick={() => setShowCamera(true)}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 rounded-md"
+              onClick={() => {
+                setScanModeForCamera('add');
+                setShowCamera(true);
+              }}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 rounded-md"
             >
               <Camera className="w-3.5 h-3.5" />
-              Scan
+              {lang === 'bn' ? 'স্ক্যান' : 'Scan'}
             </button>
           </div>
 
@@ -647,7 +776,18 @@ export function InventoryPage({
                 </button>
                 <button
                   type="button"
-                  onClick={openNewModal}
+                  onClick={() => {
+                    setScanModeForCamera('add');
+                    setShowCamera(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg whitespace-nowrap shrink-0"
+                >
+                  <ScanBarcode className="w-4 h-4" />
+                  {lang === 'bn' ? 'বারকোডে অ্যাড' : 'Scan to Add'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => openNewModal()}
                   className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0"
                 >
                   <Plus className="w-4 h-4" />
@@ -690,8 +830,10 @@ export function InventoryPage({
               onChange={(e) => setBrandFilter(e.target.value)}
               className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
-              <option value="all">All Brands</option>
-              {BRANDS.map((b) => (
+              <option value="all">
+                {lang === 'bn' ? `সব ${preset.brandLabelBn}` : `All ${preset.brandLabelEn}s`}
+              </option>
+              {availableBrands.map((b) => (
                 <option key={b} value={b}>
                   {b}
                 </option>
@@ -702,8 +844,10 @@ export function InventoryPage({
               onChange={(e) => setGradeFilter(e.target.value)}
               className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
-              <option value="all">All Quality Grades</option>
-              {QUALITY_GRADES.map((g) => (
+              <option value="all">
+                {lang === 'bn' ? `সব ${preset.variantLabelBn}` : `All ${preset.variantLabelEn}s`}
+              </option>
+              {availableVariants.map((g) => (
                 <option key={g} value={g}>
                   {g}
                 </option>
@@ -1333,56 +1477,68 @@ export function InventoryPage({
 
             <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
-                <label className="block font-medium mb-1">Brand *</label>
-                <select
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? preset.brandLabelBn : preset.brandLabelEn} *
+                </label>
+                <input
+                  required
+                  list="hd-brand-list"
                   value={brand}
                   onChange={(e) => setBrand(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
-                >
-                  {BRANDS.map((b) => (
-                    <option key={b} value={b}>
-                      {b}
-                    </option>
+                />
+                <datalist id="hd-brand-list">
+                  {availableBrands.map((b) => (
+                    <option key={b} value={b} />
                   ))}
-                </select>
+                </datalist>
               </div>
               <div>
-                <label className="block font-medium mb-1">Model Compatibility *</label>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? preset.modelLabelBn : preset.modelLabelEn} *
+                </label>
                 <input
+                  ref={modelInputRef}
                   required
                   value={modelName}
                   onChange={(e) => setModelName(e.target.value)}
-                  placeholder="e.g. Redmi Note 12 4G / Poco X5"
+                  placeholder={preset.sampleCsvRows[0]?.model || 'Product Name'}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Part Type *</label>
-                <select
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? preset.categoryLabelBn : preset.categoryLabelEn} *
+                </label>
+                <input
+                  required
+                  list="hd-category-list"
                   value={partType}
                   onChange={(e) => setPartType(e.target.value as PartType)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
-                >
-                  {PART_TYPES.map((pt) => (
-                    <option key={pt} value={pt}>
-                      {pt}
-                    </option>
+                />
+                <datalist id="hd-category-list">
+                  {availableCategories.map((pt) => (
+                    <option key={pt} value={pt} />
                   ))}
-                </select>
+                </datalist>
               </div>
               <div>
-                <label className="block font-medium mb-1">Quality Grade *</label>
-                <select
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? preset.variantLabelBn : preset.variantLabelEn} *
+                </label>
+                <input
+                  required
+                  list="hd-variant-list"
                   value={qualityGrade}
                   onChange={(e) => setQualityGrade(e.target.value as QualityGrade)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
-                >
-                  {QUALITY_GRADES.map((qg) => (
-                    <option key={qg} value={qg}>
-                      {qg}
-                    </option>
+                />
+                <datalist id="hd-variant-list">
+                  {availableVariants.map((qg) => (
+                    <option key={qg} value={qg} />
                   ))}
-                </select>
+                </datalist>
               </div>
               <div>
                 <label className="block font-medium mb-1">SKU Code *</label>
@@ -1528,10 +1684,113 @@ export function InventoryPage({
         </div>
       )}
 
+      {/* Quick Restock / Edit Modal when scanning an existing product */}
+      {restockTarget && (
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+          <form
+            onSubmit={handleConfirmRestock}
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md overflow-hidden shadow-xl"
+          >
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
+                  {lang === 'bn' ? 'বারকোড পাওয়া গেছে — দ্রুত স্টক-ইন' : 'Barcode Found — Quick Stock-In'}
+                </h3>
+                <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                  {restockTarget.barcode} · {restockTarget.sku}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setRestockTarget(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="p-5 space-y-4 text-xs">
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
+                <div className="font-semibold text-sm text-slate-900 dark:text-white">
+                  {restockTarget.brand} {restockTarget.modelName}
+                </div>
+                <div className="text-slate-500 mt-0.5">
+                  {restockTarget.partType} · {restockTarget.qualityGrade} ·{' '}
+                  {lang === 'bn' ? 'বর্তমান স্টক:' : 'Current Stock:'}{' '}
+                  <strong className="font-mono text-blue-600">{restockTarget.stockQty}</strong>
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'কত পিস স্টকে যোগ করবেন?' : 'Quantity to Add (+)'}
+                </label>
+                <div className="flex items-center gap-2">
+                  {[1, 5, 10, 25, 50].map((n) => (
+                    <button
+                      key={n}
+                      type="button"
+                      onClick={() => setRestockQty(n)}
+                      className={`px-2.5 py-1.5 rounded-lg border font-mono font-semibold ${
+                        restockQty === n
+                          ? 'bg-blue-600 border-blue-600 text-white'
+                          : 'border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800'
+                      }`}
+                    >
+                      +{n}
+                    </button>
+                  ))}
+                </div>
+                <input
+                  type="number"
+                  value={restockQty}
+                  onChange={(e) => setRestockQty(Number(e.target.value) || 0)}
+                  className="w-full mt-2 px-3 py-2 font-mono text-sm border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+            </div>
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const p = restockTarget;
+                  setRestockTarget(null);
+                  openEditModal(p);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'এডিট করুন' : 'Edit Details'}
+              </button>
+              <button
+                type="submit"
+                disabled={restockBusy || restockQty === 0}
+                className="px-5 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg disabled:opacity-50"
+              >
+                {restockBusy
+                  ? t.loading
+                  : lang === 'bn'
+                  ? `স্টক আপডেট (${restockQty > 0 ? `+${restockQty}` : restockQty})`
+                  : `Update Stock (${restockQty > 0 ? `+${restockQty}` : restockQty})`}
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
+
       <CameraScannerModal
         open={showCamera}
         onClose={() => setShowCamera(false)}
-        onDetected={(code) => setSearch(code)}
+        onDetected={(code) => {
+          if (scanModeForCamera === 'add') {
+            handleBarcodeScan(code);
+          } else {
+            setSearch(code);
+          }
+        }}
+        title={
+          lang === 'bn'
+            ? 'বারকোড স্ক্যান (নতুন হলে অ্যাড হবে)'
+            : 'Scan Barcode (Add or Restock)'
+        }
       />
 
       <PrintBarcodeLabelsModal
@@ -1702,54 +1961,37 @@ export function InventoryPage({
                   type="button"
                   onClick={() =>
                     exportCsvFile(
-                      'abcombo_bulk_template.csv',
+                      `hishabdesk_${preset.id}_template.csv`,
                       [
                         'SKU',
                         'Barcode',
                         'Brand',
-                        'Model',
-                        'Part Type',
-                        'Quality Grade',
+                        'Product / Model Name',
+                        'Category',
+                        'Variant / Grade',
                         'Rack',
                         'China RMB',
-                        'Landed BDT',
+                        'Cost BDT',
                         'Wholesale BDT',
                         'Retail BDT',
                         'Stock Qty',
                         'Warranty Days',
                       ],
-                      [
-                        [
-                          'XIA-RN13-INC',
-                          '8941009900112',
-                          'Redmi',
-                          'Redmi Note 13 4G',
-                          'Full Display',
-                          'Incell',
-                          'B-09',
-                          52,
-                          1040,
-                          1320,
-                          1750,
-                          60,
-                          7,
-                        ],
-                        [
-                          'SAM-A34-SP',
-                          '8941009900129',
-                          'Samsung',
-                          'Galaxy A34 5G Super AMOLED',
-                          'Full Display',
-                          'Service Pack',
-                          'A-05',
-                          220,
-                          4150,
-                          4850,
-                          5600,
-                          20,
-                          30,
-                        ],
-                      ]
+                      preset.sampleCsvRows.map((row) => [
+                        row.sku,
+                        row.barcode,
+                        row.brand,
+                        row.model,
+                        row.category,
+                        row.variant,
+                        row.rack,
+                        row.rmb,
+                        row.cost,
+                        row.wholesale,
+                        row.retail,
+                        row.stock,
+                        row.warranty,
+                      ])
                     )
                   }
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-medium hover:bg-white dark:hover:bg-slate-900 whitespace-nowrap"

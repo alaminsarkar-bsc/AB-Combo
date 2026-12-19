@@ -34,6 +34,7 @@ import {
   SUPPORT_WHATSAPP_HREF,
 } from '../components/HishabDeskLogo';
 import { UserAvatar } from '../components/UserAvatar';
+import { BUSINESS_PRESETS, getBusinessPreset, type BusinessType } from '../config/businessPresets';
 import { auth } from '../firebase';
 import { useT } from '../i18n';
 import {
@@ -125,6 +126,9 @@ export function SettingsUsersPage({
   const [profileErr, setProfileErr] = useState('');
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
+  const [businessType, setBusinessType] = useState<BusinessType>(
+    settings.businessType || shopTenant?.businessType || 'mobile_parts'
+  );
   const [shopName, setShopName] = useState(settings.shopName);
   const [shopNameBn, setShopNameBn] = useState(settings.shopNameBn || '');
   const [tagline, setTagline] = useState(settings.tagline || '');
@@ -190,6 +194,7 @@ export function SettingsUsersPage({
   }, [profile]);
 
   useEffect(() => {
+    setBusinessType(settings.businessType || shopTenant?.businessType || 'mobile_parts');
     setShopName(settings.shopName);
     setShopNameBn(settings.shopNameBn || '');
     setTagline(settings.tagline || '');
@@ -290,6 +295,7 @@ export function SettingsUsersPage({
     setSavedMsg('');
     try {
       await saveSettings(orgId, {
+        businessType,
         shopName,
         shopNameBn,
         tagline,
@@ -1071,6 +1077,47 @@ export function SettingsUsersPage({
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="sm:col-span-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="font-semibold text-slate-900 dark:text-white">
+                    {lang === 'bn' ? 'ব্যবসার ধরন / ইন্ডাস্ট্রি (Multi-Business)' : 'Business Type / Industry'}
+                  </label>
+                  {isActualAdmin && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const p = getBusinessPreset(businessType);
+                        setTagline(p.taglineDefault);
+                        setWholesaleMemoTitle(p.wholesaleTitle);
+                        setRetailMemoTitle(p.retailTitle);
+                        setWarrantyNotice(p.warrantyNoticeDefault);
+                      }}
+                      className="text-[11px] font-medium text-blue-600 hover:underline"
+                    >
+                      {lang === 'bn' ? 'এই ব্যবসার ডিফল্ট টেক্সট বসান' : 'Apply preset defaults'}
+                    </button>
+                  )}
+                </div>
+                <select
+                  disabled={!isActualAdmin}
+                  value={businessType}
+                  onChange={(e) => setBusinessType(e.target.value as BusinessType)}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 disabled:opacity-60 font-medium"
+                >
+                  {BUSINESS_PRESETS.map((preset) => (
+                    <option key={preset.id} value={preset.id}>
+                      {lang === 'bn'
+                        ? `${preset.labelBn} (${preset.shortEn})`
+                        : `${preset.labelEn}`}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500">
+                  {lang === 'bn'
+                    ? getBusinessPreset(businessType).descriptionBn
+                    : getBusinessPreset(businessType).descriptionEn}
+                </p>
+              </div>
               <div>
                 <label className="block font-medium mb-1">Shop Name (English) *</label>
                 <input

@@ -1,10 +1,13 @@
-import { CheckCircle2, PackageCheck, Plus, Ship, Trash2, X } from 'lucide-react';
+import { CheckCircle2, Download, PackageCheck, Plus, Ship, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
+import { CsvImportModal } from '../components/CsvImportModal';
+import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
 import {
   advanceShipmentStatus,
   createChinaShipment,
   receiveShipmentIntoStock,
+  saveShipmentsBulk,
 } from '../services/erpService';
 import type {
   ChinaShipment,
@@ -13,7 +16,7 @@ import type {
   ShipmentItem,
   ShippingMode,
 } from '../types';
-import { formatBdt, formatDateOnly, formatRmb } from '../utils/format';
+import { exportCsvFile, formatBdt, formatDateOnly, formatRmb } from '../utils/format';
 
 interface ShipmentsPageProps {
   lang: LangCode;
@@ -21,6 +24,7 @@ interface ShipmentsPageProps {
   orgId: string;
   uid: string;
   defaultRmbRate: number;
+  businessPreset?: BusinessPreset;
   products: Product[];
   shipments: ChinaShipment[];
   onRefresh: () => Promise<void>;
@@ -32,12 +36,15 @@ export function ShipmentsPage({
   orgId,
   uid,
   defaultRmbRate,
+  businessPreset,
   products,
   shipments,
   onRefresh,
 }: ShipmentsPageProps) {
   const t = useT(lang);
+  const preset = businessPreset || getBusinessPreset('mobile_parts');
   const [createOpen, setCreateOpen] = useState(false);
+  const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [receiving, setReceiving] = useState<ChinaShipment | null>(null);
   const [receiveLines, setReceiveLines] = useState<ShipmentItem[]>([]);
   const [saving, setSaving] = useState(false);
@@ -151,35 +158,78 @@ export function ShipmentsPage({
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
             {lang === 'bn'
-              ? 'চায়না ইমপোর্ট শিপমেন্ট ও ল্যান্ডেড কস্ট'
-              : 'China Import Shipments & Landed Costing'}
+              ? `${preset.navShipmentsBn} ও ল্যান্ডেড কস্ট`
+              : `${preset.navShipmentsEn} & Landed Costing`}
           </h2>
           <p className="text-xs text-slate-500">
-            Shenzhen / Guangzhou air &amp; sea lots with automatic RMB + freight + customs per-piece cost allocation
+            {lang === 'bn'
+              ? 'সাপ্লায়ার লট, ভাড়া ও ক্লিয়ারিং খরচ সহ প্রতি পিস প্রকৃত ক্রয়মূল্য হিসাব করুন।'
+              : 'Import / bulk cargo lots with automatic currency, freight & clearing cost allocation.'}
           </p>
         </div>
 
-        {isAdminView && (
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => {
-              if (draftItems.length === 0 && products.length > 0) {
-                setDraftItems([
-                  {
-                    productId: products[0].id,
-                    qtyOrdered: 25,
-                    unitRmb: products[0].chinaPriceRmb || 50,
-                  },
-                ]);
-              }
-              setCreateOpen(true);
-            }}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+            onClick={() =>
+              exportCsvFile(
+                'hishabdesk_shipments.csv',
+                ['Shipment No', 'Supplier', 'City', 'Mode', 'Agent', 'RMB Rate', 'Weight KG', 'Goods RMB', 'Freight BDT', 'Customs BDT', 'Total Landed BDT', 'Status', 'Notes'],
+                shipments.map((s) => [
+                  s.shipmentNo,
+                  s.supplierName,
+                  s.supplierCity || '',
+                  s.shippingMode,
+                  s.cargoAgent || '',
+                  s.rmbRate,
+                  s.weightKg,
+                  s.totalGoodsRmb,
+                  s.freightCostBdt,
+                  s.customsOtherBdt,
+                  s.totalLandedBdt,
+                  s.status,
+                  s.notes || '',
+                ])
+              )
+            }
+            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
           >
-            <Plus className="w-4 h-4" />
-            {t.newShipment}
+            <Download className="w-3.5 h-3.5" />
+            {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
           </button>
-        )}
+
+          {isAdminView && (
+            <>
+              <button
+                type="button"
+                onClick={() => setCsvImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (draftItems.length === 0 && products.length > 0) {
+                    setDraftItems([
+                      {
+                        productId: products[0].id,
+                        qtyOrdered: 25,
+                        unitRmb: products[0].chinaPriceRmb || 50,
+                      },
+                    ]);
+                  }
+                  setCreateOpen(true);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+              >
+                <Plus className="w-4 h-4" />
+                {t.newShipment}
+              </button>
+            </>
+          )}
+        </div>
       </div>
 
       {/* Shipments List */}
@@ -616,6 +666,95 @@ export function ShipmentsPage({
           </div>
         </div>
       )}
+
+      <CsvImportModal
+        open={csvImportOpen}
+        onClose={() => setCsvImportOpen(false)}
+        lang={lang}
+        title={
+          lang === 'bn'
+            ? 'শিপমেন্ট / বাল্ক লট ইমপোর্ট (CSV)'
+            : 'Bulk Import Shipments (CSV)'
+        }
+        subtitle={
+          lang === 'bn'
+            ? 'পূর্ববর্তী শিপমেন্ট বা বাল্ক অর্ডারের রেকর্ড CSV থেকে যোগ করুন।'
+            : 'Import shipment / cargo lot records from Excel or CSV.'
+        }
+        templateFilename="hishabdesk_shipments_template.csv"
+        templateHeaders={[
+          'Shipment No',
+          'Supplier Name',
+          'City',
+          'Shipping Mode',
+          'Cargo Agent',
+          'RMB Rate',
+          'Weight KG',
+          'Total Goods RMB',
+          'Freight BDT',
+          'Customs BDT',
+          'Item Summary',
+          'Qty Ordered',
+          'Status',
+        ]}
+        templateSampleRows={[
+          ['LOT-2026-101', 'Shenzhen Global Trade', 'Shenzhen', 'Air Express', 'Dragon Cargo', 17.2, 12, 4500, 15000, 4500, 'Mixed Accessories Lot', 120, 'ordered'],
+        ]}
+        previewColumns={[
+          { key: 'shipmentNo', label: 'Lot No' },
+          { key: 'supplierName', label: 'Supplier' },
+          { key: 'shippingMode', label: 'Mode' },
+          { key: 'totalGoodsRmb', label: 'Goods RMB', align: 'right' },
+          { key: 'status', label: 'Status' },
+        ]}
+        parseRows={(rows) => {
+          const firstLower = rows[0].map((c) => c.toLowerCase());
+          const hasHeader = firstLower.some(
+            (c) => c.includes('shipment') || c.includes('supplier') || c.includes('lot')
+          );
+          const dataRows = hasHeader ? rows.slice(1) : rows;
+          const col = (aliases: string[], fb: number) => {
+            if (!hasHeader) return fb;
+            const i = firstLower.findIndex((h) => aliases.some((a) => h.includes(a)));
+            return i >= 0 ? i : fb;
+          };
+          const items: Array<Record<string, unknown>> = [];
+          let skippedCount = 0;
+          for (const r of dataRows) {
+            const shipmentNo = (r[col(['shipment', 'lot'], 0)] || '').trim();
+            const supplierName = (r[col(['supplier'], 1)] || '').trim();
+            if (!shipmentNo || !supplierName) {
+              skippedCount += 1;
+              continue;
+            }
+            items.push({
+              shipmentNo,
+              supplierName,
+              supplierCity: (r[col(['city'], 2)] || '').trim(),
+              shippingMode: (r[col(['mode'], 3)] || 'Air Express').trim(),
+              cargoAgent: (r[col(['agent'], 4)] || '').trim(),
+              rmbRate: Number(r[col(['rate'], 5)]) || defaultRmbRate,
+              weightKg: Number(r[col(['weight', 'kg'], 6)]) || 0,
+              totalGoodsRmb: Number(r[col(['goods', 'rmb'], 7)]) || 0,
+              freightCostBdt: Number(r[col(['freight'], 8)]) || 0,
+              customsOtherBdt: Number(r[col(['customs'], 9)]) || 0,
+              itemName: (r[col(['item', 'summary'], 10)] || 'Imported Lot Item').trim(),
+              qtyOrdered: Math.max(1, Number(r[col(['qty'], 11)]) || 1),
+              status: (r[col(['status'], 12)] || 'ordered').trim(),
+            });
+          }
+          return { items, skippedCount };
+        }}
+        onImport={async (items) => {
+          const count = await saveShipmentsBulk(
+            orgId,
+            uid,
+            items as Parameters<typeof saveShipmentsBulk>[2]
+          );
+          await onRefresh();
+          return count;
+        }}
+      />
     </div>
   );
 }

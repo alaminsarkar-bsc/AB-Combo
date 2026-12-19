@@ -48,6 +48,11 @@ import { ProfileEditModal } from './components/ProfileEditModal';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { UserAvatar } from './components/UserAvatar';
+import {
+  GuideHintsContext,
+  TabGuideBar,
+  UserManualModal,
+} from './components/UserManualCenter';
 import { getBusinessPreset } from './config/businessPresets';
 import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
 import { useT } from './i18n';
@@ -136,8 +141,29 @@ export default function App() {
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [publicInfoOpen, setPublicInfoOpen] = useState(false);
   const [publicInfoTab, setPublicInfoTab] = useState<PublicInfoTab>('features');
+  const [manualModalOpen, setManualModalOpen] = useState(false);
+  const [guideEnabled, setGuideEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('hishabdesk_guide_enabled');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const t = useT(lang);
+
+  const toggleGuideEnabled = (next?: boolean) => {
+    setGuideEnabled((prev) => {
+      const val = typeof next === 'boolean' ? next : !prev;
+      try {
+        localStorage.setItem('hishabdesk_guide_enabled', String(val));
+      } catch {
+        // ignore storage errors
+      }
+      return val;
+    });
+  };
 
   const openPublicInfo = (tab: PublicInfoTab) => {
     setPublicInfoTab(tab);
@@ -1282,6 +1308,14 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setManualModalOpen(true)}
+              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-amber-300 hover:bg-amber-950/40 hover:text-amber-200 transition-colors whitespace-nowrap"
+            >
+              <BookOpen className="w-4 h-4 shrink-0" />
+              <span>{lang === 'bn' ? 'ইউজার ম্যানুয়াল (গাইড)' : 'User Manual & Guide'}</span>
+            </button>
+            <button
+              type="button"
               onClick={() => openPublicInfo('help')}
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-blue-300 hover:bg-blue-950/50 hover:text-blue-200 transition-colors whitespace-nowrap"
             >
@@ -1458,6 +1492,17 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
+                  setManualModalOpen(true);
+                }}
+                className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 rounded-xl text-xs font-semibold"
+              >
+                <BookOpen className="w-4 h-4" />
+                <span>{lang === 'bn' ? 'ইউজার ম্যানুয়াল ও সব ট্যাবের গাইড' : 'User Manual & Tab Guides'}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
                   openPublicInfo('help');
                 }}
                 className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-100 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-100 rounded-xl text-xs font-semibold"
@@ -1544,6 +1589,35 @@ export default function App() {
             />
             <button
               type="button"
+              onClick={() => toggleGuideEnabled()}
+              title={
+                guideEnabled
+                  ? lang === 'bn'
+                    ? 'ব্যবহার গাইড বন্ধ করুন'
+                    : 'Hide inline guides'
+                  : lang === 'bn'
+                  ? 'ব্যবহার গাইড চালু করুন'
+                  : 'Show inline guides'
+              }
+              className={`min-h-[38px] inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
+                guideEnabled
+                  ? 'border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
+                  : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
+              }`}
+            >
+              <BookOpen className="w-3.5 h-3.5 shrink-0" />
+              <span className="hidden md:inline">
+                {guideEnabled
+                  ? lang === 'bn'
+                    ? 'গাইড: চালু'
+                    : 'Guide: On'
+                  : lang === 'bn'
+                  ? 'গাইড'
+                  : 'Guide'}
+              </span>
+            </button>
+            <button
+              type="button"
               onClick={refreshAllData}
               disabled={dataLoading}
               title="Sync Database"
@@ -1618,7 +1692,15 @@ export default function App() {
             </div>
           )}
 
+        <GuideHintsContext.Provider value={guideEnabled}>
         <main className="no-print flex-1 p-3.5 sm:p-4 lg:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full mx-auto">
+          <TabGuideBar
+            tab={activeTab}
+            lang={lang}
+            showGuide={guideEnabled}
+            onHideGuide={() => toggleGuideEnabled(false)}
+            onOpenFullManual={() => setManualModalOpen(true)}
+          />
           {activeTab === 'dashboard' && (
             <DashboardPage
               lang={lang}
@@ -1789,6 +1871,7 @@ export default function App() {
             <SuperAdminPage lang={lang} uid={firebaseUser.uid} />
           )}
         </main>
+        </GuideHintsContext.Provider>
 
         <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-wrap items-center justify-between gap-3">
           <span>
@@ -1926,6 +2009,15 @@ export default function App() {
         isSignedIn={true}
         onChangeTab={setPublicInfoTab}
         onClose={() => setPublicInfoOpen(false)}
+      />
+
+      <UserManualModal
+        open={manualModalOpen}
+        initialTab={activeTab}
+        lang={lang}
+        isSuperAdmin={isSuperAdmin}
+        onClose={() => setManualModalOpen(false)}
+        onNavigateTab={setActiveTab}
       />
 
       <BackupCenterModal

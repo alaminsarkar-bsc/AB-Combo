@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { ButtonHint } from '../components/UserManualCenter';
 import { useT } from '../i18n';
 import {
   computeWalletBalances,
@@ -767,37 +768,41 @@ export function ReportsCashbookPage({
               <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-semibold">Cashbook &amp; Ledger Vouchers</h3>
                 <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      exportCsvFile(
-                        'hishabdesk_cashbook.csv',
-                        ['Date', 'Type', 'Category', 'Party', 'Method', 'Amount', 'Notes'],
-                        filteredLedger.map((l) => [
-                          formatDateTime(l.createdAt),
-                          l.entryType,
-                          l.category,
-                          l.dealerName || l.partyName || 'Shop',
-                          l.paymentMethod,
-                          l.amount,
-                          l.notes || '',
-                        ])
-                      )
-                    }
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
-                  >
-                    <Download className="w-3.5 h-3.5" />
-                    {t.exportCsv}
-                  </button>
-                  {isAdminView && (
+                  <ButtonHint text={lang === 'bn' ? 'অডিটের জন্য CSV নামান' : 'Download ledger CSV'}>
                     <button
                       type="button"
-                      onClick={() => setLedgerCsvOpen(true)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                      onClick={() =>
+                        exportCsvFile(
+                          'hishabdesk_cashbook.csv',
+                          ['Date', 'Type', 'Category', 'Party', 'Method', 'Amount', 'Notes'],
+                          filteredLedger.map((l) => [
+                            formatDateTime(l.createdAt),
+                            l.entryType,
+                            l.category,
+                            l.dealerName || l.partyName || 'Shop',
+                            l.paymentMethod,
+                            l.amount,
+                            l.notes || '',
+                          ])
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
                     >
-                      <Upload className="w-3.5 h-3.5" />
-                      {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+                      <Download className="w-3.5 h-3.5" />
+                      {t.exportCsv}
                     </button>
+                  </ButtonHint>
+                  {isAdminView && (
+                    <ButtonHint text={lang === 'bn' ? 'একসাথে খরচ/আয় তুলুন' : 'Bulk upload entries'}>
+                      <button
+                        type="button"
+                        onClick={() => setLedgerCsvOpen(true)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                      >
+                        <Upload className="w-3.5 h-3.5" />
+                        {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+                      </button>
+                    </ButtonHint>
                   )}
                 </div>
               </div>

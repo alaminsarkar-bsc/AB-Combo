@@ -1,6 +1,7 @@
 import { CheckCircle2, Download, PackageCheck, Plus, Ship, Trash2, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
 import {
@@ -169,64 +170,70 @@ export function ShipmentsPage({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() =>
-              exportCsvFile(
-                'hishabdesk_shipments.csv',
-                ['Shipment No', 'Supplier', 'City', 'Mode', 'Agent', 'RMB Rate', 'Weight KG', 'Goods RMB', 'Freight BDT', 'Customs BDT', 'Total Landed BDT', 'Status', 'Notes'],
-                shipments.map((s) => [
-                  s.shipmentNo,
-                  s.supplierName,
-                  s.supplierCity || '',
-                  s.shippingMode,
-                  s.cargoAgent || '',
-                  s.rmbRate,
-                  s.weightKg,
-                  s.totalGoodsRmb,
-                  s.freightCostBdt,
-                  s.customsOtherBdt,
-                  s.totalLandedBdt,
-                  s.status,
-                  s.notes || '',
-                ])
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <Download className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
-          </button>
+          <ButtonHint text={lang === 'bn' ? 'শিপমেন্ট হিসাব এক্সেলে নিন' : 'Export lots to CSV'}>
+            <button
+              type="button"
+              onClick={() =>
+                exportCsvFile(
+                  'hishabdesk_shipments.csv',
+                  ['Shipment No', 'Supplier', 'City', 'Mode', 'Agent', 'RMB Rate', 'Weight KG', 'Goods RMB', 'Freight BDT', 'Customs BDT', 'Total Landed BDT', 'Status', 'Notes'],
+                  shipments.map((s) => [
+                    s.shipmentNo,
+                    s.supplierName,
+                    s.supplierCity || '',
+                    s.shippingMode,
+                    s.cargoAgent || '',
+                    s.rmbRate,
+                    s.weightKg,
+                    s.totalGoodsRmb,
+                    s.freightCostBdt,
+                    s.customsOtherBdt,
+                    s.totalLandedBdt,
+                    s.status,
+                    s.notes || '',
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
+            </button>
+          </ButtonHint>
 
           {isAdminView && (
             <>
-              <button
-                type="button"
-                onClick={() => setCsvImportOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (draftItems.length === 0 && products.length > 0) {
-                    setDraftItems([
-                      {
-                        productId: products[0].id,
-                        qtyOrdered: 25,
-                        unitRmb: products[0].chinaPriceRmb || 50,
-                      },
-                    ]);
-                  }
-                  setCreateOpen(true);
-                }}
-                className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
-              >
-                <Plus className="w-4 h-4" />
-                {t.newShipment}
-              </button>
+              <ButtonHint text={lang === 'bn' ? 'CSV দিয়ে লট এন্ট্রি করুন' : 'Bulk import lots'}>
+                <button
+                  type="button"
+                  onClick={() => setCsvImportOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+                </button>
+              </ButtonHint>
+              <ButtonHint text={lang === 'bn' ? 'ল্যান্ডেড কস্ট অটো হিসাব' : 'Auto landed cost split'}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (draftItems.length === 0 && products.length > 0) {
+                      setDraftItems([
+                        {
+                          productId: products[0].id,
+                          qtyOrdered: 25,
+                          unitRmb: products[0].chinaPriceRmb || 50,
+                        },
+                      ]);
+                    }
+                    setCreateOpen(true);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+                >
+                  <Plus className="w-4 h-4" />
+                  {t.newShipment}
+                </button>
+              </ButtonHint>
             </>
           )}
         </div>

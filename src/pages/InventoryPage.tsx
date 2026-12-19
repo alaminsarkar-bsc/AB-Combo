@@ -20,6 +20,7 @@ import {
 import { useMemo, useRef, useState } from 'react';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
+import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
 import {
@@ -745,54 +746,64 @@ export function InventoryPage({
                   : `Reorder Sheet (${lowStockProducts.length})`}
               </button>
             )}
-            <button
-              type="button"
-              onClick={() => setShowLabels(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-            >
-              <Printer className="w-3.5 h-3.5" />
-              {t.printLabels} ({selectedIds.length || Math.min(12, filtered.length)})
-            </button>
-            <button
-              type="button"
-              onClick={handleExport}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {t.exportCsv}
-            </button>
+            <ButtonHint text={lang === 'bn' ? 'বারকোড স্টিকার প্রিন্ট' : 'Print SKU stickers'}>
+              <button
+                type="button"
+                onClick={() => setShowLabels(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5" />
+                {t.printLabels} ({selectedIds.length || Math.min(12, filtered.length)})
+              </button>
+            </ButtonHint>
+            <ButtonHint text={lang === 'bn' ? 'স্টক তালিকা CSV নামান' : 'Download stock CSV'}>
+              <button
+                type="button"
+                onClick={handleExport}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {t.exportCsv}
+              </button>
+            </ButtonHint>
             {isAdminView && (
               <>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setCsvStatus('');
-                    setCsvModalOpen(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
-                >
-                  <Upload className="w-3.5 h-3.5" />
-                  {lang === 'bn' ? 'বাল্ক CSV ইমপোর্ট' : 'Bulk CSV Import'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setScanModeForCamera('add');
-                    setShowCamera(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg whitespace-nowrap shrink-0"
-                >
-                  <ScanBarcode className="w-4 h-4" />
-                  {lang === 'bn' ? 'বারকোডে অ্যাড' : 'Scan to Add'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => openNewModal()}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0"
-                >
-                  <Plus className="w-4 h-4" />
-                  {t.addProduct}
-                </button>
+                <ButtonHint text={lang === 'bn' ? 'এক্সেল থেকে একসাথে তুলুন' : 'Bulk upload SKUs'}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setCsvStatus('');
+                      setCsvModalOpen(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+                  >
+                    <Upload className="w-3.5 h-3.5" />
+                    {lang === 'bn' ? 'বাল্ক CSV ইমপোর্ট' : 'Bulk CSV Import'}
+                  </button>
+                </ButtonHint>
+                <ButtonHint text={lang === 'bn' ? 'স্ক্যান করে স্টক/নতুন অ্যাড' : 'Scan new or stock-in'}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setScanModeForCamera('add');
+                      setShowCamera(true);
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg whitespace-nowrap shrink-0"
+                  >
+                    <ScanBarcode className="w-4 h-4" />
+                    {lang === 'bn' ? 'বারকোডে অ্যাড' : 'Scan to Add'}
+                  </button>
+                </ButtonHint>
+                <ButtonHint text={lang === 'bn' ? 'POS-এ বিক্রির জন্য যোগ' : 'Add sellable item'}>
+                  <button
+                    type="button"
+                    onClick={() => openNewModal()}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0"
+                  >
+                    <Plus className="w-4 h-4" />
+                    {t.addProduct}
+                  </button>
+                </ButtonHint>
               </>
             )}
           </div>

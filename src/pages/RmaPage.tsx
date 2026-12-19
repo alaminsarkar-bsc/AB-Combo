@@ -1,6 +1,7 @@
 import { CheckCircle2, Download, Plus, RotateCcw, ShieldAlert, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
 import { createRmaClaim, resolveRmaClaim, saveRmaClaimsBulk } from '../services/erpService';
@@ -137,54 +138,60 @@ export function RmaPage({
             ))}
           </div>
 
-          <button
-            type="button"
-            onClick={() =>
-              exportCsvFile(
-                'hishabdesk_rma_returns.csv',
-                ['Claim No', 'Memo No', 'Customer', 'Product', 'SKU', 'Qty', 'Issue Type', 'Seal Intact', 'Not Pasted', 'Status', 'Notes'],
-                filtered.map((c) => [
-                  c.claimNo,
-                  c.memoNo || '',
-                  c.customerName,
-                  c.productName,
-                  c.sku || '',
-                  c.qty,
-                  c.issueType,
-                  c.sealIntact ? 'Yes' : 'No',
-                  c.notPasted ? 'Yes' : 'No',
-                  c.resolution,
-                  c.notes || '',
-                ])
-              )
-            }
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <Download className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'CSV' : 'Export'}
-          </button>
+          <ButtonHint text={lang === 'bn' ? 'রিটার্ন তালিকা CSV নিন' : 'Export RMA CSV'}>
+            <button
+              type="button"
+              onClick={() =>
+                exportCsvFile(
+                  'hishabdesk_rma_returns.csv',
+                  ['Claim No', 'Memo No', 'Customer', 'Product', 'SKU', 'Qty', 'Issue Type', 'Seal Intact', 'Not Pasted', 'Status', 'Notes'],
+                  filtered.map((c) => [
+                    c.claimNo,
+                    c.memoNo || '',
+                    c.customerName,
+                    c.productName,
+                    c.sku || '',
+                    c.qty,
+                    c.issueType,
+                    c.sealIntact ? 'Yes' : 'No',
+                    c.notPasted ? 'Yes' : 'No',
+                    c.resolution,
+                    c.notes || '',
+                  ])
+                )
+              }
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Download className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'CSV' : 'Export'}
+            </button>
+          </ButtonHint>
 
-          <button
-            type="button"
-            onClick={() => setCsvImportOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
-          >
-            <Upload className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
-          </button>
+          <ButtonHint text={lang === 'bn' ? 'ক্লেইম একসাথে তুলুন' : 'Bulk import claims'}>
+            <button
+              type="button"
+              onClick={() => setCsvImportOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+            >
+              <Upload className="w-3.5 h-3.5" />
+              {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
+            </button>
+          </ButtonHint>
 
-          <button
-            type="button"
-            onClick={() => {
-              if (!productId && products[0]) setProductId(products[0].id);
-              setIssueType(issueTypes[0] || 'Return Request');
-              setModalOpen(true);
-            }}
-            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
-          >
-            <Plus className="w-4 h-4" />
-            {t.newRma}
-          </button>
+          <ButtonHint text={lang === 'bn' ? 'সিল যাচাই ও ট্র্যাকিং' : 'Track warranty seal'}>
+            <button
+              type="button"
+              onClick={() => {
+                if (!productId && products[0]) setProductId(products[0].id);
+                setIssueType(issueTypes[0] || 'Return Request');
+                setModalOpen(true);
+              }}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
+            >
+              <Plus className="w-4 h-4" />
+              {t.newRma}
+            </button>
+          </ButtonHint>
         </div>
       </div>
 

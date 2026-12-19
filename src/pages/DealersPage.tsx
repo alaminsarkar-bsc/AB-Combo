@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
 import {
@@ -290,47 +291,53 @@ export function DealersPage({
                 : `Overdue / Upcoming (${attentionCount})`}
             </button>
 
-            <button
-              type="button"
-              onClick={() =>
-                exportCsvFile(
-                  'district_dealers_khata.csv',
-                  ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Due Deadline', 'Total Purchased', 'Current Due'],
-                  filtered.map((d) => [
-                    d.district,
-                    d.shopName,
-                    d.name,
-                    d.phone,
-                    d.preferredCourier || '',
-                    d.dueDate || '',
-                    d.totalPurchased,
-                    d.currentDue,
-                  ])
-                )
-              }
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
-            >
-              <Download className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
-            </button>
+            <ButtonHint text={lang === 'bn' ? 'এক্সেলে বাকি তালিকা নিন' : 'Save dues to Excel'}>
+              <button
+                type="button"
+                onClick={() =>
+                  exportCsvFile(
+                    'district_dealers_khata.csv',
+                    ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Due Deadline', 'Total Purchased', 'Current Due'],
+                    filtered.map((d) => [
+                      d.district,
+                      d.shopName,
+                      d.name,
+                      d.phone,
+                      d.preferredCourier || '',
+                      d.dueDate || '',
+                      d.totalPurchased,
+                      d.currentDue,
+                    ])
+                  )
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+              >
+                <Download className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
+              </button>
+            </ButtonHint>
 
-            <button
-              type="button"
-              onClick={() => setCsvImportOpen(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
-            >
-              <Upload className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
-            </button>
+            <ButtonHint text={lang === 'bn' ? 'একসাথে অনেক কাস্টমার তুলুন' : 'Upload customer list'}>
+              <button
+                type="button"
+                onClick={() => setCsvImportOpen(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+              </button>
+            </ButtonHint>
 
-            <button
-              type="button"
-              onClick={openNew}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
-            >
-              <Plus className="w-4 h-4" />
-              {lang === 'bn' ? `${preset.dealerSingularBn} যোগ করুন` : `Add ${preset.dealerSingularEn}`}
-            </button>
+            <ButtonHint text={lang === 'bn' ? 'বাকি খাতা ও তাগাদা অটো চালু হবে' : 'Auto due ledger & alerts'}>
+              <button
+                type="button"
+                onClick={openNew}
+                className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
+              >
+                <Plus className="w-4 h-4" />
+                {lang === 'bn' ? `${preset.dealerSingularBn} যোগ করুন` : `Add ${preset.dealerSingularEn}`}
+              </button>
+            </ButtonHint>
           </div>
         </div>
       </div>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { ButtonHint } from '../components/UserManualCenter';
 import { useT } from '../i18n';
 import {
   createLocalPurchase,
@@ -415,14 +416,16 @@ export function PurchasesPage({
                 : 'Gulistan, Motaleb Plaza & BD wholesalers'}
             </div>
           </div>
-          <button
-            type="button"
-            onClick={openNewSupplier}
-            className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0"
-          >
-            <Plus className="w-4 h-4" />
-            {lang === 'bn' ? 'সাপ্লায়ার যোগ' : 'Add Supplier'}
-          </button>
+          <ButtonHint text={lang === 'bn' ? 'ক্রয় ও দেনা খাতা চালু হবে' : 'Track vendor dues'}>
+            <button
+              type="button"
+              onClick={openNewSupplier}
+              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0"
+            >
+              <Plus className="w-4 h-4" />
+              {lang === 'bn' ? 'সাপ্লায়ার যোগ' : 'Add Supplier'}
+            </button>
+          </ButtonHint>
         </div>
       </div>
 

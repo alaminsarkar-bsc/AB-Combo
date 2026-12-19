@@ -44,6 +44,7 @@ import {
   SUPPORT_WHATSAPP_HREF,
 } from './components/HishabDeskLogo';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
+import { DigitalMemoVerifyView } from './components/DigitalMemoVerifyView';
 import { ProfileEditModal } from './components/ProfileEditModal';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
@@ -118,6 +119,12 @@ import type {
   UserProfile,
 } from './types';
 import { formatBdt, formatDateOnly } from './utils/format';
+import {
+  decodeDigitalMemoParam,
+  normalizeReferralCode,
+  REFERRAL_STORAGE_KEY,
+  type DigitalMemoPayload,
+} from './utils/digitalMemo';
 
 export default function App() {
   const [lang, setLang] = useState<LangCode>(() => {
@@ -187,6 +194,29 @@ export default function App() {
   const [actMsg, setActMsg] = useState('');
   const [copiedSupport, setCopiedSupport] = useState(false);
   const [, setDemoHandledTick] = useState(0);
+  const [verifiedMemo, setVerifiedMemo] = useState<DigitalMemoPayload | null>(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      return decodeDigitalMemoParam(params.get('verify'));
+    } catch {
+      return null;
+    }
+  });
+
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const rawRef = params.get('ref');
+      if (rawRef) {
+        const cleanRef = normalizeReferralCode(rawRef);
+        if (cleanRef.length >= 3) {
+          localStorage.setItem(REFERRAL_STORAGE_KEY, cleanRef);
+        }
+      }
+    } catch {
+      // ignore storage/URL errors
+    }
+  }, []);
 
   const handleCopySupport = () => {
     navigator.clipboard?.writeText(SUPPORT_PHONE_RAW).catch(() => {});
@@ -559,6 +589,24 @@ export default function App() {
       setActBusy(false);
     }
   };
+
+  if (verifiedMemo) {
+    return (
+      <DigitalMemoVerifyView
+        memo={verifiedMemo}
+        onClose={() => {
+          try {
+            const url = new URL(window.location.href);
+            url.searchParams.delete('verify');
+            window.history.replaceState({}, '', url.pathname + url.search);
+          } catch {
+            // ignore history errors
+          }
+          setVerifiedMemo(null);
+        }}
+      />
+    );
+  }
 
   if (!authReady) {
     return (

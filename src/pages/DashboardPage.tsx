@@ -37,6 +37,7 @@ import {
   getDealerDueStatus,
   isSameDay,
 } from '../utils/format';
+import { getExpiryStatus } from '../utils/digitalMemo';
 
 export type NavTab =
   | 'dashboard'
@@ -124,6 +125,10 @@ export function DashboardPage({
   const totalStockUnits = products.reduce((sum, p) => sum + p.stockQty, 0);
 
   const lowStockProducts = products.filter((p) => p.stockQty <= p.reorderLevel);
+  const expiredProducts = products.filter((p) => getExpiryStatus(p.expiryDate) === 'expired');
+  const expiringSoonProducts = products.filter(
+    (p) => getExpiryStatus(p.expiryDate) === 'expiring_soon'
+  );
   const pendingRmaCount = rmaClaims.filter((r) => r.resolution === 'pending').length;
   const activeShipments = shipments.filter((s) => s.status !== 'received');
 
@@ -251,6 +256,26 @@ export function DashboardPage({
               </button>
             </div>
           )}
+        </div>
+      )}
+
+      {(expiredProducts.length > 0 || expiringSoonProducts.length > 0) && (
+        <div className="bg-amber-50/80 dark:bg-amber-950/25 border border-amber-200 dark:border-amber-900 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
+            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <span>
+              {lang === 'bn'
+                ? `মেয়াদ সতর্কতা: ${expiredProducts.length}টি পণ্যের মেয়াদ শেষ · ${expiringSoonProducts.length}টি পণ্যের মেয়াদ আগামী ৬০ দিনে শেষ হবে`
+                : `Expiry Alert: ${expiredProducts.length} expired · ${expiringSoonProducts.length} expiring within 60 days`}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={() => onNavigate('inventory')}
+            className="text-xs font-semibold text-amber-800 dark:text-amber-300 hover:underline whitespace-nowrap"
+          >
+            {lang === 'bn' ? 'স্টকে দেখুন →' : 'View in Inventory →'}
+          </button>
         </div>
       )}
 

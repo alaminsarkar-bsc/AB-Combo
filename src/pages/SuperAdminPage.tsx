@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Gift,
   KeyRound,
   MessageCircle,
   Plus,
@@ -16,6 +17,8 @@ import { HishabDeskLogo, SUPPORT_PHONE_RAW } from '../components/HishabDeskLogo'
 import { BUSINESS_PRESETS, getBusinessPreset } from '../config/businessPresets';
 import {
   adminApprovePaymentAndIssueKey,
+  adminEnsureReferralCode,
+  adminMarkReferralCommissionPaid,
   adminSetShopStatus,
   DEFAULT_ORG_ID,
   generateLicenseKey,
@@ -167,6 +170,51 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
       setActionBusyId('');
     }
   };
+
+  const handleMarkCommissionPaid = async (shop: ShopTenant) => {
+    const earned = shop.commissionEarnedBdt || 0;
+    if (earned <= (shop.commissionPaidBdt || 0)) return;
+    setActionBusyId(shop.shopId);
+    try {
+      await adminMarkReferralCommissionPaid(shop.shopId, earned);
+      await loadSaaSData();
+    } finally {
+      setActionBusyId('');
+    }
+  };
+
+  const handleGenerateRefCode = async (shopId: string) => {
+    setActionBusyId(shopId);
+    try {
+      await adminEnsureReferralCode(shopId);
+      await loadSaaSData();
+    } finally {
+      setActionBusyId('');
+    }
+  };
+
+  const partnerShops = useMemo(
+    () =>
+      [...shops].sort((a, b) => {
+        const pendingA = Math.max(0, (a.commissionEarnedBdt || 0) - (a.commissionPaidBdt || 0));
+        const pendingB = Math.max(0, (b.commissionEarnedBdt || 0) - (b.commissionPaidBdt || 0));
+        if (pendingB !== pendingA) return pendingB - pendingA;
+        if ((b.referralCount || 0) !== (a.referralCount || 0)) {
+          return (b.referralCount || 0) - (a.referralCount || 0);
+        }
+        return Number(Boolean(b.referralCode)) - Number(Boolean(a.referralCode));
+      }),
+    [shops]
+  );
+
+  const totalPendingCommission = useMemo(
+    () =>
+      partnerShops.reduce(
+        (sum, s) => sum + Math.max(0, (s.commissionEarnedBdt || 0) - (s.commissionPaidBdt || 0)),
+        0
+      ),
+    [partnerShops]
+  );
 
   const formatWaNumber = (rawPhone: string) => {
     const digits = rawPhone.replace(/\D/g, '');
@@ -368,6 +416,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                         </div>
                         <div className="text-[11px] font-mono text-slate-400">
                           {shop.ownerEmail}
+                          {shop.referredByCode ? ` · Ref: ${shop.referredByCode}` : ''}
                         </div>
                       </td>
                       <td className="px-4 py-3 space-y-1">
@@ -645,6 +694,113 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
               )}
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Referral & Agent Commissions Panel */}
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-semibold text-sm">
+            <Gift className="w-4 h-4 text-emerald-600" />
+            <span>
+              {lang === 'bn'
+                ? 'রেফারেল ও এজেন্ট কমিশন হিসাব'
+                : 'Referral & Agent Commissions'}
+            </span>
+          </div>
+          <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+            Pending Payout:{' '}
+            <strong className="text-amber-600 dark:text-amber-400">
+              {formatBdt(totalPendingCommission)}
+            </strong>
+          </div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+              <tr>
+                <th className="px-4 py-2.5 text-left font-medium">Partner Shop / Owner</th>
+                <th className="px-4 py-2.5 text-left font-medium">Referral Code</th>
+                <th className="px-4 py-2.5 text-right font-medium">Referrals</th>
+                <th className="px-4 py-2.5 text-right font-medium">Earned</th>
+                <th className="px-4 py-2.5 text-right font-medium">Paid</th>
+                <th className="px-4 py-2.5 text-right font-medium">Pending</th>
+                <th className="px-4 py-2.5 text-right font-medium">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {partnerShops.map((shop) => {
+                const earned = shop.commissionEarnedBdt || 0;
+                const paid = shop.commissionPaidBdt || 0;
+                const pending = Math.max(0, earned - paid);
+                const busy = actionBusyId === shop.shopId;
+                return (
+                  <tr key={`ref_${shop.shopId}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                    <td className="px-4 py-2.5">
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {shop.shopName}
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        {shop.ownerName} · {shop.phone}
+                      </div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                      {shop.referralCode || '—'}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums">
+                      {shop.referralCount || 0}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
+                      {formatBdt(earned)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                      {formatBdt(paid)}
+                    </td>
+                    <td
+                      className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
+                        pending > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600'
+                      }`}
+                    >
+                      {formatBdt(pending)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <div className="inline-flex items-center gap-1.5">
+                        {!shop.referralCode && (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleGenerateRefCode(shop.shopId)}
+                            className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded text-[11px] font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
+                          >
+                            Generate Code
+                          </button>
+                        )}
+                        {pending > 0 ? (
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => handleMarkCommissionPaid(shop)}
+                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-semibold disabled:opacity-50"
+                          >
+                            Mark Paid
+                          </button>
+                        ) : (
+                          <span className="text-[11px] text-slate-400">Settled</span>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {partnerShops.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                    No partner referral codes or commissions yet.
+                  </td>
+                </tr>
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

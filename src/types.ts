@@ -65,6 +65,11 @@ export interface ShopTenant {
   paymentMethod?: string;
   paymentTrxId?: string;
   annualFeeBdt: number;
+  referralCode?: string;
+  referredByCode?: string;
+  commissionEarnedBdt?: number;
+  commissionPaidBdt?: number;
+  referralCount?: number;
   activatedAt?: Timestamp;
   expiresAt: Timestamp;
   createdAt?: Timestamp;
@@ -154,6 +159,9 @@ export interface Product {
   damagedQty: number;
   reorderLevel: number;
   warrantyDays: number;
+  batchNo?: string;
+  expiryDate?: string;
+  trackSerial?: boolean;
   supplierName?: string;
   branchStocks?: Record<string, number>;
   createdBy: string;
@@ -194,6 +202,7 @@ export interface SaleMemoItem {
   landedCost: number;
   lineTotal: number;
   warrantyDays: number;
+  serialNo?: string;
 }
 
 export interface SaleMemo {

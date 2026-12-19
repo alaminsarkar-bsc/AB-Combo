@@ -10,6 +10,7 @@ import { BUSINESS_PRESETS, getBusinessPreset, type BusinessType } from '../confi
 import { DEFAULT_ORG_ID, DEFAULT_SETTINGS, registerNewShopTenant, requestStaffJoinShop, seedSampleErpData, YEARLY_SUBSCRIPTION_FEE_BDT } from '../services/erpService';
 import { BANGLADESH_DISTRICTS, type LangCode, type ShopTenant, type UserProfile } from '../types';
 import { formatBdt } from '../utils/format';
+import { normalizeReferralCode, REFERRAL_STORAGE_KEY } from '../utils/digitalMemo';
 
 interface ShopSetupWizardProps {
   lang: LangCode;
@@ -47,6 +48,13 @@ export function ShopSetupWizard({
   const [phone, setPhone] = useState('');
   const [district, setDistrict] = useState('Dhaka');
   const [address, setAddress] = useState('');
+  const [referredByCode, setReferredByCode] = useState<string>(() => {
+    try {
+      return normalizeReferralCode(localStorage.getItem(REFERRAL_STORAGE_KEY) || '');
+    } catch {
+      return '';
+    }
+  });
 
   // Step 2: Memo & Currency Customization
   const [memoPrefix, setMemoPrefix] = useState('HD');
@@ -126,7 +134,14 @@ export function ShopSetupWizard({
         paymentBkashNagad: paymentBkashNagad.trim(),
         warrantyNotice: warrantyNotice.trim(),
         memoFooterText: memoFooterText.trim(),
+        referredByCode: normalizeReferralCode(referredByCode),
       });
+
+      try {
+        localStorage.removeItem(REFERRAL_STORAGE_KEY);
+      } catch {
+        // ignore storage errors
+      }
 
       if (seedDemo) {
         try {
@@ -398,6 +413,21 @@ export function ShopSetupWizard({
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
                   </div>
+                </div>
+
+                <div>
+                  <label className="block font-medium mb-1">
+                    {lang === 'bn'
+                      ? 'রেফারেল / এজেন্ট কোড (ঐচ্ছিক)'
+                      : 'Referral / Agent Code (Optional)'}
+                  </label>
+                  <input
+                    maxLength={24}
+                    value={referredByCode}
+                    onChange={(e) => setReferredByCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. HD-4K8P2M"
+                    className="w-full px-3 py-2 font-mono uppercase border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
                 </div>
 
                 <div className="pt-2 flex justify-end">

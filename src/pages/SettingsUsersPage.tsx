@@ -9,6 +9,7 @@ import {
   Database,
   Download,
   Eye,
+  Gift,
   Headphones,
   KeyRound,
   Link2,
@@ -63,6 +64,7 @@ import type {
   UserRole,
 } from '../types';
 import { formatBdt, formatDateOnly } from '../utils/format';
+import { REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
 import { compressProfileImageFile } from '../utils/profileImage';
 
 interface SettingsUsersPageProps {
@@ -167,6 +169,7 @@ export function SettingsUsersPage({
   const [copiedId, setCopiedId] = useState(false);
   const [copiedLicense, setCopiedLicense] = useState(false);
   const [copiedSupport, setCopiedSupport] = useState(false);
+  const [copiedRef, setCopiedRef] = useState(false);
   const [renewKey, setRenewKey] = useState('');
   const [renewing, setRenewing] = useState(false);
   const [renewMsg, setRenewMsg] = useState('');
@@ -1618,6 +1621,127 @@ export function SettingsUsersPage({
           )}
         </div>
       </div>
+
+      {/* Referral & Partner Commission Program */}
+      {(() => {
+        const refCode = shopTenant?.referralCode || '';
+        const refUrl =
+          refCode && typeof window !== 'undefined'
+            ? `${window.location.origin}/?ref=${encodeURIComponent(refCode)}`
+            : '';
+        const earned = shopTenant?.commissionEarnedBdt || 0;
+        const paid = shopTenant?.commissionPaidBdt || 0;
+        const pending = Math.max(0, earned - paid);
+        const refCount = shopTenant?.referralCount || 0;
+        const perShopBonus = Math.round(
+          (shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT) * REFERRAL_COMMISSION_RATE
+        );
+        const shareText = refCode
+          ? `HishabDesk POS & ERP দিয়ে আপনার দোকানের হিসাব সহজ করুন! ১৫ দিনের ফ্রি ট্রায়াল শুরু করুন এই লিংকে: ${refUrl} (রেফারেল কোড: ${refCode})`
+          : '';
+
+        return (
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="space-y-1">
+                <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-white">
+                  <Gift className="w-4 h-4 text-emerald-600" />
+                  <span>
+                    {lang === 'bn'
+                      ? `রেফারেল ও পার্টনার কমিশন (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% কমিশন)`
+                      : `Referral & Partner Program (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% Commission)`}
+                  </span>
+                </h3>
+                <p className="text-slate-500">
+                  {lang === 'bn'
+                    ? `আপনার লিংক বা কোড দিয়ে কোনো দোকানদার ১ বছরের সাবস্ক্রিপশন নিলে প্রতি দোকানে আপনি পাবেন ${formatBdt(perShopBonus)} কমিশন।`
+                    : `Share your link — earn ${formatBdt(perShopBonus)} for every referred shop that activates a yearly license.`}
+                </p>
+              </div>
+              {refCode ? (
+                <div className="text-right font-mono">
+                  <div className="text-[10px] uppercase tracking-wider text-slate-500">
+                    Your Referral Code
+                  </div>
+                  <div className="text-base font-bold text-emerald-700 dark:text-emerald-400">
+                    {refCode}
+                  </div>
+                </div>
+              ) : (
+                <span className="text-[11px] text-slate-500">
+                  {lang === 'bn'
+                    ? 'অ্যাডমিন প্যানেল থেকে কোড চালু করতে সাপোর্টে যোগাযোগ করুন'
+                    : 'Contact support to generate your partner code'}
+                </span>
+              )}
+            </div>
+
+            {refCode && (
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  readOnly
+                  value={refUrl}
+                  className="flex-1 min-w-[220px] px-3 py-2 font-mono text-[11px] bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(refUrl).catch(() => {});
+                    setCopiedRef(true);
+                    setTimeout(() => setCopiedRef(false), 1800);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
+                >
+                  {copiedRef ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
+                  <span>{copiedRef ? 'Copied' : lang === 'bn' ? 'লিংক কপি' : 'Copy Link'}</span>
+                </button>
+                <a
+                  href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold whitespace-nowrap"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  <span>{lang === 'bn' ? 'WhatsApp-এ শেয়ার' : 'Share on WhatsApp'}</span>
+                </a>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 font-mono tabular-nums">
+              <div>
+                <div className="text-[11px] text-slate-500 font-sans">
+                  {lang === 'bn' ? 'সফল রেফারেল' : 'Referred Shops'}
+                </div>
+                <div className="text-base font-bold text-slate-900 dark:text-white">{refCount}</div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 font-sans">
+                  {lang === 'bn' ? 'মোট আয়' : 'Total Earned'}
+                </div>
+                <div className="text-base font-bold text-emerald-700 dark:text-emerald-400">
+                  {formatBdt(earned)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 font-sans">
+                  {lang === 'bn' ? 'পরিশোধিত' : 'Paid Out'}
+                </div>
+                <div className="text-base font-bold text-slate-700 dark:text-slate-300">
+                  {formatBdt(paid)}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-slate-500 font-sans">
+                  {lang === 'bn' ? 'বাকি কমিশন' : 'Pending Payout'}
+                </div>
+                <div className="text-base font-bold text-amber-600 dark:text-amber-400">
+                  {formatBdt(pending)}
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Software & Copyright Information */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">

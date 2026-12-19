@@ -102,7 +102,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     function isValidShopTenant(data) {
       return data.keys().hasAll(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'plan', 'status', 'annualFeeBdt', 'expiresAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'businessType', 'plan', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'businessType', 'plan', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'referralCode', 'referredByCode', 'commissionEarnedBdt', 'commissionPaidBdt', 'referralCount', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
         && isValidId(data.shopId)
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
         && isValidId(data.ownerUid)
@@ -117,7 +117,12 @@ service cloud.firestore {
         && (!('licenseKey' in data) || (data.licenseKey is string && data.licenseKey.size() <= 64))
         && (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 40))
         && (!('paymentTrxId' in data) || (data.paymentTrxId is string && data.paymentTrxId.size() <= 80))
-        && data.annualFeeBdt is number && data.annualFeeBdt >= 0
+        && data.annualFeeBdt is number && data.annualFeeBdt >= 0 && data.annualFeeBdt <= 100000
+        && (!('referralCode' in data) || (data.referralCode is string && data.referralCode.size() <= 24 && (data.referralCode == '' || data.referralCode.matches('^[A-Z0-9\\-]+$'))))
+        && (!('referredByCode' in data) || (data.referredByCode is string && data.referredByCode.size() <= 24 && (data.referredByCode == '' || data.referredByCode.matches('^[A-Z0-9\\-]+$'))))
+        && (!('commissionEarnedBdt' in data) || (data.commissionEarnedBdt is number && data.commissionEarnedBdt >= 0))
+        && (!('commissionPaidBdt' in data) || (data.commissionPaidBdt is number && data.commissionPaidBdt >= 0))
+        && (!('referralCount' in data) || (data.referralCount is int && data.referralCount >= 0))
         && (!('activatedAt' in data) || data.activatedAt is timestamp)
         && data.expiresAt is timestamp
         && data.createdAt is timestamp
@@ -205,7 +210,7 @@ service cloud.firestore {
 
     function isValidProduct(data) {
       return data.keys().hasAll(['orgId', 'sku', 'barcode', 'brand', 'modelName', 'partType', 'qualityGrade', 'chinaPriceRmb', 'landedCostBdt', 'wholesalePrice', 'retailPrice', 'stockQty', 'damagedQty', 'reorderLevel', 'warrantyDays', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'sku', 'barcode', 'brand', 'modelName', 'partType', 'qualityGrade', 'colorVariant', 'rackLocation', 'chinaPriceRmb', 'landedCostBdt', 'wholesalePrice', 'dealerMinPrice', 'retailPrice', 'stockQty', 'damagedQty', 'reorderLevel', 'warrantyDays', 'supplierName', 'branchStocks', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'sku', 'barcode', 'brand', 'modelName', 'partType', 'qualityGrade', 'colorVariant', 'rackLocation', 'chinaPriceRmb', 'landedCostBdt', 'wholesalePrice', 'dealerMinPrice', 'retailPrice', 'stockQty', 'damagedQty', 'reorderLevel', 'warrantyDays', 'batchNo', 'expiryDate', 'trackSerial', 'supplierName', 'branchStocks', 'createdBy', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 64
         && data.barcode is string && data.barcode.size() >= 2 && data.barcode.size() <= 64
@@ -224,6 +229,9 @@ service cloud.firestore {
         && data.damagedQty is int && data.damagedQty >= 0
         && data.reorderLevel is int && data.reorderLevel >= 0
         && data.warrantyDays is int && data.warrantyDays >= 0 && data.warrantyDays <= 365
+        && (!('batchNo' in data) || (data.batchNo is string && data.batchNo.size() <= 60))
+        && (!('expiryDate' in data) || (data.expiryDate is string && (data.expiryDate == '' || data.expiryDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && (!('trackSerial' in data) || data.trackSerial is bool)
         && (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 100))
         && (!('branchStocks' in data) || (data.branchStocks is map && data.branchStocks.size() <= 30))
         && isValidId(data.createdBy)
@@ -517,6 +525,11 @@ service cloud.firestore {
           || (
             incoming().ownerUid == request.auth.uid
             && shopId == ('shop_' + request.auth.uid)
+            && incoming().annualFeeBdt == 3000
+            && (!('referralCode' in incoming()) || incoming().referralCode.matches('^HD-[A-HJ-NP-Z2-9]{6}$'))
+            && (!('commissionEarnedBdt' in incoming()) || incoming().commissionEarnedBdt == 0)
+            && (!('commissionPaidBdt' in incoming()) || incoming().commissionPaidBdt == 0)
+            && (!('referralCount' in incoming()) || incoming().referralCount == 0)
             && (
               (incoming().status == 'pending' && incoming().plan == 'yearly_pro')
               || (

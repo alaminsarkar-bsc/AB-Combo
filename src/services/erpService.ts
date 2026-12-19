@@ -16,6 +16,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAILS } from '../firebase';
+import { normalizeReferralCode, REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
 import type {
   AuditLog,
   Branch,
@@ -290,6 +291,13 @@ export async function syncUserProfileOnLogin(params: {
   }
 }
 
+export function createReferralCodeString(): string {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = new Uint8Array(6);
+  globalThis.crypto.getRandomValues(bytes);
+  return `HD-${Array.from(bytes, (b) => alphabet[b % alphabet.length]).join('')}`;
+}
+
 export async function registerNewShopTenant(params: {
   uid: string;
   email: string;
@@ -306,6 +314,7 @@ export async function registerNewShopTenant(params: {
   paymentBkashNagad?: string;
   warrantyNotice?: string;
   memoFooterText?: string;
+  referredByCode?: string;
 }): Promise<{ profile: UserProfile; shop: ShopTenant }> {
   const shopId = `shop_${params.uid}`.slice(0, 128);
   const cleanEmail = params.email.trim().toLowerCase().slice(0, 200);
@@ -325,6 +334,8 @@ export async function registerNewShopTenant(params: {
     Number(params.defaultRmbRate) > 0 && Number(params.defaultRmbRate) <= 1000
       ? Number(params.defaultRmbRate)
       : 17.2;
+  const cleanReferredBy = normalizeReferralCode(params.referredByCode || '');
+  const referralCode = createReferralCodeString();
 
   try {
     const existingUserSnap = await getDoc(doc(db, 'users', params.uid));
@@ -346,6 +357,10 @@ export async function registerNewShopTenant(params: {
       plan: 'trial',
       status: 'active',
       annualFeeBdt: YEARLY_SUBSCRIPTION_FEE_BDT,
+      referralCode,
+      ...(cleanReferredBy && cleanReferredBy !== referralCode
+        ? { referredByCode: cleanReferredBy }
+        : {}),
       expiresAt: trialExpiresAt,
     };
 
@@ -622,12 +637,13 @@ export async function adminApprovePaymentAndIssueKey(params: {
 
   try {
     const batch = writeBatch(db);
+    const annualFee = shop.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT;
     batch.set(doc(db, 'license_keys', keyCode), {
       keyCode,
       durationDays,
       plan,
       status: 'used',
-      priceBdt: shop.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT,
+      priceBdt: annualFee,
       issuedNote: `Auto-approved: ${shop.shopName}${
         shop.paymentTrxId ? ` (${shop.paymentMethod || 'Pay'}: ${shop.paymentTrxId})` : ''
       }`.slice(0, 140),
@@ -645,10 +661,61 @@ export async function adminApprovePaymentAndIssueKey(params: {
       expiresAt: nextExpires,
       updatedAt: serverTimestamp(),
     });
+
+    // Credit referrer commission (default 20%) when a referred shop activates yearly_pro
+    const refCode = normalizeReferralCode(shop.referredByCode || '');
+    if (plan === 'yearly_pro' && refCode) {
+      const refSnap = await getDocs(
+        query(collection(db, 'shops'), where('referralCode', '==', refCode), limit(1))
+      );
+      if (!refSnap.empty) {
+        const refDoc = refSnap.docs[0];
+        const refData = refDoc.data() as Partial<ShopTenant>;
+        if (refDoc.id !== shop.shopId && refData.ownerUid !== shop.ownerUid) {
+          const safeBaseFee = Math.max(0, Math.min(annualFee, YEARLY_SUBSCRIPTION_FEE_BDT));
+          const commissionAmount = Math.round(safeBaseFee * REFERRAL_COMMISSION_RATE);
+          if (commissionAmount > 0) {
+            batch.update(refDoc.ref, {
+              referralCount: increment(1),
+              commissionEarnedBdt: increment(commissionAmount),
+              updatedAt: serverTimestamp(),
+            });
+          }
+        }
+      }
+    }
+
     await batch.commit();
     return keyCode;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `shops/${shop.shopId}`);
+  }
+}
+
+export async function adminMarkReferralCommissionPaid(
+  shopId: string,
+  nextPaidTotalBdt: number
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'shops', shopId), {
+      commissionPaidBdt: Math.max(0, Math.round(nextPaidTotalBdt)),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `shops/${shopId}`);
+  }
+}
+
+export async function adminEnsureReferralCode(shopId: string): Promise<string> {
+  const code = createReferralCodeString();
+  try {
+    await updateDoc(doc(db, 'shops', shopId), {
+      referralCode: code,
+      updatedAt: serverTimestamp(),
+    });
+    return code;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `shops/${shopId}`);
   }
 }
 
@@ -1212,6 +1279,9 @@ export async function saveProduct(
     damagedQty: Math.max(0, Math.round(Number(input.damagedQty) || 0)),
     reorderLevel: Math.max(0, Math.round(Number(input.reorderLevel) || 0)),
     warrantyDays: Math.min(365, Math.max(0, Math.round(Number(input.warrantyDays) || 0))),
+    batchNo: (input.batchNo || '').trim().slice(0, 60),
+    expiryDate: (input.expiryDate || '').trim().slice(0, 20),
+    trackSerial: Boolean(input.trackSerial),
     supplierName: (input.supplierName || '').slice(0, 100),
     createdBy: input.createdBy,
   };
@@ -1313,6 +1383,9 @@ export async function saveProductsBulk(
           damagedQty: Math.max(0, Math.round(Number(input.damagedQty) || 0)),
           reorderLevel: Math.max(0, Math.round(Number(input.reorderLevel) || 5)),
           warrantyDays: Math.min(365, Math.max(0, Math.round(Number(input.warrantyDays) || 7))),
+          batchNo: (input.batchNo || '').trim().slice(0, 60),
+          expiryDate: (input.expiryDate || '').trim().slice(0, 20),
+          trackSerial: Boolean(input.trackSerial),
           supplierName: (input.supplierName || '').slice(0, 100),
           createdBy: uid,
           createdAt: serverTimestamp(),

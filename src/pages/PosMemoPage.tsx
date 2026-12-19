@@ -844,6 +844,35 @@ export function PosMemoPage({
                       </div>
                     </div>
 
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={item.serialNo || ''}
+                        onChange={(e) => {
+                          const val = e.target.value.slice(0, 64);
+                          setCart((prev) =>
+                            prev.map((x) =>
+                              x.productId === item.productId ? { ...x, serialNo: val } : x
+                            )
+                          );
+                        }}
+                        placeholder={
+                          prod?.trackSerial
+                            ? lang === 'bn'
+                              ? 'IMEI / সিরিয়াল নং লিখুন (প্রস্তাবিত)...'
+                              : 'Enter IMEI / Serial # (recommended)...'
+                            : lang === 'bn'
+                            ? 'IMEI / সিরিয়াল নং (ঐচ্ছিক)'
+                            : 'IMEI / Serial # (optional)'
+                        }
+                        className={`w-full px-2 py-1 text-[11px] font-mono rounded bg-slate-50 dark:bg-slate-950 border ${
+                          prod?.trackSerial && !item.serialNo
+                            ? 'border-amber-400 dark:border-amber-600'
+                            : 'border-slate-200 dark:border-slate-700'
+                        }`}
+                      />
+                    </div>
+
                     {belowMin && (
                       <div className="flex items-center gap-1 text-[11px] text-amber-600">
                         <AlertCircle className="w-3 h-3" />

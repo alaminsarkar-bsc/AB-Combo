@@ -1,7 +1,8 @@
-import { MessageCircle, Printer, Receipt, Truck, X } from 'lucide-react';
+import { MessageCircle, Printer, Receipt, ShieldCheck, Truck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { Product, SaleMemo, StoreSettings } from '../types';
+import { decodeDigitalMemoParam, encodeDigitalMemoUrl } from '../utils/digitalMemo';
 import {
   amountInWords,
   buildMemoWhatsAppText,
@@ -11,6 +12,7 @@ import {
   formatDateTime,
 } from '../utils/format';
 import { BarcodeSvg } from './BarcodeTools';
+import { DigitalMemoVerifyView } from './DigitalMemoVerifyView';
 
 export type PrintFormat = 'a4' | 'thermal' | 'courier';
 
@@ -30,8 +32,32 @@ export function PrintMemoModal({
   onClose,
 }: PrintMemoModalProps) {
   const [format, setFormat] = useState<PrintFormat>(initialFormat);
+  const [previewQrOpen, setPreviewQrOpen] = useState(false);
+
+  const verifyUrl = useMemo(
+    () => (sale ? encodeDigitalMemoUrl(sale, settings) : ''),
+    [sale, settings]
+  );
+
+  const verifyPayload = useMemo(() => {
+    if (!verifyUrl) return null;
+    try {
+      const param = new URL(verifyUrl).searchParams.get('verify');
+      return decodeDigitalMemoParam(param);
+    } catch {
+      return null;
+    }
+  }, [verifyUrl]);
 
   if (!sale) return null;
+
+  if (previewQrOpen && verifyPayload) {
+    return (
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-slate-50 dark:bg-slate-950">
+        <DigitalMemoVerifyView memo={verifyPayload} onClose={() => setPreviewQrOpen(false)} />
+      </div>
+    );
+  }
 
   const currentBillNet = sale.subtotal - sale.discount + sale.courierCharge;
 
@@ -78,7 +104,17 @@ export function PrintMemoModal({
           </button>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {verifyPayload && (
+            <button
+              type="button"
+              onClick={() => setPreviewQrOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/30 hover:bg-emerald-100 dark:hover:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300 text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
+            >
+              <ShieldCheck className="w-4 h-4" />
+              QR Memo
+            </button>
+          )}
           <a
             href={buildWhatsAppUrl(
               sale.customerPhone,
@@ -155,10 +191,12 @@ export function PrintMemoModal({
                   Prepared by: {sale.createdByName || 'Store Staff'}
                 </p>
               </div>
-              <QRCodeSVG
-                value={`MEMO:${sale.memoNo}|TOTAL:${sale.grandTotal}|DUE:${sale.dueAmount}`}
-                size={68}
-              />
+              <div className="flex flex-col items-center gap-1">
+                <QRCodeSVG value={verifyUrl || `MEMO:${sale.memoNo}`} size={76} level="L" />
+                <span className="text-[9px] font-medium text-slate-500 whitespace-nowrap">
+                  Scan to verify memo
+                </span>
+              </div>
             </div>
           </div>
 
@@ -222,7 +260,10 @@ export function PrintMemoModal({
                     <div className="font-semibold text-slate-900">
                       {item.brand} {item.modelName}
                     </div>
-                    <div className="text-[10px] font-mono text-slate-500">SKU: {item.sku}</div>
+                    <div className="text-[10px] font-mono text-slate-500">
+                      SKU: {item.sku}
+                      {item.serialNo ? ` · IMEI/SN: ${item.serialNo}` : ''}
+                    </div>
                   </td>
                   <td className="border border-slate-300 px-2 py-1.5">
                     {item.qualityGrade} · {item.partType}
@@ -360,6 +401,9 @@ export function PrintMemoModal({
                 <div className="font-semibold">
                   {item.brand} {item.modelName} ({item.qualityGrade})
                 </div>
+                {item.serialNo && (
+                  <div className="text-[9px] text-slate-700 break-all">SN/IMEI: {item.serialNo}</div>
+                )}
                 <div className="flex justify-between tabular-nums">
                   <span>
                     {item.qty} x {formatBdt(item.unitPrice)}
@@ -415,6 +459,12 @@ export function PrintMemoModal({
             <div className="flex justify-center">
               <BarcodeSvg value={sale.memoNo} height={28} width={1.2} fontSize={10} />
             </div>
+            {verifyUrl && (
+              <div className="flex flex-col items-center gap-0.5 pt-1">
+                <QRCodeSVG value={verifyUrl} size={74} level="L" />
+                <span className="text-[9px]">Scan to verify digital memo</span>
+              </div>
+            )}
             <div className="font-semibold">
               {settings.memoFooterText || 'Thank you for your business!'}
             </div>

@@ -50,6 +50,7 @@ import {
   generateBarcodeDigits,
   parseCsvRows,
 } from '../utils/format';
+import { getDaysUntilExpiry, getExpiryStatus } from '../utils/digitalMemo';
 
 interface InventoryPageProps {
   lang: LangCode;
@@ -66,7 +67,7 @@ interface InventoryPageProps {
   onRefresh: () => Promise<void>;
 }
 
-type StockFilter = 'all' | 'in_stock' | 'low' | 'out';
+type StockFilter = 'all' | 'in_stock' | 'low' | 'out' | 'expiring';
 
 export function InventoryPage({
   lang,
@@ -143,7 +144,19 @@ export function InventoryPage({
   const [damagedQty, setDamagedQty] = useState(0);
   const [reorderLevel, setReorderLevel] = useState(10);
   const [warrantyDays, setWarrantyDays] = useState(7);
+  const [batchNo, setBatchNo] = useState('');
+  const [expiryDate, setExpiryDate] = useState('');
+  const [trackSerial, setTrackSerial] = useState(false);
   const [supplierName, setSupplierName] = useState('');
+
+  const expiringProductsCount = useMemo(
+    () =>
+      products.filter((p) => {
+        const st = getExpiryStatus(p.expiryDate);
+        return st === 'expired' || st === 'expiring_soon';
+      }).length,
+    [products]
+  );
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -153,13 +166,18 @@ export function InventoryPage({
       if (stockFilter === 'in_stock' && p.stockQty <= p.reorderLevel) return false;
       if (stockFilter === 'low' && (p.stockQty === 0 || p.stockQty > p.reorderLevel)) return false;
       if (stockFilter === 'out' && p.stockQty > 0) return false;
+      if (stockFilter === 'expiring') {
+        const st = getExpiryStatus(p.expiryDate);
+        if (st !== 'expired' && st !== 'expiring_soon') return false;
+      }
       if (!q) return true;
       return (
         p.modelName.toLowerCase().includes(q) ||
         p.sku.toLowerCase().includes(q) ||
         p.barcode.toLowerCase().includes(q) ||
         p.brand.toLowerCase().includes(q) ||
-        (p.rackLocation || '').toLowerCase().includes(q)
+        (p.rackLocation || '').toLowerCase().includes(q) ||
+        (p.batchNo || '').toLowerCase().includes(q)
       );
     });
   }, [products, search, brandFilter, gradeFilter, stockFilter]);
@@ -208,6 +226,9 @@ export function InventoryPage({
     setDamagedQty(0);
     setReorderLevel(10);
     setWarrantyDays(preset.defaultWarrantyDays);
+    setBatchNo('');
+    setExpiryDate('');
+    setTrackSerial(false);
     setSupplierName('');
     setModalOpen(true);
     setTimeout(() => {
@@ -301,6 +322,9 @@ export function InventoryPage({
     setDamagedQty(p.damagedQty);
     setReorderLevel(p.reorderLevel);
     setWarrantyDays(p.warrantyDays);
+    setBatchNo(p.batchNo || '');
+    setExpiryDate(p.expiryDate || '');
+    setTrackSerial(Boolean(p.trackSerial));
     setSupplierName(p.supplierName || '');
     setModalOpen(true);
   };
@@ -337,6 +361,9 @@ export function InventoryPage({
           damagedQty,
           reorderLevel,
           warrantyDays,
+          batchNo,
+          expiryDate,
+          trackSerial,
           supplierName,
           createdBy: editing ? editing.createdBy : uid,
         },
@@ -394,6 +421,9 @@ export function InventoryPage({
       'Stock Qty',
       'Damaged Qty',
       'Warranty Days',
+      'Batch No',
+      'Expiry Date',
+      'Track Serial',
     ];
     const rows = filtered.map((p) => [
       p.sku,
@@ -409,6 +439,9 @@ export function InventoryPage({
       p.stockQty,
       p.damagedQty,
       p.warrantyDays,
+      p.batchNo || '',
+      p.expiryDate || '',
+      p.trackSerial ? 'yes' : 'no',
     ]);
     exportCsvFile('hishabdesk_inventory.csv', headers, rows);
   };
@@ -442,6 +475,9 @@ export function InventoryPage({
     const iRetail = colIdx(['retail', 'mrp', 'sale'], 10);
     const iStock = colIdx(['stock', 'qty'], 11);
     const iWar = colIdx(['warranty'], 12);
+    const iBatch = colIdx(['batch', 'lot'], 13);
+    const iExp = colIdx(['expiry', 'expire', 'exp'], 14);
+    const iSerial = colIdx(['serial', 'imei'], 15);
 
     return dataRows
       .map((r, idx): Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'> | null => {
@@ -465,6 +501,10 @@ export function InventoryPage({
           365,
           Math.max(0, Math.round(Number(r[iWar]) || preset.defaultWarrantyDays))
         );
+        const batchRaw = (r[iBatch] || '').trim().slice(0, 60);
+        const rawExpCandidate = (r[iExp] || '').trim();
+        const expRaw = /^\d{4}-\d{2}-\d{2}$/.test(rawExpCandidate) ? rawExpCandidate : '';
+        const serialRaw = (r[iSerial] || '').trim().toLowerCase();
 
         return {
           sku: rawSku,
@@ -484,6 +524,9 @@ export function InventoryPage({
           damagedQty: 0,
           reorderLevel: 10,
           warrantyDays,
+          batchNo: batchRaw,
+          expiryDate: expRaw,
+          trackSerial: serialRaw === 'yes' || serialRaw === 'true' || serialRaw === '1',
           supplierName: 'CSV Bulk Import',
           createdBy: uid,
         };
@@ -811,13 +854,14 @@ export function InventoryPage({
 
         {/* Filters */}
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
+          <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
             {(
               [
                 ['all', `All (${products.length})`],
                 ['in_stock', 'Healthy'],
                 ['low', 'Low Stock'],
                 ['out', 'Out of Stock'],
+                ['expiring', `Expiring (${expiringProductsCount})`],
               ] as [StockFilter, string][]
             ).map(([key, label]) => (
               <button
@@ -827,6 +871,8 @@ export function InventoryPage({
                 className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 ${
                   stockFilter === key
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : key === 'expiring' && expiringProductsCount > 0
+                    ? 'text-rose-600 dark:text-rose-400 hover:text-rose-700'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 }`}
               >
@@ -929,7 +975,36 @@ export function InventoryPage({
                       </div>
                       <div className="text-[11px] font-mono text-slate-500">
                         {p.sku} · {p.barcode}
+                        {p.trackSerial ? ' · IMEI/SN' : ''}
                       </div>
+                      {(p.batchNo || p.expiryDate) && (() => {
+                        const expStatus = getExpiryStatus(p.expiryDate);
+                        const daysLeft = getDaysUntilExpiry(p.expiryDate);
+                        return (
+                          <div
+                            className={`text-[11px] font-mono mt-0.5 ${
+                              expStatus === 'expired'
+                                ? 'text-red-600 dark:text-red-400 font-semibold'
+                                : expStatus === 'expiring_soon'
+                                ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                                : 'text-slate-500 dark:text-slate-400'
+                            }`}
+                          >
+                            {[
+                              p.batchNo ? `Batch: ${p.batchNo}` : '',
+                              p.expiryDate
+                                ? expStatus === 'expired'
+                                  ? `Expired: ${p.expiryDate}`
+                                  : expStatus === 'expiring_soon' && daysLeft !== null
+                                  ? `Exp: ${p.expiryDate} (${daysLeft}d left)`
+                                  : `Exp: ${p.expiryDate}`
+                                : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </div>
+                        );
+                      })()}
                     </td>
                     <td className="px-3 py-2.5">
                       <div className="text-slate-800 dark:text-slate-200 font-medium">
@@ -1672,6 +1747,42 @@ export function InventoryPage({
                   onChange={(e) => setSupplierName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'ব্যাচ / লট নং (ঐচ্ছিক)' : 'Batch / Lot No (Optional)'}
+                </label>
+                <input
+                  value={batchNo}
+                  onChange={(e) => setBatchNo(e.target.value)}
+                  placeholder="e.g. BATCH-2026-04"
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {lang === 'bn' ? 'মেয়াদোত্তীর্ণ তারিখ / Expiry Date' : 'Expiry Date (Optional)'}
+                </label>
+                <input
+                  type="date"
+                  value={expiryDate}
+                  onChange={(e) => setExpiryDate(e.target.value)}
+                  className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                />
+              </div>
+              <div className="sm:col-span-2 flex items-center gap-2.5 pt-1">
+                <input
+                  id="hd-track-serial"
+                  type="checkbox"
+                  checked={trackSerial}
+                  onChange={(e) => setTrackSerial(e.target.checked)}
+                  className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                />
+                <label htmlFor="hd-track-serial" className="font-medium text-slate-800 dark:text-slate-200">
+                  {lang === 'bn'
+                    ? 'IMEI / সিরিয়াল নম্বর ট্র্যাক করুন (POS মেমো ও QR ভেরিফিকেশনে দেখাবে)'
+                    : 'Track IMEI / Serial Number on POS memos & QR verification'}
+                </label>
               </div>
             </div>
 

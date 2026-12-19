@@ -129,7 +129,10 @@ export function buildMemoWhatsAppText(
   shopName: string,
   extra?: { paymentBkashNagad?: string; memoFooterText?: string; phone?: string }
 ): string {
-  const currentBill = sale.subtotal - sale.discount + sale.courierCharge;
+  const vatAmount = sale.vatAmount || 0;
+  const loyaltyDiscount = sale.loyaltyDiscountAmount || 0;
+  const currentBill =
+    sale.subtotal - sale.discount - loyaltyDiscount + vatAmount + sale.courierCharge;
   const itemLines = sale.items
     .slice(0, 8)
     .map(
@@ -150,6 +153,8 @@ export function buildMemoWhatsAppText(
     `---`,
     ...itemLines,
     `---`,
+    loyaltyDiscount > 0 ? `Loyalty Discount: -${formatBdt(loyaltyDiscount)}` : '',
+    vatAmount > 0 ? `VAT/Tax: +${formatBdt(vatAmount)}` : '',
     `Current Bill: ${formatBdt(currentBill)}`,
     sale.previousDue > 0 ? `Prev Due: ${formatBdt(sale.previousDue)}` : '',
     `Total Payable: ${formatBdt(sale.grandTotal)}`,

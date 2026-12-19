@@ -904,71 +904,82 @@ export function PublicInfoModal({
                 <Lock className="w-3.5 h-3.5 text-emerald-600" />
                 <span>Data Protection &amp; Tenant Privacy</span>
                 <span aria-hidden="true">·</span>
-                <span>Updated: 2026</span>
+                <span>Updated: December 2026</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
                 {lang === 'bn' ? 'গোপনীয়তা নীতি (Privacy Policy)' : 'Privacy Policy'}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 {lang === 'bn'
-                  ? 'আপনার দোকানের হিসাব, কাস্টমার তথ্য এবং ব্যক্তিগত গোপনীয়তা কীভাবে সুরক্ষিত রাখা হয় তার বিস্তারিত এখানে দেওয়া হলো।'
-                  : 'How HishabDesk collects, isolates, protects, and lets you control your personal and store business data.'}
+                  ? 'আপনার দোকানের হিসাব, কাস্টমার তথ্য, ক্যামেরা/মেমো স্ক্যান এবং ব্যক্তিগত গোপনীয়তা কীভাবে সুরক্ষিত রাখা হয় তার বিস্তারিত এখানে দেওয়া হলো।'
+                  : 'How HishabDesk collects, isolates, processes (including optional camera memo scanning), protects, and lets you control your personal and store business data.'}
               </p>
             </div>
 
             <div className="space-y-5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '১. আমরা কী কী তথ্য সংগ্রহ করি' : '1. Information We Collect'}
+                  {lang === 'bn' ? '১. আমরা কী কী তথ্য সংগ্রহ ও সংরক্ষণ করি' : '1. Information We Collect & Store'}
                 </h2>
                 <p>
                   {lang === 'bn'
-                    ? 'নিরাপদ লগইনের জন্য আমরা Google Sign-In থেকে শুধুমাত্র আপনার নাম, ইমেইল ঠিকানা এবং ইউজার আইডি (UID) গ্রহণ করি। এছাড়া আপনার ব্যবসার প্রয়োজনে আপনি যে দোকানের নাম, ঠিকানা, পণ্য, ডিলার, সাপ্লায়ার ও লেনদেনের তথ্য এন্ট্রি করেন তা আপনার নিজস্ব ওয়ার্কস্পেসে সংরক্ষিত থাকে।'
-                    : 'For authentication, we receive only your display name, email address, and Google UID. All store details, products, dealer ledgers, supplier bills, and sales records you enter are stored strictly within your shop workspace.'}
+                    ? 'নিরাপদ লগইনের জন্য Google Sign-In থেকে শুধুমাত্র আপনার নাম, ইমেইল ঠিকানা, প্রোফাইল ছবি (ঐচ্ছিক) এবং ইউজার আইডি (UID) গ্রহণ করা হয়। আপনার ব্যবসার প্রয়োজনে আপনি যে দোকানের নাম, ঠিকানা, পণ্য ও ব্যাচ/সিরিয়াল, পারচেজ অর্ডার (PO/GRN), স্টক মুভমেন্ট ও অডিট লগ, বান্ডেল, ডিলার/কাস্টমার খাতা (নাম, ফোন, ঠিকানা ও লয়্যালটি পয়েন্ট), সাপ্লায়ার বিল, ভ্যাট/মেমো, ক্যাশবুক এবং স্টাফ পেরোল তথ্য এন্ট্রি করেন, তা শুধুমাত্র আপনার নিজস্ব ওয়ার্কস্পেসে সংরক্ষিত থাকে।'
+                    : 'For sign-in, we receive only your display name, email address, optional profile photo, and Google UID. All records you enter—store info, products, batch/serial pools, purchase orders (PO/GRN), stock movement & stocktake audits, bundles, dealer/customer ledgers (name, phone, address, loyalty points), supplier bills, optional VAT invoice fields, cashbook entries, staff payroll, and activity logs—are stored strictly within your own shop workspace.'}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '২. ডেটা আইসোলেশন ও ক্লাউড নিরাপত্তা' : '2. Tenant Isolation & Cloud Security'}
+                  {lang === 'bn' ? '২. ক্যামেরা ব্যবহার ও মেমোর ছবি স্ক্যানিং (OCR)' : '2. Camera Access & Purchase Memo Photo Scanning'}
                 </h2>
                 <p>
                   {lang === 'bn'
-                    ? 'আপনার দোকানের প্রতিটি ডেটা আলাদা Shop ID (orgId) ও ফায়ারবেস সিকিউরিটি রুলস দিয়ে সুরক্ষিত। এক দোকানের কাস্টমার লিস্ট, ক্রয়মূল্য বা বিক্রয় হিসাব অন্য কোনো দোকান বা অনুমোদনহীন ব্যক্তি দেখতে পারে না।'
-                    : 'Every document in Google Cloud Firestore is isolated by your Shop ID (orgId) and protected by role-based Firestore Security Rules. Other tenant stores cannot view or modify your business records.'}
+                    ? 'আপনি যখন স্বেচ্ছায় “মেমোর ছবি স্ক্যান” বা বারকোড স্ক্যানার ব্যবহার করেন, তখনই শুধুমাত্র ক্যামেরা চালু হয়। বারকোড স্ক্যান সরাসরি আপনার ডিভাইসেই সম্পন্ন হয়। ক্রয় মেমোর ছবি স্ক্যান করার সময় ছবিটি এনক্রিপ্টেড (HTTPS) সংযোগের মাধ্যমে আমাদের সার্ভার হয়ে Google Gemini AI-তে সাময়িকভাবে পাঠানো হয় শুধুমাত্র পণ্যের নাম, পরিমাণ ও দর পড়ার জন্য। ছবিটি সার্ভার বা HishabDesk ডাটাবেজে স্থায়ীভাবে সংরক্ষণ করা হয় না (store: false মোডে প্রসেস করা হয়)। আপনি রিভিউ করে কনফার্ম করলেই কেবল পণ্যের টেক্সট/সংখ্যা ডাটা আপনার স্টকে যোগ হয়।'
+                    : 'Your device camera is accessed only when you explicitly launch the Barcode Scanner or Purchase Memo Photo Scanner. Barcode scanning runs locally on your device. When you scan a purchase memo photo, the image is sent securely over HTTPS via our server to Google Gemini AI strictly to extract product rows, quantities, and prices. Memo images are processed transiently with store: false and are not permanently stored in HishabDesk’s database; only the extracted product rows you review and confirm are saved to your inventory.'}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৩. তৃতীয় পক্ষের সাথে তথ্য শেয়ার না করা' : '3. Zero Third-Party Data Selling'}
+                  {lang === 'bn' ? '৩. ডেটা আইসোলেশন, স্টাফ গোপনীয়তা ও ক্লাউড নিরাপত্তা' : '3. Tenant Isolation, Staff Privacy & Cloud Security'}
                 </h2>
                 <p>
                   {lang === 'bn'
-                    ? 'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার বা ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। WhatsApp শেয়ারিং ফিচার শুধু আপনার নিজের ডিভাইস থেকেই সরাসরি কাজ করে।'
-                    : 'We never sell, rent, or disclose your store inventory, customer phone numbers, or financial data to advertisers or third parties. WhatsApp sharing links operate strictly from your own device when you click them.'}
+                    ? 'আপনার দোকানের প্রতিটি ডেটা আলাদা Shop ID (orgId) ও রোল-ভিত্তিক Firebase Security Rules দিয়ে সুরক্ষিত। এক দোকানের কাস্টমার লিস্ট, ক্রয়মূল্য বা বিক্রয় হিসাব অন্য কোনো দোকান বা অনুমোদনহীন ব্যক্তি দেখতে পারে না। দোকান মালিক (Admin) যেকোনো সময় স্টাফ অ্যাকাউন্ট অনুমোদন/বাতিল করতে পারেন এবং স্টাফদের কাছ থেকে ক্রয়মূল্য, পেরোল, অডিট লগ ও প্রকৃত লাভ গোপন থাকে।'
+                    : 'Every record in Google Cloud Firestore is isolated by your Shop ID (orgId) and enforced by role-based Firestore Security Rules. Other stores cannot view or edit your records. Store owners control staff approvals/revocations, and sensitive cost, profit, payroll, and audit data remain restricted to Admin accounts.'}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৪. লোকাল স্টোরেজ ও ব্রাউজার পছন্দ' : '4. Local Storage & Preferences'}
+                  {lang === 'bn' ? '৪. তৃতীয় পক্ষের সেবা ও তথ্য বিক্রি না করার অঙ্গীকার' : '4. Third-Party Services & Zero Data Selling'}
                 </h2>
                 <p>
                   {lang === 'bn'
-                    ? 'আপনার পছন্দের ভাষা (বাংলা / English) এবং থিম (Dark / Light মোড) মনে রাখার জন্য ব্রাউজারের localStorage ব্যবহার করা হয়, যাতে প্রতিবার রিফ্রেশে আপনার সেটিংস ঠিক থাকে।'
-                    : 'Browser localStorage is used solely to remember your UI language preference (Bangla / English), Light/Dark theme choice, and offline PWA caching.'}
+                    ? 'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার/ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। সিস্টেম পরিচালনায় ব্যবহৃত মূল সেবাগুলো হলো: (ক) Google Firebase (লগইন ও ক্লাউড ডাটাবেজ হোস্টিং), (খ) Google Gemini API (শুধুমাত্র আপনার নির্দেশে মেমোর ছবি স্ক্যান করার সময়), এবং (গ) WhatsApp সরাসরি লিংক (wa.me — আপনার ট্যাপে আপনার নিজ ডিভাইস থেকেই খুলে)। সাবস্ক্রিপশন পেমেন্টের TrxID শুধুমাত্র ম্যানুয়াল লাইসেন্স যাচাইয়ের জন্য ব্যবহৃত হয়।'
+                    : 'We never sell, rent, or disclose your business records, customer phone numbers, or financial data to advertisers or data brokers. Essential service providers used to run HishabDesk are: (a) Google Firebase (authentication & Firestore cloud hosting), (b) Google Gemini API (only when you actively scan a purchase memo photo), and (c) WhatsApp direct links (wa.me, opened from your own device when tapped). Manual bKash/Nagad/Rocket TrxIDs are used solely to verify license activation.'}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৫. ডেটা এক্সপোর্ট ও মুছে ফেলার অধিকার' : '5. Your Control, Export & Deletion Rights'}
+                  {lang === 'bn' ? '৫. ব্রাউজার লোকাল স্টোরেজ ও অফলাইন ক্যাশ' : '5. Local Storage & Offline Preferences'}
                 </h2>
                 <p>
                   {lang === 'bn'
-                    ? 'দোকানের মালিক যেকোনো সময় সম্পূর্ণ ডেটা ব্যাকআপ ডাউনলোড করতে পারেন অথবা সাপোর্টে যোগাযোগ করে নিজ দোকানের অ্যাকাউন্ট ও ডেটা মুছে ফেলার অনুরোধ জানাতে পারেন।'
-                    : 'Store owners can export full workspace backups anytime or contact HishabDesk administration to request workspace deactivation and data removal.'}
+                    ? 'আপনার পছন্দের ভাষা (বাংলা / English), থিম (Dark / Light মোড), গাইড বার দেখানো/লুকানো সেটিংস, রেফারেল কোড (যদি কোনো রেফারেল লিংক থেকে আসেন) এবং PWA অফলাইন অ্যাপ ক্যাশ মনে রাখার জন্য ব্রাউজারের localStorage ও Cache ব্যবহার করা হয়। এতে কোনো বিজ্ঞাপনী ট্র্যাকার বা কুকি নেই।'
+                    : 'Browser localStorage and PWA cache are used strictly to remember your language preference (Bangla / English), Light/Dark theme, inline help-guide visibility, optional referral code from a signup link, and offline app loading—with no third-party advertising trackers.'}
+                </p>
+              </section>
+
+              <section className="space-y-1.5">
+                <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
+                  {lang === 'bn' ? '৬. ডেটা এক্সপোর্ট, সংরক্ষণ ও মুছে ফেলার অধিকার' : '6. Data Control, Export & Deletion Rights'}
+                </h2>
+                <p>
+                  {lang === 'bn'
+                    ? `দোকানের মালিক যেকোনো সময় Settings প্যানেল থেকে সম্পূর্ণ ডেটার JSON মাস্টার ব্যাকআপ এবং বিভিন্ন ট্যাব থেকে CSV রিপোর্ট ডাউনলোড করতে পারেন। এছাড়াও Settings থেকে ডেমো ডেটা মুছা বা স্টোর রিসেট করার সুযোগ রয়েছে। সম্পূর্ণ অ্যাকাউন্ট বা সব ক্লাউড ডেটা স্থায়ীভাবে মুছে ফেলার জন্য সরাসরি কল বা WhatsApp করুন: ${SUPPORT_PHONE_RAW}।`
+                    : `Store owners can download a full JSON master backup from Settings and export CSV spreadsheets anytime, as well as clear demo data or reset their store workspace. To request permanent account or cloud data deletion, contact Support via call or WhatsApp at ${SUPPORT_PHONE_RAW}.`}
                 </p>
               </section>
             </div>

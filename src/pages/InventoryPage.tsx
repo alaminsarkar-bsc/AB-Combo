@@ -17,6 +17,7 @@ import {
   Plus,
   Printer,
   ScanBarcode,
+  ScanLine,
   Search,
   Trash2,
   Upload,
@@ -32,6 +33,7 @@ import {
 } from '../components/AdvancedInventoryPanels';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
+import { PurchaseMemoScannerModal } from '../components/PurchaseMemoScannerModal';
 import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { useT } from '../i18n';
@@ -60,6 +62,7 @@ import type {
   StockMovement,
   StockTransfer,
   StockTransferItem,
+  Supplier,
 } from '../types';
 import {
   exportCsvFile,
@@ -90,6 +93,7 @@ interface InventoryPageProps {
   stockAdjustments?: StockAdjustment[];
   stockMovements?: StockMovement[];
   bundles?: ProductBundle[];
+  suppliers?: Supplier[];
   onRefresh: () => Promise<void>;
 }
 
@@ -114,6 +118,7 @@ export function InventoryPage({
   stockAdjustments = [],
   stockMovements = [],
   bundles = [],
+  suppliers = [],
   onRefresh,
 }: InventoryPageProps) {
   const t = useT(lang);
@@ -155,8 +160,9 @@ export function InventoryPage({
   const [transferBusy, setTransferBusy] = useState(false);
   const [transferMsg, setTransferMsg] = useState('');
 
-  // Bulk CSV Import state
+  // Bulk CSV Import & Memo Photo Scanner state
   const [csvModalOpen, setCsvModalOpen] = useState(false);
+  const [memoScanOpen, setMemoScanOpen] = useState(false);
   const [csvRawText, setCsvRawText] = useState('');
   const [csvBusy, setCsvBusy] = useState(false);
   const [csvStatus, setCsvStatus] = useState('');
@@ -894,6 +900,16 @@ export function InventoryPage({
             </ButtonHint>
             {isAdminView && (
               <>
+                <ButtonHint text={lang === 'bn' ? 'মেমোর ছবি → অটো স্টক ও CSV' : 'Memo photo → stock & CSV'}>
+                  <button
+                    type="button"
+                    onClick={() => setMemoScanOpen(true)}
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg whitespace-nowrap shrink-0"
+                  >
+                    <ScanLine className="w-3.5 h-3.5" />
+                    {lang === 'bn' ? 'মেমোর ছবি স্ক্যান' : 'Scan Memo Photo'}
+                  </button>
+                </ButtonHint>
                 <ButtonHint text={lang === 'bn' ? 'এক্সেল থেকে একসাথে তুলুন' : 'Bulk upload SKUs'}>
                   <button
                     type="button"
@@ -1035,7 +1051,7 @@ export function InventoryPage({
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
               {filtered.map((p) => {
                 const margin =
-                  p.landedCostBdt > 0
+                  p.landedCostBdt > 0 && p.wholesalePrice > 0
                     ? Math.round(((p.wholesalePrice - p.landedCostBdt) / p.wholesalePrice) * 100)
                     : 0;
                 const stockState =
@@ -2415,6 +2431,18 @@ export function InventoryPage({
           </div>
         </div>
       )}
+      <PurchaseMemoScannerModal
+        open={memoScanOpen}
+        onClose={() => setMemoScanOpen(false)}
+        lang={lang}
+        orgId={orgId}
+        uid={uid}
+        userName={userName}
+        businessCategory={preset.labelEn}
+        products={products}
+        suppliers={suppliers}
+        onRefresh={onRefresh}
+      />
     </div>
   );
 }

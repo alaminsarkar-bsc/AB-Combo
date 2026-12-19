@@ -9,6 +9,7 @@ import {
   PackagePlus,
   Plus,
   RotateCcw,
+  ScanLine,
   Search,
   ShoppingBag,
   Trash2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { PurchaseMemoScannerModal } from '../components/PurchaseMemoScannerModal';
 import { PurchaseOrdersPanel } from '../components/PurchaseOrdersPanel';
 import { ButtonHint } from '../components/UserManualCenter';
 import { useT } from '../i18n';
@@ -71,6 +73,7 @@ export function PurchasesPage({
   const [subTab, setSubTab] = useState<'new_bill' | 'po' | 'suppliers' | 'history' | 'purchase_return'>('new_bill');
   const [supCsvOpen, setSupCsvOpen] = useState(false);
   const [purCsvOpen, setPurCsvOpen] = useState(false);
+  const [memoScanOpen, setMemoScanOpen] = useState(false);
   const [unitModeMap, setUnitModeMap] = useState<Record<string, 'base' | 'purchase'>>({});
 
   // Purchase Bill builder
@@ -429,27 +432,39 @@ export function PurchasesPage({
           </div>
           <div className="text-[11px] text-slate-500">{purchases.length} bills logged</div>
         </div>
-        <div className="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex items-center justify-between gap-3">
-          <div>
+        <div className="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-4 flex flex-wrap items-center justify-between gap-2.5">
+          <div className="min-w-0">
             <div className="text-xs font-semibold text-slate-900 dark:text-white">
-              {lang === 'bn' ? 'নতুন লোকাল সাপ্লায়ার' : 'Local Market Suppliers'}
+              {lang === 'bn' ? 'মেমো স্ক্যান / সাপ্লায়ার' : 'Memo Scan & Suppliers'}
             </div>
             <div className="text-[11px] text-slate-500">
               {lang === 'bn'
-                ? 'গুলিস্তান / মোতালেব প্লাজা / দেশি পাইকার'
-                : 'Gulistan, Motaleb Plaza & BD wholesalers'}
+                ? 'ছবি তুলে সরাসরি স্টক-ইন করুন বা সাপ্লায়ার যোগ করুন'
+                : 'Snap memo photo to stock in or add vendor'}
             </div>
           </div>
-          <ButtonHint text={lang === 'bn' ? 'ক্রয় ও দেনা খাতা চালু হবে' : 'Track vendor dues'}>
-            <button
-              type="button"
-              onClick={openNewSupplier}
-              className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0"
-            >
-              <Plus className="w-4 h-4" />
-              {lang === 'bn' ? 'সাপ্লায়ার যোগ' : 'Add Supplier'}
-            </button>
-          </ButtonHint>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {isAdminView && (
+              <button
+                type="button"
+                onClick={() => setMemoScanOpen(true)}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shrink-0"
+              >
+                <ScanLine className="w-4 h-4" />
+                {lang === 'bn' ? 'মেমো স্ক্যান' : 'Scan Memo'}
+              </button>
+            )}
+            <ButtonHint text={lang === 'bn' ? 'ক্রয় ও দেনা খাতা চালু হবে' : 'Track vendor dues'}>
+              <button
+                type="button"
+                onClick={openNewSupplier}
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0"
+              >
+                <Plus className="w-4 h-4" />
+                {lang === 'bn' ? 'সাপ্লায়ার যোগ' : 'Add Supplier'}
+              </button>
+            </ButtonHint>
+          </div>
         </div>
       </div>
 
@@ -1829,6 +1844,17 @@ export function PurchasesPage({
           await onRefresh();
           return count;
         }}
+      />
+      <PurchaseMemoScannerModal
+        open={memoScanOpen}
+        onClose={() => setMemoScanOpen(false)}
+        lang={lang}
+        orgId={orgId}
+        uid={uid}
+        userName={userName}
+        products={products}
+        suppliers={suppliers}
+        onRefresh={onRefresh}
       />
     </div>
   );

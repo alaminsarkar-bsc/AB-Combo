@@ -1843,6 +1843,7 @@ export default function App() {
               stockAdjustments={stockAdjustments}
               stockMovements={stockMovements}
               bundles={productBundles}
+              suppliers={suppliers}
               onRefresh={refreshAllData}
             />
           )}

@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { makeL } from '../i18n';
 import {
   applyStocktakeAdjustments,
   deleteProductBundle,
@@ -59,13 +60,13 @@ interface StocktakePanelProps {
   onRefresh: () => Promise<void>;
 }
 
-const REASON_LABELS: Record<StockAdjustmentReason, { en: string; bn: string }> = {
-  stocktake: { en: 'Physical Audit', bn: 'স্টক অডিট' },
-  damaged: { en: 'Damaged / Broken', bn: 'নষ্ট / ড্যামেজ' },
-  expired: { en: 'Expired', bn: 'মেয়াদোত্তীর্ণ' },
-  theft_loss: { en: 'Missing / Loss', bn: 'হারানো / ঘাটতি' },
-  found: { en: 'Extra Found', bn: 'অতিরিক্ত পাওয়া গেছে' },
-  manual: { en: 'Manual Correction', bn: 'ম্যানুয়াল সংশোধন' },
+const REASON_LABELS: Record<StockAdjustmentReason, { en: string; bn: string; hi: string; ur: string }> = {
+  stocktake: { en: 'Physical Audit', bn: 'স্টক অডিট', hi: 'भौतिक ऑडिट', ur: 'فزیکل آڈٹ' },
+  damaged: { en: 'Damaged / Broken', bn: 'নষ্ট / ড্যামেজ', hi: 'क्षतिग्रस्त / टूटा', ur: 'خراب / ٹوٹا ہوا' },
+  expired: { en: 'Expired', bn: 'মেয়াদোত্তীর্ণ', hi: 'समाप्त (Expired)', ur: 'میعاد ختم' },
+  theft_loss: { en: 'Missing / Loss', bn: 'হারানো / ঘাটতি', hi: 'गुम / कमी', ur: 'گمشدہ / کمی' },
+  found: { en: 'Extra Found', bn: 'অতিরিক্ত পাওয়া গেছে', hi: 'अतिरिक्त मिला', ur: 'اضافی ملا' },
+  manual: { en: 'Manual Correction', bn: 'ম্যানুয়াল সংশোধন', hi: 'मैनुअल सुधार', ur: 'دستی درستگی' },
 };
 
 export function StocktakePanel({
@@ -78,6 +79,7 @@ export function StocktakePanel({
   stockAdjustments,
   onRefresh,
 }: StocktakePanelProps) {
+  const L = makeL(lang);
   const [search, setSearch] = useState('');
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [reason, setReason] = useState<StockAdjustmentReason>('stocktake');
@@ -93,7 +95,14 @@ export function StocktakePanel({
       (p) => p.barcode.toLowerCase() === clean || p.sku.toLowerCase() === clean
     );
     if (!match) {
-      setMsg(lang === 'bn' ? `বারকোড পাওয়া যায়নি: ${code}` : `Barcode not found: ${code}`);
+      setMsg(
+        L(
+          `বারকোড পাওয়া যায়নি: ${code}`,
+          `Barcode not found: ${code}`,
+          `बारकोड नहीं मिला: ${code}`,
+          `بارکوڈ نہیں ملا: ${code}`
+        )
+      );
       return;
     }
     setCounts((prev) => {
@@ -102,9 +111,12 @@ export function StocktakePanel({
       return { ...prev, [match.id]: String(next) };
     });
     setMsg(
-      lang === 'bn'
-        ? `স্ক্যান করা হয়েছে: ${match.brand} ${match.modelName} (+1)`
-        : `Scanned: ${match.brand} ${match.modelName} (+1)`
+      L(
+        `স্ক্যান করা হয়েছে: ${match.brand} ${match.modelName} (+1)`,
+        `Scanned: ${match.brand} ${match.modelName} (+1)`,
+        `स्कैन किया गया: ${match.brand} ${match.modelName} (+1)`,
+        `اسکین ہو گیا: ${match.brand} ${match.modelName} (+1)`
+      )
     );
   }, true);
 
@@ -182,9 +194,12 @@ export function StocktakePanel({
       setCounts({});
       setNotes('');
       setMsg(
-        lang === 'bn'
-          ? `${count}টি পণ্যের স্টক অডিট অ্যাডজাস্টমেন্ট (${adjNo}) সফলভাবে সম্পন্ন হয়েছে।`
-          : `Applied ${count} stock audit adjustment(s) under ${adjNo}.`
+        L(
+          `${count}টি পণ্যের স্টক অডিট অ্যাডজাস্টমেন্ট (${adjNo}) সফলভাবে সম্পন্ন হয়েছে।`,
+          `Applied ${count} stock audit adjustment(s) under ${adjNo}.`,
+          `${count} उत्पाद का स्टॉक ऑडिट समायोजन (${adjNo}) सफलतापूर्वक लागू हुआ।`,
+          `${count} پروڈکٹس کی اسٹاک آڈٹ ایڈجسٹمنٹ (${adjNo}) کامیابی سے ہو گئی۔`
+        )
       );
       await onRefresh();
     } catch (err) {
@@ -209,9 +224,12 @@ export function StocktakePanel({
         notes: `Cleared from damaged counter (${p.damagedQty} pcs)`,
       });
       setMsg(
-        lang === 'bn'
-          ? `${p.brand} ${p.modelName}-এর ${p.damagedQty} পিস ড্যামেজ স্টক লস হিসেবে রাইট-অফ করা হয়েছে।`
-          : `Wrote off ${p.damagedQty} damaged unit(s) of ${p.brand} ${p.modelName}.`
+        L(
+          `${p.brand} ${p.modelName}-এর ${p.damagedQty} পিস ড্যামেজ স্টক লস হিসেবে রাইট-অফ করা হয়েছে।`,
+          `Wrote off ${p.damagedQty} damaged unit(s) of ${p.brand} ${p.modelName}.`,
+          `${p.brand} ${p.modelName} की ${p.damagedQty} क्षतिग्रस्त इकाई राइट-ऑफ की गई।`,
+          `${p.brand} ${p.modelName} کی ${p.damagedQty} خراب یونٹس رائٹ آف کر دی گئیں۔`
+        )
       );
       await onRefresh();
     } catch (err) {
@@ -229,19 +247,25 @@ export function StocktakePanel({
           <div>
             <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-white">
               <ClipboardCheck className="w-4 h-4 text-blue-600" />
-              {lang === 'bn'
-                ? 'ফিজিক্যাল স্টক অডিট / স্টকটেক (Stocktake)'
-                : 'Physical Stocktake & Variance Audit'}
+              {L(
+                'ফিজিক্যাল স্টক অডিট / স্টকটেক (Stocktake)',
+                'Physical Stocktake & Variance Audit',
+                'भौतिक स्टॉकटेक व अंतर ऑडिट',
+                'فزیکل اسٹاک ٹیک اور فرق آڈٹ'
+              )}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {lang === 'bn'
-                ? 'বারকোড স্ক্যান করুন (প্রতি স্ক্যানে +১) অথবা আসল কাউন্ট লিখে স্টকের কম-বেশি (Variance) সমন্বয় করুন।'
-                : 'Scan barcodes (+1 per scan) or type physical counts to reconcile system stock with reason codes.'}
+              {L(
+                'বারকোড স্ক্যান করুন (প্রতি স্ক্যানে +১) অথবা আসল কাউন্ট লিখে স্টকের কম-বেশি (Variance) সমন্বয় করুন।',
+                'Scan barcodes (+1 per scan) or type physical counts to reconcile system stock with reason codes.',
+                'बारकोड स्कैन करें (प्रति स्कैन +1) या भौतिक गिनती लिखकर स्टॉक का मिलान करें।',
+                'بارکوڈ اسکین کریں (+1 فی اسکین) یا اصل گنتی لکھ کر اسٹاک برابر کریں۔'
+              )}
             </p>
           </div>
           <div className="flex items-center gap-3 text-xs font-mono tabular-nums">
             <span className="text-slate-500">
-              {changedEntries.length} {lang === 'bn' ? 'আইটেম পরিবর্তন' : 'changed'}
+              {changedEntries.length} {L('আইটেম পরিবর্তন', 'changed', 'बदले गए', 'تبدیل شدہ')}
             </span>
             <span aria-hidden="true" className="text-slate-300 dark:text-slate-700">·</span>
             <span className={totalVarianceQty < 0 ? 'text-red-600 font-semibold' : totalVarianceQty > 0 ? 'text-emerald-600 font-semibold' : 'text-slate-600 dark:text-slate-300'}>
@@ -258,12 +282,12 @@ export function StocktakePanel({
 
         <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
           <div className="md:col-span-4 relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-2.5" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={lang === 'bn' ? 'মডেল, SKU বা বারকোড খুঁজুন...' : 'Search model, SKU, barcode...'}
-              className="w-full pl-8 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+              placeholder={L('মডেল, SKU বা বারকোড খুঁজুন...', 'Search model, SKU, barcode...', 'मॉडल, SKU या बारकोड खोजें...', 'ماڈل، SKU یا بارکوڈ تلاش کریں...')}
+              className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
             />
           </div>
           <select
@@ -273,14 +297,14 @@ export function StocktakePanel({
           >
             {(Object.keys(REASON_LABELS) as StockAdjustmentReason[]).map((k) => (
               <option key={k} value={k}>
-                {lang === 'bn' ? REASON_LABELS[k].bn : REASON_LABELS[k].en}
+                {L(REASON_LABELS[k].bn, REASON_LABELS[k].en, REASON_LABELS[k].hi, REASON_LABELS[k].ur)}
               </option>
             ))}
           </select>
           <input
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
-            placeholder={lang === 'bn' ? 'মন্তব্য (ঐচ্ছিক)...' : 'Audit remark (optional)...'}
+            placeholder={L('মন্তব্য (ঐচ্ছিক)...', 'Audit remark (optional)...', 'ऑडिट टिप्पणी (वैकल्पिक)...', 'آڈٹ نوٹ (اختیاری)...')}
             className="md:col-span-3 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
           />
           <div className="md:col-span-3 flex items-center gap-2 justify-end">
@@ -293,7 +317,7 @@ export function StocktakePanel({
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
               }`}
             >
-              {lang === 'bn' ? 'শুধু পরিবর্তিত' : 'Changed Only'}
+              {L('শুধু পরিবর্তিত', 'Changed Only', 'केवल बदले हुए', 'صرف تبدیل شدہ')}
             </button>
             <button
               type="button"
@@ -302,7 +326,7 @@ export function StocktakePanel({
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50 whitespace-nowrap"
             >
               <Check className="w-3.5 h-3.5" />
-              {busy ? '...' : lang === 'bn' ? 'সমন্বয় সেভ' : 'Apply Audit'}
+              {busy ? '...' : L('সমন্বয় সেভ', 'Apply Audit', 'ऑडिट लागू करें', 'آڈٹ محفوظ کریں')}
             </button>
           </div>
         </div>
@@ -311,11 +335,11 @@ export function StocktakePanel({
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="text-left px-3 py-2.5 font-medium">{lang === 'bn' ? 'পণ্য' : 'Product'}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'সিস্টেম স্টক' : 'System Qty'}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'আসল কাউন্ট' : 'Physical Count'}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'পার্থক্য (Variance)' : 'Variance'}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'ভ্যালু প্রভাব' : 'Value Impact'}</th>
+                <th className="text-start px-3 py-2.5 font-medium">{L('পণ্য', 'Product', 'उत्पाद', 'پروڈکٹ')}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L('সিস্টেম স্টক', 'System Qty', 'सिस्टम स्टॉक', 'سسٹم اسٹاک')}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L('আসল কাউন্ট', 'Physical Count', 'भौतिक गिनती', 'اصل گنتی')}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L('পার্থক্য (Variance)', 'Variance', 'अंतर', 'فرق')}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L('ভ্যালু প্রভাব', 'Value Impact', 'मूल्य प्रभाव', 'مالیت کا اثر')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -329,10 +353,10 @@ export function StocktakePanel({
                       {p.sku} · {p.barcode}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  <td className="px-3 py-2 text-end font-mono tabular-nums text-slate-600 dark:text-slate-300">
                     {p.stockQty} {p.baseUnit || 'pcs'}
                   </td>
-                  <td className="px-3 py-2 text-right">
+                  <td className="px-3 py-2 text-end">
                     <input
                       type="number"
                       min={0}
@@ -341,10 +365,10 @@ export function StocktakePanel({
                       onChange={(e) =>
                         setCounts((prev) => ({ ...prev, [p.id]: e.target.value }))
                       }
-                      className="w-24 text-right font-mono tabular-nums px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
+                      className="w-24 text-end font-mono tabular-nums px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
                     />
                   </td>
-                  <td className={`px-3 py-2 text-right font-mono tabular-nums font-semibold ${
+                  <td className={`px-3 py-2 text-end font-mono tabular-nums font-semibold ${
                     !hasCount || variance === 0
                       ? 'text-slate-400'
                       : variance < 0
@@ -353,7 +377,7 @@ export function StocktakePanel({
                   }`}>
                     {hasCount ? (variance > 0 ? `+${variance}` : variance) : '-'}
                   </td>
-                  <td className={`px-3 py-2 text-right font-mono tabular-nums ${
+                  <td className={`px-3 py-2 text-end font-mono tabular-nums ${
                     !hasCount || variance === 0
                       ? 'text-slate-400'
                       : varianceVal < 0
@@ -367,7 +391,7 @@ export function StocktakePanel({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-3 py-8 text-center text-slate-500">
-                    {lang === 'bn' ? 'কোনো পণ্য পাওয়া যায়নি।' : 'No matching items found.'}
+                    {L('কোনো পণ্য পাওয়া যায়নি।', 'No matching items found.', 'कोई उत्पाद नहीं मिला।', 'کوئی پروڈکٹ نہیں ملا۔')}
                   </td>
                 </tr>
               )}
@@ -383,14 +407,20 @@ export function StocktakePanel({
             <div>
               <h4 className="text-sm font-semibold flex items-center gap-2 text-red-600 dark:text-red-400">
                 <AlertTriangle className="w-4 h-4" />
-                {lang === 'bn'
-                  ? 'ড্যামেজ / নষ্ট স্টক রাইট-অফ (লস এন্ট্রি)'
-                  : 'Damaged / Scrap Stock Write-Off'}
+                {L(
+                  'ড্যামেজ / নষ্ট স্টক রাইট-অফ (লস এন্ট্রি)',
+                  'Damaged / Scrap Stock Write-Off',
+                  'क्षतिग्रस्त / खराब स्टॉक राइट-ऑफ',
+                  'خراب / ڈیمج اسٹاک رائٹ آف'
+                )}
               </h4>
               <p className="text-xs text-slate-500">
-                {lang === 'bn'
-                  ? 'ড্যামেজ কাউন্টার থেকে স্থায়ীভাবে বাদ দিয়ে নন-ক্যাশ লস হিসেবে লাভ-ক্ষতি (P&L)-এ হিসাব করুন (ক্যাশ ড্রয়ার ঠিক থাকবে)।'
-                  : 'Write off damaged units into non-cash stock loss for P&L without distorting physical cash drawer balance.'}
+                {L(
+                  'ড্যামেজ কাউন্টার থেকে স্থায়ীভাবে বাদ দিয়ে নন-ক্যাশ লস হিসেবে লাভ-ক্ষতি (P&L)-এ হিসাব করুন (ক্যাশ ড্রয়ার ঠিক থাকবে)।',
+                  'Write off damaged units into non-cash stock loss for P&L without distorting physical cash drawer balance.',
+                  'कैश ड्रॉअर को प्रभावित किए बिना क्षतिग्रस्त इकाइयों को नॉन-कैश हानि के रूप में P&L में लिखें।',
+                  'کیش دراز پر اثر ڈالے بغیر خراب یونٹس کو نان کیش نقصان کے طور پر P&L میں شامل کریں۔'
+                )}
               </p>
             </div>
           </div>
@@ -412,7 +442,7 @@ export function StocktakePanel({
                     onClick={() => handleWriteOff(p, 'damaged')}
                     className="px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
                   >
-                    {lang === 'bn' ? 'ড্যামেজ রাইট-অফ' : 'Write Off Damaged'}
+                    {L('ড্যামেজ রাইট-অফ', 'Write Off Damaged', 'क्षतिग्रस्त राइट-ऑफ', 'خراب رائٹ آف')}
                   </button>
                   <button
                     type="button"
@@ -420,7 +450,7 @@ export function StocktakePanel({
                     onClick={() => handleWriteOff(p, 'expired')}
                     className="px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-medium disabled:opacity-50"
                   >
-                    {lang === 'bn' ? 'মেয়াদোত্তীর্ণ' : 'Mark Expired'}
+                    {L('মেয়াদোত্তীর্ণ', 'Mark Expired', 'समाप्त चिन्हित करें', 'میعاد ختم لکھیں')}
                   </button>
                 </div>
               </div>
@@ -433,14 +463,14 @@ export function StocktakePanel({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-            {lang === 'bn' ? 'স্টক অডিট ও রাইট-অফ ইতিহাস' : 'Adjustment & Write-Off History'} ({stockAdjustments.length})
+            {L('স্টক অডিট ও রাইট-অফ ইতিহাস', 'Adjustment & Write-Off History', 'समायोजन व राइट-ऑफ इतिहास', 'ایڈجسٹمنٹ اور رائٹ آف تاریخ')} ({stockAdjustments.length})
           </h4>
           <button
             type="button"
             onClick={() =>
               exportCsvFile(
                 'hishabdesk_stock_adjustments.csv',
-                ['Adj No', 'SKU', 'Product', 'System Qty', 'Counted Qty', 'Variance Qty', 'Variance BDT', 'Reason', 'Notes', 'By', 'Date'],
+                ['Adj No', 'SKU', 'Product', 'System Qty', 'Counted Qty', 'Variance Qty', 'Variance Amount', 'Reason', 'Notes', 'By', 'Date'],
                 stockAdjustments.map((a) => [
                   a.adjustmentNo,
                   a.sku,
@@ -466,12 +496,12 @@ export function StocktakePanel({
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 border-y border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="text-left px-3 py-2 font-medium">Ref</th>
-                <th className="text-left px-3 py-2 font-medium">{lang === 'bn' ? 'পণ্য ও কারণ' : 'Product & Reason'}</th>
-                <th className="text-right px-3 py-2 font-medium">Sys → New</th>
-                <th className="text-right px-3 py-2 font-medium">{lang === 'bn' ? 'পার্থক্য' : 'Variance'}</th>
-                <th className="text-end px-3 py-2 font-medium">{lang === 'bn' ? `মূল্য (${getActiveCurrencySymbol()})` : `Value (${getActiveCurrencySymbol()})`}</th>
-                <th className="text-right px-3 py-2 font-medium">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
+                <th className="text-start px-3 py-2 font-medium">Ref</th>
+                <th className="text-start px-3 py-2 font-medium">{L('পণ্য ও কারণ', 'Product & Reason', 'उत्पाद व कारण', 'پروڈکٹ اور وجہ')}</th>
+                <th className="text-end px-3 py-2 font-medium">Sys → New</th>
+                <th className="text-end px-3 py-2 font-medium">{L('পার্থক্য', 'Variance', 'अंतर', 'فرق')}</th>
+                <th className="text-end px-3 py-2 font-medium">{L(`মূল্য (${getActiveCurrencySymbol()})`, `Value (${getActiveCurrencySymbol()})`, `मूल्य (${getActiveCurrencySymbol()})`, `مالیت (${getActiveCurrencySymbol()})`)}</th>
+                <th className="text-end px-3 py-2 font-medium">{L('তারিখ', 'Date', 'तारीख', 'تاریخ')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -481,20 +511,22 @@ export function StocktakePanel({
                   <td className="px-3 py-2">
                     <div className="font-medium text-slate-900 dark:text-white">{a.brand} {a.modelName}</div>
                     <div className="text-[11px] text-slate-500">
-                      {lang === 'bn' ? REASON_LABELS[a.reason]?.bn || a.reason : REASON_LABELS[a.reason]?.en || a.reason}
+                      {REASON_LABELS[a.reason]
+                        ? L(REASON_LABELS[a.reason].bn, REASON_LABELS[a.reason].en, REASON_LABELS[a.reason].hi, REASON_LABELS[a.reason].ur)
+                        : a.reason}
                       {a.notes ? ` · ${a.notes}` : ''}
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  <td className="px-3 py-2 text-end font-mono tabular-nums text-slate-600 dark:text-slate-300">
                     {a.systemQty} → {a.countedQty}
                   </td>
-                  <td className={`px-3 py-2 text-right font-mono tabular-nums font-semibold ${a.varianceQty < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                  <td className={`px-3 py-2 text-end font-mono tabular-nums font-semibold ${a.varianceQty < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
                     {a.varianceQty > 0 ? `+${a.varianceQty}` : a.varianceQty}
                   </td>
-                  <td className={`px-3 py-2 text-right font-mono tabular-nums ${a.varianceValueBdt < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
+                  <td className={`px-3 py-2 text-end font-mono tabular-nums ${a.varianceValueBdt < 0 ? 'text-red-600' : 'text-emerald-600'}`}>
                     {formatBdt(a.varianceValueBdt)}
                   </td>
-                  <td className="px-3 py-2 text-right text-[11px] text-slate-500 whitespace-nowrap">
+                  <td className="px-3 py-2 text-end text-[11px] text-slate-500 whitespace-nowrap">
                     {formatDateTime(a.createdAt)}
                   </td>
                 </tr>
@@ -502,7 +534,7 @@ export function StocktakePanel({
               {stockAdjustments.length === 0 && (
                 <tr>
                   <td colSpan={6} className="px-3 py-8 text-center text-slate-500">
-                    {lang === 'bn' ? 'এখনো কোনো অডিট বা রাইট-অফ এন্ট্রি নেই।' : 'No stock adjustments recorded yet.'}
+                    {L('এখনো কোনো অডিট বা রাইট-অফ এন্ট্রি নেই।', 'No stock adjustments recorded yet.', 'अभी कोई स्टॉक समायोजन दर्ज नहीं है।', 'ابھی کوئی اسٹاک ایڈجسٹمنٹ درج نہیں ہے۔')}
                   </td>
                 </tr>
               )}
@@ -530,6 +562,7 @@ export function InventoryAnalyticsPanel({
   products,
   sales,
 }: InventoryAnalyticsPanelProps) {
+  const L = makeL(lang);
   const [period, setPeriod] = useState<30 | 60 | 90>(30);
   const [filter, setFilter] = useState<'all' | 'fast' | 'slow' | 'dead' | 'abc_a' | 'low_cover'>('all');
 
@@ -570,7 +603,7 @@ export function InventoryAnalyticsPanel({
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1">
           <div className="text-[11px] text-slate-500">
-            {lang === 'bn' ? 'মোট স্টক পুঁজি' : 'Total Stock Capital'}
+            {L('মোট স্টক পুঁজি', 'Total Stock Capital', 'कुल स्टॉक पूंजी', 'کل اسٹاک سرمایہ')}
           </div>
           <div className="text-lg font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatBdt(summary.totalCapital)}
@@ -578,7 +611,7 @@ export function InventoryAnalyticsPanel({
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1">
           <div className="text-[11px] text-slate-500">
-            {lang === 'bn' ? `ডেড স্টক (${period} দিনে ০ বিক্রি)` : `Dead Stock (0 sold / ${period}d)`}
+            {L(`ডেড স্টক (${period} দিনে ০ বিক্রি)`, `Dead Stock (0 sold / ${period}d)`, `डेड स्टॉक (${period} दिन में 0 बिका)`, `ڈیڈ اسٹاک (${period} دن میں 0 فروخت)`)}
           </div>
           <div className="text-lg font-bold font-mono tabular-nums text-red-600 dark:text-red-400">
             {summary.deadCount} SKU · {formatBdt(summary.deadCapital)}
@@ -586,7 +619,7 @@ export function InventoryAnalyticsPanel({
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1">
           <div className="text-[11px] text-slate-500">
-            {lang === 'bn' ? 'ফাস্ট-মুভিং পণ্য' : 'Fast-Moving SKUs'}
+            {L('ফাস্ট-মুভিং পণ্য', 'Fast-Moving SKUs', 'तेज़ बिकने वाले SKU', 'تیزی سے بکنے والے SKU')}
           </div>
           <div className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
             {summary.fastCount} SKU
@@ -594,7 +627,7 @@ export function InventoryAnalyticsPanel({
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1">
           <div className="text-[11px] text-slate-500">
-            {lang === 'bn' ? '১৪ দিনের কম স্টক কভার' : 'Low Cover (≤14 Days)'}
+            {L('১৪ দিনের কম স্টক কভার', 'Low Cover (≤14 Days)', 'कम स्टॉक कवर (≤14 दिन)', 'کم اسٹاک کور (≤14 دن)')}
           </div>
           <div className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400">
             {summary.lowCoverCount} SKU
@@ -607,14 +640,20 @@ export function InventoryAnalyticsPanel({
           <div>
             <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-white">
               <BarChart3 className="w-4 h-4 text-blue-600" />
-              {lang === 'bn'
-                ? 'ডেড স্টক, ফাস্ট/স্লো মুভিং ও স্টক ফোরকাস্ট'
-                : 'Velocity, Dead Stock, ABC & Forecast'}
+              {L(
+                'ডেড স্টক, ফাস্ট/স্লো মুভিং ও স্টক ফোরকাস্ট',
+                'Velocity, Dead Stock, ABC & Forecast',
+                'गति, डेड स्टॉक, ABC और पूर्वानुमान',
+                'رفتار، ڈیڈ اسٹاک، ABC اور پیش گوئی'
+              )}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {lang === 'bn'
-                ? 'দৈনিক গড় বিক্রির হিসাবে বর্তমান স্টক আর কতদিন চলবে (Days of Cover) এবং কোন পণ্যে পুঁজি আটকে আছে দেখুন।'
-                : 'Analyze turnover speed, ABC revenue share, trapped dead-stock capital, and estimated days of stock cover.'}
+              {L(
+                'দৈনিক গড় বিক্রির হিসাবে বর্তমান স্টক আর কতদিন চলবে (Days of Cover) এবং কোন পণ্যে পুঁজি আটকে আছে দেখুন।',
+                'Analyze turnover speed, ABC revenue share, trapped dead-stock capital, and estimated days of stock cover.',
+                'बिक्री गति, ABC राजस्व हिस्सा, फंसी हुई पूंजी और स्टॉक कितने दिन चलेगा देखें।',
+                'فروخت کی رفتار، ABC ریونیو حصہ، پھنسے ہوئے سرمایہ اور باقی دنوں کا اندازہ دیکھیں۔'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -639,7 +678,7 @@ export function InventoryAnalyticsPanel({
               onClick={() =>
                 exportCsvFile(
                   `hishabdesk_inventory_analytics_${period}d.csv`,
-                  ['SKU', 'Product', 'Stock', 'Sold Qty', 'Avg Daily', 'Days of Cover', 'Revenue BDT', 'Profit BDT', 'Capital Tied BDT', 'Class', 'ABC', 'Suggested Order'],
+                  ['SKU', 'Product', 'Stock', 'Sold Qty', 'Avg Daily', 'Days of Cover', 'Revenue', 'Profit', 'Capital Tied', 'Class', 'ABC', 'Suggested Order'],
                   rows.map((r) => [
                     r.product.sku,
                     `${r.product.brand} ${r.product.modelName}`,
@@ -667,12 +706,12 @@ export function InventoryAnalyticsPanel({
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           {(
             [
-              { id: 'all', bn: 'সব পণ্য', en: 'All' },
-              { id: 'fast', bn: 'ফাস্ট-মুভিং', en: 'Fast-Moving' },
-              { id: 'slow', bn: 'স্লো-মুভিং', en: 'Slow-Moving' },
-              { id: 'dead', bn: 'ডেড স্টক', en: 'Dead Stock' },
-              { id: 'abc_a', bn: 'ABC ক্লাস A', en: 'ABC Class A' },
-              { id: 'low_cover', bn: 'দ্রুত শেষ হবে (≤14d)', en: 'Runout ≤14d' },
+              { id: 'all', bn: 'সব পণ্য', en: 'All', hi: 'सभी', ur: 'تمام' },
+              { id: 'fast', bn: 'ফাস্ট-মুভিং', en: 'Fast-Moving', hi: 'तेज़ बिकने वाले', ur: 'تیز حرکت' },
+              { id: 'slow', bn: 'স্লো-মুভিং', en: 'Slow-Moving', hi: 'धीमे बिकने वाले', ur: 'سست حرکت' },
+              { id: 'dead', bn: 'ডেড স্টক', en: 'Dead Stock', hi: 'डेड स्टॉक', ur: 'ڈیڈ اسٹاک' },
+              { id: 'abc_a', bn: 'ABC ক্লাস A', en: 'ABC Class A', hi: 'ABC क्लास A', ur: 'ABC کلاس A' },
+              { id: 'low_cover', bn: 'দ্রুত শেষ হবে (≤14d)', en: 'Runout ≤14d', hi: 'जल्द समाप्त ≤14d', ur: 'جلد ختم ≤14d' },
             ] as const
           ).map((tab) => (
             <button
@@ -685,7 +724,7 @@ export function InventoryAnalyticsPanel({
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
-              {lang === 'bn' ? tab.bn : tab.en}
+              {L(tab.bn, tab.en, tab.hi, tab.ur)}
             </button>
           ))}
         </div>
@@ -694,13 +733,13 @@ export function InventoryAnalyticsPanel({
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 border-y border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="text-left px-3 py-2.5 font-medium">{lang === 'bn' ? 'পণ্য ও ক্লাস' : 'Product & Class'}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'স্টক' : 'Stock'}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? `${period}d বিক্রি` : `Sold (${period}d)`}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'চলবে (Cover)' : 'Days Cover'}</th>
-                {isAdminView && <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'লাভ' : 'Profit'}</th>}
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'আটকানো পুঁজি' : 'Tied Capital'}</th>
-                <th className="text-right px-3 py-2.5 font-medium">{lang === 'bn' ? 'সাজেস্ট অর্ডার' : 'Suggest Order'}</th>
+                <th className="text-start px-3 py-2.5 font-medium">{L('পণ্য ও ক্লাস', 'Product & Class', 'उत्पाद व क्लास', 'پروڈکٹ اور کلاس')}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L('স্টক', 'Stock', 'स्टॉक', 'اسٹاک')}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L(`${period}d বিক্রি`, `Sold (${period}d)`, `बिका (${period}d)`, `فروخت (${period}d)`)}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L('চলবে (Cover)', 'Days Cover', 'दिन कवर', 'باقی دن')}</th>
+                {isAdminView && <th className="text-end px-3 py-2.5 font-medium">{L('লাভ', 'Profit', 'लाभ', 'منافع')}</th>}
+                <th className="text-end px-3 py-2.5 font-medium">{L('আটকানো পুঁজি', 'Tied Capital', 'फंसी पूंजी', 'پھنسا سرمایہ')}</th>
+                <th className="text-end px-3 py-2.5 font-medium">{L('সাজেস্ট অর্ডার', 'Suggest Order', 'सुझाया ऑर्डर', 'تجویز کردہ آرڈر')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -728,12 +767,12 @@ export function InventoryAnalyticsPanel({
                       <span className="font-mono">{r.product.sku}</span>
                     </div>
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">{r.product.stockQty}</td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">
+                  <td className="px-3 py-2 text-end font-mono tabular-nums">{r.product.stockQty}</td>
+                  <td className="px-3 py-2 text-end font-mono tabular-nums">
                     <div>{r.qtySold}</div>
                     <div className="text-[10px] text-slate-400">{r.avgDailySales.toFixed(1)}/d</div>
                   </td>
-                  <td className={`px-3 py-2 text-right font-mono tabular-nums font-semibold ${
+                  <td className={`px-3 py-2 text-end font-mono tabular-nums font-semibold ${
                     r.daysOfCover === null
                       ? 'text-slate-400'
                       : r.daysOfCover <= 7
@@ -745,14 +784,14 @@ export function InventoryAnalyticsPanel({
                     {r.daysOfCover === null ? '—' : `${r.daysOfCover}d`}
                   </td>
                   {isAdminView && (
-                    <td className="px-3 py-2 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
+                    <td className="px-3 py-2 text-end font-mono tabular-nums text-emerald-700 dark:text-emerald-400">
                       {formatBdt(r.profit)}
                     </td>
                   )}
-                  <td className="px-3 py-2 text-right font-mono tabular-nums">
+                  <td className="px-3 py-2 text-end font-mono tabular-nums">
                     {formatBdt(r.capitalTiedBdt)}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400">
+                  <td className="px-3 py-2 text-end font-mono tabular-nums font-semibold text-blue-600 dark:text-blue-400">
                     {r.suggestedOrderQty > 0 ? `${r.suggestedOrderQty} pcs` : 'OK'}
                   </td>
                 </tr>
@@ -760,7 +799,7 @@ export function InventoryAnalyticsPanel({
               {rows.length === 0 && (
                 <tr>
                   <td colSpan={isAdminView ? 7 : 6} className="px-3 py-8 text-center text-slate-500">
-                    {lang === 'bn' ? 'এই ফিল্টারে কোনো পণ্য নেই।' : 'No items match this filter.'}
+                    {L('এই ফিল্টারে কোনো পণ্য নেই।', 'No items match this filter.', 'इस फ़िल्टर में कोई उत्पाद नहीं मिला।', 'اس فلٹر میں کوئی پروڈکٹ نہیں۔')}
                   </td>
                 </tr>
               )}
@@ -794,6 +833,7 @@ export function ProductBundlesPanel({
   bundles,
   onRefresh,
 }: ProductBundlesPanelProps) {
+  const L = makeL(lang);
   const productMap = useMemo(() => new Map(products.map((p) => [p.id, p])), [products]);
   const [name, setName] = useState('');
   const [sku, setSku] = useState('');
@@ -876,14 +916,20 @@ export function ProductBundlesPanel({
           <div>
             <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-white">
               <Layers className="w-4 h-4 text-blue-600" />
-              {lang === 'bn'
-                ? 'কম্বো / বান্ডেল কিট তৈরি করুন'
-                : 'Create Combo / Bundle Kit'}
+              {L(
+                'কম্বো / বান্ডেল কিট তৈরি করুন',
+                'Create Combo / Bundle Kit',
+                'कॉम्बो / बंडल किट बनाएं',
+                'کومبو / بنڈل کٹ بنائیں'
+              )}
             </h3>
             <p className="text-xs text-slate-500 mt-0.5">
-              {lang === 'bn'
-                ? 'একাধিক পণ্য মিলিয়ে ১টি অফার প্যাক বানান। POS-এ বিক্রি করলেই ভেতরের প্রতিটি পণ্যের স্টক অটোমেটিক কমে যাবে।'
-                : 'Group multiple SKUs into a combo kit. Selling it in POS automatically deducts stock from each component.'}
+              {L(
+                'একাধিক পণ্য মিলিয়ে ১টি অফার প্যাক বানান। POS-এ বিক্রি করলেই ভেতরের প্রতিটি পণ্যের স্টক অটোমেটিক কমে যাবে।',
+                'Group multiple SKUs into a combo kit. Selling it in POS automatically deducts stock from each component.',
+                'कई SKU को एक कॉम्बो किट में जोड़ें। POS में बेचने पर हर आइटम का स्टॉक अपने आप घट जाएगा।',
+                'متعدد SKU کو ایک کومبو کٹ میں شامل کریں۔ POS میں فروخت پر ہر آئٹم کا اسٹاک خود کم ہو جائے گا۔'
+              )}
             </p>
           </div>
 
@@ -892,7 +938,7 @@ export function ProductBundlesPanel({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder={lang === 'bn' ? 'কম্বো নাম (যেমন: A54 Display + Glue)' : 'Bundle name (e.g. Display + Glue Kit)'}
+              placeholder={L('কম্বো নাম (যেমন: A54 Display + Glue)', 'Bundle name (e.g. Display + Glue Kit)', 'बंडल नाम (उदा. Display + Glue Kit)', 'بنڈل نام (مثلاً Display + Glue Kit)')}
               className="sm:col-span-2 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
             />
             <input
@@ -906,7 +952,7 @@ export function ProductBundlesPanel({
               min={0}
               value={bundlePrice || ''}
               onChange={(e) => setBundlePrice(Number(e.target.value) || 0)}
-              placeholder={lang === 'bn' ? 'হোলসেল বান্ডেল দাম' : 'Wholesale Kit Price'}
+              placeholder={L('হোলসেল বান্ডেল দাম', 'Wholesale Kit Price', 'थोक किट कीमत', 'ہول سیل کٹ قیمت')}
               className="px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
             />
           </div>
@@ -917,7 +963,7 @@ export function ProductBundlesPanel({
               onChange={(e) => setSelectedProdId(e.target.value)}
               className="sm:col-span-2 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
             >
-              <option value="">{lang === 'bn' ? '-- পণ্যের তালিকা থেকে যোগ করুন --' : '-- Select component product --'}</option>
+              <option value="">{L('-- পণ্যের তালিকা থেকে যোগ করুন --', '-- Select component product --', '-- उत्पाद चुनें --', '-- پروڈکٹ منتخب کریں --')}</option>
               {products.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.brand} {p.modelName} ({p.stockQty} pcs · {formatBdt(p.wholesalePrice)})
@@ -937,7 +983,7 @@ export function ProductBundlesPanel({
               className="inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-blue-300 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-lg font-semibold hover:bg-blue-50 dark:hover:bg-blue-950/30"
             >
               <Plus className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'আইটেম যোগ' : 'Add Component'}
+              {L('আইটেম যোগ', 'Add Component', 'आइटम जोड़ें', 'آئٹم شامل کریں')}
             </button>
           </div>
 
@@ -967,7 +1013,7 @@ export function ProductBundlesPanel({
               min={0}
               value={retailPrice || ''}
               onChange={(e) => setRetailPrice(Number(e.target.value) || 0)}
-              placeholder={lang === 'bn' ? 'খুচরা বান্ডেল দাম (ঐচ্ছিক)' : 'Retail Kit Price (optional)'}
+              placeholder={L('খুচরা বান্ডেল দাম (ঐচ্ছিক)', 'Retail Kit Price (optional)', 'खुदरा किट कीमत (वैकल्पिक)', 'ریٹیل کٹ قیمت (اختیاری)')}
               className="w-48 px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
             />
             <div className="flex items-center gap-2">
@@ -977,7 +1023,7 @@ export function ProductBundlesPanel({
                   onClick={resetForm}
                   className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg"
                 >
-                  {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                  {L('বাতিল', 'Cancel', 'रद्द करें', 'منسوخ')}
                 </button>
               )}
               <button
@@ -985,7 +1031,7 @@ export function ProductBundlesPanel({
                 disabled={busy || components.length === 0}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
               >
-                {busy ? '...' : editingId ? (lang === 'bn' ? 'আপডেট করুন' : 'Update Kit') : (lang === 'bn' ? 'বান্ডেল সেভ করুন' : 'Save Bundle Kit')}
+                {busy ? '...' : editingId ? L('আপডেট করুন', 'Update Kit', 'अपडेट करें', 'اپ ڈیٹ کریں') : L('বান্ডেল সেভ করুন', 'Save Bundle Kit', 'बंडल किट सेव करें', 'بنڈل کٹ محفوظ کریں')}
               </button>
             </div>
           </div>
@@ -995,7 +1041,7 @@ export function ProductBundlesPanel({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
-            {lang === 'bn' ? 'সক্রিয় কম্বো / বান্ডেল তালিকা' : 'Active Bundle Kits'} ({bundles.length})
+            {L('সক্রিয় কম্বো / বান্ডেল তালিকা', 'Active Bundle Kits', 'सक्रिय बंडल किट', 'فعال بنڈل کٹس')} ({bundles.length})
           </h4>
           <button
             type="button"
@@ -1035,7 +1081,7 @@ export function ProductBundlesPanel({
                   </div>
                 </div>
                 <div className="flex items-center gap-4 font-mono tabular-nums">
-                  <div className="text-right">
+                  <div className="text-end">
                     <div className="font-semibold text-slate-900 dark:text-white">
                       W: {formatBdt(b.bundlePrice)} · R: {formatBdt(b.retailPrice)}
                     </div>
@@ -1054,7 +1100,7 @@ export function ProductBundlesPanel({
                         await onRefresh();
                       }}
                       className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/30 text-red-600"
-                      title="Delete Bundle"
+                      title={L('বান্ডেল মুছুন', 'Delete Bundle', 'बंडल हटाएं', 'بنڈل حذف کریں')}
                     >
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
@@ -1065,7 +1111,7 @@ export function ProductBundlesPanel({
           })}
           {bundles.length === 0 && (
             <div className="py-8 text-center text-xs text-slate-500">
-              {lang === 'bn' ? 'এখনো কোনো কম্বো/বান্ডেল তৈরি করা হয়নি।' : 'No product bundles created yet.'}
+              {L('এখনো কোনো কম্বো/বান্ডেল তৈরি করা হয়নি।', 'No product bundles created yet.', 'अभी कोई बंडल नहीं बनाया गया है।', 'ابھی کوئی بنڈل نہیں بنایا گیا۔')}
             </div>
           )}
         </div>
@@ -1100,6 +1146,7 @@ export function StockCardModal({
   stockTransfers,
   onClose,
 }: StockCardModalProps) {
+  const L = makeL(lang);
   const entries = useMemo(() => {
     if (!product) return [];
     return buildHybridStockCard({
@@ -1122,7 +1169,7 @@ export function StockCardModal({
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
               <History className="w-4 h-4 text-blue-600" />
-              {lang === 'bn' ? 'স্টক মুভমেন্ট লেজার (Stock Card)' : 'SKU Stock Movement Ledger'}
+              {L('স্টক মুভমেন্ট লেজার (Stock Card)', 'SKU Stock Movement Ledger', 'SKU स्टॉक मूवमेंट लेजर', 'SKU اسٹاک موومنٹ لیجر')}
             </h3>
             <p className="text-xs text-slate-500 font-mono">
               {product.brand} {product.modelName} · {product.sku} · Live Stock: {product.stockQty} {product.baseUnit || 'pcs'}
@@ -1165,11 +1212,11 @@ export function StockCardModal({
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-950 text-slate-500 border-b border-slate-200 dark:border-slate-800 sticky top-0">
               <tr>
-                <th className="text-left px-3 py-2 font-medium">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
-                <th className="text-left px-3 py-2 font-medium">{lang === 'bn' ? 'ধরন / রেফ' : 'Movement / Ref'}</th>
-                <th className="text-left px-3 py-2 font-medium">{lang === 'bn' ? 'বিবরণ' : 'Details'}</th>
-                <th className="text-right px-3 py-2 font-medium">{lang === 'bn' ? 'পরিবর্তন' : 'Delta'}</th>
-                <th className="text-right px-3 py-2 font-medium">{lang === 'bn' ? 'অবশিষ্ট' : 'Balance'}</th>
+                <th className="text-start px-3 py-2 font-medium">{L('তারিখ', 'Date', 'तारीख', 'تاریخ')}</th>
+                <th className="text-start px-3 py-2 font-medium">{L('ধরন / রেফ', 'Movement / Ref', 'प्रकार / संदर्भ', 'قسم / حوالہ')}</th>
+                <th className="text-start px-3 py-2 font-medium">{L('বিবরণ', 'Details', 'विवरण', 'تفصیل')}</th>
+                <th className="text-end px-3 py-2 font-medium">{L('পরিবর্তন', 'Delta', 'बदलाव', 'تبدیلی')}</th>
+                <th className="text-end px-3 py-2 font-medium">{L('অবশিষ্ট', 'Balance', 'शेष', 'باقی')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -1185,12 +1232,12 @@ export function StockCardModal({
                     <div className="text-[11px] font-mono text-slate-500">{e.referenceNo}</div>
                   </td>
                   <td className="px-3 py-2 text-slate-600 dark:text-slate-300">{e.note}</td>
-                  <td className={`px-3 py-2 text-right font-mono tabular-nums font-bold ${
+                  <td className={`px-3 py-2 text-end font-mono tabular-nums font-bold ${
                     e.qtyDelta > 0 ? 'text-emerald-600' : e.qtyDelta < 0 ? 'text-red-600' : 'text-slate-500'
                   }`}>
                     {e.qtyDelta > 0 ? `+${e.qtyDelta}` : e.qtyDelta}
                   </td>
-                  <td className="px-3 py-2 text-right font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                  <td className="px-3 py-2 text-end font-mono tabular-nums text-slate-600 dark:text-slate-300">
                     {e.balanceAfter !== undefined ? e.balanceAfter : '—'}
                   </td>
                 </tr>
@@ -1198,9 +1245,12 @@ export function StockCardModal({
               {entries.length === 0 && (
                 <tr>
                   <td colSpan={5} className="px-3 py-10 text-center text-slate-500">
-                    {lang === 'bn'
-                      ? 'এই পণ্যের কোনো মুভমেন্ট ইতিহাস এখনো পাওয়া যায়নি।'
-                      : 'No stock movements recorded for this SKU yet.'}
+                    {L(
+                      'এই পণ্যের কোনো মুভমেন্ট ইতিহাস এখনো পাওয়া যায়নি।',
+                      'No stock movements recorded for this SKU yet.',
+                      'इस SKU के लिए अभी कोई स्टॉक मूवमेंट दर्ज नहीं है।',
+                      'اس SKU کے لیے ابھی کوئی اسٹاک حرکت درج نہیں ہے۔'
+                    )}
                   </td>
                 </tr>
               )}
@@ -1230,6 +1280,7 @@ export function BatchSerialModal({
   onClose,
   onSaved,
 }: BatchSerialModalProps) {
+  const L = makeL(lang);
   const [batches, setBatches] = useState<ProductBatch[]>(product?.batches || []);
   const [batchNo, setBatchNo] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
@@ -1316,7 +1367,7 @@ export function BatchSerialModal({
           <div>
             <h3 className="text-sm font-bold flex items-center gap-2 text-slate-900 dark:text-white">
               <PackagePlus className="w-4 h-4 text-blue-600" />
-              {lang === 'bn' ? 'মাল্টি-ব্যাচ (FEFO) ও IMEI সিরিয়াল পুল' : 'Multi-Batch (FEFO) & IMEI Serial Pool'}
+              {L('মাল্টি-ব্যাচ (FEFO) ও IMEI সিরিয়াল পুল', 'Multi-Batch (FEFO) & IMEI Serial Pool', 'मल्टी-बैच (FEFO) व IMEI सीरियल पूल', 'ملٹی بیچ (FEFO) اور IMEI سیریل پول')}
             </h3>
             <p className="text-xs text-slate-500 font-mono">
               {product.brand} {product.modelName} · {product.sku}
@@ -1331,9 +1382,12 @@ export function BatchSerialModal({
           {/* Multi-batch */}
           <div className="space-y-2.5">
             <div className="font-semibold text-slate-900 dark:text-white">
-              {lang === 'bn'
-                ? '১. আলাদা আলাদা ব্যাচ / এক্সপায়ারি লট (বিক্রির সময় পুরোনো মেয়াদ আগে কাটবে)'
-                : '1. Multiple Batches / Expiry Lots (FEFO auto-picks earliest expiry)'}
+              {L(
+                '১. আলাদা আলাদা ব্যাচ / এক্সপায়ারি লট (বিক্রির সময় পুরোনো মেয়াদ আগে কাটবে)',
+                '1. Multiple Batches / Expiry Lots (FEFO auto-picks earliest expiry)',
+                '1. एकाधिक बैच / एक्सपायरी लॉट (सबसे पुरानी एक्सपायरी पहले कटेगी)',
+                '1. متعدد بیچ / ایکسپائری لاٹ (پہلے ختم ہونے والی میعاد پہلے کٹے گی)'
+              )}
             </div>
             <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
               <input
@@ -1361,7 +1415,7 @@ export function BatchSerialModal({
                 onClick={handleAddBatch}
                 className="px-3 py-1.5 bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 rounded-lg font-semibold"
               >
-                + {lang === 'bn' ? 'ব্যাচ যোগ' : 'Add Batch'}
+                + {L('ব্যাচ যোগ', 'Add Batch', 'बैच जोड़ें', 'بیچ شامل کریں')}
               </button>
             </div>
             {batches.length > 0 && (
@@ -1388,9 +1442,12 @@ export function BatchSerialModal({
           <div className="space-y-2">
             <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
               <ScanBarcode className="w-4 h-4 text-emerald-600" />
-              {lang === 'bn'
-                ? '২. স্টকে থাকা IMEI / সিরিয়াল পুল (প্রতি লাইনে ১টি)'
-                : '2. Available IMEI / Serial Pool (one per line or comma-separated)'}
+              {L(
+                '২. স্টকে থাকা IMEI / সিরিয়াল পুল (প্রতি লাইনে ১টি)',
+                '2. Available IMEI / Serial Pool (one per line or comma-separated)',
+                '2. उपलब्ध IMEI / सीरियल पूल (प्रति पंक्ति एक या कॉमा से अलग)',
+                '2. دستیاب IMEI / سیریل پول (ہر لائن میں ایک یا کوما سے الگ)'
+              )}
             </div>
             <textarea
               rows={5}
@@ -1400,16 +1457,19 @@ export function BatchSerialModal({
               className="w-full p-2.5 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
             />
             <div className="text-[11px] text-slate-500">
-              {lang === 'bn'
-                ? 'POS-এ বিক্রির সময় এই তালিকা থেকে IMEI সিলেক্ট করলে সেটি অটোমেটিক স্টক পুল থেকে বাদ যাবে এবং রিটার্ন করলে ফিরে আসবে।'
-                : 'When sold in POS, picked serials are removed from this pool automatically and restored if returned.'}
+              {L(
+                'POS-এ বিক্রির সময় এই তালিকা থেকে IMEI সিলেক্ট করলে সেটি অটোমেটিক স্টক পুল থেকে বাদ যাবে এবং রিটার্ন করলে ফিরে আসবে।',
+                'When sold in POS, picked serials are removed from this pool automatically and restored if returned.',
+                'POS में बिक्री पर चुने गए सीरियल अपने आप हट जाएंगे और रिटर्न होने पर वापस जुड़ जाएंगे।',
+                'POS میں فروخت پر منتخب سیریلز خودکار ہٹ جائیں گے اور واپسی پر دوبارہ شامل ہو جائیں گے۔'
+              )}
             </div>
           </div>
         </div>
 
         <div className="p-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 text-xs">
           <button type="button" onClick={onClose} className="px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg">
-            {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+            {L('বাতিল', 'Cancel', 'रद्द करें', 'منسوخ')}
           </button>
           <button
             type="button"
@@ -1417,7 +1477,7 @@ export function BatchSerialModal({
             onClick={handleSave}
             className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
           >
-            {busy ? '...' : lang === 'bn' ? 'সেভ করুন' : 'Save Batches & Serials'}
+            {busy ? '...' : L('সেভ করুন', 'Save Batches & Serials', 'बैच व सीरियल सेव करें', 'بیچ اور سیریلز محفوظ کریں')}
           </button>
         </div>
       </div>

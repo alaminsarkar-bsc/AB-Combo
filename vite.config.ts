@@ -29,7 +29,7 @@ export default defineConfig(() => {
           name: 'HishabDesk — Wholesale & Retail ERP',
           short_name: 'HishabDesk',
           description:
-            'Complete China import, 64-district wholesale, retail POS, barcode scanning, and dealer ledger ERP by RahelITbd.',
+            'Multi-country wholesale, retail POS, multi-origin imports (China, India, Pakistan, UAE & local), camera memo scanning, barcode & ledger ERP in 4 languages.',
           theme_color: '#0f172a',
           background_color: '#f8fafc',
           display: 'standalone',

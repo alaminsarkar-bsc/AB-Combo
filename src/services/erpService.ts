@@ -17,6 +17,7 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAILS } from '../firebase';
 import { normalizeReferralCode, REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
+import { getActiveCurrencySymbol } from '../utils/format';
 import type {
   AuditLog,
   Branch,
@@ -1497,7 +1498,7 @@ export async function saveProduct(
         actorName: 'Admin',
         action: 'PRODUCT_UPDATED',
         targetName: `${payload.brand} ${payload.modelName}`,
-        details: `SKU ${payload.sku} · Stock ${payload.stockQty} · W:৳${payload.wholesalePrice}`,
+        details: `SKU ${payload.sku} · Stock ${payload.stockQty} · W:${getActiveCurrencySymbol()}${payload.wholesalePrice}`,
       });
     } else {
       await setDoc(doc(db, 'products', id), {
@@ -1828,7 +1829,7 @@ export async function commitSaleMemo(
       actorName: memoInput.createdByName || 'Store Staff',
       action: 'SALE_MEMO_CREATED',
       targetName: `${memoInput.memoNo} (${memoInput.customerShop || memoInput.customerName})`,
-      details: `${memoInput.saleType.toUpperCase()} · Bill ৳${Math.round(memoInput.grandTotal)} · Paid ৳${Math.round(memoInput.paidAmount)} (${memoInput.paymentMethod})`,
+      details: `${memoInput.saleType.toUpperCase()} · Bill ${getActiveCurrencySymbol()}${Math.round(memoInput.grandTotal)} · Paid ${getActiveCurrencySymbol()}${Math.round(memoInput.paidAmount)} (${memoInput.paymentMethod})`,
     });
 
     await batch.commit();
@@ -2118,7 +2119,7 @@ export async function recordLedgerEntry(
       actorName: input.createdByName || 'Store Staff',
       action: input.entryType.toUpperCase(),
       targetName: input.dealerName || input.partyName || input.category,
-      details: `${input.paymentMethod} · ৳${Math.round(Number(input.amount) || 0)}${input.notes ? ` · ${input.notes}` : ''}`,
+      details: `${input.paymentMethod} · ${getActiveCurrencySymbol()}${Math.round(Number(input.amount) || 0)}${input.notes ? ` · ${input.notes}` : ''}`,
     });
 
     await batch.commit();
@@ -2251,7 +2252,7 @@ export async function createLocalPurchase(
       actorName: input.createdByName || 'Admin',
       action: 'LOCAL_PURCHASE_CREATED',
       targetName: `${input.invoiceNo} (${input.supplierName})`,
-      details: `${input.items.length} SKUs · Total ৳${Math.round(grandTotal)} · Paid ৳${Math.round(paidAmount)} (${input.paymentMethod})`,
+      details: `${input.items.length} SKUs · Total ${getActiveCurrencySymbol()}${Math.round(grandTotal)} · Paid ${getActiveCurrencySymbol()}${Math.round(paidAmount)} (${input.paymentMethod})`,
     });
 
     await batch.commit();
@@ -2302,7 +2303,7 @@ export async function recordSupplierDuePayment(params: {
       actorName: params.userName,
       action: 'SUPPLIER_DUE_PAID',
       targetName: params.supplier.shopName,
-      details: `Paid ৳${Math.round(cleanAmount)} via ${params.paymentMethod}`,
+      details: `Paid ${getActiveCurrencySymbol()}${Math.round(cleanAmount)} via ${params.paymentMethod}`,
     });
     await batch.commit();
   } catch (err) {
@@ -2358,7 +2359,7 @@ export async function recordStaffPayroll(
       actorName: input.createdByName || 'Admin',
       action: 'STAFF_PAYROLL_PAID',
       targetName: `${input.staffName} (${input.payoutType})`,
-      details: `${input.monthLabel} · ৳${Math.round(cleanAmount)} via ${input.paymentMethod}`,
+      details: `${input.monthLabel} · ${getActiveCurrencySymbol()}${Math.round(cleanAmount)} via ${input.paymentMethod}`,
     });
 
     await batch.commit();
@@ -2465,7 +2466,7 @@ export async function recordCashClosing(
       actorName: input.closedByName || 'Store Staff',
       action: 'CASH_SHIFT_CLOSED',
       targetName: `${input.closingDate} (${input.shiftLabel})`,
-      details: `Expected ৳${Math.round(input.expectedCash)} · Counted ৳${Math.round(input.countedCash)} · Diff ৳${Math.round(input.discrepancy)}`,
+      details: `Expected ${getActiveCurrencySymbol()}${Math.round(input.expectedCash)} · Counted ${getActiveCurrencySymbol()}${Math.round(input.countedCash)} · Diff ${getActiveCurrencySymbol()}${Math.round(input.discrepancy)}`,
     });
 
     await batch.commit();
@@ -2655,7 +2656,7 @@ export async function createPurchaseReturn(
       actorName: input.createdByName || 'Admin',
       action: 'PURCHASE_RETURN_CREATED',
       targetName: `${input.returnNo} (${input.supplierName})`,
-      details: `${input.items.length} SKUs · ৳${Math.round(cleanTotal)} (${input.refundMode === 'reduce_due' ? 'Due Adjusted' : `Refund via ${input.paymentMethod}`})`,
+      details: `${input.items.length} SKUs · ${getActiveCurrencySymbol()}${Math.round(cleanTotal)} (${input.refundMode === 'reduce_due' ? 'Due Adjusted' : `Refund via ${input.paymentMethod}`})`,
     });
 
     await batch.commit();
@@ -2812,7 +2813,7 @@ export async function writeOffDamagedStock(params: {
       qtyDelta: -writeQty,
       balanceAfter: Math.max(0, params.product.stockQty || 0),
       referenceNo: adjNo,
-      note: `${params.reason} write-off (loss ৳${lossValue})${params.notes ? ` · ${params.notes}` : ''}`,
+      note: `${params.reason} write-off (loss ${getActiveCurrencySymbol()}${lossValue})${params.notes ? ` · ${params.notes}` : ''}`,
       actorName: params.userName,
       createdBy: params.uid,
     });
@@ -2823,7 +2824,7 @@ export async function writeOffDamagedStock(params: {
       actorName: params.userName,
       action: 'DAMAGE_WRITEOFF',
       targetName: `${params.product.brand} ${params.product.modelName}`,
-      details: `${writeQty} unit(s) written off (${params.reason}) · Non-cash loss ৳${lossValue}`,
+      details: `${writeQty} unit(s) written off (${params.reason}) · Non-cash loss ${getActiveCurrencySymbol()}${lossValue}`,
     });
 
     await batch.commit();
@@ -2964,7 +2965,7 @@ export async function receivePurchaseOrderGrn(params: {
       actorName: params.userName,
       action: 'PO_GRN_RECEIVED',
       targetName: `${po.poNo} → ${grnNo}`,
-      details: `Received ${totalReceivedNow} pcs (${nextStatus}) · Est. ৳${Math.round(totalReceivedValueNow)}`,
+      details: `Received ${totalReceivedNow} pcs (${nextStatus}) · Est. ${getActiveCurrencySymbol()}${Math.round(totalReceivedValueNow)}`,
     });
 
     await batch.commit();

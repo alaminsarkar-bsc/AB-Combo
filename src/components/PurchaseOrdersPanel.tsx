@@ -14,6 +14,7 @@ import {
   receivePurchaseOrderGrn,
   updatePurchaseOrderStatus,
 } from '../services/erpService';
+import { makeL } from '../i18n';
 import type {
   LangCode,
   Product,
@@ -22,7 +23,7 @@ import type {
   PurchaseOrderStatus,
   Supplier,
 } from '../types';
-import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
+import { exportCsvFile, formatBdt, formatDateTime, getActiveCurrencySymbol } from '../utils/format';
 
 interface PurchaseOrdersPanelProps {
   lang: LangCode;
@@ -44,12 +45,19 @@ const STATUS_STYLE: Record<PurchaseOrderStatus, string> = {
   cancelled: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300',
 };
 
-const STATUS_LABEL_BN: Record<PurchaseOrderStatus, string> = {
-  draft: 'খসড়া (Draft)',
-  ordered: 'অর্ডারকৃত (Ordered)',
-  partial: 'আংশিক রিসিভ (Partial)',
-  received: 'সম্পূর্ণ রিসিভ (GRN)',
-  cancelled: 'বাতিল (Cancelled)',
+const getPoStatusLabel = (status: PurchaseOrderStatus, L: ReturnType<typeof makeL>): string => {
+  switch (status) {
+    case 'draft':
+      return L('খসড়া (Draft)', 'Draft', 'ड्राफ़्ट (Draft)', 'ڈرافٹ (Draft)');
+    case 'ordered':
+      return L('অর্ডারকৃত (Ordered)', 'Ordered', 'ऑर्डर किया गया', 'آرڈر شدہ');
+    case 'partial':
+      return L('আংশিক রিসিভ (Partial)', 'Partial', 'आंशिक प्राप्त', 'جزوی وصول');
+    case 'received':
+      return L('সম্পূর্ণ রিসিভ (GRN)', 'Received (GRN)', 'प्राप्त (GRN)', 'مکمل وصول (GRN)');
+    case 'cancelled':
+      return L('বাতিল (Cancelled)', 'Cancelled', 'रद्द (Cancelled)', 'منسوخ');
+  }
 };
 
 export function PurchaseOrdersPanel({
@@ -63,6 +71,7 @@ export function PurchaseOrdersPanel({
   purchaseOrders,
   onRefresh,
 }: PurchaseOrdersPanelProps) {
+  const L = makeL(lang);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | PurchaseOrderStatus>('all');
   const [createOpen, setCreateOpen] = useState(false);
@@ -182,9 +191,12 @@ export function PurchaseOrdersPanel({
       });
       setCreateOpen(false);
       setFeedback(
-        lang === 'bn'
-          ? 'পারচেজ অর্ডার (PO) সফলভাবে তৈরি হয়েছে!'
-          : 'Purchase Order created successfully!'
+        L(
+          'পারচেজ অর্ডার (PO) সফলভাবে তৈরি হয়েছে!',
+          'Purchase Order created successfully!',
+          'परचेज़ ऑर्डर (PO) सफलतापूर्वक बनाया गया!',
+          'پرچیز آرڈر (PO) کامیابی سے بن گیا!'
+        )
       );
       setTimeout(() => setFeedback(''), 3500);
       await onRefresh();
@@ -233,9 +245,12 @@ export function PurchaseOrdersPanel({
       });
       setGrnPo(null);
       setFeedback(
-        lang === 'bn'
-          ? 'GRN সম্পন্ন হয়েছে — স্টক ও স্টক কার্ড আপডেট হয়েছে!'
-          : 'GRN received — stock & movement ledger updated!'
+        L(
+          'GRN সম্পন্ন হয়েছে — স্টক ও স্টক কার্ড আপডেট হয়েছে!',
+          'GRN received — stock & movement ledger updated!',
+          'GRN प्राप्त हुआ — स्टॉक व मूवमेंट लेजर अपडेट!',
+          'GRN موصول ہو گیا — اسٹاک اور موومنٹ لیجر اپ ڈیٹ ہو گئے!'
+        )
       );
       setTimeout(() => setFeedback(''), 3500);
       await onRefresh();
@@ -264,35 +279,38 @@ export function PurchaseOrdersPanel({
       <div className="grid grid-cols-2 lg:grid-cols-3 gap-3">
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1">
           <div className="text-xs text-slate-500">
-            {lang === 'bn' ? 'চলমান অর্ডার (Open PO)' : 'Open Purchase Orders'}
+            {L('চলমান অর্ডার (Open PO)', 'Open Purchase Orders', 'खुले परचेज़ ऑर्डर (PO)', 'کھلے پرچیز آرڈر (PO)')}
           </div>
           <div className="text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
             {openCount}
           </div>
           <div className="text-[11px] text-slate-500">
-            {purchaseOrders.length} total POs
+            {L(`মোট ${purchaseOrders.length}টি PO`, `${purchaseOrders.length} total POs`, `कुल ${purchaseOrders.length} PO`, `کل ${purchaseOrders.length} PO`)}
           </div>
         </div>
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-1">
           <div className="text-xs text-slate-500">
-            {lang === 'bn' ? 'বাকি রিসিভ মূল্য (Pending Value)' : 'Pending GRN Value'}
+            {L('বাকি রিসিভ মূল্য (Pending Value)', 'Pending GRN Value', 'लंबित GRN मूल्य', 'زیرِ التواء GRN مالیت')}
           </div>
           <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatBdt(openValue)}
           </div>
           <div className="text-[11px] text-slate-500">
-            {lang === 'bn' ? 'আংশিক বা সম্পূর্ণ রিসিভ বাকি' : 'Awaiting delivery / receiving'}
+            {L('আংশিক বা সম্পূর্ণ রিসিভ বাকি', 'Awaiting delivery / receiving', 'डिलीवरी / प्राप्ति प्रतीक्षित', 'ڈیلیوری / وصولی باقی')}
           </div>
         </div>
         <div className="col-span-2 lg:col-span-1 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-xs font-semibold text-slate-900 dark:text-white">
-              {lang === 'bn' ? 'নতুন PO → আংশিক/পূর্ণ GRN' : 'Formal PO → GRN Flow'}
+              {L('নতুন PO → আংশিক/পূর্ণ GRN', 'Formal PO → GRN Flow', 'नया PO → आंशिक/पूर्ण GRN', 'نیا PO → جزوی/مکمل GRN')}
             </div>
             <div className="text-[11px] text-slate-500">
-              {lang === 'bn'
-                ? 'মাল ধাপে ধাপে এলে আংশিক স্টক রিসিভ করুন'
-                : 'Receive partial or full shipments safely'}
+              {L(
+                'মাল ধাপে ধাপে এলে আংশিক স্টক রিসিভ করুন',
+                'Receive partial or full shipments safely',
+                'माल किस्तों में आने पर आंशिक स्टॉक प्राप्त करें',
+                'مال قسطوں میں آنے پر جزوی اسٹاک وصول کریں'
+              )}
             </div>
           </div>
           {isAdminView && (
@@ -302,7 +320,7 @@ export function PurchaseOrdersPanel({
               className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg shrink-0"
             >
               <Plus className="w-4 h-4" />
-              {lang === 'bn' ? 'নতুন PO' : 'New PO'}
+              {L('নতুন PO', 'New PO', 'नया PO', 'نیا PO')}
             </button>
           )}
         </div>
@@ -324,14 +342,17 @@ export function PurchaseOrdersPanel({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
         <div className="p-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder={
-                lang === 'bn' ? 'PO নম্বর বা সাপ্লায়ার খুঁজুন...' : 'Search PO number or supplier...'
-              }
-              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              placeholder={L(
+                'PO নম্বর বা সাপ্লায়ার খুঁজুন...',
+                'Search PO number or supplier...',
+                'PO नंबर या सप्लायर खोजें...',
+                'PO نمبر یا سپلائر تلاش کریں...'
+              )}
+              className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
             />
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -340,12 +361,12 @@ export function PurchaseOrdersPanel({
               onChange={(e) => setStatusFilter(e.target.value as 'all' | PurchaseOrderStatus)}
               className="px-3 py-2 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
             >
-              <option value="all">{lang === 'bn' ? 'সব স্ট্যাটাস' : 'All Statuses'}</option>
-              <option value="draft">Draft</option>
-              <option value="ordered">Ordered</option>
-              <option value="partial">Partial</option>
-              <option value="received">Received</option>
-              <option value="cancelled">Cancelled</option>
+              <option value="all">{L('সব স্ট্যাটাস', 'All Statuses', 'सभी स्थिति', 'تمام سٹیٹس')}</option>
+              <option value="draft">{getPoStatusLabel('draft', L)}</option>
+              <option value="ordered">{getPoStatusLabel('ordered', L)}</option>
+              <option value="partial">{getPoStatusLabel('partial', L)}</option>
+              <option value="received">{getPoStatusLabel('received', L)}</option>
+              <option value="cancelled">{getPoStatusLabel('cancelled', L)}</option>
             </select>
             <button
               type="button"
@@ -378,12 +399,12 @@ export function PurchaseOrdersPanel({
           <table className="w-full text-xs">
             <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
               <tr>
-                <th className="px-4 py-3 text-left font-medium">PO # &amp; Date</th>
-                <th className="px-4 py-3 text-left font-medium">Supplier</th>
-                <th className="px-4 py-3 text-left font-medium">Progress (GRN)</th>
-                <th className="px-4 py-3 text-left font-medium">Status</th>
-                <th className="px-4 py-3 text-right font-medium">Est. Value</th>
-                <th className="px-4 py-3 text-right font-medium">Actions</th>
+                <th className="px-4 py-3 text-start font-medium">{L('PO # ও তারিখ', 'PO # & Date', 'PO # व तिथि', 'PO # اور تاریخ')}</th>
+                <th className="px-4 py-3 text-start font-medium">{L('সাপ্লায়ার', 'Supplier', 'सप्लायर', 'سپلائر')}</th>
+                <th className="px-4 py-3 text-start font-medium">{L('রিসিভ অগ্রগতি (GRN)', 'Progress (GRN)', 'प्रगति (GRN)', 'پیش رفت (GRN)')}</th>
+                <th className="px-4 py-3 text-start font-medium">{L('স্ট্যাটাস', 'Status', 'स्थिति', 'حیثیت')}</th>
+                <th className="px-4 py-3 text-end font-medium">{L('আনুমানিক মূল্য', 'Est. Value', 'अनुमानित मूल्य', 'تخمینہ مالیت')}</th>
+                <th className="px-4 py-3 text-end font-medium">{L('অ্যাকশন', 'Actions', 'कार्रवाई', 'ایکشن')}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
@@ -430,13 +451,13 @@ export function PurchaseOrdersPanel({
                       <span
                         className={`inline-block px-2 py-0.5 rounded font-semibold text-[11px] ${STATUS_STYLE[po.status]}`}
                       >
-                        {lang === 'bn' ? STATUS_LABEL_BN[po.status] : po.status.toUpperCase()}
+                        {getPoStatusLabel(po.status, L)}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold">
+                    <td className="px-4 py-3 text-end font-mono tabular-nums font-semibold">
                       {formatBdt(po.totalEstimatedBdt)}
                     </td>
-                    <td className="px-4 py-3 text-right">
+                    <td className="px-4 py-3 text-end">
                       <div className="inline-flex items-center gap-1.5">
                         {isAdminView && po.status === 'draft' && (
                           <button
@@ -444,7 +465,7 @@ export function PurchaseOrdersPanel({
                             onClick={() => handleStatusChange(po, 'ordered')}
                             className="px-2.5 py-1 rounded bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-semibold"
                           >
-                            {lang === 'bn' ? 'অর্ডার পাঠান' : 'Mark Ordered'}
+                            {L('অর্ডার পাঠান', 'Mark Ordered', 'ऑर्डर भेजें', 'آرڈر بھیجیں')}
                           </button>
                         )}
                         {canReceive && (
@@ -454,7 +475,7 @@ export function PurchaseOrdersPanel({
                             className="inline-flex items-center gap-1 px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold whitespace-nowrap"
                           >
                             <PackageCheck className="w-3.5 h-3.5" />
-                            {lang === 'bn' ? 'রিসিভ (GRN)' : 'Receive GRN'}
+                            {L('রিসিভ (GRN)', 'Receive GRN', 'रिसीव (GRN)', 'وصول (GRN)')}
                           </button>
                         )}
                         {isAdminView && (po.status === 'draft' || po.status === 'ordered') && received === 0 && (
@@ -463,7 +484,7 @@ export function PurchaseOrdersPanel({
                             onClick={() => handleStatusChange(po, 'cancelled')}
                             className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-rose-600 text-[11px] hover:bg-rose-50 dark:hover:bg-rose-950/30"
                           >
-                            {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                            {L('বাতিল', 'Cancel', 'रद्द', 'منسوخ')}
                           </button>
                         )}
                       </div>
@@ -475,9 +496,12 @@ export function PurchaseOrdersPanel({
                 <tr>
                   <td colSpan={6} className="px-4 py-10 text-center text-slate-500">
                     <ClipboardList className="w-8 h-8 mx-auto mb-2 text-slate-300 dark:text-slate-700" />
-                    {lang === 'bn'
-                      ? 'এখনো কোনো পারচেজ অর্ডার (PO) তৈরি হয়নি।'
-                      : 'No purchase orders found.'}
+                    {L(
+                      'এখনো কোনো পারচেজ অর্ডার (PO) তৈরি হয়নি।',
+                      'No purchase orders found.',
+                      'कोई परचेज़ ऑर्डर नहीं मिला।',
+                      'کوئی پرچیز آرڈر نہیں ملا۔'
+                    )}
                   </td>
                 </tr>
               )}
@@ -496,12 +520,15 @@ export function PurchaseOrdersPanel({
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? 'নতুন পারচেজ অর্ডার (PO)' : 'New Purchase Order'}
+                  {L('নতুন পারচেজ অর্ডার (PO)', 'New Purchase Order', 'नया परचेज़ ऑर्डर (PO)', 'نیا پرچیز آرڈر (PO)')}
                 </h3>
                 <p className="text-[11px] text-slate-500">
-                  {lang === 'bn'
-                    ? 'মাল অর্ডার করে রাখুন; ডেলিভারি এলে ধাপে ধাপে (Partial/Full) GRN রিসিভ করুন।'
-                    : 'Track supplier orders before stock arrives, then receive partially or in full via GRN.'}
+                  {L(
+                    'মাল অর্ডার করে রাখুন; ডেলিভারি এলে ধাপে ধাপে (Partial/Full) GRN রিসিভ করুন।',
+                    'Track supplier orders before stock arrives, then receive partially or in full via GRN.',
+                    'सप्लायर ऑर्डर ट्रैक करें और डिलीवरी आने पर आंशिक या पूर्ण GRN प्राप्त करें।',
+                    'سپلائر آرڈر ٹریک کریں اور مال آنے پر جزوی یا مکمل GRN وصول کریں۔'
+                  )}
                 </p>
               </div>
               <button
@@ -516,12 +543,12 @@ export function PurchaseOrdersPanel({
             <div className="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5 max-h-[70vh] overflow-y-auto">
               <div className="lg:col-span-5 space-y-2">
                 <div className="relative">
-                  <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
                   <input
                     value={skuSearch}
                     onChange={(e) => setSkuSearch(e.target.value)}
-                    placeholder="Search SKU or product..."
-                    className="w-full pl-8 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    placeholder={L('SKU বা প্রোডাক্ট খুঁজুন...', 'Search SKU or product...', 'SKU या उत्पाद खोजें...', 'SKU یا پروڈکٹ تلاش کریں...')}
+                    className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
                 <div className="border border-slate-200 dark:border-slate-800 rounded-lg divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
@@ -530,7 +557,7 @@ export function PurchaseOrdersPanel({
                       key={p.id}
                       type="button"
                       onClick={() => addProductToPo(p)}
-                      className="w-full px-3 py-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-2"
+                      className="w-full px-3 py-2 text-start hover:bg-slate-50 dark:hover:bg-slate-800/60 flex items-center justify-between gap-2"
                     >
                       <div className="min-w-0">
                         <div className="font-semibold text-slate-900 dark:text-white truncate">
@@ -541,7 +568,7 @@ export function PurchaseOrdersPanel({
                         </div>
                       </div>
                       <span className="font-mono text-[11px] font-bold text-blue-600 shrink-0">
-                        + Add
+                        + {L('যোগ', 'Add', 'जोड़ें', 'شامل')}
                       </span>
                     </button>
                   ))}
@@ -635,8 +662,8 @@ export function PurchaseOrdersPanel({
                               )
                             );
                           }}
-                          className="w-20 text-right px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-950"
-                          title="Est. Unit Cost (BDT)"
+                          className="w-20 text-end px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-950"
+                          title={`Est. Unit Cost (${getActiveCurrencySymbol()})`}
                         />
                         <button
                           type="button"
@@ -652,25 +679,28 @@ export function PurchaseOrdersPanel({
                   ))}
                   {poItems.length === 0 && (
                     <div className="p-5 text-center text-slate-400">
-                      {lang === 'bn'
-                        ? 'বাম পাশ থেকে প্রোডাক্ট বেছে PO-তে যোগ করুন'
-                        : 'Select products from the left to build this PO'}
+                      {L(
+                        'পাশ থেকে প্রোডাক্ট বেছে PO-তে যোগ করুন',
+                        'Select products from the list to build this PO',
+                        'सूची से उत्पाद चुनकर इस PO में जोड़ें',
+                        'فہرست سے پروڈکٹس منتخب کر کے اس PO میں شامل کریں'
+                      )}
                     </div>
                   )}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div>
-                    <label className="block font-medium mb-1">Notes</label>
+                    <label className="block font-medium mb-1">{L('নোট', 'Notes', 'नोट्स', 'نوٹس')}</label>
                     <input
                       value={poNotes}
                       onChange={(e) => setPoNotes(e.target.value)}
-                      placeholder="Delivery terms / note..."
+                      placeholder={L('ডেলিভারি শর্ত / নোট...', 'Delivery terms / note...', 'डिलीवरी शर्तें / नोट...', 'ڈیلیوری شرائط / نوٹ...')}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
                   </div>
                   <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex justify-between font-mono font-bold">
-                    <span className="text-slate-500 font-sans">Est. Total:</span>
+                    <span className="text-slate-500 font-sans">{L('মোট আনুমানিক:', 'Est. Total:', 'कुल अनुमानित:', 'کل تخمینہ:')}</span>
                     <span>{formatBdt(poEstimatedTotal)}</span>
                   </div>
                 </div>
@@ -683,7 +713,7 @@ export function PurchaseOrdersPanel({
                 onClick={() => setCreateOpen(false)}
                 className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                {L('বাতিল', 'Cancel', 'रद्द करें', 'منسوخ')}
               </button>
               <button
                 type="submit"
@@ -691,12 +721,8 @@ export function PurchaseOrdersPanel({
                 className="px-5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
               >
                 {submitting
-                  ? lang === 'bn'
-                    ? 'সেভ হচ্ছে...'
-                    : 'Saving...'
-                  : lang === 'bn'
-                  ? 'PO সংরক্ষণ করুন'
-                  : 'Create PO'}
+                  ? L('সেভ হচ্ছে...', 'Saving...', 'सेव हो रहा है...', 'محفوظ ہو رہا ہے...')
+                  : L('PO সংরক্ষণ করুন', 'Create PO', 'PO बनाएं', 'PO محفوظ کریں')}
               </button>
             </div>
           </form>
@@ -713,13 +739,21 @@ export function PurchaseOrdersPanel({
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? `মাল রিসিভ (GRN) — ${grnPo.poNo}` : `Receive Goods (GRN) — ${grnPo.poNo}`}
+                  {L(
+                    `মাল রিসিভ (GRN) — ${grnPo.poNo}`,
+                    `Receive Goods (GRN) — ${grnPo.poNo}`,
+                    `माल प्राप्ति (GRN) — ${grnPo.poNo}`,
+                    `مال وصولی (GRN) — ${grnPo.poNo}`
+                  )}
                 </h3>
                 <p className="text-[11px] text-slate-500">
                   {grnPo.supplierName} ·{' '}
-                  {lang === 'bn'
-                    ? 'আংশিক বা সম্পূর্ণ পরিমাণ লিখে স্টকে যোগ করুন'
-                    : 'Enter received qty per line (partial or full)'}
+                  {L(
+                    'আংশিক বা সম্পূর্ণ পরিমাণ লিখে স্টকে যোগ করুন',
+                    'Enter received qty per line (partial or full)',
+                    'आंशिक या पूर्ण मात्रा दर्ज करें',
+                    'جزوی یا مکمل مقدار درج کریں'
+                  )}
                 </p>
               </div>
               <button
@@ -776,14 +810,17 @@ export function PurchaseOrdersPanel({
                   className="rounded border-slate-300"
                 />
                 <span className="font-medium text-slate-700 dark:text-slate-300">
-                  {lang === 'bn'
-                    ? 'রিসিভ করা মালের মূল্য সাপ্লায়ারের দেনা খাতায় (Payable Due) যোগ করুন'
-                    : 'Add received goods value to supplier payable due'}
+                  {L(
+                    'রিসিভ করা মালের মূল্য সাপ্লায়ারের দেনা খাতায় (Payable Due) যোগ করুন',
+                    'Add received goods value to supplier payable due',
+                    'प्राप्त माल का मूल्य सप्लायर देय खाते में जोड़ें',
+                    'وصول شدہ مال کی مالیت سپلائر کے واجب الادا کھاتے میں شامل کریں'
+                  )}
                 </span>
               </label>
 
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex justify-between font-mono font-bold">
-                <span>Receiving Value Now:</span>
+                <span>{L('বর্তমানে রিসিভ মূল্য:', 'Receiving Value Now:', 'प्राप्त हो रहा मूल्य:', 'موجودہ وصولی مالیت:')}</span>
                 <span>
                   {formatBdt(
                     grnPo.items.reduce(
@@ -807,7 +844,7 @@ export function PurchaseOrdersPanel({
                 onClick={() => setGrnPo(null)}
                 className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                {lang === 'bn' ? 'বাতিল' : 'Cancel'}
+                {L('বাতিল', 'Cancel', 'रद्द करें', 'منسوخ')}
               </button>
               <button
                 type="submit"
@@ -815,14 +852,10 @@ export function PurchaseOrdersPanel({
                 className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg disabled:opacity-50"
               >
                 {receiving
-                  ? lang === 'bn'
-                    ? 'রিসিভ হচ্ছে...'
-                    : 'Receiving...'
-                  : lang === 'bn'
-                  ? 'স্টকে রিসিভ নিশ্চিত করুন'
-                  : 'Confirm GRN Stock-In'}
+                  ? L('রিসিভ হচ্ছে...', 'Receiving...', 'प्राप्त हो रहा है...', 'وصول ہو رہا ہے...')
+                  : L('স্টকে রিসিভ নিশ্চিত করুন', 'Confirm GRN Stock-In', 'GRN स्टॉक-इन पुष्टि करें', 'GRN اسٹاک ان کی تصدیق کریں')}
               </button>
-        </div>
+            </div>
           </form>
         </div>
       )}

@@ -1,6 +1,7 @@
 import { BookOpen, ChevronDown, ChevronUp, EyeOff, Search, Table2, X } from 'lucide-react';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { TAB_MANUALS, TAB_ORDER, WORKFLOW_OUTCOMES } from '../config/userManual';
+import { pickManualButton, pickTabManual, pickWorkflowRow } from '../config/userManualI18n';
 import type { NavTab } from '../pages/DashboardPage';
 import { makeL } from '../i18n';
 import type { LangCode } from '../types';
@@ -55,6 +56,7 @@ export function TabGuideBar({
   const manual = TAB_MANUALS[tab];
 
   if (!showGuide || !manual) return null;
+  const localized = pickTabManual(manual, lang);
 
   return (
     <section
@@ -66,11 +68,11 @@ export function TabGuideBar({
           <BookOpen className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
           <div className="min-w-0 truncate">
             <span className="font-semibold text-slate-900 dark:text-white">
-              {L(`${manual.titleBn} গাইড`, `${manual.titleEn} Guide`, `${manual.titleEn} गाइड`, `${manual.titleEn} گائیڈ`)}
+              {L(`${localized.title} গাইড`, `${localized.title} Guide`, `${localized.title} गाइड`, `${localized.title} گائیڈ`)}
             </span>
             <span aria-hidden="true" className="hidden sm:inline mx-1.5 text-slate-300 dark:text-slate-700">·</span>
             <span className="hidden sm:inline text-slate-600 dark:text-slate-300">
-              {lang === 'bn' ? manual.oneLineBn : manual.oneLineEn}
+              {localized.oneLine}
             </span>
           </div>
         </div>
@@ -132,26 +134,26 @@ export function TabGuideBar({
       {detailsOpen && (
         <div className="px-3 sm:px-4 pb-3 pt-1 border-t border-slate-200/80 dark:border-slate-800 space-y-2">
           <p className="sm:hidden text-[11px] text-slate-600 dark:text-slate-300">
-            {lang === 'bn' ? manual.oneLineBn : manual.oneLineEn}
+            {localized.oneLine}
           </p>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-x-4 gap-y-1.5 text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
             <div>
               <strong className="text-slate-800 dark:text-slate-200">
                 {L('কীভাবে এড করবেন: ', 'How to Add: ', 'कैसे जोड़ें: ', 'کیسے شامل کریں: ')}
               </strong>
-              <span>{lang === 'bn' ? manual.howToAddBn : manual.howToAddEn}</span>
+              <span>{localized.howToAdd}</span>
             </div>
             <div>
               <strong className="text-slate-800 dark:text-slate-200">
                 {L('এডিট / ডিলিট: ', 'Edit / Delete: ', 'संपादन / हटाएं: ', 'ترمیم / حذف: ')}
               </strong>
-              <span>{lang === 'bn' ? manual.howToDeleteBn : manual.howToDeleteEn}</span>
+              <span>{localized.howToDelete}</span>
             </div>
             <div>
               <strong className="text-emerald-700 dark:text-emerald-400">
                 {L('সুবিধা / ভবিষ্যতে কী হবে: ', 'Benefit: ', 'लाभ: ', 'فائدہ: ')}
               </strong>
-              <span>{lang === 'bn' ? manual.benefitBn : manual.benefitEn}</span>
+              <span>{localized.benefit}</span>
             </div>
           </div>
           <button
@@ -190,19 +192,22 @@ export function TabGuideBar({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {manual.buttons.map((row) => (
+              {manual.buttons.map((row) => {
+                const btn = pickManualButton(tab, row, lang);
+                return (
                 <tr key={row.buttonEn} className="align-top">
                   <td className="px-4 py-2 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                    {lang === 'bn' ? row.buttonBn : row.buttonEn}
+                    {btn.button}
                   </td>
                   <td className="px-4 py-2 text-slate-600 dark:text-slate-300">
-                    {lang === 'bn' ? row.howToBn : row.howToEn}
+                    {btn.howTo}
                   </td>
                   <td className="px-4 py-2 text-emerald-700 dark:text-emerald-400">
-                    {lang === 'bn' ? row.benefitBn : row.benefitEn}
+                    {btn.benefit}
                   </td>
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -252,25 +257,36 @@ export function UserManualModal({
       .map((id) => TAB_MANUALS[id])
       .filter((entry) => {
         if (!q) return true;
+        const loc = pickTabManual(entry, lang);
         return (
           entry.titleBn.toLowerCase().includes(q) ||
           entry.titleEn.toLowerCase().includes(q) ||
+          loc.title.toLowerCase().includes(q) ||
           entry.purposeBn.toLowerCase().includes(q) ||
           entry.purposeEn.toLowerCase().includes(q) ||
+          loc.purpose.toLowerCase().includes(q) ||
           entry.howToAddBn.toLowerCase().includes(q) ||
+          loc.howToAdd.toLowerCase().includes(q) ||
           entry.howToDeleteBn.toLowerCase().includes(q) ||
+          loc.howToDelete.toLowerCase().includes(q) ||
           entry.benefitBn.toLowerCase().includes(q) ||
-          entry.buttons.some(
-            (b) =>
+          loc.benefit.toLowerCase().includes(q) ||
+          entry.buttons.some((b) => {
+            const lb = pickManualButton(entry.id, b, lang);
+            return (
               b.buttonBn.toLowerCase().includes(q) ||
               b.buttonEn.toLowerCase().includes(q) ||
-              b.benefitBn.toLowerCase().includes(q)
-          )
+              lb.button.toLowerCase().includes(q) ||
+              b.benefitBn.toLowerCase().includes(q) ||
+              lb.benefit.toLowerCase().includes(q)
+            );
+          })
         );
       });
-  }, [availableTabs, search]);
+  }, [availableTabs, search, lang]);
 
   const activeEntry = TAB_MANUALS[selectedTab] || TAB_MANUALS.dashboard;
+  const activeLoc = pickTabManual(activeEntry, lang);
 
   if (!open) return null;
 
@@ -423,14 +439,16 @@ export function UserManualModal({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                  {filteredOverview.map((entry) => (
+                  {filteredOverview.map((entry) => {
+                    const loc = pickTabManual(entry, lang);
+                    return (
                     <tr
                       key={entry.id}
                       className="align-top hover:bg-slate-50/70 dark:hover:bg-slate-800/30"
                     >
                       <td className="px-4 py-3 whitespace-nowrap">
                         <div className="font-semibold text-slate-900 dark:text-white">
-                          {lang === 'bn' ? entry.titleBn : entry.titleEn}
+                          {loc.title}
                         </div>
                         <div className="flex items-center gap-2 mt-1 text-[11px]">
                           <button
@@ -461,19 +479,20 @@ export function UserManualModal({
                         </div>
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300 min-w-[180px]">
-                        {lang === 'bn' ? entry.purposeBn : entry.purposeEn}
+                        {loc.purpose}
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300 min-w-[200px]">
-                        {lang === 'bn' ? entry.howToAddBn : entry.howToAddEn}
+                        {loc.howToAdd}
                       </td>
                       <td className="px-4 py-3 text-slate-600 dark:text-slate-300 min-w-[190px]">
-                        {lang === 'bn' ? entry.howToDeleteBn : entry.howToDeleteEn}
+                        {loc.howToDelete}
                       </td>
                       <td className="px-4 py-3 text-emerald-700 dark:text-emerald-400 min-w-[190px]">
-                        {lang === 'bn' ? entry.benefitBn : entry.benefitEn}
+                        {loc.benefit}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {filteredOverview.length === 0 && (
                     <tr>
                       <td colSpan={5} className="px-4 py-8 text-center text-slate-500">
@@ -503,7 +522,7 @@ export function UserManualModal({
                           : 'bg-white dark:bg-slate-950 border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800'
                       }`}
                     >
-                      {lang === 'bn' ? m.titleBn : m.titleEn}
+                      {pickTabManual(m, lang).title}
                     </button>
                   );
                 })}
@@ -512,7 +531,7 @@ export function UserManualModal({
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white">
-                    {lang === 'bn' ? activeEntry.titleBn : activeEntry.titleEn}
+                    {activeLoc.title}
                   </h3>
                   {onNavigateTab && (
                     <button
@@ -531,23 +550,23 @@ export function UserManualModal({
                   <strong className="text-slate-900 dark:text-white">
                     {L('কাজ: ', 'Purpose: ', 'उद्देश्य: ', 'مقصد: ')}
                   </strong>
-                  {lang === 'bn' ? activeEntry.purposeBn : activeEntry.purposeEn}
+                  {activeLoc.purpose}
                 </p>
                 <p className="text-slate-600 dark:text-slate-300">
                   <strong className="text-slate-900 dark:text-white">
                     {L('ডাটা এড: ', 'How to Add: ', 'कैसे जोड़ें: ', 'کیسے شامل کریں: ')}
                   </strong>
-                  {lang === 'bn' ? activeEntry.howToAddBn : activeEntry.howToAddEn}
+                  {activeLoc.howToAdd}
                 </p>
                 <p className="text-slate-600 dark:text-slate-300">
                   <strong className="text-slate-900 dark:text-white">
                     {L('এডিট / ডিলিট: ', 'Edit / Delete: ', 'संपादन / हटाएं: ', 'ترمیم / حذف: ')}
                   </strong>
-                  {lang === 'bn' ? activeEntry.howToDeleteBn : activeEntry.howToDeleteEn}
+                  {activeLoc.howToDelete}
                 </p>
                 <p className="text-emerald-700 dark:text-emerald-400">
                   <strong>{L('সুবিধা: ', 'Benefit: ', 'लाभ: ', 'فائدہ: ')}</strong>
-                  {lang === 'bn' ? activeEntry.benefitBn : activeEntry.benefitEn}
+                  {activeLoc.benefit}
                 </p>
               </div>
 
@@ -567,19 +586,22 @@ export function UserManualModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {activeEntry.buttons.map((b) => (
+                    {activeEntry.buttons.map((b) => {
+                      const lb = pickManualButton(activeEntry.id, b, lang);
+                      return (
                       <tr key={b.buttonEn} className="align-top">
                         <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white whitespace-nowrap">
-                          {lang === 'bn' ? b.buttonBn : b.buttonEn}
+                          {lb.button}
                         </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300">
-                          {lang === 'bn' ? b.howToBn : b.howToEn}
+                          {lb.howTo}
                         </td>
                         <td className="px-4 py-3 text-emerald-700 dark:text-emerald-400">
-                          {lang === 'bn' ? b.benefitBn : b.benefitEn}
+                          {lb.benefit}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
@@ -612,19 +634,22 @@ export function UserManualModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                    {WORKFLOW_OUTCOMES.map((row) => (
+                    {WORKFLOW_OUTCOMES.map((row) => {
+                      const lr = pickWorkflowRow(row, lang);
+                      return (
                       <tr key={row.actionEn} className="align-top">
                         <td className="px-4 py-3 font-semibold text-slate-900 dark:text-white min-w-[180px]">
-                          {lang === 'bn' ? row.actionBn : row.actionEn}
+                          {lr.action}
                         </td>
                         <td className="px-4 py-3 text-slate-600 dark:text-slate-300 min-w-[220px]">
-                          {lang === 'bn' ? row.immediateBn : row.immediateEn}
+                          {lr.immediate}
                         </td>
                         <td className="px-4 py-3 text-emerald-700 dark:text-emerald-400 min-w-[250px]">
-                          {lang === 'bn' ? row.futureBenefitBn : row.futureBenefitEn}
+                          {lr.futureBenefit}
                         </td>
                       </tr>
-                    ))}
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>

@@ -16,6 +16,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { auth } from '../firebase';
 import { applyMemoScanStockIn, saveSupplier } from '../services/erpService';
+import { makeL } from '../i18n';
 import type { LangCode, LedgerPaymentMethod, Product, Supplier } from '../types';
 import { exportCsvFile, formatBdt, getActiveCurrencySymbol } from '../utils/format';
 
@@ -76,7 +77,7 @@ interface ScanApiResult {
 function normalizeMatchText(raw: string): string {
   return raw
     .toLowerCase()
-    .replace(/[^a-z0-9\u0980-\u09ff]+/g, ' ')
+    .replace(/[^a-z0-9\u0980-\u09ff\u0900-\u097f\u0600-\u06ff]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -191,6 +192,7 @@ export function PurchaseMemoScannerModal({
   suppliers = [],
   onRefresh,
 }: PurchaseMemoScannerModalProps) {
+  const L = makeL(lang);
   const nativeCameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -283,9 +285,12 @@ export function PurchaseMemoScannerModal({
       });
     } catch {
       setErrorMsg(
-        lang === 'bn'
-          ? 'লাইভ ক্যামেরা চালু হয়নি। নিচের “ফোনের ক্যামেরা” বাটনে ট্যাপ করে সরাসরি ছবি তুলুন।'
-          : 'Could not access live camera. Use "Take Photo" to open your device camera.'
+        L(
+          'লাইভ ক্যামেরা চালু হয়নি। নিচের “ফোনের ক্যামেরা” বাটনে ট্যাপ করে সরাসরি ছবি তুলুন।',
+          'Could not access live camera. Use "Take Memo Photo" to open your device camera.',
+          'लाइव कैमरा नहीं खुल सका। नीचे "कैमरा से फ़ोटो लें" बटन दबाएं।',
+          'لائیو کیمرہ نہیں کھل سکا۔ نیچے "کیمرہ سے تصویر لیں" بٹن دبائیں۔'
+        )
       );
     }
   };
@@ -335,7 +340,12 @@ export function PurchaseMemoScannerModal({
   const handleRunOcrScan = async () => {
     if (!imagePayload) {
       setErrorMsg(
-        lang === 'bn' ? 'আগে মেমোর একটি স্পষ্ট ছবি তুলুন বা আপলোড করুন।' : 'Please capture or upload a memo photo first.'
+        L(
+          'আগে মেমোর একটি স্পষ্ট ছবি তুলুন বা আপলোড করুন।',
+          'Please capture or upload a memo photo first.',
+          'कृपया पहले मेमो की एक स्पष्ट फ़ोटो लें या अपलोड करें।',
+          'براہ کرم پہلے میمو کی واضح تصویر لیں یا اپ لوڈ کریں۔'
+        )
       );
       return;
     }
@@ -364,9 +374,12 @@ export function PurchaseMemoScannerModal({
       const rawItems = Array.isArray(data.items) ? data.items : [];
       if (rawItems.length === 0) {
         throw new Error(
-          lang === 'bn'
-            ? 'এই ছবিতে কোনো পণ্যের তালিকা পাওয়া যায়নি। আরও স্পষ্ট ও আলোতে ছবি তুলে চেষ্টা করুন।'
-            : 'No product rows were detected in this photo. Try taking a clearer, well-lit photo.'
+          L(
+            'এই ছবিতে কোনো পণ্যের তালিকা পাওয়া যায়নি। আরও স্পষ্ট ও আলোতে ছবি তুলে চেষ্টা করুন।',
+            'No product rows were detected in this photo. Try taking a clearer, well-lit photo.',
+            'इस फ़ोटो में कोई उत्पाद नहीं मिला। साफ़ और अच्छी रोशनी में फ़ोटो लें।',
+            'اس تصویر میں کوئی پروڈکٹ نہیں ملا۔ واضح اور اچھی روشنی میں تصویر لیں۔'
+          )
         );
       }
 
@@ -419,9 +432,12 @@ export function PurchaseMemoScannerModal({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : lang === 'bn'
-          ? 'মেমো স্ক্যান করতে সমস্যা হয়েছে।'
-          : 'Failed to scan memo photo.'
+          : L(
+              'মেমো স্ক্যান করতে সমস্যা হয়েছে।',
+              'Failed to scan memo photo.',
+              'मेमो स्कैन करने में त्रुटि हुई।',
+              'میمو اسکین کرنے میں مسئلہ پیش آیا۔'
+            )
       );
     } finally {
       setScanning(false);
@@ -550,7 +566,12 @@ export function PurchaseMemoScannerModal({
     const valid = rows.filter((r) => r.modelName.trim().length > 0 && r.qty > 0);
     if (valid.length === 0) {
       setErrorMsg(
-        lang === 'bn' ? 'কমপক্ষে ১টি পণ্যের নাম ও পরিমাণ দিন।' : 'Add at least 1 product row with name and qty.'
+        L(
+          'কমপক্ষে ১টি পণ্যের নাম ও পরিমাণ দিন।',
+          'Add at least 1 product row with name and qty.',
+          'कम से कम 1 उत्पाद का नाम और मात्रा दर्ज करें।',
+          'کم از کم 1 پروڈکٹ کا نام اور مقدار درج کریں۔'
+        )
       );
       return;
     }
@@ -628,14 +649,20 @@ export function PurchaseMemoScannerModal({
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                {lang === 'bn'
-                  ? 'মেমোর ছবি → CSV ও সরাসরি স্টক-ইন'
-                  : 'Purchase Memo Photo → CSV & Direct Stock-In'}
+                {L(
+                  'মেমোর ছবি → CSV ও সরাসরি স্টক-ইন',
+                  'Purchase Memo Photo → CSV & Direct Stock-In',
+                  'खरीद मेमो फ़ोटो → CSV व सीधा स्टॉक-इन',
+                  'خریداری میمو تصویر → CSV اور براہ راست اسٹاک ان'
+                )}
               </h2>
               <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                {lang === 'bn'
-                  ? 'বাংলা বা ইংরেজি হাতের লেখা / প্রিন্টেড ক্রয় মেমোর ছবি তুলে সিরিয়াল বাই সিরিয়াল স্টকে যোগ করুন'
-                  : 'Snap any Bengali or English handwritten/printed memo to extract rows & stock in'}
+                {L(
+                  'বাংলা, ইংরেজি, হিন্দি বা উর্দু ক্রয় মেমোর ছবি তুলে সিরিয়াল বাই সিরিয়াল স্টকে যোগ করুন',
+                  'Snap any Bengali, English, Hindi or Urdu handwritten/printed memo to extract rows & stock in',
+                  'बांग्ला, अंग्रेज़ी, हिंदी या उर्दू खरीद मेमो की फ़ोटो लेकर सीरियल क्रम में स्टॉक में जोड़ें',
+                  'بنگلہ، انگریزی، ہندی یا اردو خریداری میمو کی تصویر لے کر ترتیب وار اسٹاک میں شامل کریں'
+                )}
               </p>
             </div>
           </div>
@@ -684,7 +711,7 @@ export function PurchaseMemoScannerModal({
                   className="min-h-[52px] inline-flex items-center justify-center gap-2 px-4 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs sm:text-sm font-semibold"
                 >
                   <Camera className="w-4 h-4 shrink-0" />
-                  <span>{lang === 'bn' ? 'ক্যামেরা দিয়ে ছবি তুলুন' : 'Take Memo Photo'}</span>
+                  <span>{L('ক্যামেরা দিয়ে ছবি তুলুন', 'Take Memo Photo', 'कैमरा से फ़ोटो लें', 'کیمرہ سے تصویر لیں')}</span>
                 </button>
                 <button
                   type="button"
@@ -694,12 +721,8 @@ export function PurchaseMemoScannerModal({
                   {liveCameraOn ? <VideoOff className="w-4 h-4 shrink-0" /> : <Video className="w-4 h-4 shrink-0" />}
                   <span>
                     {liveCameraOn
-                      ? lang === 'bn'
-                        ? 'লাইভ ক্যামেরা বন্ধ'
-                        : 'Stop Camera'
-                      : lang === 'bn'
-                      ? 'লাইভ ক্যামেরা খুলুন'
-                      : 'Open Live Camera'}
+                      ? L('লাইভ ক্যামেরা বন্ধ', 'Stop Camera', 'कैमरा बंद करें', 'کیمرہ بند کریں')
+                      : L('লাইভ ক্যামেরা খুলুন', 'Open Live Camera', 'लाइव कैमरा खोलें', 'لائیو کیمرہ کھولیں')}
                   </span>
                 </button>
                 <button
@@ -708,7 +731,7 @@ export function PurchaseMemoScannerModal({
                   className="min-h-[52px] inline-flex items-center justify-center gap-2 px-4 py-3 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 rounded-xl text-xs sm:text-sm font-semibold"
                 >
                   <ImagePlus className="w-4 h-4 shrink-0" />
-                  <span>{lang === 'bn' ? 'গ্যালারি / ছবি আপলোড' : 'Upload from Gallery'}</span>
+                  <span>{L('গ্যালারি / ছবি আপলোড', 'Upload from Gallery', 'गैलरी से अपलोड', 'گیلری سے اپ لوڈ')}</span>
                 </button>
               </div>
 
@@ -728,7 +751,7 @@ export function PurchaseMemoScannerModal({
                       className="inline-flex items-center gap-2 px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold rounded-full shadow-lg"
                     >
                       <Camera className="w-4 h-4" />
-                      {lang === 'bn' ? 'এখনই ছবি তুলুন' : 'Capture Now'}
+                      {L('এখনই ছবি তুলুন', 'Capture Now', 'अभी कैप्चर करें', 'ابھی تصویر لیں')}
                     </button>
                   </div>
                 </div>
@@ -751,7 +774,7 @@ export function PurchaseMemoScannerModal({
                       className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
                     >
                       <RefreshCw className="w-3.5 h-3.5" />
-                      {lang === 'bn' ? 'অন্য ছবি নিন' : 'Retake / Change'}
+                      {L('অন্য ছবি নিন', 'Retake / Change', 'दूसरी फ़ोटो लें', 'دوسری تصویر لیں')}
                     </button>
                     <button
                       type="button"
@@ -762,13 +785,13 @@ export function PurchaseMemoScannerModal({
                       {scanning ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>{lang === 'bn' ? 'মেমো পড়া হচ্ছে...' : 'Reading Memo...'}</span>
+                          <span>{L('মেমো পড়া হচ্ছে...', 'Reading Memo...', 'मेमो पढ़ा जा रहा है...', 'میمو پڑھا جا رہا ہے...')}</span>
                         </>
                       ) : (
                         <>
                           <ScanLine className="w-4 h-4" />
                           <span>
-                            {lang === 'bn' ? 'মেমো স্ক্যান করে লিস্ট বানান' : 'Extract Products Table'}
+                            {L('মেমো স্ক্যান করে লিস্ট বানান', 'Extract Products Table', 'उत्पाद सूची बनाएं', 'پروڈکٹس فہرست بنائیں')}
                           </span>
                         </>
                       )}
@@ -779,14 +802,15 @@ export function PurchaseMemoScannerModal({
                 <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-950/60 px-4 py-10 text-center space-y-2">
                   <Camera className="w-9 h-9 text-slate-400 mx-auto" />
                   <div className="text-sm font-semibold text-slate-800 dark:text-slate-100">
-                    {lang === 'bn'
-                      ? 'ভালো ফলাফলের জন্য টিপস'
-                      : 'Tips for best memo accuracy'}
+                    {L('ভালো ফলাফলের জন্য টিপস', 'Tips for best memo accuracy', 'सटीक स्कैन के लिए सुझाव', 'درست اسکین کے لیے تجاویز')}
                   </div>
                   <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto leading-relaxed">
-                    {lang === 'bn'
-                      ? 'মেমোটি সমতল জায়গায় রেখে পর্যাপ্ত আলোতে পুরো পাতার সোজা ছবি তুলুন। স্ক্যান শেষ হলে প্রতিটি সারি যাচাই/এডিট করতে পারবেন, CSV ডাউনলোড করতে পারবেন এবং এক ক্লিকেই সরাসরি স্টকে যোগ হবে।'
-                      : 'Place the memo flat in bright light and capture the full page straight-on. You can edit every row, export CSV, and stock in with one tap.'}
+                    {L(
+                      'মেমোটি সমতল জায়গায় রেখে পর্যাপ্ত আলোতে পুরো পাতার সোজা ছবি তুলুন। স্ক্যান শেষ হলে প্রতিটি সারি যাচাই/এডিট করতে পারবেন, CSV ডাউনলোড করতে পারবেন এবং এক ক্লিকেই সরাসরি স্টকে যোগ হবে।',
+                      'Place the memo flat in bright light and capture the full page straight-on. You can edit every row, export CSV, and stock in with one tap.',
+                      'मेमो को समतल रखकर अच्छी रोशनी में पूरी सीधी फ़ोटो लें। स्कैन के बाद हर पंक्ति एडिट, CSV डाउनलोड और एक टैप में स्टॉक-इन करें।',
+                      'میمو کو ہموار جگہ پر رکھ کر اچھی روشنی میں پوری سیدھی تصویر لیں۔ اسکین کے بعد ہر سطر ترمیم، CSV ڈاؤن لوڈ اور ایک کلک میں اسٹاک ان کریں۔'
+                    )}
                   </p>
                 </div>
               ) : null}
@@ -799,14 +823,14 @@ export function PurchaseMemoScannerModal({
               {/* Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                 <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[11px] text-slate-500">{lang === 'bn' ? 'মোট পণ্য সারি' : 'Total Rows'}</div>
+                  <div className="text-[11px] text-slate-500">{L('মোট পণ্য সারি', 'Total Rows', 'कुल पंक्तियां', 'کل سطریں')}</div>
                   <div className="font-mono font-bold text-base text-slate-900 dark:text-white tabular-nums">
                     {rows.length} ({totals.totalUnits} pcs)
                   </div>
                 </div>
                 <div className="px-3 py-2 rounded-lg bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900">
                   <div className="text-[11px] text-emerald-700 dark:text-emerald-300">
-                    {lang === 'bn' ? 'নতুন SKU তৈরি' : 'New SKUs'}
+                    {L('নতুন SKU তৈরি', 'New SKUs', 'नए SKU', 'نئے SKU')}
                   </div>
                   <div className="font-mono font-bold text-base text-emerald-800 dark:text-emerald-200 tabular-nums">
                     {totals.newCount}
@@ -814,14 +838,14 @@ export function PurchaseMemoScannerModal({
                 </div>
                 <div className="px-3 py-2 rounded-lg bg-blue-50/70 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900">
                   <div className="text-[11px] text-blue-700 dark:text-blue-300">
-                    {lang === 'bn' ? 'আগের স্টকে যোগ' : 'Restock Matched'}
+                    {L('আগের স্টকে যোগ', 'Restock Matched', 'पुराने स्टॉक में जोड़', 'پرانے اسٹاک میں اضافہ')}
                   </div>
                   <div className="font-mono font-bold text-base text-blue-800 dark:text-blue-200 tabular-nums">
                     {totals.matchCount}
                   </div>
                 </div>
                 <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
-                  <div className="text-[11px] text-slate-500">{lang === 'bn' ? 'মোট ক্রয় মূল্য' : 'Grand Total'}</div>
+                  <div className="text-[11px] text-slate-500">{L('মোট ক্রয় মূল্য', 'Grand Total', 'कुल खरीद राशि', 'کل خریداری رقم')}</div>
                   <div className="font-mono font-bold text-base text-slate-900 dark:text-white tabular-nums">
                     {formatBdt(totals.grandTotal)}
                   </div>
@@ -832,19 +856,19 @@ export function PurchaseMemoScannerModal({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs">
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">
-                    {lang === 'bn' ? 'সাপ্লায়ার / দোকানের নাম' : 'Supplier Name'}
+                    {L('সাপ্লায়ার / দোকানের নাম', 'Supplier Name', 'सप्लायर नाम', 'سپلائر کا نام')}
                   </label>
                   <input
                     type="text"
                     value={supplierName}
                     onChange={(e) => setSupplierName(e.target.value)}
-                    placeholder={lang === 'bn' ? 'মেমো থেকে পাওয়া নাম' : 'Supplier name'}
+                    placeholder={L('মেমো থেকে পাওয়া নাম', 'Supplier name', 'सप्लायर नाम', 'سپلائر نام')}
                     className="w-full px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">
-                    {lang === 'bn' ? 'মেমো / ইনভয়েস নং' : 'Memo / Invoice No'}
+                    {L('মেমো / ইনভয়েস নং', 'Memo / Invoice No', 'मेमो / बिल नं', 'میمو / بل نمبر')}
                   </label>
                   <input
                     type="text"
@@ -855,7 +879,7 @@ export function PurchaseMemoScannerModal({
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">
-                    {lang === 'bn' ? `ডিসকাউন্ট (${getActiveCurrencySymbol()})` : `Discount (${getActiveCurrencySymbol()})`}
+                    {L(`ডিসকাউন্ট (${getActiveCurrencySymbol()})`, `Discount (${getActiveCurrencySymbol()})`, `छूट (${getActiveCurrencySymbol()})`, `رعایت (${getActiveCurrencySymbol()})`)}
                   </label>
                   <input
                     type="number"
@@ -867,7 +891,7 @@ export function PurchaseMemoScannerModal({
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">
-                    {lang === 'bn' ? `নগদ জমা / পেইড (${getActiveCurrencySymbol()})` : `Paid Amount (${getActiveCurrencySymbol()})`}
+                    {L(`নগদ জমা / পেইড (${getActiveCurrencySymbol()})`, `Paid Amount (${getActiveCurrencySymbol()})`, `भुगतान राशि (${getActiveCurrencySymbol()})`, `ادا شدہ رقم (${getActiveCurrencySymbol()})`)}
                   </label>
                   <input
                     type="number"
@@ -883,7 +907,7 @@ export function PurchaseMemoScannerModal({
               <div className="flex flex-wrap items-center justify-between gap-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-xl p-2.5 text-xs">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="text-[11px] text-slate-500">
-                    {lang === 'bn' ? 'অটো বিক্রয়মূল্য মার্জিন:' : 'Auto Price Margin:'}
+                    {L('অটো বিক্রয়মূল্য মার্জিন:', 'Auto Price Margin:', 'ऑटो मूल्य मार्जिन:', 'خودکار قیمت مارجن:')}
                   </span>
                   <label className="inline-flex items-center gap-1 text-[11px]">
                     <span>W%</span>
@@ -912,7 +936,7 @@ export function PurchaseMemoScannerModal({
                     onClick={applyMarginToAllNew}
                     className="px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold"
                   >
-                    {lang === 'bn' ? 'সব সারিতে বসাও' : 'Apply %'}
+                    {L('সব সারিতে বসাও', 'Apply %', 'सभी पर लागू करें', 'سب پر لاگو کریں')}
                   </button>
                 </div>
 
@@ -923,7 +947,7 @@ export function PurchaseMemoScannerModal({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-[11px] font-semibold"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'সারি যোগ' : 'Add Row'}
+                    {L('সারি যোগ', 'Add Row', 'पंक्ति जोड़ें', 'سطر شامل کریں')}
                   </button>
                   <button
                     type="button"
@@ -931,7 +955,7 @@ export function PurchaseMemoScannerModal({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 dark:bg-slate-800 text-white text-[11px] font-semibold"
                   >
                     <Download className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'CSV ডাউনলোড' : 'Download CSV'}
+                    {L('CSV ডাউনলোড', 'Download CSV', 'CSV डाउनलोड', 'CSV ڈاؤن لوڈ')}
                   </button>
                 </div>
               </div>
@@ -952,12 +976,8 @@ export function PurchaseMemoScannerModal({
                           }`}
                         >
                           {r.matchedProductId
-                            ? lang === 'bn'
-                              ? 'আগের স্টকে যোগ হবে'
-                              : 'Restock Existing'
-                            : lang === 'bn'
-                            ? 'নতুন SKU তৈরি হবে'
-                            : 'Create New SKU'}
+                            ? L('আগের স্টকে যোগ হবে', 'Restock Existing', 'पुराने स्टॉक में जोड़', 'پرانے اسٹاک میں اضافہ')
+                            : L('নতুন SKU তৈরি হবে', 'Create New SKU', 'नया SKU बनेगा', 'نیا SKU بنے گا')}
                         </span>
                       </div>
                       <button
@@ -976,7 +996,7 @@ export function PurchaseMemoScannerModal({
                       className="w-full px-2 py-1.5 text-[11px] rounded border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-900"
                     >
                       <option value="">
-                        {lang === 'bn' ? '+ নতুন পণ্য হিসেবে যোগ করুন' : '+ Create as New Product'}
+                        {L('+ নতুন পণ্য হিসেবে যোগ করুন', '+ Create as New Product', '+ नए उत्पाद के रूप में जोड़ें', '+ نئے پروڈکٹ کے طور پر شامل کریں')}
                       </option>
                       {products.map((p) => (
                         <option key={p.id} value={p.id}>
@@ -1127,7 +1147,7 @@ export function PurchaseMemoScannerModal({
                             min={1}
                             value={r.qty}
                             onChange={(e) => updateRow(r.localId, { qty: Math.max(1, Math.round(Number(e.target.value) || 1)) })}
-                            className="w-16 px-2 py-1 text-right font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-16 px-2 py-1 text-end font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -1136,7 +1156,7 @@ export function PurchaseMemoScannerModal({
                             min={0}
                             value={r.unitCostBdt}
                             onChange={(e) => updateRow(r.localId, { unitCostBdt: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
-                            className="w-20 px-2 py-1 text-right font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-20 px-2 py-1 text-end font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -1145,7 +1165,7 @@ export function PurchaseMemoScannerModal({
                             min={0}
                             value={r.wholesalePrice}
                             onChange={(e) => updateRow(r.localId, { wholesalePrice: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
-                            className="w-20 px-2 py-1 text-right font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-20 px-2 py-1 text-end font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                           />
                         </td>
                         <td className="px-2 py-2">
@@ -1154,13 +1174,13 @@ export function PurchaseMemoScannerModal({
                             min={0}
                             value={r.retailPrice}
                             onChange={(e) => updateRow(r.localId, { retailPrice: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
-                            className="w-20 px-2 py-1 text-right font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
+                            className="w-20 px-2 py-1 text-end font-mono rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-950"
                           />
                         </td>
-                        <td className="px-2.5 py-2 text-right font-mono tabular-nums font-semibold whitespace-nowrap">
+                        <td className="px-2.5 py-2 text-end font-mono tabular-nums font-semibold whitespace-nowrap">
                           {formatBdt(r.qty * r.unitCostBdt)}
                         </td>
-                        <td className="px-2 py-2 text-right">
+                        <td className="px-2 py-2 text-end">
                           <button
                             type="button"
                             onClick={() => removeRow(r.localId)}
@@ -1186,9 +1206,12 @@ export function PurchaseMemoScannerModal({
                     className="rounded border-slate-300"
                   />
                   <span>
-                    {lang === 'bn'
-                      ? 'স্টকে যোগ করার পাশাপাশি ক্রয় বিল ও সাপ্লায়ার খাতায় হিসাব সেভ করুন'
-                      : 'Also save official Purchase Bill & update Supplier Khata'}
+                    {L(
+                      'স্টকে যোগ করার পাশাপাশি ক্রয় বিল ও সাপ্লায়ার খাতায় হিসাব সেভ করুন',
+                      'Also save official Purchase Bill & update Supplier Khata',
+                      'स्टॉक के साथ आधिकारिक खरीद बिल व सप्लायर खाता भी सेव करें',
+                      'اسٹاک کے ساتھ باضابطہ خریداری بل اور سپلائر کھاتہ بھی محفوظ کریں'
+                    )}
                   </span>
                 </label>
 
@@ -1201,12 +1224,13 @@ export function PurchaseMemoScannerModal({
                     >
                       <option value="">
                         {supplierName
-                          ? lang === 'bn'
-                            ? `+ নতুন সাপ্লায়ার: ${supplierName}`
-                            : `+ New Supplier: ${supplierName}`
-                          : lang === 'bn'
-                          ? 'সাপ্লায়ার নির্বাচন করুন'
-                          : 'Select Supplier'}
+                          ? L(
+                              `+ নতুন সাপ্লায়ার: ${supplierName}`,
+                              `+ New Supplier: ${supplierName}`,
+                              `+ नया सप्लायर: ${supplierName}`,
+                              `+ نیا سپلائر: ${supplierName}`
+                            )
+                          : L('সাপ্লায়ার নির্বাচন করুন', 'Select Supplier', 'सप्लायर चुनें', 'سپلائر منتخب کریں')}
                       </option>
                       {suppliers.map((s) => (
                         <option key={s.id} value={s.id}>
@@ -1221,6 +1245,9 @@ export function PurchaseMemoScannerModal({
                       className="px-2.5 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                     >
                       <option value="Cash">Cash</option>
+                      <option value="UPI">UPI</option>
+                      <option value="JazzCash">JazzCash</option>
+                      <option value="Easypaisa">Easypaisa</option>
                       <option value="bKash">bKash</option>
                       <option value="Nagad">Nagad</option>
                       <option value="Rocket">Rocket</option>
@@ -1234,7 +1261,7 @@ export function PurchaseMemoScannerModal({
                           checked={createSupplierIfNew}
                           onChange={(e) => setCreateSupplierIfNew(e.target.checked)}
                         />
-                        <span>{lang === 'bn' ? 'নতুন সাপ্লায়ার তৈরি করো' : 'Auto-create supplier'}</span>
+                        <span>{L('নতুন সাপ্লায়ার তৈরি করো', 'Auto-create supplier', 'नया सप्लायर बनाएं', 'نیا سپلائر بنائیں')}</span>
                       </label>
                     )}
                   </div>
@@ -1247,9 +1274,12 @@ export function PurchaseMemoScannerModal({
                     onChange={(e) => setUpdateExistingSalePrices(e.target.checked)}
                   />
                   <span>
-                    {lang === 'bn'
-                      ? 'আগে থাকা পণ্যের পাইকারি ও খুচরা বিক্রয়মূল্যও আপডেট করুন'
-                      : 'Also update wholesale & retail prices for matched existing products'}
+                    {L(
+                      'আগে থাকা পণ্যের পাইকারি ও খুচরা বিক্রয়মূল্যও আপডেট করুন',
+                      'Also update wholesale & retail prices for matched existing products',
+                      'मौजूदा उत्पादों के थोक व खुदरा भाव भी अपडेट करें',
+                      'موجودہ پروڈکٹس کی ہول سیل اور ریٹیل قیمتیں بھی اپ ڈیٹ کریں'
+                    )}
                   </span>
                 </label>
               </div>
@@ -1262,14 +1292,20 @@ export function PurchaseMemoScannerModal({
               <CheckCircle2 className="w-12 h-12 text-emerald-600 mx-auto" />
               <div className="space-y-1">
                 <h3 className="text-lg font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn'
-                    ? 'মেমোর সব পণ্য সফলভাবে স্টকে যোগ হয়েছে!'
-                    : 'All memo products have been stocked in!'}
+                  {L(
+                    'মেমোর সব পণ্য সফলভাবে স্টকে যোগ হয়েছে!',
+                    'All memo products have been stocked in!',
+                    'मेमो के सभी उत्पाद सफलतापूर्वक स्टॉक में जुड़ गए!',
+                    'میمو کے تمام پروڈکٹس کامیابی سے اسٹاک میں شامل ہو گئے!'
+                  )}
                 </h3>
                 <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                  {lang === 'bn'
-                    ? `${doneSummary.createdCount}টি নতুন SKU তৈরি · ${doneSummary.updatedCount}টি আগের পণ্যে স্টক আপডেট · মোট ${doneSummary.totalUnitsAdded} পিস যোগ হয়েছে।`
-                    : `${doneSummary.createdCount} new SKU(s) created · ${doneSummary.updatedCount} existing product(s) restocked · ${doneSummary.totalUnitsAdded} total units added.`}
+                  {L(
+                    `${doneSummary.createdCount}টি নতুন SKU তৈরি · ${doneSummary.updatedCount}টি আগের পণ্যে স্টক আপডেট · মোট ${doneSummary.totalUnitsAdded} পিস যোগ হয়েছে।`,
+                    `${doneSummary.createdCount} new SKU(s) created · ${doneSummary.updatedCount} existing product(s) restocked · ${doneSummary.totalUnitsAdded} total units added.`,
+                    `${doneSummary.createdCount} नए SKU बने · ${doneSummary.updatedCount} पुराने उत्पाद अपडेट · कुल ${doneSummary.totalUnitsAdded} यूनिट जुड़े।`,
+                    `${doneSummary.createdCount} نئے SKU بنے · ${doneSummary.updatedCount} پرانے پروڈکٹس اپ ڈیٹ · کل ${doneSummary.totalUnitsAdded} یونٹس شامل ہوئے۔`
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">
@@ -1279,7 +1315,7 @@ export function PurchaseMemoScannerModal({
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-xs font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   <Download className="w-4 h-4" />
-                  {lang === 'bn' ? 'CSV ফাইল ডাউনলোড' : 'Download CSV Backup'}
+                  {L('CSV ফাইল ডাউনলোড', 'Download CSV Backup', 'CSV बैकअप डाउनलोड', 'CSV بیک اپ ڈاؤن لوڈ')}
                 </button>
                 <button
                   type="button"
@@ -1287,14 +1323,14 @@ export function PurchaseMemoScannerModal({
                   className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold"
                 >
                   <Camera className="w-4 h-4" />
-                  {lang === 'bn' ? 'আরেকটি মেমো স্ক্যান করুন' : 'Scan Another Memo'}
+                  {L('আরেকটি মেমো স্ক্যান করুন', 'Scan Another Memo', 'दूसरा मेमो स्कैन करें', 'دوسرا میمو اسکین کریں')}
                 </button>
                 <button
                   type="button"
                   onClick={handleClose}
                   className="px-4 py-2.5 rounded-xl bg-slate-900 dark:bg-slate-800 text-white text-xs font-semibold"
                 >
-                  {lang === 'bn' ? 'সম্পন্ন' : 'Done'}
+                  {L('সম্পন্ন', 'Done', 'पूर्ण', 'مکمل')}
                 </button>
               </div>
             </div>
@@ -1310,7 +1346,7 @@ export function PurchaseMemoScannerModal({
               disabled={saving}
               className="px-3.5 py-2 text-xs font-semibold border border-slate-300 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              {lang === 'bn' ? '← অন্য ছবি' : '← Change Photo'}
+              {L('← অন্য ছবি', '← Change Photo', '← फ़ोटो बदलें', 'تصویر بدلیں →')}
             </button>
 
             <button
@@ -1322,15 +1358,18 @@ export function PurchaseMemoScannerModal({
               {saving ? (
                 <>
                   <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>{lang === 'bn' ? 'স্টকে যোগ হচ্ছে...' : 'Saving to Stock...'}</span>
+                  <span>{L('স্টকে যোগ হচ্ছে...', 'Saving to Stock...', 'स्टॉक में जुड़ रहा है...', 'اسٹاک میں شامل ہو رہا ہے...')}</span>
                 </>
               ) : (
                 <>
                   <PackagePlus className="w-4 h-4" />
                   <span>
-                    {lang === 'bn'
-                      ? `সরাসরি স্টকে যোগ করুন (${rows.length}টি)`
-                      : `Stock In All (${rows.length} rows)`}
+                    {L(
+                      `সরাসরি স্টকে যোগ করুন (${rows.length}টি)`,
+                      `Stock In All (${rows.length} rows)`,
+                      `सभी स्टॉक इन करें (${rows.length})`,
+                      `سب اسٹاک ان کریں (${rows.length})`
+                    )}
                   </span>
                 </>
               )}

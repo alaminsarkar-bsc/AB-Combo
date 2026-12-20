@@ -122,9 +122,12 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
           <div className="p-3.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2.5 font-medium">
             <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
             <span>
-              {lang === 'bn'
-                ? 'HishabDesk আপনার ডিভাইসে নেটিভ অ্যাপ হিসেবে ইনস্টল করা হয়েছে!'
-                : 'HishabDesk is installed as a standalone app on this device!'}
+              {L(
+                'HishabDesk আপনার ডিভাইসে নেটিভ অ্যাপ হিসেবে ইনস্টল করা হয়েছে!',
+                'HishabDesk is installed as a standalone app on this device!',
+                'HishabDesk आपके डिवाइस पर स्टैंडअलोन ऐप के रूप में इंस्टॉल है!',
+                'HishabDesk آپ کے ڈیوائس پر ایک مکمل ایپ کے طور پر انسٹال ہے!'
+              )}
             </span>
           </div>
         )}
@@ -137,14 +140,20 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
             </div>
             <div className="space-y-1 min-w-0">
               <div className="font-bold text-sm text-slate-900 dark:text-white">
-                {lang === 'bn'
-                  ? '১. মোবাইল অ্যাপ ইনস্টল ও সরাসরি APK তৈরি (Git ছাড়াই)'
-                  : '1. Mobile App Install & Direct Android APK (No Git)'}
+                {L(
+                  '১. মোবাইল অ্যাপ ইনস্টল ও সরাসরি APK তৈরি (Git ছাড়াই)',
+                  '1. Mobile App Install & Direct Android APK (No Git)',
+                  '1. मोबाइल ऐप इंस्टॉल व सीधा Android APK (बिना Git)',
+                  '1. موبائل ایپ انسٹال اور براہ راست Android APK (بغیر Git)'
+                )}
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                {lang === 'bn'
-                  ? 'GitHub Actions ছাড়াই সরাসরি ফোনে নেটিভ WebAPK ইনস্টল করুন অথবা PWABuilder দিয়ে ৩০ সেকেন্ডে .apk ফাইল ডাউনলোড করুন।'
-                  : 'Install natively in Android Chrome (WebAPK) or generate a signed .apk file directly via PWABuilder or Node.js.'}
+                {L(
+                  'GitHub Actions ছাড়াই সরাসরি ফোনে নেটিভ WebAPK ইনস্টল করুন অথবা PWABuilder দিয়ে ৩০ সেকেন্ডে .apk ফাইল ডাউনলোড করুন।',
+                  'Install natively in Android Chrome (WebAPK) or generate a signed .apk file directly via PWABuilder or Node.js.',
+                  'Android Chrome में सीधे इंस्टॉल करें या PWABuilder/Node.js से .apk फ़ाइल बनाएं।',
+                  'Android Chrome میں براہ راست انسٹال کریں یا PWABuilder/Node.js سے .apk فائل بنائیں۔'
+                )}
               </p>
             </div>
           </div>
@@ -157,9 +166,12 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
             >
               <Download className="w-4 h-4" />
               <span>
-                {lang === 'bn'
-                  ? 'এখনই ফোনে ইনস্টল করুন (Native App)'
-                  : 'Install App on This Device'}
+                {L(
+                  'এখনই ফোনে ইনস্টল করুন (Native App)',
+                  'Install App on This Device',
+                  'इस डिवाइस पर ऐप इंस्टॉल करें',
+                  'اس ڈیوائس پر ایپ انسٹال کریں'
+                )}
               </span>
             </button>
           ) : isIOS ? (
@@ -168,10 +180,20 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
                 iPhone / iPad Safari:
               </div>
               <div>
-                1. Safari এর নিচের <strong>Share (↑)</strong> বাটনে ট্যাপ করুন।
+                {L(
+                  '1. Safari এর নিচের Share (↑) বাটনে ট্যাপ করুন।',
+                  '1. Tap the Share (↑) button in Safari.',
+                  '1. Safari में नीचे Share (↑) बटन पर टैप करें।',
+                  '1. Safari میں نیچے Share (↑) بٹن پر ٹیپ کریں۔'
+                )}
               </div>
               <div>
-                2. নিচে স্ক্রল করে <strong>Add to Home Screen</strong> সিলেক্ট করুন।
+                {L(
+                  '2. নিচে স্ক্রল করে Add to Home Screen সিলেক্ট করুন।',
+                  '2. Scroll down and select Add to Home Screen.',
+                  '2. नीचे स्क्रॉल करें और Add to Home Screen चुनें।',
+                  '2. نیچے اسکرول کر کے Add to Home Screen منتخب کریں۔'
+                )}
               </div>
             </div>
           ) : (
@@ -185,12 +207,13 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
                 <ExternalLink className="w-3.5 h-3.5" />
                 <span>
                   {isInIframe
-                    ? lang === 'bn'
-                      ? 'Chrome-এ খুলে ১-ক্লিকে ইনস্টল করুন'
-                      : 'Open in Chrome to Install'
-                    : lang === 'bn'
-                    ? 'লাইভ অ্যাপ ওপেন করুন'
-                    : 'Open Live App'}
+                    ? L(
+                        'Chrome-এ খুলে ১-ক্লিকে ইনস্টল করুন',
+                        'Open in Chrome to Install',
+                        'इंस्टॉल हेतु Chrome में खोलें',
+                        'انسٹال کے لیے Chrome میں کھولیں'
+                      )
+                    : L('লাইভ অ্যাপ ওপেন করুন', 'Open Live App', 'लाइव ऐप खोलें', 'لائیو ایپ کھولیں')}
                 </span>
               </a>
               <button
@@ -199,7 +222,11 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
                 className="min-h-[42px] inline-flex items-center justify-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-100 dark:hover:bg-slate-800"
               >
                 <Copy className="w-3.5 h-3.5" />
-                <span>{copiedUrl ? 'Copied' : 'Copy Link'}</span>
+                <span>
+                  {copiedUrl
+                    ? L('কপি হয়েছে', 'Copied', 'कॉपी हो गया', 'کاپی ہو گیا')
+                    : L('লিংক কপি', 'Copy Link', 'लिंक कॉपी', 'لنک کاپی')}
+                </span>
               </button>
             </div>
           )}
@@ -207,9 +234,12 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
           {/* Direct APK Generation without Git */}
           <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-2 text-xs">
             <div className="font-semibold text-slate-900 dark:text-white">
-              {lang === 'bn'
-                ? 'সরাসরি .apk ফাইল ডাউনলোড করতে চাইলে (Git ছাড়া):'
-                : 'Generate Direct .apk File (No Git Needed):'}
+              {L(
+                'সরাসরি .apk ফাইল ডাউনলোড করতে চাইলে (Git ছাড়া):',
+                'Generate Direct .apk File (No Git Needed):',
+                'सीधी .apk फ़ाइल बनाएं (बिना Git):',
+                'براہ راست .apk فائل بنائیں (بغیر Git):'
+              )}
             </div>
             <div className="flex flex-wrap gap-2">
               <a
@@ -220,9 +250,12 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
               >
                 <Download className="w-3.5 h-3.5" />
                 <span>
-                  {lang === 'bn'
-                    ? 'PWABuilder দিয়ে APK বানান (Online)'
-                    : 'Create APK Online (PWABuilder)'}
+                  {L(
+                    'PWABuilder দিয়ে APK বানান (Online)',
+                    'Create APK Online (PWABuilder)',
+                    'ऑनलाइन APK बनाएं (PWABuilder)',
+                    'آن لائن APK بنائیں (PWABuilder)'
+                  )}
                 </span>
               </a>
               <button
@@ -233,17 +266,23 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
                 <Terminal className="w-3.5 h-3.5 text-slate-500" />
                 <span>
                   {copiedApkCmd
-                    ? 'Command Copied!'
-                    : lang === 'bn'
-                    ? 'Node.js APK কমান্ড কপি'
-                    : 'Copy Node.js APK Command'}
+                    ? L('কমান্ড কপি হয়েছে!', 'Command Copied!', 'कमांड कॉपी हो गया!', 'کمانڈ کاپی ہو گئی!')
+                    : L(
+                        'Node.js APK কমান্ড কপি',
+                        'Copy Node.js APK Command',
+                        'Node.js APK कमांड कॉपी',
+                        'Node.js APK کمانڈ کاپی'
+                      )}
                 </span>
               </button>
             </div>
             <p className="text-[11px] text-slate-500">
-              {lang === 'bn'
-                ? 'PWABuilder-এ গিয়ে উপরের কপি করা লিংকটি দিয়ে Start → Package for Stores → Android ক্লিক করলেই সরাসরি .apk ডাউনলোড হবে।'
-                : 'Paste the copied URL into PWABuilder → Start → Package for Stores → Android to download a signed .apk immediately.'}
+              {L(
+                'PWABuilder-এ গিয়ে উপরের কপি করা লিংকটি দিয়ে Start → Package for Stores → Android ক্লিক করলেই সরাসরি .apk ডাউনলোড হবে।',
+                'Paste the copied URL into PWABuilder → Start → Package for Stores → Android to download a signed .apk immediately.',
+                'PWABuilder में लिंक पेस्ट करें → Start → Package for Stores → Android चुनकर .apk डाउनलोड करें।',
+                'PWABuilder میں لنک پیسٹ کریں → Start → Package for Stores → Android منتخب کر کے .apk ڈاؤن لوڈ کریں۔'
+              )}
             </p>
           </div>
         </div>
@@ -256,14 +295,20 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
             </div>
             <div className="space-y-1 min-w-0">
               <div className="font-bold text-sm text-slate-900 dark:text-white">
-                {lang === 'bn'
-                  ? '২. Windows ডেস্কটপ (.exe) ফাইল ও Node.js বিল্ড কিট ডাউনলোড'
-                  : '2. Windows Desktop (.exe) Node.js Kit & Instant Launcher'}
+                {L(
+                  '২. Windows ডেস্কটপ (.exe) ফাইল ও Node.js বিল্ড কিট ডাউনলোড',
+                  '2. Windows Desktop (.exe) Node.js Kit & Instant Launcher',
+                  '2. Windows डेस्कटॉप (.exe) Node.js किट व इंस्टेंट लॉन्चर',
+                  '2. Windows ڈیسک ٹاپ (.exe) Node.js کٹ اور انسٹنٹ لانچر'
+                )}
               </div>
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                {lang === 'bn'
-                  ? 'নিচের Node.js কিটটি ডাউনলোড করে আপনার পিসিতে ১ ক্লিকেই HishabDesk Setup .exe তৈরি করুন, অথবা সরাসরি Desktop Launcher নামিয়ে চালান।'
-                  : 'Download the ready-to-compile Node.js Electron Kit (.zip) to build HishabDesk-Setup.exe on your PC, or download the instant Desktop Launcher.'}
+                {L(
+                  'নিচের Node.js কিটটি ডাউনলোড করে আপনার পিসিতে ১ ক্লিকেই HishabDesk Setup .exe তৈরি করুন, অথবা সরাসরি Desktop Launcher নামিয়ে চালান।',
+                  'Download the ready-to-compile Node.js Electron Kit (.zip) to build HishabDesk-Setup.exe on your PC, or download the instant Desktop Launcher.',
+                  'PC पर HishabDesk-Setup.exe बनाने के लिए Node.js किट (.zip) या इंस्टेंट डेस्कटॉप लॉन्चर डाउनलोड करें।',
+                  'PC پر HishabDesk-Setup.exe بنانے کے لیے Node.js کٹ (.zip) یا انسٹنٹ ڈیسک ٹاپ لانچر ڈاؤن لوڈ کریں۔'
+                )}
               </p>
             </div>
           </div>
@@ -279,9 +324,12 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
             >
               <FileArchive className="w-4 h-4 shrink-0" />
               <span>
-                {lang === 'bn'
-                  ? 'Node.js EXE বিল্ড কিট (.zip)'
-                  : 'Download Node.js EXE Kit (.zip)'}
+                {L(
+                  'Node.js EXE বিল্ড কিট (.zip)',
+                  'Download Node.js EXE Kit (.zip)',
+                  'Node.js EXE किट (.zip)',
+                  'Node.js EXE کٹ (.zip)'
+                )}
               </span>
             </button>
             <button
@@ -291,39 +339,63 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
             >
               <MonitorDown className="w-4 h-4 text-emerald-600 shrink-0" />
               <span>
-                {lang === 'bn'
-                  ? 'ইনস্ট্যান্ট Windows অ্যাপ (.bat)'
-                  : 'Instant Desktop Launcher (.bat)'}
+                {L(
+                  'ইনস্ট্যান্ট Windows অ্যাপ (.bat)',
+                  'Instant Desktop Launcher (.bat)',
+                  'इंस्टेंट डेस्कटॉप लॉन्चर (.bat)',
+                  'انسٹنٹ ڈیسک ٹاپ لانچر (.bat)'
+                )}
               </span>
             </button>
           </div>
 
           {kitDownloaded && (
             <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-[11px] text-emerald-800 dark:text-emerald-200 font-medium">
-              {lang === 'bn'
-                ? 'ডাউনলোড হয়েছে! ZIP ফোল্ডার Extract করে BUILD-EXE.bat এ ডাবল ক্লিক করলেই output ফোল্ডারে .exe তৈরি হয়ে যাবে।'
-                : 'Downloaded! Extract the ZIP and double-click BUILD-EXE.bat to build HishabDesk Setup.exe.'}
+              {L(
+                'ডাউনলোড হয়েছে! ZIP ফোল্ডার Extract করে BUILD-EXE.bat এ ডাবল ক্লিক করলেই output ফোল্ডারে .exe তৈরি হয়ে যাবে।',
+                'Downloaded! Extract the ZIP and double-click BUILD-EXE.bat to build HishabDesk Setup.exe.',
+                'डाउनलोड हो गया! ZIP Extract कर BUILD-EXE.bat पर डबल-क्लिक करें।',
+                'ڈاؤن لوڈ ہو گیا! ZIP Extract کر کے BUILD-EXE.bat پر ڈبل کلک کریں۔'
+              )}
             </div>
           )}
 
           {/* Exact Node.js Build Instructions */}
           <div className="p-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-1.5 text-[11px] text-slate-600 dark:text-slate-300">
             <div className="font-semibold text-slate-900 dark:text-white">
-              {lang === 'bn'
-                ? 'Node.js দিয়ে .exe বানানোর ৩টি সহজ ধাপ:'
-                : 'How to Build Desktop .exe with Node.js:'}
+              {L(
+                'Node.js দিয়ে .exe বানানোর ৩টি সহজ ধাপ:',
+                'How to Build Desktop .exe with Node.js:',
+                'Node.js से .exe बनाने के 3 आसान चरण:',
+                'Node.js سے .exe بنانے کے 3 آسان مراحل:'
+              )}
             </div>
             <div>
-              1. {lang === 'bn' ? 'পিসিতে Node.js ইনস্টল থাকা অবস্থায় উপরের ZIP ফাইলটি Extract করুন।' : 'Extract the downloaded ZIP on a Windows PC with Node.js installed.'}
+              {L(
+                '1. পিসিতে Node.js ইনস্টল থাকা অবস্থায় উপরের ZIP ফাইলটি Extract করুন।',
+                '1. Extract the downloaded ZIP on a Windows PC with Node.js installed.',
+                '1. Node.js इंस्टॉल किए हुए Windows PC पर ZIP Extract करें।',
+                '1. Node.js والے Windows PC پر ZIP Extract کریں۔'
+              )}
             </div>
             <div>
-              2. {lang === 'bn' ? 'ফোল্ডারের ভেতরের BUILD-EXE.bat এ ডাবল-ক্লিক করুন অথবা টার্মিনালে লিখুন:' : 'Double-click BUILD-EXE.bat inside the folder, or run in CMD/PowerShell:'}
+              {L(
+                '2. ফোল্ডারের ভেতরের BUILD-EXE.bat এ ডাবল-ক্লিক করুন অথবা টার্মিনালে লিখুন:',
+                '2. Double-click BUILD-EXE.bat inside the folder, or run in CMD/PowerShell:',
+                '2. BUILD-EXE.bat पर डबल-क्लिक करें या CMD/PowerShell में चलाएं:',
+                '2. BUILD-EXE.bat پر ڈبل کلک کریں یا CMD/PowerShell میں چلائیں:'
+              )}
             </div>
-            <pre className="p-2 rounded bg-slate-100 dark:bg-slate-950 font-mono text-[11px] text-slate-800 dark:text-slate-200 overflow-x-auto">
+            <pre dir="ltr" className="p-2 rounded bg-slate-100 dark:bg-slate-950 font-mono text-[11px] text-slate-800 dark:text-slate-200 overflow-x-auto text-left">
               npm install &amp;&amp; npm run build:exe
             </pre>
             <div>
-              3. {lang === 'bn' ? '১-২ মিনিটের মধ্যেই output ফোল্ডারে HishabDesk Setup 1.0.0.exe তৈরি হয়ে যাবে।' : 'Your HishabDesk Setup 1.0.0.exe & portable .exe will appear in the output/ folder.'}
+              {L(
+                '3. ১-২ মিনিটের মধ্যেই output ফোল্ডারে HishabDesk Setup 1.0.0.exe তৈরি হয়ে যাবে।',
+                '3. Your HishabDesk Setup 1.0.0.exe & portable .exe will appear in the output/ folder.',
+                '3. 1–2 मिनट में output/ फ़ोल्डर में HishabDesk Setup .exe बन जाएगा।',
+                '3. 1 سے 2 منٹ میں output/ فولڈر میں HishabDesk Setup .exe تیار ہو جائے گا۔'
+              )}
             </div>
           </div>
         </div>

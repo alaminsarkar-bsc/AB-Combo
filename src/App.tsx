@@ -239,6 +239,8 @@ export default function App() {
 
   // ERP Data state
   const [dataLoading, setDataLoading] = useState(false);
+  const [failedCollections, setFailedCollections] = useState<string[]>([]);
+  const [dataErrorDetail, setDataErrorDetail] = useState('');
   const [seeding, setSeeding] = useState(false);
   const [settings, setSettings] = useState<StoreSettings>({
     ...DEFAULT_SETTINGS,
@@ -400,8 +402,21 @@ export default function App() {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
     const orgId = profile.orgId;
     setDataLoading(true);
+    setFailedCollections([]);
+    setDataErrorDetail('');
     try {
       const isAdmin = profile.role === 'admin';
+      const failedLabels: string[] = [];
+      const readOrTrack = async <T,>(label: string, promise: Promise<T>, fallback: T): Promise<T> => {
+        try {
+          return await promise;
+        } catch (err) {
+          failedLabels.push(label);
+          console.error(`[HishabDesk] Failed to load ${label} (org=${orgId}):`, err);
+          return fallback;
+        }
+      };
+
       const [
         st,
         prod,
@@ -424,26 +439,30 @@ export default function App() {
         pos,
         bndls,
       ] = await Promise.all([
-        loadOrInitSettings(orgId, firebaseUser.uid, isAdmin),
-        fetchProducts(orgId),
-        fetchDealers(orgId),
-        fetchSales(orgId),
-        fetchShipments(orgId),
-        fetchRmaClaims(orgId),
-        fetchLedgerEntries(orgId),
-        fetchSuppliers(orgId).catch(() => []),
-        fetchLocalPurchases(orgId).catch(() => []),
-        isAdmin ? fetchPayrolls(orgId).catch(() => []) : Promise.resolve([]),
-        isAdmin ? fetchAuditLogs(orgId).catch(() => []) : Promise.resolve([]),
-        isAdmin ? listUsers(orgId).catch(() => []) : Promise.resolve([]),
-        fetchCashClosings(orgId).catch(() => []),
-        fetchBranches(orgId).catch(() => []),
-        fetchStockTransfers(orgId).catch(() => []),
-        fetchPurchaseReturns(orgId).catch(() => []),
-        fetchStockAdjustments(orgId).catch(() => []),
-        fetchStockMovements(orgId).catch(() => []),
-        fetchPurchaseOrders(orgId).catch(() => []),
-        fetchProductBundles(orgId).catch(() => []),
+        readOrTrack<StoreSettings>(
+          'settings',
+          loadOrInitSettings(orgId, firebaseUser.uid, isAdmin),
+          { ...DEFAULT_SETTINGS, orgId, updatedBy: firebaseUser.uid }
+        ),
+        readOrTrack('products', fetchProducts(orgId), []),
+        readOrTrack('dealers', fetchDealers(orgId), []),
+        readOrTrack('sales', fetchSales(orgId), []),
+        readOrTrack('shipments', fetchShipments(orgId), []),
+        readOrTrack('rma_claims', fetchRmaClaims(orgId), []),
+        readOrTrack('ledger_entries', fetchLedgerEntries(orgId), []),
+        readOrTrack('suppliers', fetchSuppliers(orgId), []),
+        readOrTrack('purchases', fetchLocalPurchases(orgId), []),
+        isAdmin ? readOrTrack('payrolls', fetchPayrolls(orgId), []) : Promise.resolve([]),
+        isAdmin ? readOrTrack('audit_logs', fetchAuditLogs(orgId), []) : Promise.resolve([]),
+        isAdmin ? readOrTrack('users', listUsers(orgId), []) : Promise.resolve([]),
+        readOrTrack('cash_closings', fetchCashClosings(orgId), []),
+        readOrTrack('branches', fetchBranches(orgId), []),
+        readOrTrack('stock_transfers', fetchStockTransfers(orgId), []),
+        readOrTrack('purchase_returns', fetchPurchaseReturns(orgId), []),
+        readOrTrack('stock_adjustments', fetchStockAdjustments(orgId), []),
+        readOrTrack('stock_movements', fetchStockMovements(orgId), []),
+        readOrTrack('purchase_orders', fetchPurchaseOrders(orgId), []),
+        readOrTrack('product_bundles', fetchProductBundles(orgId), []),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -465,6 +484,13 @@ export default function App() {
       setStockMovements(stMov);
       setPurchaseOrders(pos);
       setProductBundles(bndls);
+
+      if (failedLabels.length > 0) {
+        setFailedCollections(failedLabels);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setDataErrorDetail(msg.slice(0, 180));
     } finally {
       setDataLoading(false);
     }
@@ -503,6 +529,8 @@ export default function App() {
     setProfile(null);
     setShopTenant(null);
     setAuthError('');
+    setFailedCollections([]);
+    setDataErrorDetail('');
     setActiveTab('dashboard');
     setProducts([]);
     setDealers([]);
@@ -1850,6 +1878,33 @@ export default function App() {
 
         <GuideHintsContext.Provider value={guideEnabled}>
         <main className="no-print flex-1 p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full min-w-0 mx-auto overflow-x-clip">
+          {(failedCollections.length > 0 || dataErrorDetail) && (
+            <div className="mb-4 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex flex-wrap items-center justify-between gap-3 text-xs text-red-800 dark:text-red-200">
+              <span className="font-medium break-words flex-1 min-w-[200px]">
+                {failedCollections.length > 0
+                  ? L(
+                      `ক্লাউড ডাটা লোড করতে সমস্যা হয়েছে (${failedCollections.join(', ')})। ইন্টারনেট ও Firebase পারমিশন চেক করে আবার চেষ্টা করুন। (Store: ${profile.orgId})`,
+                      `Failed to load cloud data (${failedCollections.join(', ')}). Check connection/permissions and retry. (Store: ${profile.orgId})`,
+                      `क्लाउड डेटा लोड करने में समस्या आई (${failedCollections.join(', ')})। इंटरनेट/अनुमति जांचकर पुनः प्रयास करें। (Store: ${profile.orgId})`,
+                      `کلاؤڈ ڈیٹا لوڈ کرنے میں مسئلہ آیا (${failedCollections.join(', ')})۔ انٹرنیٹ/اجازت چیک کر کے دوبارہ کوشش کریں۔ (Store: ${profile.orgId})`
+                    )
+                  : L(
+                      `ডাটা সিঙ্ক ব্যর্থ হয়েছে: ${dataErrorDetail}`,
+                      `Database sync failed: ${dataErrorDetail}`,
+                      `डेटा सिंक विफल रहा: ${dataErrorDetail}`,
+                      `ڈیٹا سنک ناکام ہو گیا: ${dataErrorDetail}`
+                    )}
+              </span>
+              <button
+                type="button"
+                onClick={refreshAllData}
+                disabled={dataLoading}
+                className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg whitespace-nowrap shrink-0 disabled:opacity-60"
+              >
+                {L('আবার চেষ্টা করুন', 'Retry Sync', 'पुनः प्रयास करें', 'دوبارہ کوشش کریں')}
+              </button>
+            </div>
+          )}
           <TabGuideBar
             tab={activeTab}
             lang={lang}

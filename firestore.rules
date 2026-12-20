@@ -102,7 +102,7 @@ service cloud.firestore {
     // ---------------------------------------------------------
     function isValidShopTenant(data) {
       return data.keys().hasAll(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'plan', 'status', 'annualFeeBdt', 'expiresAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'businessType', 'plan', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'referralCode', 'referredByCode', 'commissionEarnedBdt', 'commissionPaidBdt', 'referralCount', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'businessType', 'countryCode', 'currencyCode', 'currencySymbol', 'plan', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'referralCode', 'referredByCode', 'commissionEarnedBdt', 'commissionPaidBdt', 'referralCount', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
         && isValidId(data.shopId)
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
         && isValidId(data.ownerUid)
@@ -112,6 +112,9 @@ service cloud.firestore {
         && data.district is string && data.district.size() >= 1 && data.district.size() <= 60
         && (!('address' in data) || (data.address is string && data.address.size() <= 250))
         && (!('businessType' in data) || (data.businessType is string && data.businessType.size() <= 40))
+        && (!('countryCode' in data) || (data.countryCode in ['BD', 'IN', 'PK', 'OTHER']))
+        && (!('currencyCode' in data) || (data.currencyCode is string && data.currencyCode.size() <= 8))
+        && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 8))
         && data.plan in ['owner_lifetime', 'yearly_pro', 'trial']
         && data.status in ['pending', 'active', 'expired', 'suspended']
         && (!('licenseKey' in data) || (data.licenseKey is string && data.licenseKey.size() <= 64))
@@ -185,7 +188,7 @@ service cloud.firestore {
 
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['orgId', 'shopName', 'address', 'phone', 'defaultRmbRate', 'nextMemoSeq', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'businessType', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'vatEnabled', 'vatPercent', 'vatLabel', 'subDealerDiscountPct', 'technicianDiscountPct', 'loyaltyEnabled', 'loyaltySpendPerPoint', 'loyaltyPointValueBdt', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'businessType', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'vatEnabled', 'vatPercent', 'vatLabel', 'subDealerDiscountPct', 'technicianDiscountPct', 'loyaltyEnabled', 'loyaltySpendPerPoint', 'loyaltyPointValueBdt', 'countryCode', 'currencyCode', 'currencySymbol', 'phoneDialCode', 'defaultImportCountry', 'defaultImportCurrency', 'defaultImportRate', 'updatedBy', 'updatedAt'])
         && isValidId(data.orgId)
         && (!('businessType' in data) || (data.businessType is string && data.businessType.size() <= 40))
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
@@ -194,7 +197,7 @@ service cloud.firestore {
         && data.address is string && data.address.size() >= 1 && data.address.size() <= 250
         && data.phone is string && data.phone.size() >= 1 && data.phone.size() <= 60
         && (!('tradeLicense' in data) || (data.tradeLicense is string && data.tradeLicense.size() <= 80))
-        && data.defaultRmbRate is number && data.defaultRmbRate > 0 && data.defaultRmbRate <= 1000
+        && data.defaultRmbRate is number && data.defaultRmbRate > 0 && data.defaultRmbRate <= 10000
         && (!('warrantyNotice' in data) || (data.warrantyNotice is string && data.warrantyNotice.size() <= 400))
         && data.nextMemoSeq is int && data.nextMemoSeq >= 1
         && (!('memoPrefix' in data) || (data.memoPrefix is string && data.memoPrefix.size() >= 1 && data.memoPrefix.size() <= 16))
@@ -212,6 +215,13 @@ service cloud.firestore {
         && (!('loyaltyEnabled' in data) || data.loyaltyEnabled is bool)
         && (!('loyaltySpendPerPoint' in data) || (data.loyaltySpendPerPoint is number && data.loyaltySpendPerPoint >= 1 && data.loyaltySpendPerPoint <= 100000))
         && (!('loyaltyPointValueBdt' in data) || (data.loyaltyPointValueBdt is number && data.loyaltyPointValueBdt >= 0 && data.loyaltyPointValueBdt <= 10000))
+        && (!('countryCode' in data) || (data.countryCode in ['BD', 'IN', 'PK', 'OTHER']))
+        && (!('currencyCode' in data) || (data.currencyCode is string && data.currencyCode.size() <= 8))
+        && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 8))
+        && (!('phoneDialCode' in data) || (data.phoneDialCode is string && data.phoneDialCode.size() <= 8))
+        && (!('defaultImportCountry' in data) || (data.defaultImportCountry in ['CN', 'IN', 'BD', 'PK', 'AE', 'TH', 'LOCAL', 'OTHER']))
+        && (!('defaultImportCurrency' in data) || (data.defaultImportCurrency is string && data.defaultImportCurrency.size() <= 8))
+        && (!('defaultImportRate' in data) || (data.defaultImportRate is number && data.defaultImportRate > 0 && data.defaultImportRate <= 10000))
         && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.updatedAt is timestamp;
     }
@@ -303,7 +313,7 @@ service cloud.firestore {
         && data.paidAmount is number && data.paidAmount >= 0
         && data.dueAmount is number
         && data.totalLandedCost is number && data.totalLandedCost >= 0
-        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Card', 'Due / Credit', 'Mixed']
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'Paytm / PhonePe', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Card', 'Due / Credit', 'Mixed']
         && data.paymentStatus in ['paid', 'partial', 'due', 'returned']
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && isValidId(data.createdBy)
@@ -314,13 +324,15 @@ service cloud.firestore {
 
     function isValidChinaShipment(data) {
       return data.keys().hasAll(['orgId', 'shipmentNo', 'supplierName', 'shippingMode', 'rmbRate', 'weightKg', 'freightCostBdt', 'customsOtherBdt', 'totalGoodsRmb', 'totalLandedBdt', 'status', 'items', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'shipmentNo', 'supplierName', 'supplierCity', 'shippingMode', 'cargoAgent', 'rmbRate', 'weightKg', 'freightCostBdt', 'customsOtherBdt', 'totalGoodsRmb', 'totalLandedBdt', 'status', 'items', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'shipmentNo', 'supplierName', 'supplierCity', 'shippingMode', 'cargoAgent', 'originCountry', 'importCurrency', 'rmbRate', 'weightKg', 'freightCostBdt', 'customsOtherBdt', 'totalGoodsRmb', 'totalLandedBdt', 'status', 'items', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.shipmentNo is string && data.shipmentNo.size() >= 3 && data.shipmentNo.size() <= 40
         && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120
         && (!('supplierCity' in data) || (data.supplierCity is string && data.supplierCity.size() <= 80))
         && data.shippingMode in ['Air Express', 'Air Cargo', 'Sea Freight', 'Hand Carry']
         && (!('cargoAgent' in data) || (data.cargoAgent is string && data.cargoAgent.size() <= 100))
+        && (!('originCountry' in data) || (data.originCountry in ['CN', 'IN', 'BD', 'PK', 'AE', 'TH', 'LOCAL', 'OTHER']))
+        && (!('importCurrency' in data) || (data.importCurrency is string && data.importCurrency.size() <= 8))
         && data.rmbRate is number && data.rmbRate > 0
         && data.weightKg is number && data.weightKg >= 0
         && data.freightCostBdt is number && data.freightCostBdt >= 0
@@ -368,7 +380,7 @@ service cloud.firestore {
         && (!('partyName' in data) || (data.partyName is string && data.partyName.size() <= 120))
         && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
         && data.amount is number && data.amount > 0
-        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
         && (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 80))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
         && isValidId(data.createdBy)
@@ -406,7 +418,7 @@ service cloud.firestore {
         && data.grandTotal is number && data.grandTotal >= 0
         && data.paidAmount is number && data.paidAmount >= 0
         && data.dueAmount is number
-        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && isValidId(data.createdBy)
         && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
@@ -423,7 +435,7 @@ service cloud.firestore {
         && data.payoutType in ['Salary', 'Advance', 'Bonus', 'Commission']
         && data.monthLabel is string && data.monthLabel.size() >= 4 && data.monthLabel.size() <= 20
         && data.amount is number && data.amount > 0
-        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
         && isValidId(data.createdBy)
         && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
@@ -507,7 +519,7 @@ service cloud.firestore {
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
         && data.totalAmount is number && data.totalAmount > 0
         && data.refundMode in ['reduce_due', 'cash_refund']
-        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && isValidId(data.createdBy)
         && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))

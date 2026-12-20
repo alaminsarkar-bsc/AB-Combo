@@ -130,10 +130,10 @@ const MEMO_JSON_SCHEMA = {
     supplierName: { type: 'string', description: 'Shop/supplier/company name on top of the purchase memo, or empty string if unclear.' },
     invoiceNo: { type: 'string', description: 'Memo / invoice / voucher / bill number if present, else empty string.' },
     invoiceDate: { type: 'string', description: 'Date printed/written on memo in YYYY-MM-DD format if present, else empty string.' },
-    subtotal: { type: 'number', description: 'Subtotal or total bill before discount in BDT.' },
-    discount: { type: 'number', description: 'Discount/less amount in BDT, or 0.' },
-    paidAmount: { type: 'number', description: 'Paid / cash deposit / advance amount in BDT if shown, else 0.' },
-    notes: { type: 'string', description: 'Short note about unclear rows or extra charges like transport/courier if visible.' },
+    subtotal: { type: 'number', description: 'Subtotal or total bill before discount in the memo currency.' },
+    discount: { type: 'number', description: 'Discount/less amount in the memo currency, or 0.' },
+    paidAmount: { type: 'number', description: 'Paid / cash deposit / advance amount in the memo currency if shown, else 0.' },
+    notes: { type: 'string', description: 'Short note about unclear rows or extra charges like transport/courier/GST/VAT if visible.' },
     items: {
       type: 'array',
       description: 'Every individual purchased product row from the memo in exact top-to-bottom serial order.',
@@ -141,13 +141,13 @@ const MEMO_JSON_SCHEMA = {
         type: 'object',
         properties: {
           serial: { type: 'integer', description: '1-based serial number in memo order.' },
-          productName: { type: 'string', description: 'Full product/model/item name cleanly written (English preferred if bilingual, preserve Bengali if only Bengali).' },
+          productName: { type: 'string', description: 'Full product/model/item name cleanly written (English preferred if bilingual, else preserve original Bengali/Hindi/Urdu script).' },
           brand: { type: 'string', description: 'Brand name if identifiable (e.g. Samsung, Apple, Xiaomi, Vivo, Oppo, Realme, Generic).' },
-          sku: { type: 'string', description: 'SKU / code / barcode / item code if printed on memo, else empty string.' },
-          qty: { type: 'number', description: 'Purchased quantity (convert Bengali numerals ০-৯ to 0-9). Default 1 if omitted.' },
+          sku: { type: 'string', description: 'SKU / code / barcode / item code / HSN if printed on memo, else empty string.' },
+          qty: { type: 'number', description: 'Purchased quantity (convert Bengali ০-৯, Devanagari ०-९, and Urdu/Persian ۰-۹ numerals to 0-9). Default 1 if omitted.' },
           unit: { type: 'string', description: 'Unit such as pcs, box, dz, kg, ltr, pack, set. Default pcs.' },
-          unitCostBdt: { type: 'number', description: 'Unit purchase rate/price per single unit in BDT. If only line total and qty are written, compute lineTotal / qty.' },
-          lineTotalBdt: { type: 'number', description: 'Line total amount in BDT (qty * unitCostBdt).' },
+          unitCostBdt: { type: 'number', description: 'Unit purchase rate/price per single unit in the memo currency. If only line total and qty are written, compute lineTotal / qty.' },
+          lineTotalBdt: { type: 'number', description: 'Line total amount in the memo currency (qty * unitCostBdt).' },
           qualityGrade: { type: 'string', description: 'Quality/grade/variant if written (e.g. Original, OLED, Incell, Standard), else Standard.' },
           partType: { type: 'string', description: 'Short category/type if obvious (e.g. Display, Battery, Charger, Medicine, Grocery, General), else General.' },
         },
@@ -214,10 +214,10 @@ app.post(
       }
 
       const prompt = [
-        `Read this purchase memo / supplier invoice photo carefully for a Bangladesh "${businessCategory}" shop.`,
+        `Read this purchase memo / supplier invoice photo carefully for a South Asian / international "${businessCategory}" shop.`,
         'Extract EVERY purchased product line item in exact top-to-bottom serial order.',
-        'Convert any Bengali numerals (০,১,২,৩,৪,৫,৬,৭,৮,৯) into standard English digits (0-9).',
-        'Do NOT include summary lines like "Total", "মোট", "সর্বমোট", "Discount", "বাদ", "Paid", "জমা", "Due", "বাকি", or "Previous Due" inside the items array.',
+        'Convert any Bengali (০-৯), Hindi/Devanagari (०-९), or Urdu/Arabic-Indic (۰-۹ / ٠-٩) numerals into standard ASCII digits (0-9).',
+        'Do NOT include summary lines like "Total", "মোট", "সর্বমোট", "कुल", "जमा", "बकाया", "کل", "بقایا", "Discount", "বাদ", "Paid", "Due", "Previous Due", or GST/VAT summary rows inside the items array.',
         'If a handwritten row has qty and total amount but no unit rate, compute unitCostBdt = lineTotalBdt / qty.',
         'If a row has qty and unit rate but no total, compute lineTotalBdt = qty * unitCostBdt.',
         'Keep supplier name, memo number, date, discount, and paid amount accurately.',
@@ -227,7 +227,7 @@ app.post(
         model: 'gemini-helium',
         store: false,
         system_instruction:
-          'You are an accurate OCR parser for Bangladeshi wholesale/retail purchase memos, handwritten cash memos, and printed supplier invoices in both Bengali and English. Output strictly valid JSON matching the schema.',
+          'You are an accurate OCR parser for wholesale/retail purchase memos, handwritten cash memos, and printed supplier invoices in Bengali, English, Hindi, and Urdu (Bangladesh, India, Pakistan, and international). Output strictly valid JSON matching the schema.',
         input: [
           {
             type: 'image',
@@ -331,7 +331,7 @@ async function startServer() {
   if (process.env.NODE_ENV !== 'production') {
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

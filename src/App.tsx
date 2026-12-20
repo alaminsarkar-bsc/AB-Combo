@@ -54,9 +54,10 @@ import {
   TabGuideBar,
   UserManualModal,
 } from './components/UserManualCenter';
-import { getBusinessPreset } from './config/businessPresets';
+import { getBusinessPreset, getPresetShort } from './config/businessPresets';
+import { getCountryPreset } from './config/countries';
 import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
-import { useT } from './i18n';
+import { getLangDir, LANG_OPTIONS, makeL, useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
 import { InventoryPage } from './pages/InventoryPage';
@@ -126,7 +127,7 @@ import type {
   Supplier,
   UserProfile,
 } from './types';
-import { formatBdt, formatDateOnly } from './utils/format';
+import { formatBdt, formatDateOnly, setActiveStoreLocale } from './utils/format';
 import {
   decodeDigitalMemoParam,
   normalizeReferralCode,
@@ -138,7 +139,10 @@ export default function App() {
   const [lang, setLang] = useState<LangCode>(() => {
     try {
       const saved = localStorage.getItem('hishabdesk_lang');
-      return saved === 'en' ? 'en' : 'bn';
+      if (saved === 'en' || saved === 'hi' || saved === 'ur' || saved === 'bn') {
+        return saved;
+      }
+      return 'bn';
     } catch {
       return 'bn';
     }
@@ -167,6 +171,7 @@ export default function App() {
   });
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const t = useT(lang);
+  const L = makeL(lang);
 
   const toggleGuideEnabled = (next?: boolean) => {
     setGuideEnabled((prev) => {
@@ -275,12 +280,33 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.lang = lang;
+    document.documentElement.dir = getLangDir(lang);
     try {
       localStorage.setItem('hishabdesk_lang', lang);
     } catch {
       // ignore storage errors
     }
   }, [lang]);
+
+  useEffect(() => {
+    const activeCountry = settings.countryCode || shopTenant?.countryCode;
+    setActiveStoreLocale({
+      countryCode: activeCountry,
+      currencyCode: settings.currencyCode || shopTenant?.currencyCode,
+      currencySymbol: settings.currencySymbol || shopTenant?.currencySymbol,
+      phoneDialCode:
+        settings.phoneDialCode ||
+        getCountryPreset(activeCountry).phoneDialCode,
+    });
+  }, [
+    settings.countryCode,
+    settings.currencyCode,
+    settings.currencySymbol,
+    settings.phoneDialCode,
+    shopTenant?.countryCode,
+    shopTenant?.currencyCode,
+    shopTenant?.currencySymbol,
+  ]);
 
   const syncCurrentUserProfile = useCallback(async (user: User) => {
     setAuthError('');
@@ -458,9 +484,12 @@ export default function App() {
       const msg = err instanceof Error ? err.message : 'Sign-in failed';
       if (msg.includes('popup-blocked')) {
         setAuthError(
-          lang === 'bn'
-            ? 'ব্রাউজারের পপ-আপ ব্লক করা আছে। অনুগ্রহ করে পপ-আপ Allow করে আবার চেষ্টা করুন।'
-            : 'Browser blocked the Google login popup. Please allow popups for this site and try again.'
+          L(
+            'ব্রাউজারের পপ-আপ ব্লক করা আছে। অনুগ্রহ করে পপ-আপ Allow করে আবার চেষ্টা করুন।',
+            'Browser blocked the Google login popup. Please allow popups for this site and try again.',
+            'ब्राउज़र ने Google लॉगिन पॉप-अप ब्लॉक किया है। कृपया पॉप-अप अनुमति दें और फिर से प्रयास करें।',
+            'براؤزر نے Google لاگ ان پاپ اپ بلاک کر دیا ہے۔ براہ کرم پاپ اپ کی اجازت دیں اور دوبارہ کوشش کریں۔'
+          )
         );
       } else {
         setAuthError(msg);
@@ -588,9 +617,12 @@ export default function App() {
       const refreshed = await fetchShopTenant(profile.orgId);
       setShopTenant(refreshed);
       setActMsg(
-        lang === 'bn'
-          ? 'পেমেন্ট TrxID জমা হয়েছে! HishabDesk অ্যাডমিন যাচাই করে ৩৬৫ দিনের লাইসেন্স চালু করে দিবেন।'
-          : 'Payment TrxID submitted! HishabDesk Super Admin will verify and activate your 1-year license shortly.'
+        L(
+          'পেমেন্ট TrxID জমা হয়েছে! HishabDesk অ্যাডমিন যাচাই করে ৩৬৫ দিনের লাইসেন্স চালু করে দিবেন।',
+          'Payment TrxID submitted! HishabDesk Super Admin will verify and activate your 1-year license shortly.',
+          'भुगतान TrxID जमा हो गया! HishabDesk एडमिन जांच कर 365 दिन का लाइसेंस सक्रिय कर देंगे।',
+          'ادائیگی TrxID جمع ہو گیا! HishabDesk ایڈمن تصدیق کر کے 365 دن کا لائسنس فعال کر دیں گے۔'
+        )
       );
     } catch (err) {
       setActMsg(err instanceof Error ? err.message : 'Failed to submit TrxID');
@@ -608,9 +640,12 @@ export default function App() {
       setShopTenant(refreshed);
       if (refreshed && !getShopStatusSummary(refreshed).isActive) {
         setActMsg(
-          lang === 'bn'
-            ? 'লাইসেন্স এখনো অ্যাক্টিভ হয়নি। অ্যাডমিন অনুমোদনের পর আবার চেক করুন অথবা লাইসেন্স কী দিন।'
-            : 'License is not active yet. Enter an activation key or wait for HishabDesk approval.'
+          L(
+            'লাইসেন্স এখনো অ্যাক্টিভ হয়নি। অ্যাডমিন অনুমোদনের পর আবার চেক করুন অথবা লাইসেন্স কী দিন।',
+            'License is not active yet. Enter an activation key or wait for HishabDesk approval.',
+            'लाइसेंस अभी सक्रिय नहीं है। लाइसेंस कुंजी दर्ज करें या एडमिन अनुमोदन की प्रतीक्षा करें।',
+            'لائسنس ابھی فعال نہیں ہے۔ لائسنس کی درج کریں یا ایڈمن منظوری کا انتظار کریں۔'
+          )
         );
       }
     } finally {
@@ -662,27 +697,33 @@ export default function App() {
                 </div>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white leading-tight">
-                {lang === 'bn'
-                  ? 'মোবাইল টাচ, ডিসপ্লে ও চায়না ইমপোর্ট ব্যবসার পূর্ণাঙ্গ পাইকারি ও খুচরা সফটওয়্যার'
-                  : 'Complete Wholesale, Retail POS & China Import ERP for Mobile Display Stores'}
+                {L(
+                  'ইমপোর্ট, পাইকারি ও খুচরা ব্যবসার পূর্ণাঙ্গ ইনভেন্টরি ও POS সফটওয়্যার',
+                  'Complete Wholesale, Retail POS & Multi-Origin Import ERP',
+                  'थोक, खुदरा POS और मल्टी-कंट्री आयात व्यापार के लिए संपूर्ण ERP',
+                  'تھوک، پرچون POS اور ملٹی کنٹری امپورٹ کاروبار کے لیے مکمل ERP'
+                )}
               </h1>
               <p className="text-sm text-slate-300 leading-relaxed">
-                {lang === 'bn'
-                  ? '৬৪ জেলার ডিলার বাকি খাতা, কুরিয়ার কন্ডিশন (COD) ট্র্যাকিং, RMB-টু-BDT ল্যান্ডেড কস্টিং, WhatsApp মেমো ও বাৎসরিক লাইসেন্সসহ আপনার সম্পূর্ণ দোকান অনলাইনে সুরক্ষিত রাখুন।'
-                  : 'Manage 64-district wholesale khata, courier COD tracking, China RMB landed cost calculations, barcode POS, and 1-click WhatsApp memos in one cloud-synced system.'}
+                {L(
+                  'ডিলার বাকি খাতা, কুরিয়ার কন্ডিশন (COD), চায়না/ইন্ডিয়া/গ্লোবাল ল্যান্ডেড কস্টিং, বারকোড POS ও WhatsApp মেমো — বাংলা, English, हिन्दी ও اردو ভাষায়।',
+                  'Manage dealer khata, courier COD tracking, China/India/Global import landed costs, barcode POS, and 1-click WhatsApp memos in Bengali, English, Hindi & Urdu.',
+                  'डीलर बकाया खाता, कूरियर COD ट्रैकिंग, चीन/भारत/ग्लोबल आयात लागत, बारकोड POS और 1-क्लिक WhatsApp मेमो — बंगाली, अंग्रेज़ी, हिन्दी और उर्दू में।',
+                  'ڈیلر کھاتہ، کورئیر COD ٹریکنگ، چین/بھارت/عالمی درآمد لاگت، بارکوڈ POS اور 1-کلک WhatsApp میمو — بنگالی، انگریزی، ہندی اور اردو میں۔'
+                )}
               </p>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 text-xs">
                 <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70 space-y-1">
-                  <div className="font-semibold text-white">01. China Import &amp; RMB Costing</div>
+                  <div className="font-semibold text-white">01. Multi-Origin Import Costing</div>
                   <div className="text-slate-400">
-                    Air Cargo freight &amp; customs split per display unit automatically.
+                    China, India, Pakistan, UAE &amp; local freight split per unit automatically.
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70 space-y-1">
-                  <div className="font-semibold text-white">02. 64-District Wholesale &amp; COD</div>
+                  <div className="font-semibold text-white">02. Wholesale Khata &amp; COD</div>
                   <div className="text-slate-400">
-                    Sundarban, SA Paribahan, CN tracking, Courier Condition settlement &amp; Khata.
+                    Region-aware couriers, CN tracking, COD settlement &amp; party ledgers.
                   </div>
                 </div>
                 <div className="p-3.5 rounded-xl bg-slate-800/70 border border-slate-700/70 space-y-1">
@@ -703,26 +744,26 @@ export default function App() {
             <div className="pt-4 border-t border-slate-800 flex flex-wrap items-center justify-between gap-4">
               <div>
                 <div className="text-[11px] uppercase tracking-wider text-slate-400">
-                  {lang === 'bn' ? 'বাৎসরিক ব্যবসায়িক প্ল্যান' : 'Commercial Yearly License'}
+                  {L('বাৎসরিক ব্যবসায়িক প্ল্যান', 'Commercial Yearly License', 'वार्षिक व्यावसायिक लाइसेंस', 'سالانہ کمرشل لائسنس')}
                 </div>
                 <div className="text-2xl font-bold font-mono tabular-nums text-white">
                   {formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)}{' '}
                   <span className="text-xs font-normal text-slate-400">
-                    / {lang === 'bn' ? 'বছর (৩৬৫ দিন)' : 'year (365 days)'}
+                    / {L('বছর (৩৬৫ দিন)', 'year (365 days)', 'वर्ष (365 दिन)', 'سال (365 دن)')}
                   </span>
                 </div>
               </div>
               <div className="flex flex-wrap items-center gap-3">
                 <div className="text-xs text-slate-300 space-y-0.5">
                   <div>Unlimited SKUs &amp; Memos</div>
-                  <div>bKash / Nagad / License Key Activation</div>
+                  <div>UPI / bKash / JazzCash / License Key</div>
                 </div>
                 <button
                   type="button"
                   onClick={() => openPublicInfo('features')}
                   className="min-h-[40px] px-4 py-2 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white text-xs font-semibold rounded-xl whitespace-nowrap shrink-0"
                 >
-                  {lang === 'bn' ? 'এক নজরে সব ফিচার ও সুবিধা দেখুন →' : 'See All Features & Benefits →'}
+                  {L('এক নজরে সব ফিচার ও সুবিধা দেখুন →', 'See All Features & Benefits →', 'सभी फीचर्स और लाभ देखें →', 'تمام فیچرز اور فوائد دیکھیں →')}
                 </button>
               </div>
             </div>
@@ -731,8 +772,22 @@ export default function App() {
           {/* Right: Google Sign-In Card */}
           <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-7 sm:p-8 flex flex-col justify-between space-y-6">
             <div className="space-y-3">
-              <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
-                HishabDesk Workspace · 15 Days Free Trial
+              <div className="flex items-center justify-between gap-2">
+                <div className="text-xs font-bold uppercase tracking-wider text-blue-600">
+                  HishabDesk · 15 Days Free Trial
+                </div>
+                <select
+                  value={lang}
+                  onChange={(e) => setLang(e.target.value as LangCode)}
+                  aria-label="Language"
+                  className="px-2 py-1 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200"
+                >
+                  {LANG_OPTIONS.map((opt) => (
+                    <option key={opt.code} value={opt.code}>
+                      {opt.nativeLabel}
+                    </option>
+                  ))}
+                </select>
               </div>
               <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {t.signInTitle}
@@ -745,10 +800,10 @@ export default function App() {
             <div className="space-y-3">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
                 <div className="font-semibold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? 'দোকানদার ও স্টাফদের জন্য সহজ লগইন:' : 'For Shop Owners & Staff:'}
+                  {L('দোকানদার ও স্টাফদের জন্য সহজ লগইন:', 'For Shop Owners & Staff:', 'दुकानदार और स्टाफ के लिए लॉगिन:', 'دکاندار اور اسٹاف کے لیے لاگ ان:')}
                 </div>
-                <div>• {lang === 'bn' ? 'নতুন দোকানদার: Google দিয়ে লগইন করে ১৫ দিনের ফ্রি ট্রায়ালে নিজের দোকান চালু করুন।' : 'New Shopkeepers: Sign in with Google to start your 15-day free trial.'}</div>
-                <div>• {lang === 'bn' ? 'স্টাফ: দোকানের Shop ID দিয়ে স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান।' : 'Staff: Enter your Shop ID after login to request counter access.'}</div>
+                <div>• {L('নতুন দোকানদার: Google দিয়ে লগইন করে ১৫ দিনের ফ্রি ট্রায়ালে নিজের দোকান চালু করুন।', 'New Shopkeepers: Sign in with Google to start your 15-day free trial.', 'नए दुकानदार: Google से लॉगिन कर 15 दिन का निःशुल्क ट्रायल शुरू करें।', 'نئے دکاندار: Google سے لاگ ان کر کے 15 دن کا مفت ٹرائل شروع کریں۔')}</div>
+                <div>• {L('স্টাফ: দোকানের Shop ID দিয়ে স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান।', 'Staff: Enter your Shop ID after login to request counter access.', 'स्टाफ: लॉगिन के बाद अपनी Shop ID दर्ज कर अनुमति का अनुरोध करें।', 'اسٹاف: لاگ ان کے بعد اپنی Shop ID درج کر کے رسائی کی درخواست دیں۔')}</div>
               </div>
 
               {authError && (
@@ -770,9 +825,12 @@ export default function App() {
                 onClick={() => openPublicInfo('features')}
                 className="w-full min-h-[42px] py-2.5 px-4 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-xl transition-colors"
               >
-                {lang === 'bn'
-                  ? 'কেনার আগে এক নজরে সব ফিচার ও সুবিধা দেখুন'
-                  : 'Explore All Features & Purchase Benefits'}
+                {L(
+                  'কেনার আগে এক নজরে সব ফিচার ও সুবিধা দেখুন',
+                  'Explore All Features & Purchase Benefits',
+                  'खरीदने से पहले सभी फीचर्स और लाभ देखें',
+                  'خریدنے سے پہلے تمام فیچرز اور فوائد دیکھیں'
+                )}
               </button>
 
               <div className="p-3 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/20 border border-emerald-200 dark:border-emerald-900/60 flex flex-wrap items-center justify-between gap-2 text-xs">
@@ -780,7 +838,7 @@ export default function App() {
                   <Headphones className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
                   <div className="min-w-0">
                     <div className="font-semibold text-slate-900 dark:text-white">
-                      {lang === 'bn' ? 'হেল্প ডেস্ক সাপোর্ট' : 'Help Desk Support'}
+                      {L('হেল্প ডেস্ক সাপোর্ট', 'Help Desk Support', 'हेल्प डेस्क सहायता', 'ہیلپ ڈیسک سپورٹ')}
                     </div>
                     <div className="font-mono font-bold tabular-nums text-emerald-700 dark:text-emerald-300">
                       {SUPPORT_PHONE_RAW}
@@ -793,7 +851,7 @@ export default function App() {
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 font-semibold hover:bg-slate-50"
                   >
                     <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
-                    <span>{lang === 'bn' ? 'কল' : 'Call'}</span>
+                    <span>{L('কল', 'Call', 'कॉल', 'کال')}</span>
                   </a>
                   <a
                     href={SUPPORT_WHATSAPP_HREF}
@@ -809,7 +867,7 @@ export default function App() {
                     onClick={() => openPublicInfo('help')}
                     className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 text-emerald-800 dark:text-emerald-300 font-semibold hover:bg-emerald-100/60"
                   >
-                    {lang === 'bn' ? 'গাইড' : 'Desk'}
+                    {L('গাইড', 'Desk', 'गाइड', 'گائیڈ')}
                   </button>
                 </div>
               </div>
@@ -821,23 +879,23 @@ export default function App() {
               />
 
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed text-center pt-1">
-                {lang === 'bn' ? 'সাইন ইন করার মাধ্যমে আপনি আমাদের ' : 'By signing in, you agree to our '}
+                {L('সাইন ইন করার মাধ্যমে আপনি আমাদের ', 'By signing in, you agree to our ', 'साइन इन करके आप हमारी ', 'سائن ان کر کے آپ ہماری ')}
                 <button
                   type="button"
                   onClick={() => openPublicInfo('terms')}
                   className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                 >
-                  {lang === 'bn' ? 'শর্তাবলী (Terms)' : 'Terms & Conditions'}
+                  {L('শর্তাবলী (Terms)', 'Terms & Conditions', 'नियम व शर्तें (Terms)', 'شرائط و ضوابط (Terms)')}
                 </button>
-                {lang === 'bn' ? ' এবং ' : ' and '}
+                {L(' এবং ', ' and ', ' और ', ' اور ')}
                 <button
                   type="button"
                   onClick={() => openPublicInfo('privacy')}
                   className="text-blue-600 dark:text-blue-400 hover:underline font-medium"
                 >
-                  {lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
+                  {L('প্রাইভেসি পলিসি', 'Privacy Policy', 'गोपनीयता नीति (Privacy)', 'پرائیویسی پالیسی')}
                 </button>
-                {lang === 'bn' ? '-তে সম্মতি দিচ্ছেন।' : '.'}
+                {L('-তে সম্মতি দিচ্ছেন।', '.', ' से सहमत होते हैं।', ' سے اتفاق کرتے ہیں۔')}
               </p>
             </div>
 
@@ -858,10 +916,15 @@ export default function App() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-                    className="hover:text-slate-900 dark:hover:text-white underline"
+                    onClick={() =>
+                      setLang((cur) => {
+                        const order: LangCode[] = ['bn', 'en', 'hi', 'ur'];
+                        return order[(order.indexOf(cur) + 1) % order.length];
+                      })
+                    }
+                    className="hover:text-slate-900 dark:hover:text-white underline font-semibold"
                   >
-                    {lang === 'bn' ? 'Switch to English' : 'বাংলা ভাষায় দেখুন'}
+                    {LANG_OPTIONS.find((o) => o.code === lang)?.nativeLabel} →
                   </button>
                 </div>
               </div>
@@ -873,28 +936,28 @@ export default function App() {
                     onClick={() => openPublicInfo('help')}
                     className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline font-medium text-emerald-600 dark:text-emerald-400"
                   >
-                    {lang === 'bn' ? `হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}` : `Help Desk · ${SUPPORT_PHONE_RAW}`}
+                    {L(`হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}`, `Help Desk · ${SUPPORT_PHONE_RAW}`, `हेल्प डेस्क · ${SUPPORT_PHONE_RAW}`, `ہیلپ ڈیسک · ${SUPPORT_PHONE_RAW}`)}
                   </button>
                   <button
                     type="button"
                     onClick={() => openPublicInfo('features')}
                     className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
                   >
-                    {lang === 'bn' ? 'সকল ফিচার' : 'Features'}
+                    {L('সকল ফিচার', 'Features', 'फीचर्स', 'فیچرز')}
                   </button>
                   <button
                     type="button"
                     onClick={() => openPublicInfo('terms')}
                     className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
                   >
-                    {lang === 'bn' ? 'Terms' : 'Terms'}
+                    Terms
                   </button>
                   <button
                     type="button"
                     onClick={() => openPublicInfo('privacy')}
                     className="hover:text-slate-700 dark:hover:text-slate-200 hover:underline"
                   >
-                    {lang === 'bn' ? 'Privacy' : 'Privacy'}
+                    Privacy
                   </button>
                 </div>
               </div>
@@ -961,7 +1024,7 @@ export default function App() {
           setProfile(newProf);
         }}
         onSignOut={handleSignOut}
-        onToggleLang={() => setLang((l) => (l === 'bn' ? 'en' : 'bn'))}
+        onChangeLang={setLang}
       />
     );
   }
@@ -980,9 +1043,12 @@ export default function App() {
             <div>Shop ID: {profile.orgId}</div>
           </div>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            {lang === 'bn'
-              ? 'দোকানের অ্যাডমিন Settings & Users > Approve Now এ ক্লিক করার পর নিচের "স্ট্যাটাস চেক করুন" বাটনে চাপুন।'
-              : 'Once the shop Admin approves your email in Settings & Users, click Check Approval Status below.'}
+            {L(
+              'দোকানের অ্যাডমিন Settings & Users > Approve Now এ ক্লিক করার পর নিচের "স্ট্যাটাস চেক করুন" বাটনে চাপুন।',
+              'Once the shop Admin approves your email in Settings & Users, click Check Approval Status below.',
+              'दुकान एडमिन द्वारा Settings & Users में अनुमोदन के बाद नीचे चेक बटन दबाएं।',
+              'دکان کے ایڈمن کی جانب سے Settings & Users میں منظوری کے بعد نیچے چیک بٹن دبائیں۔'
+            )}
           </p>
           <div className="flex flex-col gap-2 pt-1">
             <button
@@ -990,14 +1056,14 @@ export default function App() {
               onClick={() => syncCurrentUserProfile(firebaseUser)}
               className="w-full py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-sm font-semibold"
             >
-              {lang === 'bn' ? 'স্ট্যাটাস চেক করুন (Refresh)' : 'Check Approval Status'}
+              {L('স্ট্যাটাস চেক করুন (Refresh)', 'Check Approval Status', 'अनुमोदन स्थिति जांचें', 'منظوری کی حیثیت چیک کریں')}
             </button>
             <button
               type="button"
               onClick={handleSwitchAccount}
               className="w-full py-2.5 px-4 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              {lang === 'bn' ? 'অন্য Google অ্যাকাউন্ট দিয়ে লগইন করুন' : 'Switch Google Account'}
+              {L('অন্য Google অ্যাকাউন্ট দিয়ে লগইন করুন', 'Switch Google Account', 'अन्य Google खाता चुनें', 'دوسرا Google اکاؤنٹ منتخب کریں')}
             </button>
             <button
               type="button"
@@ -1013,7 +1079,7 @@ export default function App() {
             </span>
             <div className="flex items-center gap-2">
               <a href={SUPPORT_TEL_HREF} className="text-blue-600 hover:underline font-medium">
-                {lang === 'bn' ? 'কল' : 'Call'}
+                {L('কল', 'Call', 'कॉल', 'کال')}
               </a>
               <span aria-hidden="true">·</span>
               <a
@@ -1045,9 +1111,7 @@ export default function App() {
                 {shopSummary.reason === 'suspended'
                   ? 'ACCOUNT SUSPENDED'
                   : isTrialEnded
-                  ? lang === 'bn'
-                    ? '১৫ দিনের ফ্রি ট্রায়াল শেষ হয়েছে'
-                    : '15-DAY FREE TRIAL ENDED'
+                  ? L('১৫ দিনের ফ্রি ট্রায়াল শেষ হয়েছে', '15-DAY FREE TRIAL ENDED', '15 दिन का निःशुल्क ट्रायल समाप्त', '15 دن کا مفت ٹرائل ختم ہو گیا')
                   : shopSummary.reason === 'expired'
                   ? 'YEARLY LICENSE EXPIRED'
                   : 'YEARLY ACTIVATION REQUIRED'}
@@ -1063,25 +1127,34 @@ export default function App() {
 
           {isTrialEnded && (
             <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
-              {lang === 'bn'
-                ? `আপনার ১৫ দিনের ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে। দোকানের সকল ডাটা নিরাপদ আছে — ${formatBdt(
-                    shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                  )} পেমেন্ট করে TrxID জমা দিন। HishabDesk অ্যাডমিন প্যানেল থেকে এপ্রুভ করার সাথে সাথেই আপনার অটো লাইসেন্স কী তৈরি হয়ে দোকান চালু হয়ে যাবে।`
-                : `Your 15-day free trial has ended. All store records are safe. Send ${formatBdt(
-                    shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                  )} and submit your TrxID below — once approved in Admin Panel, your auto-generated license key activates your store instantly.`}
+              {L(
+                `আপনার ১৫ দিনের ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে। দোকানের সকল ডাটা নিরাপদ আছে — ${formatBdt(
+                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                )} পেমেন্ট করে TrxID জমা দিন।`,
+                `Your 15-day free trial has ended. All store records are safe. Send ${formatBdt(
+                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                )} and submit your TrxID below to activate.`,
+                `आपका 15 दिन का ट्रायल समाप्त हो गया है। सारा डेटा सुरक्षित है — ${formatBdt(
+                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                )} भुगतान कर TrxID जमा करें।`,
+                `آپ کا 15 دن کا ٹرائل ختم ہو گیا ہے۔ تمام ڈیٹا محفوظ ہے — ${formatBdt(
+                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
+                )} ادائیگی کر کے TrxID جمع کریں۔`
+              )}
             </div>
           )}
 
           {shopSummary.reason === 'suspended' ? (
             <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/30 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300">
-              {lang === 'bn'
-                ? 'আপনার দোকানের সাবস্ক্রিপশন সাময়িকভাবে স্থগিত করা হয়েছে। অনুগ্রহ করে HishabDesk হেল্প ডেস্কে যোগাযোগ করুন।'
-                : 'This shop subscription has been suspended. Please contact HishabDesk Help Desk.'}
+              {L(
+                'আপনার দোকানের সাবস্ক্রিপশন সাময়িকভাবে স্থগিত করা হয়েছে। অনুগ্রহ করে HishabDesk হেল্প ডেস্কে যোগাযোগ করুন।',
+                'This shop subscription has been suspended. Please contact HishabDesk Help Desk.',
+                'इस दुकान की सदस्यता अस्थायी रूप से निलंबित है। कृपया HishabDesk हेल्प डेस्क से संपर्क करें।',
+                'اس دکان کی سبسکرپشن عارضی طور پر معطل ہے۔ براہ کرم HishabDesk ہیلپ ڈیسک سے رابطہ کریں۔'
+              )}
             </div>
           ) : isOwner ? (
             <div className="space-y-4 text-xs">
-              {/* Option A: Instant License Key */}
               <form
                 onSubmit={handleRedeemKey}
                 className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5"
@@ -1089,9 +1162,7 @@ export default function App() {
                 <div className="font-semibold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
                   <KeyRound className="w-4 h-4 text-blue-600" />
                   <span>
-                    {lang === 'bn'
-                      ? '১. লাইসেন্স কী দিয়ে সাথে সাথে চালু করুন'
-                      : '1. Activate Immediately with License Key'}
+                    {L('১. লাইসেন্স কী দিয়ে সাথে সাথে চালু করুন', '1. Activate Immediately with License Key', '1. लाइसेंस कुंजी से तुरंत सक्रिय करें', '1. لائسنس کی سے فوری فعال کریں')}
                   </span>
                 </div>
                 <div className="flex gap-2">
@@ -1107,12 +1178,11 @@ export default function App() {
                     disabled={actBusy}
                     className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
                   >
-                    {actBusy ? '...' : lang === 'bn' ? 'এক্টিভেট' : 'Activate'}
+                    {actBusy ? '...' : L('এক্টিভেট', 'Activate', 'सक्रिय करें', 'فعال کریں')}
                   </button>
                 </div>
               </form>
 
-              {/* Option B: Pay to 01411170955 & Submit Payment TrxID to HishabDesk */}
               <form
                 onSubmit={handleSubmitPaymentTrx}
                 className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3"
@@ -1120,22 +1190,24 @@ export default function App() {
                 <div className="font-semibold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
                   <CreditCard className="w-4 h-4 text-emerald-600" />
                   <span>
-                    {lang === 'bn'
-                      ? `২. বিকাশ / নগদ পেমেন্ট TrxID জমা দিন (${formatBdt(
-                          shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                        )} / বছর)`
-                      : `2. Pay & Submit bKash / Nagad TrxID (${formatBdt(
-                          shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                        )} / year)`}
+                    {L(
+                      `২. পেমেন্ট TrxID জমা দিন (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / বছর)`,
+                      `2. Submit Payment TrxID (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / year)`,
+                      `2. भुगतान TrxID जमा करें (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / वर्ष)`,
+                      `2. ادائیگی TrxID جمع کریں (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / سال)`
+                    )}
                   </span>
                 </div>
 
                 <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">
-                      {lang === 'bn'
-                        ? 'পেমেন্ট ও হেল্প ডেস্ক নম্বর (bKash / Nagad / Rocket):'
-                        : 'Payment & Support Number (bKash / Nagad / Rocket):'}
+                      {L(
+                        'পেমেন্ট ও হেল্প ডেস্ক নম্বর (bKash / Nagad / Rocket / WhatsApp):',
+                        'Payment & Support Number (WhatsApp / bKash / Nagad):',
+                        'भुगतान और सहायता नंबर (WhatsApp / UPI के लिए संपर्क करें):',
+                        'ادائیگی اور سپورٹ نمبر (WhatsApp / رابطہ):'
+                      )}
                     </div>
                     <div className="text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
                       {SUPPORT_PHONE_RAW}{' '}
@@ -1150,15 +1222,9 @@ export default function App() {
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold"
                   >
                     {copiedSupport ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedSupport ? 'Copied' : lang === 'bn' ? 'নম্বর কপি' : 'Copy'}</span>
+                    <span>{copiedSupport ? 'Copied' : L('নম্বর কপি', 'Copy', 'कॉपी', 'کاپی')}</span>
                   </button>
                 </div>
-
-                <p className="text-slate-500 leading-relaxed">
-                  {lang === 'bn'
-                    ? 'উপরের নম্বরে পেমেন্ট করে TrxID সাবমিট করলে HishabDesk অ্যাডমিন প্যানেল থেকে এপ্রুভ করার সাথে সাথেই অটো লাইসেন্স কী জেনারেট হয়ে আপনার দোকান চালু হয়ে যাবে।'
-                    : 'Send fee to the number above and submit TrxID. When HishabDesk Admin approves it, an auto-generated license key activates your store automatically.'}
-                </p>
 
                 {shopTenant?.paymentTrxId && (
                   <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 font-mono">
@@ -1175,6 +1241,9 @@ export default function App() {
                     <option value="bKash">bKash</option>
                     <option value="Nagad">Nagad</option>
                     <option value="Rocket">Rocket</option>
+                    <option value="UPI">UPI</option>
+                    <option value="JazzCash">JazzCash</option>
+                    <option value="Easypaisa">Easypaisa</option>
                     <option value="Bank Transfer">Bank</option>
                   </select>
                   <input
@@ -1189,16 +1258,19 @@ export default function App() {
                     disabled={actBusy}
                     className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 text-white font-semibold rounded-lg disabled:opacity-50 whitespace-nowrap"
                   >
-                    {lang === 'bn' ? 'জমা দিন' : 'Submit'}
+                    {L('জমা দিন', 'Submit', 'जमा करें', 'جمع کریں')}
                   </button>
                 </div>
               </form>
             </div>
           ) : (
             <div className="p-4 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-300">
-              {lang === 'bn'
-                ? 'এই দোকানের বার্ষিক সাবস্ক্রিপশন এখনো চালু হয়নি। অনুগ্রহ করে দোকানের মালিককে পেমেন্ট বা লাইসেন্স এক্টিভ করতে বলুন।'
-                : 'This shop yearly subscription is currently inactive. Ask your shop owner to submit payment or activate a key.'}
+              {L(
+                'এই দোকানের বার্ষিক সাবস্ক্রিপশন এখনো চালু হয়নি। অনুগ্রহ করে দোকানের মালিককে পেমেন্ট বা লাইসেন্স এক্টিভ করতে বলুন।',
+                'This shop yearly subscription is currently inactive. Ask your shop owner to submit payment or activate a key.',
+                'इस दुकान की वार्षिक सदस्यता निष्क्रिय है। कृपया दुकान मालिक से भुगतान या सक्रियण करने को कहें।',
+                'اس دکان کی سالانہ سبسکرپشن غیر فعال ہے۔ براہ کرم دکان کے مالک سے ادائیگی یا ایکٹیویشن کا کہیں۔'
+              )}
             </div>
           )}
 
@@ -1208,12 +1280,11 @@ export default function App() {
             </div>
           )}
 
-          {/* Direct Help Desk Support Bar */}
           <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
             <div className="flex items-center gap-2">
               <Headphones className="w-4 h-4 text-blue-600 shrink-0" />
               <span className="text-slate-600 dark:text-slate-300">
-                {lang === 'bn' ? 'সাপোর্ট / WhatsApp:' : 'Help Desk:'}{' '}
+                {L('সাপোর্ট / WhatsApp:', 'Help Desk:', 'सहायता / WhatsApp:', 'سپورٹ / WhatsApp:')}{' '}
                 <strong className="font-mono text-slate-900 dark:text-white">{SUPPORT_PHONE_RAW}</strong>
               </span>
             </div>
@@ -1223,7 +1294,7 @@ export default function App() {
                 className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 font-semibold hover:bg-slate-100"
               >
                 <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
-                <span>{lang === 'bn' ? 'কল করুন' : 'Call'}</span>
+                <span>{L('কল করুন', 'Call', 'कॉल करें', 'کال کریں')}</span>
               </a>
               <a
                 href={SUPPORT_WHATSAPP_HREF}
@@ -1244,14 +1315,14 @@ export default function App() {
               onClick={handleRefreshShopStatus}
               className="flex-1 py-2.5 px-4 bg-blue-600 hover:bg-blue-700 text-white rounded-xl text-xs font-semibold"
             >
-              {lang === 'bn' ? 'এক্টিভেশন স্ট্যাটাস চেক করুন' : 'Check Activation Status'}
+              {L('এক্টিভেশন স্ট্যাটাস চেক করুন', 'Check Activation Status', 'सक्रियण स्थिति जांचें', 'ایکٹیویشن حیثیت چیک کریں')}
             </button>
             <button
               type="button"
               onClick={handleSwitchAccount}
               className="py-2.5 px-4 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-medium"
             >
-              {lang === 'bn' ? 'অ্যাকাউন্ট পরিবর্তন' : 'Switch Account'}
+              {L('অ্যাকাউন্ট পরিবর্তন', 'Switch Account', 'खाता बदलें', 'اکاؤنٹ تبدیل کریں')}
             </button>
             <button
               type="button"
@@ -1290,23 +1361,23 @@ export default function App() {
     { id: 'pos', label: t.navPos, icon: ShoppingCart },
     {
       id: 'inventory',
-      label: lang === 'bn' ? businessPreset.navInventoryBn : businessPreset.navInventoryEn,
+      label: L(businessPreset.navInventoryBn, businessPreset.navInventoryEn, t.navInventory, t.navInventory),
       icon: Package,
     },
     { id: 'purchases', label: t.navPurchases, icon: ShoppingBag },
     {
       id: 'shipments',
-      label: lang === 'bn' ? businessPreset.navShipmentsBn : businessPreset.navShipmentsEn,
+      label: L(businessPreset.navShipmentsBn, businessPreset.navShipmentsEn, t.navShipments, t.navShipments),
       icon: Ship,
     },
     {
       id: 'dealers',
-      label: lang === 'bn' ? businessPreset.navDealersBn : businessPreset.navDealersEn,
+      label: L(businessPreset.navDealersBn, businessPreset.navDealersEn, t.navDealers, t.navDealers),
       icon: BookOpen,
     },
     {
       id: 'rma',
-      label: lang === 'bn' ? businessPreset.navRmaBn : businessPreset.navRmaEn,
+      label: L(businessPreset.navRmaBn, businessPreset.navRmaEn, t.navRma, t.navRma),
       icon: RotateCcw,
     },
     { id: 'reports', label: t.navReports, icon: BarChart3 },
@@ -1321,7 +1392,7 @@ export default function App() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 flex">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-slate-900 text-slate-200 border-r border-slate-800 shrink-0">
+      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-slate-900 text-slate-200 border-e border-slate-800 shrink-0">
         <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
           <HishabDeskLogo size="md" />
           <div className="min-w-0 flex-1">
@@ -1329,7 +1400,7 @@ export default function App() {
               {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 truncate">
-              {lang === 'bn' ? businessPreset.shortBn : businessPreset.shortEn} ·{' '}
+              {getPresetShort(businessPreset, lang)} ·{' '}
               {profile.orgId === DEFAULT_ORG_ID ? settings.shopName : 'HishabDesk'}
             </div>
           </div>
@@ -1364,7 +1435,7 @@ export default function App() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors whitespace-nowrap disabled:opacity-60"
             >
               <RefreshCw className={`w-4 h-4 shrink-0 ${dataLoading ? 'animate-spin text-blue-400' : ''}`} />
-              <span>{lang === 'bn' ? 'ডাটা রিফ্রেশ (Sync)' : 'Refresh Data'}</span>
+              <span>{L('ডাটা রিফ্রেশ (Sync)', 'Refresh Data', 'डेटा रीफ़्रेश करें', 'ڈیٹا ریفریش کریں')}</span>
             </button>
             <button
               type="button"
@@ -1372,7 +1443,7 @@ export default function App() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors whitespace-nowrap"
             >
               <RotateCw className="w-4 h-4 shrink-0" />
-              <span>{lang === 'bn' ? 'অ্যাপ রিলোড (Reload)' : 'Reload App'}</span>
+              <span>{L('অ্যাপ রিলোড (Reload)', 'Reload App', 'ऐप रीलोड करें', 'ایپ ری لوڈ کریں')}</span>
             </button>
             <button
               type="button"
@@ -1380,7 +1451,7 @@ export default function App() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-emerald-300 hover:bg-emerald-950/50 hover:text-emerald-200 transition-colors whitespace-nowrap"
             >
               <CloudUpload className="w-4 h-4 shrink-0" />
-              <span>{lang === 'bn' ? 'Google Drive / ব্যাকআপ' : 'Drive & Cloud Backup'}</span>
+              <span>{L('Google Drive / ব্যাকআপ', 'Drive & Cloud Backup', 'ड्राइव व क्लाउड बैकअप', 'ڈرائیو اور کلاؤڈ بیک اپ')}</span>
             </button>
             <button
               type="button"
@@ -1388,7 +1459,7 @@ export default function App() {
               className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-amber-300 hover:bg-amber-950/40 hover:text-amber-200 transition-colors whitespace-nowrap"
             >
               <BookOpen className="w-4 h-4 shrink-0" />
-              <span>{lang === 'bn' ? 'ইউজার ম্যানুয়াল (গাইড)' : 'User Manual & Guide'}</span>
+              <span>{L('ইউজার ম্যানুয়াল (গাইড)', 'User Manual & Guide', 'यूज़र मैनुअल व गाइड', 'یوزر مینوئل اور گائیڈ')}</span>
             </button>
             <button
               type="button"
@@ -1397,7 +1468,7 @@ export default function App() {
             >
               <Headphones className="w-4 h-4 shrink-0" />
               <span className="truncate">
-                {lang === 'bn' ? `হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}` : `Help Desk · ${SUPPORT_PHONE_RAW}`}
+                {L(`হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}`, `Help Desk · ${SUPPORT_PHONE_RAW}`, `सहायता · ${SUPPORT_PHONE_RAW}`, `سپورٹ · ${SUPPORT_PHONE_RAW}`)}
               </span>
             </button>
           </div>
@@ -1408,8 +1479,8 @@ export default function App() {
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
-              className="flex items-center gap-2.5 min-w-0 flex-1 text-left group rounded-lg hover:bg-slate-800/50 p-1 -m-1 transition-colors"
-              title={lang === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
+              className="flex items-center gap-2.5 min-w-0 flex-1 text-start group rounded-lg hover:bg-slate-800/50 p-1 -m-1 transition-colors"
+              title={L('প্রোফাইল এডিট করুন', 'Edit Profile', 'प्रोफ़ाइल संपादित करें', 'پروفائل ترمیم کریں')}
             >
               <UserAvatar
                 photoUrl={profile.photoUrl}
@@ -1494,7 +1565,7 @@ export default function App() {
                   className="min-h-[38px] inline-flex items-center gap-1.5 px-3 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 text-xs font-semibold"
                 >
                   <Pencil className="w-3.5 h-3.5" />
-                  <span>{lang === 'bn' ? 'প্রোফাইল' : 'Profile'}</span>
+                  <span>{L('প্রোফাইল', 'Profile', 'प्रोफ़ाइल', 'پروفائل')}</span>
                 </button>
                 <button
                   type="button"
@@ -1543,7 +1614,7 @@ export default function App() {
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold disabled:opacity-60"
               >
                 <RefreshCw className={`w-4 h-4 ${dataLoading ? 'animate-spin' : ''}`} />
-                <span>{lang === 'bn' ? 'ডাটা রিফ্রেশ' : 'Refresh Data'}</span>
+                <span>{L('ডাটা রিফ্রেশ', 'Refresh Data', 'डेटा रीफ़्रेश', 'ڈیٹا ریفریش')}</span>
               </button>
               <button
                 type="button"
@@ -1551,7 +1622,7 @@ export default function App() {
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold"
               >
                 <RotateCw className="w-4 h-4" />
-                <span>{lang === 'bn' ? 'অ্যাপ রিলোড' : 'Reload App'}</span>
+                <span>{L('অ্যাপ রিলোড', 'Reload App', 'ऐप रीलोड', 'ایپ ری لوڈ')}</span>
               </button>
               <button
                 type="button"
@@ -1562,7 +1633,7 @@ export default function App() {
                 className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 rounded-xl text-xs font-semibold"
               >
                 <CloudUpload className="w-4 h-4" />
-                <span>{lang === 'bn' ? 'Google Drive ও মাস্টার ব্যাকআপ' : 'Google Drive & Master Backup'}</span>
+                <span>{L('Google Drive ও মাস্টার ব্যাকআপ', 'Google Drive & Master Backup', 'Google Drive और मास्टर बैकअप', 'گوگل ڈرائیو اور ماسٹر بیک اپ')}</span>
               </button>
               <button
                 type="button"
@@ -1573,7 +1644,7 @@ export default function App() {
                 className="col-span-2 min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 rounded-xl text-xs font-semibold"
               >
                 <BookOpen className="w-4 h-4" />
-                <span>{lang === 'bn' ? 'ইউজার ম্যানুয়াল ও সব ট্যাবের গাইড' : 'User Manual & Tab Guides'}</span>
+                <span>{L('ইউজার ম্যানুয়াল ও সব ট্যাবের গাইড', 'User Manual & Tab Guides', 'यूज़र मैनुअल और सभी टैब गाइड', 'یوزر مینوئل اور تمام ٹیب گائیڈز')}</span>
               </button>
               <button
                 type="button"
@@ -1585,9 +1656,7 @@ export default function App() {
               >
                 <Headphones className="w-4 h-4 text-blue-600" />
                 <span>
-                  {lang === 'bn'
-                    ? `হেল্প ডেস্ক & WhatsApp · ${SUPPORT_PHONE_RAW}`
-                    : `Help Desk & WhatsApp · ${SUPPORT_PHONE_RAW}`}
+                  {L(`হেল্প ডেস্ক & WhatsApp · ${SUPPORT_PHONE_RAW}`, `Help Desk & WhatsApp · ${SUPPORT_PHONE_RAW}`, `सहायता व WhatsApp · ${SUPPORT_PHONE_RAW}`, `سپورٹ اور WhatsApp · ${SUPPORT_PHONE_RAW}`)}
                 </span>
               </button>
               <button
@@ -1599,15 +1668,20 @@ export default function App() {
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"
               >
                 <Download className="w-4 h-4" />
-                <span>{lang === 'bn' ? 'APK / EXE ডাউনলোড' : 'Install App'}</span>
+                <span>{L('APK / EXE ডাউনলোড', 'Install App', 'ऐप इंस्टॉल करें', 'ایپ انسٹال کریں')}</span>
               </button>
-              <button
-                type="button"
-                onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
+              <select
+                value={lang}
+                onChange={(e) => setLang(e.target.value as LangCode)}
+                aria-label="Language"
+                className="min-h-[44px] px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold"
               >
-                <span>{lang === 'bn' ? 'English ভাষা' : 'বাংলা ভাষা'}</span>
-              </button>
+                {LANG_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.nativeLabel}
+                  </option>
+                ))}
+              </select>
             </div>
 
             <button
@@ -1646,10 +1720,13 @@ export default function App() {
                       }`}
                     >
                       {shopTenant.plan === 'trial'
-                        ? lang === 'bn'
-                          ? `১৫ দিন ফ্রি ট্রায়াল (${shopSummary.daysLeft} দিন বাকি)`
-                          : `Free Trial (${shopSummary.daysLeft}d left)`
-                        : `${shopSummary.daysLeft}d license left`}
+                        ? L(
+                            `১৫ দিন ফ্রি ট্রায়াল (${shopSummary.daysLeft} দিন বাকি)`,
+                            `Free Trial (${shopSummary.daysLeft}d left)`,
+                            `15 दिन निःशुल्क ट्रायल (${shopSummary.daysLeft} दिन शेष)`,
+                            `15 دن مفت ٹرائل (${shopSummary.daysLeft} دن باقی)`
+                          )
+                        : `${shopSummary.daysLeft}d`}
                     </span>
                   </>
                 )}
@@ -1668,14 +1745,10 @@ export default function App() {
               onClick={() => toggleGuideEnabled()}
               title={
                 guideEnabled
-                  ? lang === 'bn'
-                    ? 'ব্যবহার গাইড বন্ধ করুন'
-                    : 'Hide inline guides'
-                  : lang === 'bn'
-                  ? 'ব্যবহার গাইড চালু করুন'
-                  : 'Show inline guides'
+                  ? L('ব্যবহার গাইড বন্ধ করুন', 'Hide inline guides', 'गाइड छुपाएं', 'گائیڈ چھپائیں')
+                  : L('ব্যবহার গাইড চালু করুন', 'Show inline guides', 'गाइड दिखाएं', 'گائیڈ دکھائیں')
               }
-              aria-label={lang === 'bn' ? 'ব্যবহার গাইড' : 'Toggle Guide'}
+              aria-label={L('ব্যবহার গাইড', 'Toggle Guide', 'गाइड टॉगल करें', 'گائیڈ ٹوگل کریں')}
               className={`min-h-[36px] min-w-[36px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-2.5 py-1.5 rounded-lg border text-xs font-medium whitespace-nowrap shrink-0 transition-colors ${
                 guideEnabled
                   ? 'border-blue-300 dark:border-blue-700 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300'
@@ -1685,12 +1758,8 @@ export default function App() {
               <BookOpen className="w-3.5 h-3.5 shrink-0" />
               <span className="hidden md:inline">
                 {guideEnabled
-                  ? lang === 'bn'
-                    ? 'গাইড: চালু'
-                    : 'Guide: On'
-                  : lang === 'bn'
-                  ? 'গাইড'
-                  : 'Guide'}
+                  ? L('গাইড: চালু', 'Guide: On', 'गाइड: चालू', 'گائیڈ: آن')
+                  : L('গাইড', 'Guide', 'गाइड', 'گائیڈ')}
               </span>
             </button>
             <button
@@ -1703,13 +1772,18 @@ export default function App() {
             >
               <RefreshCw className={`w-4 h-4 ${dataLoading ? 'animate-spin' : ''}`} />
             </button>
-            <button
-              type="button"
-              onClick={() => setLang(lang === 'bn' ? 'en' : 'bn')}
-              className="hidden sm:inline-flex min-h-[36px] items-center px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
+            <select
+              value={lang}
+              onChange={(e) => setLang(e.target.value as LangCode)}
+              aria-label="Language"
+              className="hidden sm:inline-flex min-h-[36px] px-2 py-1.5 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 shrink-0"
             >
-              {lang === 'bn' ? 'EN' : 'বাংলা'}
-            </button>
+              {LANG_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code}>
+                  {opt.shortLabel} · {opt.nativeLabel}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={() => setDarkMode((d) => !d)}
@@ -1723,7 +1797,7 @@ export default function App() {
               type="button"
               onClick={() => setProfileModalOpen(true)}
               className="hidden sm:inline-flex min-h-[36px] items-center gap-2 px-1.5 sm:px-2 py-1 rounded-lg border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 shrink-0"
-              title={lang === 'bn' ? 'প্রোফাইল এডিট করুন' : 'Edit Profile'}
+              title={L('প্রোফাইল এডিট করুন', 'Edit Profile', 'प्रोफ़ाइल संपादित करें', 'پروفائل ترمیم کریں')}
             >
               <UserAvatar
                 photoUrl={profile.photoUrl}
@@ -1756,9 +1830,12 @@ export default function App() {
               <div className="flex items-center gap-2 font-medium">
                 <KeyRound className="w-4 h-4 text-amber-600 shrink-0" />
                 <span>
-                  {lang === 'bn'
-                    ? `আপনার বাৎসরিক লাইসেন্সের মেয়াদ আর মাত্র ${shopSummary.daysLeft} দিন বাকি আছে। নিরবচ্ছিন্ন সেবার জন্য লাইসেন্স রিনিউ করুন।`
-                    : `Your yearly store license expires in ${shopSummary.daysLeft} day(s). Renew early to avoid counter interruption.`}
+                  {L(
+                    `আপনার বাৎসরিক লাইসেন্সের মেয়াদ আর মাত্র ${shopSummary.daysLeft} দিন বাকি আছে। নিরবচ্ছিন্ন সেবার জন্য লাইসেন্স রিনিউ করুন।`,
+                    `Your yearly store license expires in ${shopSummary.daysLeft} day(s). Renew early to avoid counter interruption.`,
+                    `आपका वार्षिक स्टोर लाइसेंस ${shopSummary.daysLeft} दिन में समाप्त हो रहा है। कृपया समय पर नवीनीकरण करें।`,
+                    `آپ کا سالانہ اسٹور لائسنس ${shopSummary.daysLeft} دن میں ختم ہو رہا ہے۔ براہ کرم وقت پر تجدید کریں۔`
+                  )}
                 </span>
               </div>
               <button
@@ -1766,7 +1843,7 @@ export default function App() {
                 onClick={() => setActiveTab('settings')}
                 className="px-3 py-1 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-md whitespace-nowrap"
               >
-                {lang === 'bn' ? 'লাইসেন্স রিনিউ করুন' : 'Renew License'}
+                {L('লাইসেন্স রিনিউ করুন', 'Renew License', 'लाइसेंस नवीनीकरण करें', 'لائسنس کی تجدید کریں')}
               </button>
             </div>
           )}
@@ -1963,7 +2040,7 @@ export default function App() {
         </main>
         </GuideHintsContext.Provider>
 
-        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-2 text-center sm:text-left">
+        <footer className="no-print border-t border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-6 py-3 pb-20 lg:pb-3 text-[11px] text-slate-500 flex flex-col sm:flex-row sm:flex-wrap items-center justify-between gap-2 text-center sm:text-start">
           <span className="truncate max-w-full">
             © {new Date().getFullYear()} Al Amin Hardware Academy
           </span>
@@ -1973,7 +2050,7 @@ export default function App() {
               onClick={() => openPublicInfo('help')}
               className="font-semibold text-emerald-600 dark:text-emerald-400 hover:underline whitespace-nowrap"
             >
-              {lang === 'bn' ? `হেল্প · ${SUPPORT_PHONE_RAW}` : `Help · ${SUPPORT_PHONE_RAW}`}
+              {L(`হেল্প · ${SUPPORT_PHONE_RAW}`, `Help · ${SUPPORT_PHONE_RAW}`, `सहायता · ${SUPPORT_PHONE_RAW}`, `سپورٹ · ${SUPPORT_PHONE_RAW}`)}
             </button>
             <span aria-hidden="true">·</span>
             <button
@@ -1981,7 +2058,7 @@ export default function App() {
               onClick={() => openPublicInfo('features')}
               className="hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap"
             >
-              {lang === 'bn' ? 'ফিচার' : 'Features'}
+              {L('ফিচার', 'Features', 'विशेषताएं', 'خصوصیات')}
             </button>
             <span aria-hidden="true">·</span>
             <button
@@ -1989,7 +2066,7 @@ export default function App() {
               onClick={() => openPublicInfo('terms')}
               className="hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap"
             >
-              Terms
+              {L('শর্তাবলী', 'Terms', 'शर्तें', 'شرائط')}
             </button>
             <span aria-hidden="true">·</span>
             <button
@@ -1997,7 +2074,7 @@ export default function App() {
               onClick={() => openPublicInfo('privacy')}
               className="hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap"
             >
-              Privacy
+              {L('প্রাইভেসি', 'Privacy', 'गोपनीयता', 'رازداری')}
             </button>
           </div>
           <span>
@@ -2016,22 +2093,22 @@ export default function App() {
             [
               {
                 id: 'dashboard' as NavTab,
-                label: lang === 'bn' ? 'হোম' : 'Home',
+                label: L('হোম', 'Home', 'होम', 'ہوم'),
                 icon: LayoutDashboard,
               },
               {
                 id: 'pos' as NavTab,
-                label: lang === 'bn' ? 'মেমো/POS' : 'POS',
+                label: L('মেমো/POS', 'POS', 'बिल/POS', 'بل/POS'),
                 icon: ShoppingCart,
               },
               {
                 id: 'inventory' as NavTab,
-                label: lang === 'bn' ? 'স্টক' : 'Stock',
+                label: L('স্টক', 'Stock', 'स्टॉक', 'اسٹاک'),
                 icon: Package,
               },
               {
                 id: 'dealers' as NavTab,
-                label: lang === 'bn' ? 'ডিলার' : 'Dealers',
+                label: L('ডিলার', 'Dealers', 'डीलर', 'ڈیلر'),
                 icon: BookOpen,
               },
             ] as const
@@ -2068,7 +2145,7 @@ export default function App() {
           >
             <Menu className="w-5 h-5" />
             <span className="text-[10px] tracking-tight">
-              {lang === 'bn' ? 'মেনু' : 'More'}
+              {L('মেনু', 'More', 'मेनू', 'مینو')}
             </span>
           </button>
         </div>

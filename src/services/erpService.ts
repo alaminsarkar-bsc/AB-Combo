@@ -23,8 +23,10 @@ import type {
   BusinessType,
   CashClosing,
   ChinaShipment,
+  CountryCode,
   Dealer,
   DealerTier,
+  ImportOriginCode,
   LedgerEntryType,
   LedgerPaymentMethod,
   LedgerTransaction,
@@ -325,6 +327,14 @@ export async function registerNewShopTenant(params: {
   warrantyNotice?: string;
   memoFooterText?: string;
   referredByCode?: string;
+  countryCode?: CountryCode;
+  currencyCode?: string;
+  currencySymbol?: string;
+  phoneDialCode?: string;
+  vatLabel?: string;
+  defaultImportCountry?: ImportOriginCode;
+  defaultImportCurrency?: string;
+  defaultImportRate?: number;
 }): Promise<{ profile: UserProfile; shop: ShopTenant }> {
   const shopId = `shop_${params.uid}`.slice(0, 128);
   const cleanEmail = params.email.trim().toLowerCase().slice(0, 200);
@@ -333,7 +343,12 @@ export async function registerNewShopTenant(params: {
   const cleanOwner = params.ownerName.trim().slice(0, 120) || 'Shop Owner';
   const cleanPhone = params.phone.trim().slice(0, 30);
   const cleanDistrict = params.district.trim().slice(0, 60);
-  const cleanAddress = (params.address.trim() || `${cleanDistrict}, Bangladesh`).slice(0, 250);
+  const cleanCountry: CountryCode = params.countryCode || 'BD';
+  const countryDefaultName =
+    cleanCountry === 'IN' ? 'India' : cleanCountry === 'PK' ? 'Pakistan' : cleanCountry === 'OTHER' ? '' : 'Bangladesh';
+  const cleanAddress = (
+    params.address.trim() || [cleanDistrict, countryDefaultName].filter(Boolean).join(', ')
+  ).slice(0, 250);
   const cleanPrefix =
     (params.memoPrefix || 'HD')
       .trim()
@@ -341,9 +356,13 @@ export async function registerNewShopTenant(params: {
       .replace(/[^A-Z0-9_-]/g, '')
       .slice(0, 16) || 'HD';
   const cleanRmbRate =
-    Number(params.defaultRmbRate) > 0 && Number(params.defaultRmbRate) <= 1000
+    Number(params.defaultRmbRate) > 0 && Number(params.defaultRmbRate) <= 10000
       ? Number(params.defaultRmbRate)
       : 17.2;
+  const cleanImportRate =
+    Number(params.defaultImportRate) > 0 && Number(params.defaultImportRate) <= 10000
+      ? Number(params.defaultImportRate)
+      : cleanRmbRate;
   const cleanReferredBy = normalizeReferralCode(params.referredByCode || '');
   const referralCode = createReferralCodeString();
 
@@ -364,6 +383,9 @@ export async function registerNewShopTenant(params: {
       district: cleanDistrict,
       address: cleanAddress,
       businessType: cleanBusinessType,
+      countryCode: cleanCountry,
+      currencyCode: (params.currencyCode || 'BDT').slice(0, 8),
+      currencySymbol: (params.currencySymbol || '৳').slice(0, 8),
       plan: 'trial',
       status: 'active',
       annualFeeBdt: YEARLY_SUBSCRIPTION_FEE_BDT,
@@ -434,6 +456,16 @@ export async function registerNewShopTenant(params: {
       paymentBkashNagad: (params.paymentBkashNagad || '').trim().slice(0, 120),
       signLeftLabel: 'Customer / Receiver Signature',
       signRightLabel: 'Authorized Signature',
+      vatLabel: (params.vatLabel || (cleanCountry === 'BD' ? 'VAT' : cleanCountry === 'OTHER' ? 'Tax' : 'GST'))
+        .trim()
+        .slice(0, 40),
+      countryCode: cleanCountry,
+      currencyCode: (params.currencyCode || 'BDT').slice(0, 8),
+      currencySymbol: (params.currencySymbol || '৳').slice(0, 8),
+      phoneDialCode: (params.phoneDialCode ?? '880').slice(0, 8),
+      defaultImportCountry: params.defaultImportCountry || 'CN',
+      defaultImportCurrency: (params.defaultImportCurrency || 'CNY').slice(0, 8),
+      defaultImportRate: cleanImportRate,
       updatedBy: params.uid,
       updatedAt: serverTimestamp(),
     });
@@ -1034,6 +1066,21 @@ export async function saveSettings(
           10000,
           Math.max(0, Number(settings.loyaltyPointValueBdt) || 1)
         ),
+        ...(settings.countryCode ? { countryCode: settings.countryCode } : {}),
+        ...(settings.currencyCode ? { currencyCode: settings.currencyCode.slice(0, 8) } : {}),
+        ...(settings.currencySymbol ? { currencySymbol: settings.currencySymbol.slice(0, 8) } : {}),
+        ...(typeof settings.phoneDialCode === 'string'
+          ? { phoneDialCode: settings.phoneDialCode.slice(0, 8) }
+          : {}),
+        ...(settings.defaultImportCountry
+          ? { defaultImportCountry: settings.defaultImportCountry }
+          : {}),
+        ...(settings.defaultImportCurrency
+          ? { defaultImportCurrency: settings.defaultImportCurrency.slice(0, 8) }
+          : {}),
+        ...(typeof settings.defaultImportRate === 'number' && settings.defaultImportRate > 0
+          ? { defaultImportRate: Math.min(10000, settings.defaultImportRate) }
+          : {}),
         updatedBy: settings.updatedBy,
         updatedAt: serverTimestamp(),
       },
@@ -1963,6 +2010,8 @@ export async function createChinaShipment(
       supplierCity: (input.supplierCity || 'Shenzhen Huaqiangbei').slice(0, 80),
       shippingMode: input.shippingMode,
       cargoAgent: (input.cargoAgent || '').slice(0, 100),
+      originCountry: input.originCountry || 'CN',
+      importCurrency: (input.importCurrency || 'CNY').slice(0, 8),
       rmbRate: Number(input.rmbRate) || 17.2,
       weightKg: Number(input.weightKg) || 0,
       freightCostBdt: Number(input.freightCostBdt) || 0,

@@ -16,6 +16,7 @@ import {
   type SanitizedUserProfileUpdate,
   updateMyUserProfile,
 } from '../services/erpService';
+import { makeL } from '../i18n';
 import type { LangCode, UserProfile } from '../types';
 import { compressProfileImageFile } from '../utils/profileImage';
 import { UserAvatar } from './UserAvatar';
@@ -39,6 +40,7 @@ export function ProfileEditModal({
   googlePhotoUrl = '',
   onSaved,
 }: ProfileEditModalProps) {
+  const L = makeL(lang);
   const [displayName, setDisplayName] = useState(profile.displayName);
   const [designation, setDesignation] = useState(profile.designation || '');
   const [photoUrl, setPhotoUrl] = useState(profile.photoUrl || '');
@@ -81,9 +83,7 @@ export function ProfileEditModal({
       setErrorMsg(
         err instanceof Error
           ? err.message
-          : lang === 'bn'
-          ? 'ছবি প্রসেস করা যায়নি।'
-          : 'Failed to process image.'
+          : L('ছবি প্রসেস করা যায়নি।', 'Failed to process image.', 'छवि प्रोसेस नहीं हो सकी।', 'تصویر پروسیس نہیں ہو سکی۔')
       );
     } finally {
       setUploadingImage(false);
@@ -93,7 +93,7 @@ export function ProfileEditModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!displayName.trim()) {
-      setErrorMsg(lang === 'bn' ? 'আপনার নাম লিখুন।' : 'Display name is required.');
+      setErrorMsg(L('আপনার নাম লিখুন।', 'Display name is required.', 'कृपया अपना नाम लिखें।', 'براہ کرم اپنا نام لکھیں۔'));
       return;
     }
     setSaving(true);
@@ -121,9 +121,12 @@ export function ProfileEditModal({
 
       onSaved(updated);
       setSuccessMsg(
-        lang === 'bn'
-          ? 'আপনার প্রোফাইল সফলভাবে আপডেট হয়েছে!'
-          : 'Your profile has been updated!'
+        L(
+          'আপনার প্রোফাইল সফলভাবে আপডেট হয়েছে!',
+          'Your profile has been updated!',
+          'आपकी प्रोफ़ाइल सफलतापूर्वक अपडेट हो गई!',
+          'آپ کی پروفائل کامیابی سے اپ ڈیٹ ہو گئی!'
+        )
       );
     } catch (err) {
       setErrorMsg(
@@ -145,7 +148,7 @@ export function ProfileEditModal({
             </div>
             <div className="min-w-0">
               <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white truncate">
-                {lang === 'bn' ? 'প্রোফাইল এডিট (ছবি ও বায়ো)' : 'Edit My Profile'}
+                {L('প্রোফাইল এডিট (ছবি ও বায়ো)', 'Edit My Profile', 'प्रोफ़ाइल संपादित करें', 'پروفائل میں ترمیم کریں')}
               </h2>
               <p className="text-[11px] font-mono text-slate-500 truncate">
                 {profile.email}
@@ -175,8 +178,8 @@ export function ProfileEditModal({
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploadingImage}
-                title={lang === 'bn' ? 'ছবি পরিবর্তন করুন' : 'Change photo'}
-                className="absolute -bottom-1.5 -right-1.5 w-7 h-7 rounded-lg bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-sm hover:opacity-90 disabled:opacity-50"
+                title={L('ছবি পরিবর্তন করুন', 'Change photo', 'फ़ोटो बदलें', 'تصویر تبدیل کریں')}
+                className="absolute -bottom-1.5 -end-1.5 w-7 h-7 rounded-lg bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-sm hover:opacity-90 disabled:opacity-50"
               >
                 <Camera className="w-3.5 h-3.5" />
               </button>
@@ -195,9 +198,12 @@ export function ProfileEditModal({
                   {displayName || profile.displayName}
                 </div>
                 <div className="text-[11px] text-slate-500">
-                  {lang === 'bn'
-                    ? 'গ্যালারি/কম্পিউটার থেকে ছবি আপলোড করুন অথবা Google ছবি ব্যবহার করুন।'
-                    : 'Upload a profile photo from your device, use your Google photo, or paste an image link.'}
+                  {L(
+                    'গ্যালারি/কম্পিউটার থেকে ছবি আপলোড করুন অথবা Google ছবি ব্যবহার করুন।',
+                    'Upload a profile photo from your device, use your Google photo, or paste an image link.',
+                    'डिवाइस से फ़ोटो अपलोड करें, Google फ़ोटो उपयोग करें या लिंक पेस्ट करें।',
+                    'ڈیوائس سے تصویر اپ لوڈ کریں، Google تصویر استعمال کریں یا لنک پیسٹ کریں۔'
+                  )}
                 </div>
               </div>
 
@@ -210,12 +216,8 @@ export function ProfileEditModal({
                 >
                   <Camera className="w-3.5 h-3.5" />
                   {uploadingImage
-                    ? lang === 'bn'
-                      ? 'প্রসেস হচ্ছে...'
-                      : 'Processing...'
-                    : lang === 'bn'
-                    ? 'ছবি আপলোড'
-                    : 'Upload Photo'}
+                    ? L('প্রসেস হচ্ছে...', 'Processing...', 'प्रोसेस हो रहा है...', 'پروسیس ہو رہا ہے...')
+                    : L('ছবি আপলোড', 'Upload Photo', 'फ़ोटो अपलोड करें', 'تصویر اپ لوڈ کریں')}
                 </button>
 
                 {googlePhotoUrl && photoUrl !== googlePhotoUrl && (
@@ -227,7 +229,7 @@ export function ProfileEditModal({
                     }}
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
                   >
-                    {lang === 'bn' ? 'Google ছবি নিন' : 'Use Google Photo'}
+                    {L('Google ছবি নিন', 'Use Google Photo', 'Google फ़ोटो लें', 'Google تصویر استعمال کریں')}
                   </button>
                 )}
 
@@ -237,7 +239,7 @@ export function ProfileEditModal({
                   className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
                 >
                   <Link2 className="w-3.5 h-3.5" />
-                  {lang === 'bn' ? 'লিংক' : 'Image URL'}
+                  {L('লিংক', 'Image URL', 'लिंक', 'لنک')}
                 </button>
 
                 {photoUrl && (
@@ -247,7 +249,7 @@ export function ProfileEditModal({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60 rounded-lg font-medium hover:bg-red-50 dark:hover:bg-red-950/30 whitespace-nowrap"
                   >
                     <Trash2 className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'মুছুন' : 'Remove'}
+                    {L('মুছুন', 'Remove', 'हटाएं', 'ہٹائیں')}
                   </button>
                 )}
               </div>
@@ -268,7 +270,7 @@ export function ProfileEditModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="block font-medium mb-1">
-                {lang === 'bn' ? 'আপনার নাম (মেমোতে দেখাবে) *' : 'Display Name *'}
+                {L('আপনার নাম (মেমোতে দেখাবে) *', 'Display Name *', 'आपका नाम *', 'آپ کا نام *')}
               </label>
               <input
                 required
@@ -282,7 +284,7 @@ export function ProfileEditModal({
 
             <div>
               <label className="block font-medium mb-1">
-                {lang === 'bn' ? 'পদবি / Designation' : 'Designation / Role Title'}
+                {L('পদবি / Designation', 'Designation / Role Title', 'पदनाम / Designation', 'عہدہ / Designation')}
               </label>
               <input
                 maxLength={80}
@@ -295,32 +297,32 @@ export function ProfileEditModal({
 
             <div>
               <label className="block font-medium mb-1">
-                {lang === 'bn' ? 'ফোন / WhatsApp নম্বর' : 'Phone / WhatsApp'}
+                {L('ফোন / WhatsApp নম্বর', 'Phone / WhatsApp', 'फ़ोन / WhatsApp', 'فون / WhatsApp')}
               </label>
               <div className="relative">
-                <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <Phone className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
                 <input
                   maxLength={30}
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="017XX-XXXXXX"
-                  className="w-full pl-8 pr-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  placeholder="+880 / +91 / +92..."
+                  className="w-full ps-8 pe-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
             </div>
 
             <div>
               <label className="block font-medium mb-1">
-                {lang === 'bn' ? 'ঠিকানা / শহর / কাউন্টার' : 'Location / Counter'}
+                {L('ঠিকানা / শহর / কাউন্টার', 'Location / Counter', 'शहर / काउंटर', 'شہر / کاؤنٹر')}
               </label>
               <div className="relative">
-                <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                <MapPin className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
                 <input
                   maxLength={100}
                   value={location}
                   onChange={(e) => setLocation(e.target.value)}
-                  placeholder={lang === 'bn' ? 'গুলিস্তান, ঢাকা / কাউন্টার ১' : 'Dhaka / Main Counter'}
-                  className="w-full pl-8 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  placeholder={L('ঢাকা / মেইন কাউন্টার', 'City / Main Counter', 'शहर / मुख्य काउंटर', 'شہر / مین کاؤنٹر')}
+                  className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
             </div>
@@ -328,7 +330,7 @@ export function ProfileEditModal({
             <div className="sm:col-span-2">
               <div className="flex items-center justify-between mb-1">
                 <label className="font-medium">
-                  {lang === 'bn' ? 'বায়ো / নিজের সম্পর্কে' : 'Bio / About Me'}
+                  {L('বায়ো / নিজের সম্পর্কে', 'Bio / About Me', 'परिचय / बायो', 'تعارف / بایو')}
                 </label>
                 <span className="text-[11px] font-mono tabular-nums text-slate-400">
                   {bio.length}/300
@@ -339,11 +341,12 @@ export function ProfileEditModal({
                 maxLength={300}
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder={
-                  lang === 'bn'
-                    ? 'আপনার দোকানের দায়িত্ব, অভিজ্ঞতা বা সংক্ষিপ্ত পরিচিতি লিখুন...'
-                    : 'Short introduction, role focus, or note about yourself...'
-                }
+                placeholder={L(
+                  'আপনার দোকানের দায়িত্ব, অভিজ্ঞতা বা সংক্ষিপ্ত পরিচিতি লিখুন...',
+                  'Short introduction, role focus, or note about yourself...',
+                  'अपनी भूमिका या अनुभव का संक्षिप्त परिचय लिखें...',
+                  'اپنی ذمہ داری یا تجربے کا مختصر تعارف لکھیں...'
+                )}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 resize-none"
               />
             </div>
@@ -369,7 +372,7 @@ export function ProfileEditModal({
               onClick={onClose}
               className="px-4 py-2 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
             >
-              {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
+              {L('বন্ধ করুন', 'Close', 'बंद करें', 'بند کریں')}
             </button>
             <button
               type="submit"
@@ -378,12 +381,8 @@ export function ProfileEditModal({
             >
               <Save className="w-3.5 h-3.5" />
               {saving
-                ? lang === 'bn'
-                  ? 'সেভ হচ্ছে...'
-                  : 'Saving...'
-                : lang === 'bn'
-                ? 'প্রোফাইল সেভ করুন'
-                : 'Save Profile'}
+                ? L('সেভ হচ্ছে...', 'Saving...', 'सेव हो रहा है...', 'محفوظ ہو رہا ہے...')
+                : L('প্রোফাইল সেভ করুন', 'Save Profile', 'प्रोफ़ाइल सेव करें', 'پروفائل محفوظ کریں')}
             </button>
           </div>
         </form>

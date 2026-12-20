@@ -35,9 +35,23 @@ import {
   SUPPORT_WHATSAPP_HREF,
 } from '../components/HishabDeskLogo';
 import { UserAvatar } from '../components/UserAvatar';
-import { BUSINESS_PRESETS, getBusinessPreset, type BusinessType } from '../config/businessPresets';
+import {
+  BUSINESS_PRESETS,
+  getBusinessPreset,
+  getPresetDescription,
+  getPresetLabel,
+  type BusinessType,
+} from '../config/businessPresets';
+import {
+  COUNTRY_PRESETS,
+  getCountryLabel,
+  getCountryPreset,
+  getImportOrigin,
+  getOriginLabel,
+  IMPORT_ORIGINS,
+} from '../config/countries';
 import { auth } from '../firebase';
-import { useT } from '../i18n';
+import { makeL, useT } from '../i18n';
 import {
   createStaffInvite,
   deleteStaffInvite,
@@ -56,6 +70,8 @@ import {
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from '../services/erpService';
 import type {
+  CountryCode,
+  ImportOriginCode,
   LangCode,
   ShopTenant,
   StaffInvite,
@@ -63,7 +79,12 @@ import type {
   UserProfile,
   UserRole,
 } from '../types';
-import { formatBdt, formatDateOnly } from '../utils/format';
+import {
+  formatBdt,
+  formatDateOnly,
+  getActiveCurrencySymbol,
+  setActiveStoreLocale,
+} from '../utils/format';
 import { REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
 import { compressProfileImageFile } from '../utils/profileImage';
 
@@ -115,6 +136,7 @@ export function SettingsUsersPage({
   onOpenHelpDesk,
 }: SettingsUsersPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
   const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
   const [myDesignation, setMyDesignation] = useState(profile.designation || '');
   const [myPhotoUrl, setMyPhotoUrl] = useState(profile.photoUrl || '');
@@ -131,15 +153,30 @@ export function SettingsUsersPage({
   const [businessType, setBusinessType] = useState<BusinessType>(
     settings.businessType || shopTenant?.businessType || 'mobile_parts'
   );
+  const [countryCode, setCountryCode] = useState<CountryCode>(
+    settings.countryCode || shopTenant?.countryCode || 'BD'
+  );
+  const [defaultImportCountry, setDefaultImportCountry] = useState<ImportOriginCode>(
+    settings.defaultImportCountry || getCountryPreset(settings.countryCode || shopTenant?.countryCode).defaultImportCountry
+  );
+  const [defaultImportCurrency, setDefaultImportCurrency] = useState<string>(
+    settings.defaultImportCurrency ||
+      getImportOrigin(
+        settings.defaultImportCountry || getCountryPreset(settings.countryCode || shopTenant?.countryCode).defaultImportCountry
+      ).currencyCode
+  );
   const [shopName, setShopName] = useState(settings.shopName);
   const [shopNameBn, setShopNameBn] = useState(settings.shopNameBn || '');
   const [tagline, setTagline] = useState(settings.tagline || '');
   const [address, setAddress] = useState(settings.address);
   const [phone, setPhone] = useState(settings.phone);
   const [tradeLicense, setTradeLicense] = useState(settings.tradeLicense || '');
-  const [defaultRmbRate, setDefaultRmbRate] = useState(settings.defaultRmbRate);
+  const [defaultRmbRate, setDefaultRmbRate] = useState(
+    settings.defaultImportRate ?? settings.defaultRmbRate
+  );
   const [warrantyNotice, setWarrantyNotice] = useState(settings.warrantyNotice || '');
   const [nextMemoSeq, setNextMemoSeq] = useState(settings.nextMemoSeq);
+  const curSym = getCountryPreset(countryCode).currencySymbol || getActiveCurrencySymbol();
   const [memoPrefix, setMemoPrefix] = useState(settings.memoPrefix || 'DP');
   const [wholesaleMemoTitle, setWholesaleMemoTitle] = useState(
     settings.wholesaleMemoTitle || 'WHOLESALE MEMO / CHALLAN'
@@ -214,13 +251,21 @@ export function SettingsUsersPage({
 
   useEffect(() => {
     setBusinessType(settings.businessType || shopTenant?.businessType || 'mobile_parts');
+    const nextCountry = settings.countryCode || shopTenant?.countryCode || 'BD';
+    const nextOrigin =
+      settings.defaultImportCountry || getCountryPreset(nextCountry).defaultImportCountry;
+    setCountryCode(nextCountry);
+    setDefaultImportCountry(nextOrigin);
+    setDefaultImportCurrency(
+      settings.defaultImportCurrency || getImportOrigin(nextOrigin).currencyCode
+    );
     setShopName(settings.shopName);
     setShopNameBn(settings.shopNameBn || '');
     setTagline(settings.tagline || '');
     setAddress(settings.address);
     setPhone(settings.phone);
     setTradeLicense(settings.tradeLicense || '');
-    setDefaultRmbRate(settings.defaultRmbRate);
+    setDefaultRmbRate(settings.defaultImportRate ?? settings.defaultRmbRate);
     setWarrantyNotice(settings.warrantyNotice || '');
     setNextMemoSeq(settings.nextMemoSeq);
     setMemoPrefix(settings.memoPrefix || 'DP');
@@ -238,7 +283,7 @@ export function SettingsUsersPage({
     setLoyaltyEnabled(Boolean(settings.loyaltyEnabled));
     setLoyaltySpendPerPoint(Number(settings.loyaltySpendPerPoint) || 100);
     setLoyaltyPointValueBdt(Number(settings.loyaltyPointValueBdt) || 1);
-  }, [settings]);
+  }, [settings, shopTenant?.businessType, shopTenant?.countryCode]);
 
   const loadUsersAndInvites = async () => {
     if (!isActualAdmin) return;
@@ -265,9 +310,7 @@ export function SettingsUsersPage({
       setProfileErr(
         err instanceof Error
           ? err.message
-          : lang === 'bn'
-          ? 'ছবি প্রসেস করা যায়নি।'
-          : 'Failed to process image.'
+          : L('ছবি প্রসেস করা যায়নি।', 'Failed to process image.', 'छवि प्रोसेस नहीं हो सकी।', 'تصویر پروسیس نہیں ہو سکی۔')
       );
     } finally {
       setUploadingPhoto(false);
@@ -303,9 +346,12 @@ export function SettingsUsersPage({
         await loadUsersAndInvites();
       }
       setProfileMsg(
-        lang === 'bn'
-          ? 'আপনার প্রোফাইল (ছবি, বায়ো ও তথ্য) আপডেট হয়েছে।'
-          : 'Your profile has been updated.'
+        L(
+          'আপনার প্রোফাইল (ছবি, বায়ো ও তথ্য) আপডেট হয়েছে।',
+          'Your profile has been updated.',
+          'आपकी प्रोफ़ाइल अपडेट हो गई है।',
+          'آپ کا پروفائل اپ ڈیٹ ہو گیا ہے۔'
+        )
       );
     } catch (err) {
       setProfileErr(
@@ -321,15 +367,23 @@ export function SettingsUsersPage({
     setSaving(true);
     setSavedMsg('');
     try {
+      const cp = getCountryPreset(countryCode);
       await saveSettings(orgId, {
         businessType,
+        countryCode: cp.code,
+        currencyCode: cp.currencyCode,
+        currencySymbol: cp.currencySymbol,
+        phoneDialCode: cp.phoneDialCode,
+        defaultImportCountry,
+        defaultImportCurrency,
+        defaultImportRate: Math.max(0.01, Number(defaultRmbRate) || 1),
         shopName,
         shopNameBn,
         tagline,
         address,
         phone,
         tradeLicense,
-        defaultRmbRate,
+        defaultRmbRate: Math.max(0.01, Number(defaultRmbRate) || 1),
         warrantyNotice,
         nextMemoSeq,
         memoPrefix,
@@ -340,7 +394,7 @@ export function SettingsUsersPage({
         signLeftLabel,
         signRightLabel,
         vatEnabled,
-        vatLabel: vatLabel.trim() || 'VAT',
+        vatLabel: vatLabel.trim() || cp.taxLabel,
         vatPercent: Math.max(0, Math.min(100, Number(vatPercent) || 0)),
         subDealerDiscountPct: Number(subDealerDiscountPct) || 0,
         technicianDiscountPct: Number(technicianDiscountPct) || 0,
@@ -349,11 +403,21 @@ export function SettingsUsersPage({
         loyaltyPointValueBdt: Math.max(0.1, Number(loyaltyPointValueBdt) || 1),
         updatedBy: uid,
       });
+      setActiveStoreLocale({
+        countryCode: cp.code,
+        currencyCode: cp.currencyCode,
+        currencySymbol: cp.currencySymbol,
+        phoneDialCode: cp.phoneDialCode,
+        defaultImportCurrency,
+      });
       await onRefresh();
       setSavedMsg(
-        lang === 'bn'
-          ? 'দোকান ও মেমোর সমস্ত লেখা সফলভাবে সেভ ও সিঙ্ক হয়েছে!'
-          : 'Store & custom memo settings saved and synced across all invoices.'
+        L(
+          'দোকান, দেশ, কারেন্সি ও মেমোর সমস্ত তথ্য সফলভাবে সেভ হয়েছে!',
+          'Store, country, currency & custom memo settings saved and synced!',
+          'दुकान, देश, मुद्रा और मेमो सेटिंग्स सफलतापूर्वक सेव हो गईं!',
+          'دکان، ملک، کرنسی اور میمو سیٹنگز کامیابی سے محفوظ ہو گئیں!'
+        )
       );
     } finally {
       setSaving(false);
@@ -401,9 +465,12 @@ export function SettingsUsersPage({
       onShopUpdated(updated);
       setRenewKey('');
       setRenewMsg(
-        lang === 'bn'
-          ? 'বার্ষিক লাইসেন্স সফলভাবে রিনিউ হয়েছে!'
-          : 'Yearly license renewed successfully!'
+        L(
+          'বার্ষিক লাইসেন্স সফলভাবে রিনিউ হয়েছে!',
+          'Yearly license renewed successfully!',
+          'वार्षिक लाइसेंस सफलतापूर्वक नवीनीकृत हो गया!',
+          'سالانہ لائسنس کامیابی سے تجدید ہو گیا!'
+        )
       );
     } catch (err) {
       setRenewMsg(err instanceof Error ? err.message : 'License activation failed');
@@ -423,9 +490,12 @@ export function SettingsUsersPage({
       if (updated) onShopUpdated(updated);
       setPayTrxId('');
       setPayMsg(
-        lang === 'bn'
-          ? 'পেমেন্ট TrxID জমা হয়েছে! অ্যাডমিন এপ্রুভ করলে আপনার অটো লাইসেন্স কী এবং ৩৬৫ দিনের মেয়াদ চালু হয়ে যাবে।'
-          : 'Payment TrxID submitted! Once approved by Admin, your auto-generated license key and 365-day plan will activate.'
+        L(
+          'পেমেন্ট TrxID জমা হয়েছে! অ্যাডমিন এপ্রুভ করলে আপনার অটো লাইসেন্স কী এবং ৩৬৫ দিনের মেয়াদ চালু হয়ে যাবে।',
+          'Payment TrxID submitted! Once approved by Admin, your auto-generated license key and 365-day plan will activate.',
+          'भुगतान TrxID जमा हो गया! एडमिन स्वीकृति के बाद आपकी 365-दिन की लाइसेंस की सक्रिय हो जाएगी।',
+          'ادائیگی TrxID جمع ہو گئی! ایڈمن کی منظوری کے بعد آپ کی 365 دن کی لائسنس کی فعال ہو جائے گی۔'
+        )
       );
     } catch (err) {
       setPayMsg(err instanceof Error ? err.message : 'Failed to submit TrxID');
@@ -446,12 +516,18 @@ export function SettingsUsersPage({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="font-semibold text-slate-900 dark:text-white text-sm">
                 {isOwnerFlagship
-                  ? lang === 'bn'
-                    ? 'HishabDesk — প্ল্যাটফর্ম মালিক (লাইফটাইম)'
-                    : 'HishabDesk — Platform Owner (Lifetime)'
-                  : lang === 'bn'
-                  ? 'বার্ষিক সাবস্ক্রিপশন ও শপ লাইসেন্স'
-                  : 'Yearly Shop Subscription & License'}
+                  ? L(
+                      'HishabDesk — প্ল্যাটফর্ম মালিক (লাইফটাইম)',
+                      'HishabDesk — Platform Owner (Lifetime)',
+                      'HishabDesk — प्लेटफ़ॉर्म मालिक (लाइफ़टाइम)',
+                      'HishabDesk — پلیٹ فارم مالک (لائف ٹائم)'
+                    )
+                  : L(
+                      'বার্ষিক সাবস্ক্রিপশন ও শপ লাইসেন্স',
+                      'Yearly Shop Subscription & License',
+                      'वार्षिक सब्सक्रिप्शन और शॉप लाइसेंस',
+                      'سالانہ سبسکرپشن اور شاپ لائسنس'
+                    )}
               </span>
               <span className="font-mono text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold">
                 {isOwnerFlagship
@@ -512,12 +588,12 @@ export function SettingsUsersPage({
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <form onSubmit={handleRenewLicense} className="flex flex-wrap items-center gap-2">
                 <div className="relative">
-                  <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                  <KeyRound className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-1/2 -translate-y-1/2" />
                   <input
                     value={renewKey}
                     onChange={(e) => setRenewKey(e.target.value)}
                     placeholder="ABC-2026-XXXX-XXXX"
-                    className="pl-8 pr-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    className="ps-8 pe-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
                 <button
@@ -525,7 +601,7 @@ export function SettingsUsersPage({
                   disabled={renewing || !renewKey.trim()}
                   className="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
                 >
-                  {renewing ? t.loading : lang === 'bn' ? 'কী এক্টিভেট' : 'Redeem Key'}
+                  {renewing ? t.loading : L('কী এক্টিভেট', 'Redeem Key', 'की सक्रिय करें', 'کی فعال کریں')}
                 </button>
               </form>
               <button
@@ -534,7 +610,7 @@ export function SettingsUsersPage({
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg"
               >
                 <CreditCard className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'পেমেন্ট করুন (TrxID)' : 'Pay / Upgrade'}</span>
+                <span>{L('পেমেন্ট করুন (TrxID)', 'Pay / Upgrade', 'भुगतान करें (TrxID)', 'ادائیگی کریں (TrxID)')}</span>
               </button>
               {renewMsg && (
                 <span className="text-xs font-medium text-blue-600 dark:text-blue-400 w-full">
@@ -554,13 +630,12 @@ export function SettingsUsersPage({
               <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <CreditCard className="w-4 h-4 text-emerald-600" />
                 <span>
-                  {lang === 'bn'
-                    ? `বার্ষিক সাবস্ক্রিপশন পেমেন্ট (${formatBdt(
-                        shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                      )} / বছর) · bKash / Nagad: ${SUPPORT_PHONE_RAW}`
-                    : `Yearly Plan Payment (${formatBdt(
-                        shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                      )} / year) · bKash / Nagad: ${SUPPORT_PHONE_RAW}`}
+                  {L(
+                    `বার্ষিক সাবস্ক্রিপশন পেমেন্ট (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / বছর) · সাপোর্ট: ${SUPPORT_PHONE_RAW}`,
+                    `Yearly Plan Payment (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / year) · Support: ${SUPPORT_PHONE_RAW}`,
+                    `वार्षिक प्लान भुगतान (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / वर्ष) · सहायता: ${SUPPORT_PHONE_RAW}`,
+                    `سالانہ پلان ادائیگی (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / سال) · سپورٹ: ${SUPPORT_PHONE_RAW}`
+                  )}
                 </span>
               </div>
               {shopTenant?.paymentTrxId && (
@@ -570,9 +645,12 @@ export function SettingsUsersPage({
               )}
             </div>
             <p className="text-slate-500">
-              {lang === 'bn'
-                ? '১৫ দিনের ট্রায়াল চলাকালীন বা শেষে ০১৪১১১৭০৯৫৫ নম্বরে পেমেন্ট করে TrxID দিন। অ্যাডমিন এপ্রুভ করলেই আপনার অটো লাইসেন্স কী জেনারেট হয়ে ১ বছরের জন্য চালু হবে।'
-                : 'Send payment to 01411170955 and submit your TrxID. Admin approval auto-generates your 1-year license key.'}
+              {L(
+                `১৫ দিনের ট্রায়াল চলাকালীন বা শেষে ${SUPPORT_PHONE_RAW} নম্বরে পেমেন্ট করে TrxID দিন। অ্যাডমিন এপ্রুভ করলেই আপনার অটো লাইসেন্স কী জেনারেট হয়ে ১ বছরের জন্য চালু হবে।`,
+                `Send payment to ${SUPPORT_PHONE_RAW} and submit your TrxID. Admin approval auto-generates your 1-year license key.`,
+                `${SUPPORT_PHONE_RAW} पर भुगतान भेजें और अपना TrxID दर्ज करें। एडमिन स्वीकृति के बाद 1-वर्षीय लाइसेंस की बन जाएगी।`,
+                `${SUPPORT_PHONE_RAW} پر ادائیگی بھیج کر اپنا TrxID جمع کریں۔ ایڈمن کی منظوری کے بعد 1 سال کی لائسنس کی بن جائے گی۔`
+              )}
             </p>
             <div className="flex flex-wrap sm:flex-nowrap gap-2">
               <select
@@ -583,6 +661,9 @@ export function SettingsUsersPage({
                 <option value="bKash">bKash</option>
                 <option value="Nagad">Nagad</option>
                 <option value="Rocket">Rocket</option>
+                <option value="UPI">UPI</option>
+                <option value="JazzCash">JazzCash</option>
+                <option value="Easypaisa">Easypaisa</option>
                 <option value="Bank Transfer">Bank</option>
               </select>
               <input
@@ -599,9 +680,7 @@ export function SettingsUsersPage({
               >
                 {submittingPay
                   ? t.loading
-                  : lang === 'bn'
-                  ? 'TrxID জমা দিন'
-                  : 'Submit Payment'}
+                  : L('TrxID জমা দিন', 'Submit Payment', 'TrxID जमा करें', 'TrxID جمع کریں')}
               </button>
             </div>
             {payMsg && (
@@ -645,9 +724,12 @@ export function SettingsUsersPage({
                   try {
                     const res = await downloadFullShopBackupJson(orgId, settings);
                     setBackupNotice(
-                      lang === 'bn'
-                        ? `ব্যাকআপ "${res.filename}" ডাউনলোড হয়েছে!`
-                        : `Backup "${res.filename}" downloaded!`
+                      L(
+                        `ব্যাকআপ "${res.filename}" ডাউনলোড হয়েছে!`,
+                        `Backup "${res.filename}" downloaded!`,
+                        `बैकअप "${res.filename}" डाउनलोड हो गया!`,
+                        `بیک اپ "${res.filename}" ڈاؤن لوڈ ہو گیا!`
+                      )
                     );
                   } catch (err) {
                     setBackupNotice(err instanceof Error ? err.message : 'Backup download failed');
@@ -661,9 +743,7 @@ export function SettingsUsersPage({
                 <Download className="w-4 h-4" />
                 {backingUp
                   ? t.loading
-                  : lang === 'bn'
-                  ? 'ফুল ডাটা ব্যাকআপ (JSON)'
-                  : 'Download Backup (JSON)'}
+                  : L('ফুল ডাটা ব্যাকআপ (JSON)', 'Download Backup (JSON)', 'पूरा डेटा बैकअप (JSON)', 'مکمل ڈیٹا بیک اپ (JSON)')}
               </button>
               <button
                 type="button"
@@ -671,9 +751,7 @@ export function SettingsUsersPage({
                   setDemoActionMsg('');
                   await onSeedDemo();
                   setDemoActionMsg(
-                    lang === 'bn'
-                      ? 'উদাহরণ / ডেমো ডাটা লোড হয়েছে।'
-                      : 'Sample / demo business data loaded.'
+                    L('উদাহরণ / ডেমো ডাটা লোড হয়েছে।', 'Sample / demo business data loaded.', 'नमूना / डेमो डेटा लोड हो गया।', 'نمونہ / ڈیمو ڈیٹا لوڈ ہو گیا۔')
                   );
                 }}
                 disabled={seeding || deletingDemo}
@@ -693,7 +771,7 @@ export function SettingsUsersPage({
                 className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold border border-red-200 dark:border-red-900 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/30 rounded-lg disabled:opacity-50"
               >
                 <Trash2 className="w-4 h-4" />
-                {lang === 'bn' ? 'উদাহরণ / ডেমো ডাটা মুছুন' : 'Delete Demo Data'}
+                {L('উদাহরণ / ডেমো ডাটা মুছুন', 'Delete Demo Data', 'डेमो डेटा हटाएं', 'ڈیمو ڈیٹا حذف کریں')}
               </button>
             </div>
           </div>
@@ -711,20 +789,26 @@ export function SettingsUsersPage({
                 <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                   <Trash2 className="w-3.5 h-3.5 text-red-600" />
                   <span>
-                    {lang === 'bn'
-                      ? 'উদাহরণ (Demo) ও টেস্ট ডাটা স্থায়ীভাবে মুছুন'
-                      : 'Permanent Delete: Demo / Example & Test Data'}
+                    {L(
+                      'উদাহরণ (Demo) ও টেস্ট ডাটা স্থায়ীভাবে মুছুন',
+                      'Permanent Delete: Demo / Example & Test Data',
+                      'डेमो / उदाहरण और टेस्ट डेटा स्थायी रूप से हटाएं',
+                      'ڈیمو / مثال اور ٹیسٹ ڈیٹا مستقل طور پر حذف کریں'
+                    )}
                   </span>
                   {hasDemoData && (
                     <span className="text-[11px] font-semibold text-amber-600 dark:text-amber-400">
-                      · {lang === 'bn' ? 'ডেমো ডাটা আছে' : 'Demo Data Present'}
+                      · {L('ডেমো ডাটা আছে', 'Demo Data Present', 'डेमो डेटा मौजूद', 'ڈیمو ڈیٹا موجود')}
                     </span>
                   )}
                 </div>
                 <p className="text-slate-500">
-                  {lang === 'bn'
-                    ? 'উদাহরণ ডাটা ডিলিট করলে শুধু সফটওয়্যারের স্যাম্পল আইটেম, ডিলার, শিপমেন্ট, মেমো ও RMA স্থায়ীভাবে মুছে যাবে — আপনার নিজের যোগ করা আসল ডাটা অক্ষত থাকবে।'
-                    : 'Deleting demo data permanently removes only the seeded sample SKUs, dealers, shipment, memo, RMA & ledger entry while keeping your real records safe.'}
+                  {L(
+                    'উদাহরণ ডাটা ডিলিট করলে শুধু সফটওয়্যারের স্যাম্পল আইটেম, ডিলার, শিপমেন্ট, মেমো ও RMA স্থায়ীভাবে মুছে যাবে — আপনার নিজের যোগ করা আসল ডাটা অক্ষত থাকবে।',
+                    'Deleting demo data permanently removes only the seeded sample SKUs, dealers, shipment, memo, RMA & ledger entry while keeping your real records safe.',
+                    'डेमो डेटा हटाने से केवल सैंपल रिकॉर्ड हटेंगे — आपका वास्तविक डेटा सुरक्षित रहेगा।',
+                    'ڈیمو ڈیٹا حذف کرنے سے صرف نمونہ ریکارڈ حذف ہوں گے — آپ کا اصل ڈیٹا محفوظ رہے گا۔'
+                  )}
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
@@ -738,7 +822,7 @@ export function SettingsUsersPage({
                   disabled={deletingDemo || resettingAll}
                   className="px-3.5 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg disabled:opacity-50"
                 >
-                  {lang === 'bn' ? 'ডেমো ডাটা স্থায়ীভাবে মুছুন' : 'Permanent Delete Demo Data'}
+                  {L('ডেমো ডাটা স্থায়ীভাবে মুছুন', 'Permanent Delete Demo Data', 'डेमो डेटा स्थायी हटाएं', 'ڈیمو ڈیٹا مستقل حذف کریں')}
                 </button>
                 <button
                   type="button"
@@ -751,7 +835,7 @@ export function SettingsUsersPage({
                   disabled={deletingDemo || resettingAll}
                   className="px-3.5 py-2 border border-red-300 dark:border-red-900 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/30 font-semibold rounded-lg disabled:opacity-50"
                 >
-                  {lang === 'bn' ? 'সব ব্যবসায়িক ডাটা মুছুন (Reset)' : 'Clear All Store Data'}
+                  {L('সব ব্যবসায়িক ডাটা মুছুন (Reset)', 'Clear All Store Data', 'सारा डेटा साफ़ करें (Reset)', 'تمام کاروباری ڈیٹا صاف کریں')}
                 </button>
               </div>
             </div>
@@ -761,9 +845,12 @@ export function SettingsUsersPage({
                 <div className="flex items-start gap-2 text-red-800 dark:text-red-200">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
-                    {lang === 'bn'
-                      ? 'নিশ্চিত করুন: সফটওয়্যারের সব উদাহরণ / ডেমো ডাটা ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হবে (ফিরিয়ে আনা যাবে না)। আপনার আসল প্রোডাক্ট ও ডিলার ঠিক থাকবে।'
-                      : 'Confirm permanent deletion of all seeded sample/demo records from the database (cannot be undone). Your real store records will remain intact.'}
+                    {L(
+                      'নিশ্চিত করুন: সফটওয়্যারের সব উদাহরণ / ডেমো ডাটা ডাটাবেজ থেকে স্থায়ীভাবে মুছে ফেলা হবে (ফিরিয়ে আনা যাবে না)। আপনার আসল প্রোডাক্ট ও ডিলার ঠিক থাকবে।',
+                      'Confirm permanent deletion of all seeded sample/demo records from the database (cannot be undone). Your real store records will remain intact.',
+                      'पुष्टि करें: सभी डेमो रिकॉर्ड डेटाबेस से स्थायी रूप से हट जाएंगे। आपका वास्तविक डेटा सुरक्षित रहेगा।',
+                      'تصدیق کریں: تمام ڈیمو ریکارڈ مستقل طور پر حذف ہو جائیں گے۔ آپ کا اصل ڈیٹا محفوظ رہے گا۔'
+                    )}
                   </span>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -786,12 +873,18 @@ export function SettingsUsersPage({
                         setConfirmDemoDelete(false);
                         setDemoActionMsg(
                           res.deletedCount > 0
-                            ? lang === 'bn'
-                              ? `সফলভাবে ${res.deletedCount}টি উদাহরণ / ডেমো ডাটা স্থায়ীভাবে মুছে ফেলা হয়েছে!`
-                              : `Permanently deleted ${res.deletedCount} demo/example records.`
-                            : lang === 'bn'
-                            ? 'কোনো উদাহরণ / ডেমো ডাটা পাওয়া যায়নি (ইতিমধ্যে পরিষ্কার আছে)।'
-                            : 'No seeded demo/example records found.'
+                            ? L(
+                                `সফলভাবে ${res.deletedCount}টি উদাহরণ / ডেমো ডাটা স্থায়ীভাবে মুছে ফেলা হয়েছে!`,
+                                `Permanently deleted ${res.deletedCount} demo/example records.`,
+                                `${res.deletedCount} डेमो रिकॉर्ड स्थायी रूप से हटाए गए।`,
+                                `${res.deletedCount} ڈیمو ریکارڈ مستقل طور پر حذف کر دیے گئے۔`
+                              )
+                            : L(
+                                'কোনো উদাহরণ / ডেমো ডাটা পাওয়া যায়নি (ইতিমধ্যে পরিষ্কার আছে)।',
+                                'No seeded demo/example records found.',
+                                'कोई डेमो रिकॉर्ड नहीं मिला।',
+                                'کوئی ڈیمو ریکارڈ نہیں ملا۔'
+                              )
                         );
                       } catch (err) {
                         setDemoActionMsg(
@@ -805,9 +898,7 @@ export function SettingsUsersPage({
                   >
                     {deletingDemo
                       ? t.loading
-                      : lang === 'bn'
-                      ? 'হ্যাঁ, স্থায়ীভাবে মুছুন'
-                      : 'Yes, Delete Permanently'}
+                      : L('হ্যাঁ, স্থায়ীভাবে মুছুন', 'Yes, Delete Permanently', 'हाँ, स्थायी हटाएं', 'جی ہاں، مستقل حذف کریں')}
                   </button>
                 </div>
               </div>
@@ -818,9 +909,12 @@ export function SettingsUsersPage({
                 <div className="flex items-start gap-2 text-red-800 dark:text-red-200 font-medium">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                   <span>
-                    {lang === 'bn'
-                      ? 'সতর্কতা: এটি ডেমোসহ আপনার দোকানের সব প্রোডাক্ট, ডিলার, সেলস মেমো, খরচ, RMA ও পার্চেজ স্থায়ীভাবে মুছে দোকান একদম খালি করে দিবে (দোকানের নাম, সেটিংস ও ইউজার ঠিক থাকবে)। নিশ্চিত করতে নিচে DELETE লিখুন:'
-                      : 'Warning: This permanently deletes ALL products, dealers, sales, expenses, RMA & purchases for this store (keeps settings & users). Type DELETE to confirm:'}
+                    {L(
+                      'সতর্কতা: এটি ডেমোসহ আপনার দোকানের সব প্রোডাক্ট, ডিলার, সেলস মেমো, খরচ, RMA ও পার্চেজ স্থায়ীভাবে মুছে দোকান একদম খালি করে দিবে (দোকানের নাম, সেটিংস ও ইউজার ঠিক থাকবে)। নিশ্চিত করতে নিচে DELETE লিখুন:',
+                      'Warning: This permanently deletes ALL products, dealers, sales, expenses, RMA & purchases for this store (keeps settings & users). Type DELETE to confirm:',
+                      'चेतावनी: इससे इस दुकान के सभी उत्पाद, डीलर, मेमो, खर्च और खरीद रिकॉर्ड स्थायी रूप से हट जाएंगे। पुष्टि के लिए DELETE लिखें:',
+                      'انتباہ: اس سے دکان کے تمام پروڈکٹس، ڈیلرز، میمو، اخراجات اور خریداری مستقل طور پر حذف ہو جائیں گے۔ تصدیق کے لیے DELETE لکھیں:'
+                    )}
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -852,17 +946,12 @@ export function SettingsUsersPage({
                         setConfirmResetAll(false);
                         setResetPhrase('');
                         setDemoActionMsg(
-                          lang === 'bn'
-                            ? `মোট ${res.deletedCount}টি রেকর্ড স্থায়ীভাবে মুছে ফেলা হয়েছে।${
-                                res.skippedReceivedShipments > 0
-                                  ? ` (${res.skippedReceivedShipments}টি রিসিভড শিপমেন্ট সুরক্ষার জন্য রাখা হয়েছে)`
-                                  : ''
-                              }`
-                            : `Permanently cleared ${res.deletedCount} store records.${
-                                res.skippedReceivedShipments > 0
-                                  ? ` (${res.skippedReceivedShipments} received shipment(s) preserved)`
-                                  : ''
-                              }`
+                          L(
+                            `মোট ${res.deletedCount}টি রেকর্ড স্থায়ীভাবে মুছে ফেলা হয়েছে।${res.skippedReceivedShipments > 0 ? ` (${res.skippedReceivedShipments}টি রিসিভড শিপমেন্ট সুরক্ষার জন্য রাখা হয়েছে)` : ''}`,
+                            `Permanently cleared ${res.deletedCount} store records.${res.skippedReceivedShipments > 0 ? ` (${res.skippedReceivedShipments} received shipment(s) preserved)` : ''}`,
+                            `कुल ${res.deletedCount} रिकॉर्ड स्थायी रूप से हटाए गए।`,
+                            `کل ${res.deletedCount} ریکارڈ مستقل طور پر حذف کر دیے گئے۔`
+                          )
                         );
                       } catch (err) {
                         setDemoActionMsg(
@@ -876,9 +965,7 @@ export function SettingsUsersPage({
                   >
                     {resettingAll
                       ? t.loading
-                      : lang === 'bn'
-                      ? 'সব ডাটা স্থায়ীভাবে মুছুন'
-                      : 'Clear All Data Permanently'}
+                      : L('সব ডাটা স্থায়ীভাবে মুছুন', 'Clear All Data Permanently', 'सभी डेटा स्थायी हटाएं', 'تمام ڈیٹا مستقل حذف کریں')}
                   </button>
                 </div>
               </div>
@@ -903,9 +990,7 @@ export function SettingsUsersPage({
             <div className="border-b border-slate-200 dark:border-slate-800 pb-3 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold flex items-center gap-2">
                 <UserCog className="w-4 h-4 text-blue-600" />
-                {lang === 'bn'
-                  ? 'আমার প্রোফাইল (ছবি, নাম, বায়ো ও তথ্য)'
-                  : 'My Profile (Photo, Name, Bio & Info)'}
+                {L('আমার প্রোফাইল (ছবি, নাম, বায়ো ও তথ্য)', 'My Profile (Photo, Name, Bio & Info)', 'मेरी प्रोफ़ाइल (फ़ोटो, नाम, बायो)', 'میرا پروفائل (تصویر، نام، تعارف)')}
               </h3>
               <span className="font-mono text-[11px] text-slate-500 truncate">{profile.email}</span>
             </div>
@@ -922,8 +1007,8 @@ export function SettingsUsersPage({
                   type="button"
                   onClick={() => photoInputRef.current?.click()}
                   disabled={uploadingPhoto}
-                  title={lang === 'bn' ? 'ছবি পরিবর্তন করুন' : 'Change photo'}
-                  className="absolute -bottom-1 -right-1 w-6 h-6 rounded-lg bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-sm hover:opacity-90 disabled:opacity-50"
+                  title={L('ছবি পরিবর্তন করুন', 'Change photo', 'फ़ोटो बदलें', 'تصویر تبدیل کریں')}
+                  className="absolute -bottom-1 -end-1 w-6 h-6 rounded-lg bg-slate-900 dark:bg-blue-600 text-white flex items-center justify-center border-2 border-white dark:border-slate-900 shadow-sm hover:opacity-90 disabled:opacity-50"
                 >
                   <Camera className="w-3 h-3" />
                 </button>
@@ -946,12 +1031,8 @@ export function SettingsUsersPage({
                   >
                     <Camera className="w-3.5 h-3.5" />
                     {uploadingPhoto
-                      ? lang === 'bn'
-                        ? 'প্রসেস হচ্ছে...'
-                        : 'Processing...'
-                      : lang === 'bn'
-                      ? 'ছবি আপলোড'
-                      : 'Upload Photo'}
+                      ? L('প্রসেস হচ্ছে...', 'Processing...', 'प्रोसेस हो रहा है...', 'پروسیس ہو رہا ہے...')
+                      : L('ছবি আপলোড', 'Upload Photo', 'फ़ोटो अपलोड', 'تصویر اپ لوڈ')}
                   </button>
 
                   {googlePhotoUrl && myPhotoUrl !== googlePhotoUrl && (
@@ -960,7 +1041,7 @@ export function SettingsUsersPage({
                       onClick={() => setMyPhotoUrl(googlePhotoUrl)}
                       className="inline-flex items-center gap-1.5 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
-                      {lang === 'bn' ? 'Google ছবি নিন' : 'Use Google Photo'}
+                      {L('Google ছবি নিন', 'Use Google Photo', 'Google फ़ोटो लें', 'Google تصویر لیں')}
                     </button>
                   )}
 
@@ -970,7 +1051,7 @@ export function SettingsUsersPage({
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg font-medium hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
                     <Link2 className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'লিংক' : 'Image URL'}
+                    {L('লিংক', 'Image URL', 'लिंक', 'لنک')}
                   </button>
 
                   {myPhotoUrl && (
@@ -980,7 +1061,7 @@ export function SettingsUsersPage({
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900/60 rounded-lg font-medium hover:bg-red-50 dark:hover:bg-red-950/30"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
-                      {lang === 'bn' ? 'মুছুন' : 'Remove'}
+                      {L('মুছুন', 'Remove', 'हटाएं', 'ہٹائیں')}
                     </button>
                   )}
                 </div>
@@ -1000,7 +1081,7 @@ export function SettingsUsersPage({
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'আপনার নাম (মেমোতে দেখাবে) *' : 'Display Name (Shown on Memos) *'}
+                  {L('আপনার নাম (মেমোতে দেখাবে) *', 'Display Name (Shown on Memos) *', 'आपका नाम (मेमो पर दिखेगा) *', 'آپ کا نام (میمو پر نظر آئے گا) *')}
                 </label>
                 <input
                   required
@@ -1012,7 +1093,7 @@ export function SettingsUsersPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'পদবি / Designation' : 'Designation / Role Title'}
+                  {L('পদবি / Designation', 'Designation / Role Title', 'पद / Designation', 'عہدہ / Designation')}
                 </label>
                 <input
                   maxLength={80}
@@ -1024,38 +1105,38 @@ export function SettingsUsersPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'ফোন / WhatsApp নম্বর' : 'Phone / WhatsApp'}
+                  {L('ফোন / WhatsApp নম্বর', 'Phone / WhatsApp', 'फ़ोन / WhatsApp', 'فون / WhatsApp')}
                 </label>
                 <div className="relative">
-                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Phone className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
                   <input
                     maxLength={30}
                     value={myPhone}
                     onChange={(e) => setMyPhone(e.target.value)}
-                    placeholder="017XX-XXXXXX"
-                    className="w-full pl-8 pr-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    placeholder={getCountryPreset(countryCode).phonePlaceholder}
+                    className="w-full ps-8 pe-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'ঠিকানা / শহর / কাউন্টার' : 'Location / Counter'}
+                  {L('ঠিকানা / শহর / কাউন্টার', 'Location / Counter', 'पता / शहर / काउंटर', 'مقام / شہر / کاؤنٹر')}
                 </label>
                 <div className="relative">
-                  <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  <MapPin className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
                   <input
                     maxLength={100}
                     value={myLocation}
                     onChange={(e) => setMyLocation(e.target.value)}
-                    placeholder={lang === 'bn' ? 'গুলিস্তান, ঢাকা / কাউন্টার ১' : 'Dhaka / Main Counter'}
-                    className="w-full pl-8 pr-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    placeholder={L('গুলিস্তান, ঢাকা / কাউন্টার ১', 'City / Main Counter', 'शहर / मुख्य काउंटर', 'شہر / مین کاؤنٹر')}
+                    className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
               </div>
               <div className="sm:col-span-2">
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-medium">
-                    {lang === 'bn' ? 'বায়ো / নিজের সম্পর্কে' : 'Bio / About Me'}
+                    {L('বায়ো / নিজের সম্পর্কে', 'Bio / About Me', 'बायो / अपने बारे में', 'تعارف / اپنے بارے میں')}
                   </label>
                   <span className="text-[11px] font-mono tabular-nums text-slate-400">
                     {myBio.length}/300
@@ -1066,11 +1147,7 @@ export function SettingsUsersPage({
                   maxLength={300}
                   value={myBio}
                   onChange={(e) => setMyBio(e.target.value)}
-                  placeholder={
-                    lang === 'bn'
-                      ? 'আপনার দোকানের দায়িত্ব, অভিজ্ঞতা বা সংক্ষিপ্ত পরিচিতি লিখুন...'
-                      : 'Short introduction or role focus...'
-                  }
+                  placeholder={L('আপনার দোকানের দায়িত্ব, অভিজ্ঞতা বা সংক্ষিপ্ত পরিচিতি লিখুন...', 'Short introduction or role focus...', 'संक्षिप्त परिचय लिखें...', 'مختصر تعارف لکھیں...')}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 resize-none"
                 />
               </div>
@@ -1087,9 +1164,7 @@ export function SettingsUsersPage({
               <Save className="w-3.5 h-3.5" />
               {savingProfile
                 ? t.loading
-                : lang === 'bn'
-                ? 'প্রোফাইল আপডেট করুন'
-                : 'Update Profile'}
+                : L('প্রোফাইল আপডেট করুন', 'Update Profile', 'प्रोफ़ाइल अपडेट करें', 'پروفائل اپ ڈیٹ کریں')}
             </button>
           </form>
 
@@ -1100,22 +1175,75 @@ export function SettingsUsersPage({
           >
             <div className="border-b border-slate-200 dark:border-slate-800 pb-3">
               <h3 className="text-sm font-semibold">
-                {lang === 'bn'
-                  ? 'দোকানের নাম ও প্রিন্ট মেমো কাস্টমাইজেশন'
-                  : 'Store Branding & Memo Text Customization'}
+                {L(
+                  'দোকানের নাম, দেশ ও প্রিন্ট মেমো কাস্টমাইজেশন',
+                  'Store Branding, Country & Memo Customization',
+                  'दुकान का नाम, देश और मेमो कस्टमाइज़ेशन',
+                  'دکان کا نام، ملک اور میمو سیٹنگز'
+                )}
               </h3>
               <p className="text-[11px] text-slate-500 mt-0.5">
-                {lang === 'bn'
-                  ? 'লাইসেন্সধারী দোকানদাররা নিজের দোকানের নাম, মেমো নম্বর প্রিফিক্স, শিরোনাম, বিকাশ নম্বর ও নিচের লেখা ইচ্ছেমতো পরিবর্তন করতে পারবেন।'
-                  : 'Customize your shop name, memo number prefix, invoice headers, payment info, footer greeting & signatures.'}
+                {L(
+                  'নিজের দেশ, কারেন্সি, ইমপোর্ট উৎস (চীন/ভারত/পাকিস্তান/UAE/লোকাল), দোকানের নাম ও মেমোর লেখা পরিবর্তন করুন।',
+                  'Configure country, currency, default import origin (China/India/Pakistan/UAE/Local), branding & invoice text.',
+                  'अपना देश, मुद्रा, डिफ़ॉल्ट इम्पोर्ट स्रोत (चीन/भारत/पाकिस्तान/UAE/लोकल) और इनवॉइस टेक्स्ट सेट करें।',
+                  'اپنا ملک، کرنسی، ڈیفالٹ امپورٹ ماخذ (چین/بھارت/پاکستان/UAE/لوکل) اور انوائس متن سیٹ کریں۔'
+                )}
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {/* Country, Currency & Import Origin */}
+              <div className="sm:col-span-2 p-3 rounded-lg bg-blue-50/50 dark:bg-blue-950/20 border border-blue-200/80 dark:border-blue-900 grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-semibold text-slate-900 dark:text-white mb-1">
+                    {L('দোকানের দেশ ও কারেন্সি', 'Store Country & Currency', 'दुकान का देश और मुद्रा', 'دکان کا ملک اور کرنسی')}
+                  </label>
+                  <select
+                    disabled={!isActualAdmin}
+                    value={countryCode}
+                    onChange={(e) => {
+                      const next = e.target.value as CountryCode;
+                      setCountryCode(next);
+                      const cp = getCountryPreset(next);
+                      setVatLabel(cp.taxLabel);
+                    }}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 disabled:opacity-60 font-medium"
+                  >
+                    {COUNTRY_PRESETS.map((cp) => (
+                      <option key={cp.code} value={cp.code}>
+                        {cp.flag} {getCountryLabel(cp, lang)} ({cp.currencySymbol} {cp.currencyCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-semibold text-slate-900 dark:text-white mb-1">
+                    {L('ডিফল্ট ইমপোর্ট সোর্স', 'Default Import Origin', 'डिफ़ॉल्ट इम्पोर्ट स्रोत', 'ڈیفالٹ امپورٹ ماخذ')}
+                  </label>
+                  <select
+                    disabled={!isActualAdmin}
+                    value={defaultImportCountry}
+                    onChange={(e) => {
+                      const next = e.target.value as ImportOriginCode;
+                      setDefaultImportCountry(next);
+                      setDefaultImportCurrency(getImportOrigin(next).currencyCode);
+                    }}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900 disabled:opacity-60 font-medium"
+                  >
+                    {IMPORT_ORIGINS.map((o) => (
+                      <option key={o.code} value={o.code}>
+                        {o.flag} {getOriginLabel(o, lang)} ({o.currencyCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
               <div className="sm:col-span-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <label className="font-semibold text-slate-900 dark:text-white">
-                    {lang === 'bn' ? 'ব্যবসার ধরন / ইন্ডাস্ট্রি (Multi-Business)' : 'Business Type / Industry'}
+                    {L('ব্যবসার ধরন / ইন্ডাস্ট্রি (Multi-Business)', 'Business Type / Industry', 'व्यवसाय का प्रकार', 'کاروبار کی قسم')}
                   </label>
                   {isActualAdmin && (
                     <button
@@ -1129,7 +1257,7 @@ export function SettingsUsersPage({
                       }}
                       className="text-[11px] font-medium text-blue-600 hover:underline"
                     >
-                      {lang === 'bn' ? 'এই ব্যবসার ডিফল্ট টেক্সট বসান' : 'Apply preset defaults'}
+                      {L('এই ব্যবসার ডিফল্ট টেক্সট বসান', 'Apply preset defaults', 'डिफ़ॉल्ट टेक्स्ट लागू करें', 'ڈیفالٹ متن لگائیں')}
                     </button>
                   )}
                 </div>
@@ -1141,16 +1269,12 @@ export function SettingsUsersPage({
                 >
                   {BUSINESS_PRESETS.map((preset) => (
                     <option key={preset.id} value={preset.id}>
-                      {lang === 'bn'
-                        ? `${preset.labelBn} (${preset.shortEn})`
-                        : `${preset.labelEn}`}
+                      {getPresetLabel(preset, lang)}
                     </option>
                   ))}
                 </select>
                 <p className="text-[11px] text-slate-500">
-                  {lang === 'bn'
-                    ? getBusinessPreset(businessType).descriptionBn
-                    : getBusinessPreset(businessType).descriptionEn}
+                  {getPresetDescription(getBusinessPreset(businessType), lang)}
                 </p>
               </div>
               <div>
@@ -1202,13 +1326,20 @@ export function SettingsUsersPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Default China RMB Rate (৳)</label>
+                <label className="block font-medium mb-1">
+                  {L(
+                    `ডিফল্ট ইমপোর্ট রেট (${defaultImportCurrency} → ${curSym})`,
+                    `Default Import Rate (${defaultImportCurrency} → ${curSym})`,
+                    `डिफ़ॉल्ट इम्पोर्ट दर (${defaultImportCurrency} → ${curSym})`,
+                    `ڈیفالٹ امپورٹ ریٹ (${defaultImportCurrency} → ${curSym})`
+                  )}
+                </label>
                 <input
                   type="number"
                   step="0.05"
                   disabled={!isActualAdmin}
                   value={defaultRmbRate}
-                  onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 17)}
+                  onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 1)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
               </div>
@@ -1327,9 +1458,12 @@ export function SettingsUsersPage({
               {/* Advanced Inventory: VAT / Tax, Dealer Tiers & Loyalty Points */}
               <div className="sm:col-span-2 pt-3 mt-1 border-t border-slate-200 dark:border-slate-800 space-y-3">
                 <div className="font-semibold text-slate-900 dark:text-white text-xs">
-                  {lang === 'bn'
-                    ? 'অ্যাডভান্সড প্রাইসিং: ভ্যাট/ট্যাক্স, ডিলার টিয়ার ও লয়ালটি পয়েন্ট'
-                    : 'Advanced Pricing: VAT/Tax, Dealer Tiers & Loyalty Points'}
+                  {L(
+                    'অ্যাডভান্সড প্রাইসিং: ভ্যাট/ট্যাক্স, ডিলার টিয়ার ও লয়ালটি পয়েন্ট',
+                    'Advanced Pricing: VAT/GST/Tax, Dealer Tiers & Loyalty Points',
+                    'उन्नत मूल्य निर्धारण: GST/टैक्स, डीलर टियर और लॉयल्टी पॉइंट्स',
+                    'ایڈوانسڈ پرائسنگ: ٹیکس/GST، ڈیلر ٹیئر اور لائلٹی پوائنٹس'
+                  )}
                 </div>
 
                 {/* VAT / Tax */}
@@ -1342,7 +1476,7 @@ export function SettingsUsersPage({
                       onChange={(e) => setVatEnabled(e.target.checked)}
                       className="rounded border-slate-300"
                     />
-                    <span>{lang === 'bn' ? 'POS মেমোতে ঐচ্ছিক ভ্যাট / ট্যাক্স চালু করুন' : 'Enable Optional VAT / Tax on POS'}</span>
+                    <span>{L('POS মেমোতে ঐচ্ছিক ভ্যাট / ট্যাক্স চালু করুন', 'Enable Optional VAT / GST / Tax on POS', 'POS मेमो पर वैकल्पिक GST / टैक्स चालू करें', 'POS میمو پر اختیاری ٹیکس / GST فعال کریں')}</span>
                   </label>
                   {vatEnabled && (
                     <div className="grid grid-cols-2 gap-2 pt-1">
@@ -1376,9 +1510,12 @@ export function SettingsUsersPage({
                 {/* Dealer Tier Pricing */}
                 <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
                   <div className="font-medium text-slate-700 dark:text-slate-300">
-                    {lang === 'bn'
-                      ? 'ডিলার টিয়ার অটো রেট (+ মানে ডিসকাউন্ট, - মানে বাড়তি %)'
-                      : 'Auto Tier Pricing Adjustment (+% discount, -% markup vs Wholesale)'}
+                    {L(
+                      'ডিলার টিয়ার অটো রেট (+ মানে ডিসকাউন্ট, - মানে বাড়তি %)',
+                      'Auto Tier Pricing Adjustment (+% discount, -% markup vs Wholesale)',
+                      'डीलर टियर ऑटो रेट (+% छूट, -% अतिरिक्त शुल्क)',
+                      'ڈیلر ٹیئر آٹو ریٹ (+% رعایت، -% اضافی چارج)'
+                    )}
                   </div>
                   <div className="grid grid-cols-2 gap-2">
                     <div>
@@ -1420,12 +1557,12 @@ export function SettingsUsersPage({
                       onChange={(e) => setLoyaltyEnabled(e.target.checked)}
                       className="rounded border-slate-300"
                     />
-                    <span>{lang === 'bn' ? 'কাস্টমার লয়ালটি / রিওয়ার্ড পয়েন্ট চালু করুন' : 'Enable Customer Loyalty / Reward Points'}</span>
+                    <span>{L('কাস্টমার লয়ালটি / রিওয়ার্ড পয়েন্ট চালু করুন', 'Enable Customer Loyalty / Reward Points', 'ग्राहक लॉयल्टी / रिवॉर्ड पॉइंट चालू करें', 'کسٹمر لائلٹی / ریوارڈ پوائنٹس فعال کریں')}</span>
                   </label>
                   {loyaltyEnabled && (
                     <div className="grid grid-cols-2 gap-2 pt-1">
                       <div>
-                        <label className="block text-[11px] text-slate-500 mb-0.5">BDT spent per 1 pt</label>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">{curSym} spent per 1 pt</label>
                         <input
                           type="number"
                           min={1}
@@ -1436,7 +1573,7 @@ export function SettingsUsersPage({
                         />
                       </div>
                       <div>
-                        <label className="block text-[11px] text-slate-500 mb-0.5">1 pt redeem value (৳)</label>
+                        <label className="block text-[11px] text-slate-500 mb-0.5">1 pt redeem value ({curSym})</label>
                         <input
                           type="number"
                           min={0.1}
@@ -1511,15 +1648,21 @@ export function SettingsUsersPage({
               <div className="flex items-center gap-2 font-semibold text-sm">
                 <MailPlus className="w-4 h-4 text-blue-600" />
                 <span>
-                  {lang === 'bn'
-                    ? 'স্টাফ বা কো-অ্যাডমিন ইমেইল প্রি-অ্যাপ্রুভ করুন'
-                    : 'Pre-Approve Staff or Co-Admin by Gmail'}
+                  {L(
+                    'স্টাফ বা কো-অ্যাডমিন ইমেইল প্রি-অ্যাপ্রুভ করুন',
+                    'Pre-Approve Staff or Co-Admin by Gmail',
+                    'स्टाफ या को-एडमिन ईमेल पहले से स्वीकृत करें',
+                    'اسٹاف یا کو ایڈمن ای میل پہلے سے منظور کریں'
+                  )}
                 </span>
               </div>
               <p className="text-slate-500">
-                {lang === 'bn'
-                  ? 'এখানে ইমেইল যোগ করে রাখলে ওই ইউজার Google দিয়ে লগইন করার সাথে সাথেই আপনার দোকানে অ্যাক্সেস পেয়ে যাবে।'
-                  : 'Pre-approved users automatically join your shop on their first Google sign-in without waiting for approval.'}
+                {L(
+                  'এখানে ইমেইল যোগ করে রাখলে ওই ইউজার Google দিয়ে লগইন করার সাথে সাথেই আপনার দোকানে অ্যাক্সেস পেয়ে যাবে।',
+                  'Pre-approved users automatically join your shop on their first Google sign-in without waiting for approval.',
+                  'पहले से स्वीकृत उपयोगकर्ता पहली बार Google लॉगिन करते ही आपकी दुकान में जुड़ जाएंगे।',
+                  'پہلے سے منظور شدہ صارفین پہلی بار Google سائن ان پر خودکار طور پر آپ کی دکان میں شامل ہو جائیں گے۔'
+                )}
               </p>
               <div className="flex flex-wrap gap-2">
                 <input
@@ -1556,7 +1699,7 @@ export function SettingsUsersPage({
                     >
                       <div>
                         <span className="font-mono font-medium">{inv.email}</span>
-                        <span className="ml-2 text-slate-500 uppercase">· {inv.role}</span>
+                        <span className="ms-2 text-slate-500 uppercase">· {inv.role}</span>
                       </div>
                       <button
                         type="button"
@@ -1579,7 +1722,7 @@ export function SettingsUsersPage({
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-sm font-semibold flex items-center gap-2">
                 <Users className="w-4 h-4 text-blue-600" />
-                {lang === 'bn' ? 'অ্যাডমিন ও স্টাফ ইউজার রোল' : 'Registered Users & Approval'}
+                {L('অ্যাডমিন ও স্টাফ ইউজার রোল', 'Registered Users & Approval', 'एडमिन और स्टाफ भूमिकाएं', 'ایڈمن اور اسٹاف صارفین')}
               </h3>
               <span className="text-xs text-slate-500">{users.length} accounts</span>
             </div>
@@ -1665,14 +1808,15 @@ export function SettingsUsersPage({
             </div>
             <div className="space-y-0.5">
               <div className="font-bold text-slate-900 dark:text-white text-sm">
-                {lang === 'bn'
-                  ? 'Google Drive ও মাস্টার ডাটা ব্যাকআপ (Merge)'
-                  : 'Google Drive & Master Backup (Merge)'}
+                {L('Google Drive ও মাস্টার ডাটা ব্যাকআপ (Merge)', 'Google Drive & Master Backup (Merge)', 'Google Drive और मास्टर बैकअप', 'Google Drive اور ماسٹر بیک اپ')}
               </div>
               <p className="text-slate-500">
-                {lang === 'bn'
-                  ? `আপনার লগইন করা Gmail (${profile.email}) এর Google Drive-এ এক ফাইলেই আগের ব্যাকআপের সাথে নতুন ডাটা মার্জ করে রাখুন, অথবা মাস্টার JSON সেভ করুন।`
-                  : `Merge & save your store backup directly inside your Google Drive (${profile.email}) or download a Master JSON file anytime.`}
+                {L(
+                  `আপনার লগইন করা Gmail (${profile.email}) এর Google Drive-এ এক ফাইলেই আগের ব্যাকআপের সাথে নতুন ডাটা মার্জ করে রাখুন, অথবা মাস্টার JSON সেভ করুন।`,
+                  `Merge & save your store backup directly inside your Google Drive (${profile.email}) or download a Master JSON file anytime.`,
+                  `अपने Google Drive (${profile.email}) में डेटा मर्ज करके बैकअप सेव करें या मास्टर JSON डाउनलोड करें।`,
+                  `اپنے Google Drive (${profile.email}) میں ڈیٹا مرج کر کے بیک اپ محفوظ کریں یا ماسٹر JSON ڈاؤن لوڈ کریں۔`
+                )}
               </p>
             </div>
           </div>
@@ -1682,7 +1826,7 @@ export function SettingsUsersPage({
             className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-xl"
           >
             <CloudUpload className="w-4 h-4" />
-            <span>{lang === 'bn' ? 'Google Drive ব্যাকআপ' : 'Open Drive Backup'}</span>
+            <span>{L('Google Drive ব্যাকআপ', 'Open Drive Backup', 'Drive बैकअप खोलें', 'Drive بیک اپ کھولیں')}</span>
           </button>
         </div>
       )}
@@ -1696,14 +1840,10 @@ export function SettingsUsersPage({
             </div>
             <div className="space-y-0.5">
               <div className="font-bold text-slate-900 dark:text-white text-sm">
-                {lang === 'bn'
-                  ? 'মোবাইল অ্যাপ (Android APK / PWA) ও ডেস্কটপ EXE ডাউনলোড'
-                  : 'Mobile App (Android APK / iOS) & Desktop EXE Installer'}
+                {L('মোবাইল অ্যাপ (Android APK / PWA) ও ডেস্কটপ EXE ডাউনলোড', 'Mobile App (Android APK / iOS) & Desktop EXE Installer', 'मोबाइल ऐप और डेस्कटॉप EXE डाउनलोड', 'موبائل ایپ اور ڈیسک ٹاپ EXE ڈاؤن لوڈ')}
               </div>
               <p className="text-slate-500">
-                {lang === 'bn'
-                  ? 'ফোন এবং কম্পিউটারে ব্রাউজার ছাড়াই নেটিভ অ্যাপ হিসেবে ইনস্টল বা ডাউনলোড করুন।'
-                  : 'Install HishabDesk directly on your phone or download the Windows Desktop EXE.'}
+                {L('ফোন এবং কম্পিউটারে ব্রাউজার ছাড়াই নেটিভ অ্যাপ হিসেবে ইনস্টল বা ডাউনলোড করুন।', 'Install HishabDesk directly on your phone or download the Windows Desktop EXE.', 'फ़ोन और कंप्यूटर पर ऐप के रूप में इंस्टॉल या डाउनलोड करें।', 'فون اور کمپیوٹر پر براہ راست ایپ انسٹال یا ڈاؤن لوڈ کریں۔')}
               </p>
             </div>
           </div>
@@ -1713,7 +1853,7 @@ export function SettingsUsersPage({
             className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
           >
             <Download className="w-4 h-4" />
-            <span>{lang === 'bn' ? 'ডাউনলোড / ইনস্টল অপশন' : 'Open App Downloads'}</span>
+            <span>{L('ডাউনলোড / ইনস্টল অপশন', 'Open App Downloads', 'ऐप डाउनलोड खोलें', 'ایپ ڈاؤن لوڈ کھولیں')}</span>
           </button>
         </div>
       )}
@@ -1726,14 +1866,10 @@ export function SettingsUsersPage({
           </div>
           <div className="space-y-0.5">
             <div className="font-bold text-slate-900 dark:text-white text-sm">
-              {lang === 'bn'
-                ? 'HishabDesk হেল্প ডেস্ক — কল ও WhatsApp সাপোর্ট'
-                : 'HishabDesk Help Desk — Phone & WhatsApp Support'}
+              {L('HishabDesk হেল্প ডেস্ক — কল ও WhatsApp সাপোর্ট', 'HishabDesk Help Desk — Phone & WhatsApp Support', 'HishabDesk हेल्प डेस्क — कॉल और WhatsApp सहायता', 'HishabDesk ہیلپ ڈیسک — کال اور WhatsApp سپورٹ')}
             </div>
             <div className="text-slate-500">
-              {lang === 'bn'
-                ? 'সাপোর্ট নম্বর ও বিকাশ/নগদ পেমেন্ট:'
-                : 'Support Hotline & Payment Number:'}{' '}
+              {L('সাপোর্ট নম্বর ও পেমেন্ট:', 'Support Hotline & Payment Number:', 'सहायता और भुगतान नंबर:', 'سپورٹ اور ادائیگی نمبر:')}{' '}
               <strong className="font-mono tabular-nums text-slate-900 dark:text-white">
                 {SUPPORT_PHONE_RAW}
               </strong>{' '}
@@ -1747,7 +1883,7 @@ export function SettingsUsersPage({
             className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             <PhoneCall className="w-3.5 h-3.5 text-blue-600" />
-            <span>{lang === 'bn' ? 'কল করুন' : 'Call Support'}</span>
+            <span>{L('কল করুন', 'Call Support', 'कॉल करें', 'کال کریں')}</span>
           </a>
           <a
             href={SUPPORT_WHATSAPP_HREF}
@@ -1768,7 +1904,7 @@ export function SettingsUsersPage({
             className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             {copiedSupport ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-            <span>{copiedSupport ? 'Copied' : lang === 'bn' ? 'কপি' : 'Copy'}</span>
+            <span>{copiedSupport ? L('কপি হয়েছে', 'Copied', 'कॉपी हुआ', 'کاپی ہو گیا') : L('কপি', 'Copy', 'कॉपी', 'کاپی')}</span>
           </button>
           {onOpenHelpDesk && (
             <button
@@ -1776,7 +1912,7 @@ export function SettingsUsersPage({
               onClick={onOpenHelpDesk}
               className="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-xl"
             >
-              <span>{lang === 'bn' ? 'হেল্প ডেস্ক খুলুন' : 'Open Help Desk'}</span>
+              <span>{L('হেল্প ডেস্ক খুলুন', 'Open Help Desk', 'हेल्प डेस्क खोलें', 'ہیلپ ڈیسک کھولیں')}</span>
             </button>
           )}
         </div>
@@ -1797,7 +1933,12 @@ export function SettingsUsersPage({
           (shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT) * REFERRAL_COMMISSION_RATE
         );
         const shareText = refCode
-          ? `HishabDesk POS & ERP দিয়ে আপনার দোকানের হিসাব সহজ করুন! ১৫ দিনের ফ্রি ট্রায়াল শুরু করুন এই লিংকে: ${refUrl} (রেফারেল কোড: ${refCode})`
+          ? L(
+              `HishabDesk POS & ERP দিয়ে আপনার দোকানের হিসাব সহজ করুন! ১৫ দিনের ফ্রি ট্রায়াল: ${refUrl} (রেফারেল কোড: ${refCode})`,
+              `Manage your shop easily with HishabDesk POS & ERP! Start 15-day free trial: ${refUrl} (Referral Code: ${refCode})`,
+              `HishabDesk POS & ERP से अपनी दुकान का हिसाब आसान बनाएं! 15 दिन का निःशुल्क ट्रायल: ${refUrl} (रेफरल कोड: ${refCode})`,
+              `HishabDesk POS & ERP سے اپنی دکان کا حساب آسان بنائیں! 15 دن کا مفت ٹرائل: ${refUrl} (ریفرل کوڈ: ${refCode})`
+            )
           : '';
 
         return (
@@ -1807,21 +1948,27 @@ export function SettingsUsersPage({
                 <h3 className="text-sm font-semibold flex items-center gap-2 text-slate-900 dark:text-white">
                   <Gift className="w-4 h-4 text-emerald-600" />
                   <span>
-                    {lang === 'bn'
-                      ? `রেফারেল ও পার্টনার কমিশন (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% কমিশন)`
-                      : `Referral & Partner Program (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% Commission)`}
+                    {L(
+                      `রেফারেল ও পার্টনার কমিশন (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% কমিশন)`,
+                      `Referral & Partner Program (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% Commission)`,
+                      `रेफरल और पार्टनर प्रोग्राम (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% कमीशन)`,
+                      `ریفرل اور پارٹنر پروگرام (${Math.round(REFERRAL_COMMISSION_RATE * 100)}% کمیشن)`
+                    )}
                   </span>
                 </h3>
                 <p className="text-slate-500">
-                  {lang === 'bn'
-                    ? `আপনার লিংক বা কোড দিয়ে কোনো দোকানদার ১ বছরের সাবস্ক্রিপশন নিলে প্রতি দোকানে আপনি পাবেন ${formatBdt(perShopBonus)} কমিশন।`
-                    : `Share your link — earn ${formatBdt(perShopBonus)} for every referred shop that activates a yearly license.`}
+                  {L(
+                    `আপনার লিংক বা কোড দিয়ে কোনো দোকানদার ১ বছরের সাবস্ক্রিপশন নিলে প্রতি দোকানে আপনি পাবেন ${formatBdt(perShopBonus)} কমিশন।`,
+                    `Share your link — earn ${formatBdt(perShopBonus)} for every referred shop that activates a yearly license.`,
+                    `अपना लिंक शेयर करें — प्रत्येक रेफर की गई दुकान पर ${formatBdt(perShopBonus)} कमीशन पाएं।`,
+                    `اپنا لنک شیئر کریں — ہر ریفر کردہ دکان پر ${formatBdt(perShopBonus)} کمیشن کمائیں۔`
+                  )}
                 </p>
               </div>
               {refCode ? (
-                <div className="text-right font-mono">
+                <div className="text-end font-mono">
                   <div className="text-[10px] uppercase tracking-wider text-slate-500">
-                    Your Referral Code
+                    {L('আপনার রেফারেল কোড', 'Your Referral Code', 'आपका रेफरल कोड', 'آپ کا ریفرل کوڈ')}
                   </div>
                   <div className="text-base font-bold text-emerald-700 dark:text-emerald-400">
                     {refCode}
@@ -1829,9 +1976,7 @@ export function SettingsUsersPage({
                 </div>
               ) : (
                 <span className="text-[11px] text-slate-500">
-                  {lang === 'bn'
-                    ? 'অ্যাডমিন প্যানেল থেকে কোড চালু করতে সাপোর্টে যোগাযোগ করুন'
-                    : 'Contact support to generate your partner code'}
+                  {L('অ্যাডমিন প্যানেল থেকে কোড চালু করতে সাপোর্টে যোগাযোগ করুন', 'Contact support to generate your partner code', 'पार्टनर कोड के लिए सपोर्ट से संपर्क करें', 'پارٹنر کوڈ کے لیے سپورٹ سے رابطہ کریں')}
                 </span>
               )}
             </div>
@@ -1853,7 +1998,7 @@ export function SettingsUsersPage({
                   className="inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap"
                 >
                   {copiedRef ? <Check className="w-3.5 h-3.5 text-emerald-600" /> : <Copy className="w-3.5 h-3.5" />}
-                  <span>{copiedRef ? 'Copied' : lang === 'bn' ? 'লিংক কপি' : 'Copy Link'}</span>
+                  <span>{copiedRef ? L('কপি হয়েছে', 'Copied', 'कॉपी हुआ', 'کاپی ہو گیا') : L('লিংক কপি', 'Copy Link', 'लिंक कॉपी', 'لنک کاپی')}</span>
                 </button>
                 <a
                   href={`https://wa.me/?text=${encodeURIComponent(shareText)}`}
@@ -1862,7 +2007,7 @@ export function SettingsUsersPage({
                   className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold whitespace-nowrap"
                 >
                   <MessageCircle className="w-3.5 h-3.5" />
-                  <span>{lang === 'bn' ? 'WhatsApp-এ শেয়ার' : 'Share on WhatsApp'}</span>
+                  <span>{L('WhatsApp-এ শেয়ার', 'Share on WhatsApp', 'WhatsApp पर शेयर करें', 'WhatsApp پر شیئر کریں')}</span>
                 </a>
               </div>
             )}
@@ -1870,13 +2015,13 @@ export function SettingsUsersPage({
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2 border-t border-slate-100 dark:border-slate-800 font-mono tabular-nums">
               <div>
                 <div className="text-[11px] text-slate-500 font-sans">
-                  {lang === 'bn' ? 'সফল রেফারেল' : 'Referred Shops'}
+                  {L('সফল রেফারেল', 'Referred Shops', 'रेफर दुकानें', 'ریفر دکانیں')}
                 </div>
                 <div className="text-base font-bold text-slate-900 dark:text-white">{refCount}</div>
               </div>
               <div>
                 <div className="text-[11px] text-slate-500 font-sans">
-                  {lang === 'bn' ? 'মোট আয়' : 'Total Earned'}
+                  {L('মোট আয়', 'Total Earned', 'कुल कमाई', 'کل کمائی')}
                 </div>
                 <div className="text-base font-bold text-emerald-700 dark:text-emerald-400">
                   {formatBdt(earned)}
@@ -1884,7 +2029,7 @@ export function SettingsUsersPage({
               </div>
               <div>
                 <div className="text-[11px] text-slate-500 font-sans">
-                  {lang === 'bn' ? 'পরিশোধিত' : 'Paid Out'}
+                  {L('পরিশোধিত', 'Paid Out', 'भुगतान किया गया', 'ادا شدہ')}
                 </div>
                 <div className="text-base font-bold text-slate-700 dark:text-slate-300">
                   {formatBdt(paid)}
@@ -1892,7 +2037,7 @@ export function SettingsUsersPage({
               </div>
               <div>
                 <div className="text-[11px] text-slate-500 font-sans">
-                  {lang === 'bn' ? 'বাকি কমিশন' : 'Pending Payout'}
+                  {L('বাকি কমিশন', 'Pending Payout', 'बकाया कमीशन', 'واجب الادا کمیشن')}
                 </div>
                 <div className="text-base font-bold text-amber-600 dark:text-amber-400">
                   {formatBdt(pending)}

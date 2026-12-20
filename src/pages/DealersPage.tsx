@@ -16,22 +16,21 @@ import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
-import { useT } from '../i18n';
+import { getCountryPreset } from '../config/countries';
+import { makeL, useT } from '../i18n';
 import {
   markDealerReminded,
   recordLedgerEntry,
   saveDealer,
   saveDealersBulk,
 } from '../services/erpService';
-import {
-  BANGLADESH_DISTRICTS,
-  COURIERS,
-  type Dealer,
-  type DealerTier,
-  type LangCode,
-  type LedgerPaymentMethod,
-  type LedgerTransaction,
-  type SaleMemo,
+import type {
+  Dealer,
+  DealerTier,
+  LangCode,
+  LedgerPaymentMethod,
+  LedgerTransaction,
+  SaleMemo,
 } from '../types';
 import {
   buildDueWhatsAppText,
@@ -39,6 +38,8 @@ import {
   exportCsvFile,
   formatBdt,
   formatDateTime,
+  getActiveCountryCode,
+  getActiveCurrencySymbol,
   getDealerDueStatus,
 } from '../utils/format';
 
@@ -74,6 +75,11 @@ export function DealersPage({
   onPrintSale,
 }: DealersPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
+  const curSym = getActiveCurrencySymbol();
+  const countryPreset = getCountryPreset(getActiveCountryCode());
+  const regions = countryPreset.regions;
+  const couriers = countryPreset.couriers;
   const preset = businessPreset || getBusinessPreset('mobile_parts');
   const [search, setSearch] = useState('');
   const [districtFilter, setDistrictFilter] = useState('all');
@@ -87,9 +93,9 @@ export function DealersPage({
   const [name, setName] = useState('');
   const [shopName, setShopName] = useState('');
   const [phone, setPhone] = useState('');
-  const [district, setDistrict] = useState('Bogura');
+  const [district, setDistrict] = useState(regions[0] || 'Dhaka');
   const [address, setAddress] = useState('');
-  const [preferredCourier, setPreferredCourier] = useState<string>('Sundarban Courier');
+  const [preferredCourier, setPreferredCourier] = useState<string>(couriers[0] || 'Shop Pickup');
   const [tier, setTier] = useState<DealerTier>('District Wholesale');
   const [creditLimit, setCreditLimit] = useState(200000);
   const [currentDue, setCurrentDue] = useState(0);
@@ -99,7 +105,7 @@ export function DealersPage({
   // Khata & Payment modal
   const [activeDealer, setActiveDealer] = useState<Dealer | null>(null);
   const [collectAmount, setCollectAmount] = useState(0);
-  const [collectMethod, setCollectMethod] = useState<LedgerPaymentMethod>('bKash');
+  const [collectMethod, setCollectMethod] = useState<LedgerPaymentMethod>('Cash');
   const [collectRef, setCollectRef] = useState('');
   const [collectNote, setCollectNote] = useState('');
 
@@ -138,9 +144,9 @@ export function DealersPage({
     setName('');
     setShopName('');
     setPhone('');
-    setDistrict('Bogura');
+    setDistrict(regions[0] || 'Dhaka');
     setAddress('');
-    setPreferredCourier('Sundarban Courier');
+    setPreferredCourier(couriers[0] || 'Shop Pickup');
     setTier('District Wholesale');
     setCreditLimit(200000);
     setCurrentDue(0);
@@ -155,7 +161,7 @@ export function DealersPage({
     setPhone(d.phone);
     setDistrict(d.district);
     setAddress(d.address || '');
-    setPreferredCourier(d.preferredCourier || 'Sundarban Courier');
+    setPreferredCourier(d.preferredCourier || couriers[0] || 'Shop Pickup');
     setTier(d.tier);
     setCreditLimit(d.creditLimit);
     setCurrentDue(d.currentDue);
@@ -241,12 +247,17 @@ export function DealersPage({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative flex-1 min-w-[240px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search district, shop name, dealer, or phone..."
-              className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              placeholder={L(
+                'জেলা, দোকান, ডিলার বা ফোন খুঁজুন...',
+                'Search city, shop name, dealer, or phone...',
+                'शहर, दुकान, डीलर या फ़ोन खोजें...',
+                'شہر، دکان، ڈیلر یا فون تلاش کریں...'
+              )}
+              className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
             />
           </div>
 
@@ -256,8 +267,8 @@ export function DealersPage({
               onChange={(e) => setDistrictFilter(e.target.value)}
               className="px-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
-              <option value="all">All 64 Districts</option>
-              {BANGLADESH_DISTRICTS.map((dist) => (
+              <option value="all">{L('সব অঞ্চল / জেলা', 'All Regions / Cities', 'सभी शहर / राज्य', 'تمام شہر / علاقے')}</option>
+              {regions.map((dist) => (
                 <option key={dist} value={dist}>
                   {dist}
                 </option>
@@ -273,7 +284,7 @@ export function DealersPage({
                   : 'border-slate-200 dark:border-slate-700'
               }`}
             >
-              Due Only ({formatBdt(totalDue)})
+              {L('শুধু বকেয়া', 'Due Only', 'सिर्फ बकाया', 'صرف بقایا')} ({formatBdt(totalDue)})
             </button>
 
             <button
@@ -286,18 +297,21 @@ export function DealersPage({
               }`}
             >
               <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
-              {lang === 'bn'
-                ? `মেয়াদোত্তীর্ণ / আসন্ন (${attentionCount})`
-                : `Overdue / Upcoming (${attentionCount})`}
+              {L(
+                `মেয়াদোত্তীর্ণ / আসন্ন (${attentionCount})`,
+                `Overdue / Upcoming (${attentionCount})`,
+                `ओवरड्यू / आगामी (${attentionCount})`,
+                `اوور ڈیو / قریبی (${attentionCount})`
+              )}
             </button>
 
-            <ButtonHint text={lang === 'bn' ? 'এক্সেলে বাকি তালিকা নিন' : 'Save dues to Excel'}>
+            <ButtonHint text={L('এক্সেলে বাকি তালিকা নিন', 'Save dues to Excel', 'बकाया सूची Excel में सेव करें', 'بقایا فہرست Excel میں محفوظ کریں')}>
               <button
                 type="button"
                 onClick={() =>
                   exportCsvFile(
                     'district_dealers_khata.csv',
-                    ['District', 'Shop', 'Owner', 'Phone', 'Courier', 'Due Deadline', 'Total Purchased', 'Current Due', 'Loyalty Points'],
+                    ['Region', 'Shop', 'Owner', 'Phone', 'Courier', 'Due Deadline', 'Total Purchased', 'Current Due', 'Loyalty Points'],
                     filtered.map((d) => [
                       d.district,
                       d.shopName,
@@ -314,29 +328,34 @@ export function DealersPage({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <Download className="w-3.5 h-3.5" />
-                {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
+                {L('CSV এক্সপোর্ট', 'Export CSV', 'CSV एक्सपोर्ट', 'CSV ایکسپورٹ')}
               </button>
             </ButtonHint>
 
-            <ButtonHint text={lang === 'bn' ? 'একসাথে অনেক কাস্টমার তুলুন' : 'Upload customer list'}>
+            <ButtonHint text={L('একসাথে অনেক কাস্টমার তুলুন', 'Upload customer list', 'एक साथ ग्राहक जोड़ें', 'ایک ساتھ گاہک اپ لوڈ کریں')}>
               <button
                 type="button"
                 onClick={() => setCsvImportOpen(true)}
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Upload className="w-3.5 h-3.5" />
-                {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+                {L('CSV ইমপোর্ট', 'Import CSV', 'CSV इम्पोर्ट', 'CSV امپورٹ')}
               </button>
             </ButtonHint>
 
-            <ButtonHint text={lang === 'bn' ? 'বাকি খাতা ও তাগাদা অটো চালু হবে' : 'Auto due ledger & alerts'}>
+            <ButtonHint text={L('বাকি খাতা ও তাগাদা অটো চালু হবে', 'Auto due ledger & alerts', 'ऑटो बकाया खाता और अलर्ट', 'آٹو بقایا کھاتہ اور الرٹ')}>
               <button
                 type="button"
                 onClick={openNew}
                 className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
               >
                 <Plus className="w-4 h-4" />
-                {lang === 'bn' ? `${preset.dealerSingularBn} যোগ করুন` : `Add ${preset.dealerSingularEn}`}
+                {L(
+                  `${preset.dealerSingularBn} যোগ করুন`,
+                  `Add ${preset.dealerSingularEn}`,
+                  'डीलर / ग्राहक जोड़ें',
+                  'ڈیلر / گاہک شامل کریں'
+                )}
               </button>
             </ButtonHint>
           </div>
@@ -409,13 +428,19 @@ export function DealersPage({
                             }`}
                           >
                             {dueStatus.status === 'overdue'
-                              ? lang === 'bn'
-                                ? `মেয়াদোত্তীর্ণ (${Math.abs(dueStatus.daysLeft ?? 0)}d)`
-                                : `Overdue (${Math.abs(dueStatus.daysLeft ?? 0)}d)`
+                              ? L(
+                                  `মেয়াদোত্তীর্ণ (${Math.abs(dueStatus.daysLeft ?? 0)}d)`,
+                                  `Overdue (${Math.abs(dueStatus.daysLeft ?? 0)}d)`,
+                                  `ओवरड्यू (${Math.abs(dueStatus.daysLeft ?? 0)}d)`,
+                                  `اوور ڈیو (${Math.abs(dueStatus.daysLeft ?? 0)}d)`
+                                )
                               : dueStatus.status === 'upcoming'
-                              ? lang === 'bn'
-                                ? `আসন্ন (${dueStatus.daysLeft}d)`
-                                : `Due in ${dueStatus.daysLeft}d`
+                              ? L(
+                                  `আসন্ন (${dueStatus.daysLeft}d)`,
+                                  `Due in ${dueStatus.daysLeft}d`,
+                                  `${dueStatus.daysLeft} दिन शेष`,
+                                  `${dueStatus.daysLeft} دن باقی`
+                                )
                               : d.dueDate}
                           </span>
                         </div>
@@ -436,6 +461,7 @@ export function DealersPage({
                               buildDueWhatsAppText(d, storeShopName, {
                                 paymentBkashNagad,
                                 phone: storePhone,
+                                lang,
                               })
                             )}
                             target="_blank"
@@ -447,7 +473,7 @@ export function DealersPage({
                             title="Send Due Reminder on WhatsApp"
                           >
                             <MessageCircle className="w-3 h-3" />
-                            {lang === 'bn' ? 'WA তাগাদা' : 'WA Due'}
+                            {L('WA তাগাদা', 'WA Due', 'WA रिमाइंडर', 'WA یاد دہانی')}
                           </a>
                         )}
                         <button
@@ -534,13 +560,13 @@ export function DealersPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">District *</label>
+                <label className="block font-medium mb-1">{L('জেলা / শহর *', 'City / Region *', 'शहर / राज्य *', 'شہر / علاقہ *')}</label>
                 <select
                   value={district}
                   onChange={(e) => setDistrict(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 >
-                  {BANGLADESH_DISTRICTS.map((dist) => (
+                  {regions.map((dist) => (
                     <option key={dist} value={dist}>
                       {dist}
                     </option>
@@ -548,13 +574,13 @@ export function DealersPage({
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Preferred Courier</label>
+                <label className="block font-medium mb-1">{L('পছন্দের কুরিয়ার', 'Preferred Courier', 'पसंदीदा कूरियर', 'پسندیدہ کورئیر')}</label>
                 <select
                   value={preferredCourier}
                   onChange={(e) => setPreferredCourier(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 >
-                  {COURIERS.map((c) => (
+                  {couriers.map((c) => (
                     <option key={c} value={c}>
                       {c}
                     </option>
@@ -562,7 +588,7 @@ export function DealersPage({
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Dealer Tier</label>
+                <label className="block font-medium mb-1">{L('ডিলার ধরন', 'Dealer Tier', 'डीलर श्रेणी', 'ڈیلر درجہ')}</label>
                 <select
                   value={tier}
                   onChange={(e) => setTier(e.target.value as DealerTier)}
@@ -574,7 +600,7 @@ export function DealersPage({
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Credit Limit (৳)</label>
+                <label className="block font-medium mb-1">{L(`ক্রেডিট লিমিট (${curSym})`, `Credit Limit (${curSym})`, `क्रेडिट लिमिट (${curSym})`, `کریڈٹ حد (${curSym})`)}</label>
                 <input
                   type="number"
                   min={0}
@@ -584,7 +610,7 @@ export function DealersPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Opening / Current Due (৳)</label>
+                <label className="block font-medium mb-1">{L(`শুরুর / বর্তমান বকেয়া (${curSym})`, `Opening / Current Due (${curSym})`, `वर्तमान बकाया (${curSym})`, `موجودہ بقایا (${curSym})`)}</label>
                 <input
                   type="number"
                   value={currentDue}
@@ -595,7 +621,7 @@ export function DealersPage({
               <div>
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-medium">
-                    {lang === 'bn' ? 'বাকি পরিশোধের শেষ তারিখ (Deadline)' : 'Due Payment Deadline'}
+                    {L('বাকি পরিশোধের শেষ তারিখ', 'Due Payment Deadline', 'भुगतान की अंतिम तिथि', 'ادائیگی کی آخری تاریخ')}
                   </label>
                   <div className="flex gap-1 text-[10px]">
                     <button
@@ -682,6 +708,7 @@ export function DealersPage({
                       buildDueWhatsAppText(activeDealer, storeShopName, {
                         paymentBkashNagad,
                         phone: storePhone,
+                        lang,
                       })
                     )}
                     target="_blank"
@@ -692,7 +719,7 @@ export function DealersPage({
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold whitespace-nowrap"
                   >
                     <MessageCircle className="w-3.5 h-3.5" />
-                    WhatsApp তাগাদা
+                    {L('WhatsApp তাগাদা', 'WhatsApp Reminder', 'WhatsApp रिमाइंडर', 'WhatsApp یاد دہانی')}
                   </a>
                 )}
                 <button
@@ -714,10 +741,10 @@ export function DealersPage({
                 <div className="flex items-center justify-between">
                   <span className="font-semibold flex items-center gap-1.5">
                     <Banknote className="w-4 h-4 text-emerald-600" />
-                    Collect Due Payment (বকেয়া আদায়)
+                    {L('বকেয়া আদায় (Collect Due)', 'Collect Due Payment', 'बकाया वसूली', 'بقایا وصولی')}
                   </span>
                   <span className="font-mono font-bold text-sm text-amber-600">
-                    Outstanding: {formatBdt(activeDealer.currentDue)}
+                    {L('বকেয়া:', 'Outstanding:', 'बकाया:', 'بقایا:')} {formatBdt(activeDealer.currentDue)}
                   </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
@@ -727,7 +754,7 @@ export function DealersPage({
                     required
                     value={collectAmount || ''}
                     onChange={(e) => setCollectAmount(Number(e.target.value))}
-                    placeholder="Amount (৳)"
+                    placeholder={`${L('টাকা', 'Amount', 'राशि', 'رقم')} (${curSym})`}
                     className="px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
                   />
                   <select
@@ -737,11 +764,14 @@ export function DealersPage({
                     }
                     className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
                   >
+                    <option value="Cash">Cash</option>
                     <option value="bKash">bKash</option>
                     <option value="Nagad">Nagad</option>
+                    <option value="UPI">UPI / PhonePe</option>
+                    <option value="JazzCash">JazzCash</option>
+                    <option value="Easypaisa">Easypaisa</option>
                     <option value="Bank Transfer">Bank Transfer</option>
                     <option value="Courier Condition">Courier Condition</option>
-                    <option value="Cash">Cash</option>
                   </select>
                   <input
                     value={collectRef}
@@ -827,16 +857,18 @@ export function DealersPage({
         open={csvImportOpen}
         onClose={() => setCsvImportOpen(false)}
         lang={lang}
-        title={
-          lang === 'bn'
-            ? `বাল্ক ${preset.dealerSingularBn} তালিকা ইমপোর্ট (CSV)`
-            : `Bulk Import ${preset.dealerSingularEn} List (CSV)`
-        }
-        subtitle={
-          lang === 'bn'
-            ? 'Excel/CSV ফাইল আপলোড করে একসাথে শত শত কাস্টমার/ডিলার ও তাদের বকেয়া যোগ করুন।'
-            : 'Upload a CSV file to import customers, dealers, districts, phones, and opening dues.'
-        }
+        title={L(
+          `বাল্ক ${preset.dealerSingularBn} তালিকা ইমপোর্ট (CSV)`,
+          `Bulk Import ${preset.dealerSingularEn} List (CSV)`,
+          'बल्क डीलर / ग्राहक इम्पोर्ट (CSV)',
+          'بلک ڈیلر / گاہک امپورٹ (CSV)'
+        )}
+        subtitle={L(
+          'Excel/CSV ফাইল আপলোড করে একসাথে শত শত কাস্টমার/ডিলার ও তাদের বকেয়া যোগ করুন।',
+          'Upload a CSV file to import customers, dealers, cities, phones, and opening dues.',
+          'Excel/CSV फ़ाइल अपलोड करके एक साथ सभी ग्राहक और उनका बकाया जोड़ें।',
+          'Excel/CSV فائل اپ لوڈ کر کے ایک ساتھ تمام گاہک اور ان کا بقایا شامل کریں۔'
+        )}
         templateFilename="hishabdesk_customers_template.csv"
         templateHeaders={[
           'Name',

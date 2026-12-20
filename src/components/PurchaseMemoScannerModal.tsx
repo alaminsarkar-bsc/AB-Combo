@@ -17,7 +17,7 @@ import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { auth } from '../firebase';
 import { applyMemoScanStockIn, saveSupplier } from '../services/erpService';
 import type { LangCode, LedgerPaymentMethod, Product, Supplier } from '../types';
-import { exportCsvFile, formatBdt } from '../utils/format';
+import { exportCsvFile, formatBdt, getActiveCurrencySymbol } from '../utils/format';
 
 interface PurchaseMemoScannerModalProps {
   open: boolean;
@@ -855,7 +855,7 @@ export function PurchaseMemoScannerModal({
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">
-                    {lang === 'bn' ? 'ডিসকাউন্ট (৳)' : 'Discount (৳)'}
+                    {lang === 'bn' ? `ডিসকাউন্ট (${getActiveCurrencySymbol()})` : `Discount (${getActiveCurrencySymbol()})`}
                   </label>
                   <input
                     type="number"
@@ -867,7 +867,7 @@ export function PurchaseMemoScannerModal({
                 </div>
                 <div>
                   <label className="block text-[11px] text-slate-500 mb-1">
-                    {lang === 'bn' ? 'নগদ জমা / পেইড (৳)' : 'Paid Amount (৳)'}
+                    {lang === 'bn' ? `নগদ জমা / পেইড (${getActiveCurrencySymbol()})` : `Paid Amount (${getActiveCurrencySymbol()})`}
                   </label>
                   <input
                     type="number"
@@ -1022,7 +1022,7 @@ export function PurchaseMemoScannerModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-500">Cost ৳</label>
+                        <label className="block text-[10px] text-slate-500">Cost {getActiveCurrencySymbol()}</label>
                         <input
                           type="number"
                           min={0}
@@ -1032,7 +1032,7 @@ export function PurchaseMemoScannerModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-500">Whsl ৳</label>
+                        <label className="block text-[10px] text-slate-500">Whsl {getActiveCurrencySymbol()}</label>
                         <input
                           type="number"
                           min={0}
@@ -1042,7 +1042,7 @@ export function PurchaseMemoScannerModal({
                         />
                       </div>
                       <div>
-                        <label className="block text-[10px] text-slate-500">Retail ৳</label>
+                        <label className="block text-[10px] text-slate-500">Retail {getActiveCurrencySymbol()}</label>
                         <input
                           type="number"
                           min={0}
@@ -1061,16 +1061,16 @@ export function PurchaseMemoScannerModal({
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 dark:bg-slate-950 border-b border-slate-200 dark:border-slate-800 text-slate-500">
                     <tr>
-                      <th className="px-2.5 py-2 text-left font-medium">SL</th>
-                      <th className="px-2.5 py-2 text-left font-medium">Match</th>
-                      <th className="px-2.5 py-2 text-left font-medium">Product / Model</th>
-                      <th className="px-2.5 py-2 text-left font-medium">Brand</th>
-                      <th className="px-2.5 py-2 text-left font-medium">SKU</th>
-                      <th className="px-2.5 py-2 text-right font-medium">Qty</th>
-                      <th className="px-2.5 py-2 text-right font-medium">Cost ৳</th>
-                      <th className="px-2.5 py-2 text-right font-medium">Whsl ৳</th>
-                      <th className="px-2.5 py-2 text-right font-medium">Retail ৳</th>
-                      <th className="px-2.5 py-2 text-right font-medium">Total ৳</th>
+                      <th className="px-2.5 py-2 text-start font-medium">SL</th>
+                      <th className="px-2.5 py-2 text-start font-medium">Match</th>
+                      <th className="px-2.5 py-2 text-start font-medium">Product / Model</th>
+                      <th className="px-2.5 py-2 text-start font-medium">Brand</th>
+                      <th className="px-2.5 py-2 text-start font-medium">SKU</th>
+                      <th className="px-2.5 py-2 text-end font-medium">Qty</th>
+                      <th className="px-2.5 py-2 text-end font-medium">Cost {getActiveCurrencySymbol()}</th>
+                      <th className="px-2.5 py-2 text-end font-medium">Whsl {getActiveCurrencySymbol()}</th>
+                      <th className="px-2.5 py-2 text-end font-medium">Retail {getActiveCurrencySymbol()}</th>
+                      <th className="px-2.5 py-2 text-end font-medium">Total {getActiveCurrencySymbol()}</th>
                       <th className="px-2 py-2" />
                     </tr>
                   </thead>

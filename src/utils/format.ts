@@ -1,13 +1,88 @@
 import type { Timestamp } from 'firebase/firestore';
-import type { Dealer, SaleMemo } from '../types';
+import type { CountryCode, Dealer, LangCode, SaleMemo } from '../types';
+
+interface ActiveLocaleState {
+  countryCode: CountryCode;
+  currencyCode: string;
+  currencySymbol: string;
+  currencyWord: string;
+  numberLocale: string;
+  phoneDialCode: string;
+  defaultImportCurrency: string;
+  defaultImportRate: number;
+}
+
+const activeLocale: ActiveLocaleState = {
+  countryCode: 'BD',
+  currencyCode: 'BDT',
+  currencySymbol: '৳',
+  currencyWord: 'Taka',
+  numberLocale: 'en-IN',
+  phoneDialCode: '880',
+  defaultImportCurrency: 'CNY',
+  defaultImportRate: 17.2,
+};
+
+export function setActiveStoreLocale(opts: Partial<ActiveLocaleState>) {
+  if (opts.countryCode) activeLocale.countryCode = opts.countryCode;
+  if (opts.currencyCode) activeLocale.currencyCode = opts.currencyCode;
+  if (typeof opts.currencySymbol === 'string' && opts.currencySymbol.length > 0) {
+    activeLocale.currencySymbol = opts.currencySymbol;
+  }
+  if (opts.currencyWord) activeLocale.currencyWord = opts.currencyWord;
+  if (opts.numberLocale) activeLocale.numberLocale = opts.numberLocale;
+  if (typeof opts.phoneDialCode === 'string') activeLocale.phoneDialCode = opts.phoneDialCode;
+  if (opts.defaultImportCurrency) activeLocale.defaultImportCurrency = opts.defaultImportCurrency;
+  if (typeof opts.defaultImportRate === 'number' && opts.defaultImportRate > 0) {
+    activeLocale.defaultImportRate = opts.defaultImportRate;
+  }
+}
+
+export function getActiveCurrencySymbol(): string {
+  return activeLocale.currencySymbol;
+}
+
+export function getActiveCurrencyCode(): string {
+  return activeLocale.currencyCode;
+}
+
+export function getActiveCountryCode(): CountryCode {
+  return activeLocale.countryCode;
+}
+
+export function getActiveDialCode(): string {
+  return activeLocale.phoneDialCode;
+}
+
+export function getActiveImportCurrency(): string {
+  return activeLocale.defaultImportCurrency;
+}
 
 export function formatBdt(amount: number): string {
   const rounded = Math.round(amount || 0);
-  return `৳${rounded.toLocaleString('en-IN')}`;
+  const abs = Math.abs(rounded).toLocaleString(activeLocale.numberLocale);
+  return `${rounded < 0 ? '-' : ''}${activeLocale.currencySymbol}${abs}`;
 }
 
-export function formatRmb(amount: number): string {
-  return `¥${(amount || 0).toFixed(2)}`;
+export function formatImportCurrency(amount: number, currencyCode?: string): string {
+  const code = (currencyCode || activeLocale.defaultImportCurrency || 'CNY').toUpperCase();
+  const symMap: Record<string, string> = {
+    CNY: '¥',
+    RMB: '¥',
+    INR: '₹',
+    BDT: '৳',
+    PKR: 'Rs ',
+    AED: 'AED ',
+    THB: '฿',
+    USD: '$',
+    LOCAL: activeLocale.currencySymbol,
+  };
+  const sym = symMap[code] ?? `${code} `;
+  return `${sym}${(amount || 0).toFixed(2)}`;
+}
+
+export function formatRmb(amount: number, currencyCode?: string): string {
+  return formatImportCurrency(amount, currencyCode || 'CNY');
 }
 
 export function formatDateTime(ts?: Timestamp | Date | null): string {
@@ -77,7 +152,8 @@ export function exportCsvFile(filename: string, headers: string[], rows: (string
 
 export function amountInWords(amount: number): string {
   const num = Math.round(Math.abs(amount));
-  if (num === 0) return 'Zero Taka Only';
+  const unit = activeLocale.currencyWord || 'Taka';
+  if (num === 0) return `Zero ${unit} Only`;
   const ones = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten',
     'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
   const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
@@ -104,20 +180,35 @@ export function amountInWords(amount: number): string {
   if (thousand) parts.push(`${twoDigits(thousand)} Thousand`);
   if (rest) parts.push(threeDigits(rest));
 
-  return `${parts.join(' ')} Taka Only`;
+  return `${parts.join(' ')} ${unit} Only`;
 }
 
-export function normalizeBdPhoneForWa(phone?: string): string {
+export function normalizePhoneForWa(phone?: string, dialCode?: string): string {
   const digits = (phone || '').replace(/\D/g, '');
   if (!digits) return '';
-  if (digits.startsWith('880') && digits.length >= 13) return digits;
-  if (digits.startsWith('01') && digits.length === 11) return `88${digits}`;
-  if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
+  const cc = (dialCode ?? activeLocale.phoneDialCode ?? '880').replace(/\D/g, '');
+  if (cc && digits.startsWith(cc) && digits.length >= cc.length + 9) return digits;
+  if (cc === '880') {
+    if (digits.startsWith('01') && digits.length === 11) return `88${digits}`;
+    if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
+  } else if (cc === '91') {
+    if (digits.startsWith('0') && digits.length === 11) return `91${digits.slice(1)}`;
+    if (digits.length === 10) return `91${digits}`;
+  } else if (cc === '92') {
+    if (digits.startsWith('03') && digits.length === 11) return `92${digits.slice(1)}`;
+    if (digits.startsWith('3') && digits.length === 10) return `92${digits}`;
+  } else if (cc && digits.startsWith('0') && digits.length >= 9) {
+    return `${cc}${digits.slice(1)}`;
+  }
   return digits;
 }
 
-export function buildWhatsAppUrl(phone: string | undefined, message: string): string {
-  const waNumber = normalizeBdPhoneForWa(phone);
+export function normalizeBdPhoneForWa(phone?: string): string {
+  return normalizePhoneForWa(phone);
+}
+
+export function buildWhatsAppUrl(phone: string | undefined, message: string, dialCode?: string): string {
+  const waNumber = normalizePhoneForWa(phone, dialCode);
   const encoded = encodeURIComponent(message);
   return waNumber.length >= 10
     ? `https://wa.me/${waNumber}?text=${encoded}`
@@ -127,8 +218,19 @@ export function buildWhatsAppUrl(phone: string | undefined, message: string): st
 export function buildMemoWhatsAppText(
   sale: SaleMemo,
   shopName: string,
-  extra?: { paymentBkashNagad?: string; memoFooterText?: string; phone?: string }
+  extra?: { paymentBkashNagad?: string; memoFooterText?: string; phone?: string; lang?: LangCode }
 ): string {
+  const lang = extra?.lang || 'en';
+  const heading =
+    lang === 'bn' ? 'মেমো / ইনভয়েস'
+    : lang === 'hi' ? 'मेमो / इनवॉइस'
+    : lang === 'ur' ? 'میمو / انوائس'
+    : 'Invoice / Memo';
+  const thanks =
+    lang === 'bn' ? 'ধন্যবাদ!'
+    : lang === 'hi' ? 'धन्यवाद!'
+    : lang === 'ur' ? 'شکریہ!'
+    : 'Thank you!';
   const vatAmount = sale.vatAmount || 0;
   const loyaltyDiscount = sale.loyaltyDiscountAmount || 0;
   const currentBill =
@@ -145,16 +247,16 @@ export function buildMemoWhatsAppText(
     itemLines.push(`... +${sale.items.length - 8} more items`);
   }
   const lines = [
-    `*${shopName}* — মেমো / ইনভয়েস`,
+    `*${shopName}* — ${heading}`,
     extra?.phone ? `Hotline: ${extra.phone}` : '',
     `Memo No: ${sale.memoNo}`,
     `Party: ${sale.customerShop || sale.customerName}`,
-    sale.district ? `District: ${sale.district}` : '',
+    sale.district ? `Region: ${sale.district}` : '',
     `---`,
     ...itemLines,
     `---`,
     loyaltyDiscount > 0 ? `Loyalty Discount: -${formatBdt(loyaltyDiscount)}` : '',
-    vatAmount > 0 ? `VAT/Tax: +${formatBdt(vatAmount)}` : '',
+    vatAmount > 0 ? `VAT/GST: +${formatBdt(vatAmount)}` : '',
     `Current Bill: ${formatBdt(currentBill)}`,
     sale.previousDue > 0 ? `Prev Due: ${formatBdt(sale.previousDue)}` : '',
     `Total Payable: ${formatBdt(sale.grandTotal)}`,
@@ -165,7 +267,7 @@ export function buildMemoWhatsAppText(
       : '',
     sale.courierConditionAmount ? `COD Condition: ${formatBdt(sale.courierConditionAmount)}` : '',
     extra?.paymentBkashNagad ? `Payment: ${extra.paymentBkashNagad}` : '',
-    extra?.memoFooterText || `ধন্যবাদ!`,
+    extra?.memoFooterText || thanks,
   ].filter(Boolean);
   return lines.join('\n');
 }
@@ -173,8 +275,19 @@ export function buildMemoWhatsAppText(
 export function buildQuotationWhatsAppText(
   sale: SaleMemo,
   shopName: string,
-  extra?: { memoFooterText?: string; phone?: string }
+  extra?: { memoFooterText?: string; phone?: string; lang?: LangCode }
 ): string {
+  const lang = extra?.lang || 'en';
+  const heading =
+    lang === 'bn' ? 'মূল্য কোটেশন (Price Quotation)'
+    : lang === 'hi' ? 'मूल्य कोटेशन (Price Quotation)'
+    : lang === 'ur' ? 'قیمت کوٹیشن (Price Quotation)'
+    : 'Price Quotation / Estimate';
+  const note =
+    lang === 'bn' ? 'বিঃদ্রঃ এটি শুধুমাত্র প্রাইস কোটেশন / এস্টিমেট। স্টক ও দর পরিবর্তনশীল।'
+    : lang === 'hi' ? 'नोट: यह केवल मूल्य कोटेशन / अनुमान है। स्टॉक और भाव बदल सकते हैं।'
+    : lang === 'ur' ? 'نوٹ: یہ صرف قیمت کا تخمینہ / کوٹیشن ہے۔ اسٹاک اور نرخ تبدیل ہو سکتے ہیں۔'
+    : 'Note: This is an estimated price quotation. Stock and prices are subject to change.';
   const estTotal = Math.max(0, sale.subtotal - sale.discount + sale.courierCharge);
   const itemLines = sale.items
     .slice(0, 10)
@@ -188,7 +301,7 @@ export function buildQuotationWhatsAppText(
     itemLines.push(`... +${sale.items.length - 10} more items`);
   }
   const lines = [
-    `*${shopName}* — মূল্য কোটেশন (Price Quotation)`,
+    `*${shopName}* — ${heading}`,
     extra?.phone ? `Hotline: ${extra.phone}` : '',
     `Quotation Ref: ${sale.memoNo}`,
     `Customer: ${sale.customerShop || sale.customerName}`,
@@ -199,7 +312,7 @@ export function buildQuotationWhatsAppText(
     sale.discount > 0 ? `Discount: -${formatBdt(sale.discount)}` : '',
     sale.courierCharge > 0 ? `Courier Est.: ${formatBdt(sale.courierCharge)}` : '',
     `*Estimated Total: ${formatBdt(estTotal)}*`,
-    extra?.memoFooterText || 'বিঃদ্রঃ এটি শুধুমাত্র প্রাইস কোটেশন / এস্টিমেট। স্টক ও দর পরিবর্তনশীল।',
+    extra?.memoFooterText || note,
   ].filter(Boolean);
   return lines.join('\n');
 }
@@ -226,26 +339,76 @@ export function getDealerDueStatus(dealer: Dealer): {
 export function buildDueWhatsAppText(
   dealer: Dealer,
   shopName: string,
-  extra?: { paymentBkashNagad?: string; phone?: string }
+  extra?: { paymentBkashNagad?: string; phone?: string; lang?: LangCode }
 ): string {
+  const lang = extra?.lang || 'en';
   const { status } = getDealerDueStatus(dealer);
+  if (lang === 'bn') {
+    const deadlineLine = dealer.dueDate
+      ? status === 'overdue'
+        ? `বকেয়া পরিশোধের নির্ধারিত তারিখ (${dealer.dueDate}) ইতিমধ্যে অতিক্রম হয়েছে।`
+        : `বকেয়া পরিশোধের শেষ তারিখ: ${dealer.dueDate}`
+      : '';
+    return [
+      `আসসালামু আলাইকুম, *${dealer.name}* (${dealer.shopName})`,
+      `*${shopName}* থেকে বকেয়া হিসাবের রিমাইন্ডার:`,
+      `বর্তমান মোট বকেয়া (Due): ${formatBdt(dealer.currentDue)}`,
+      deadlineLine,
+      `মোট ক্রয়: ${formatBdt(dealer.totalPurchased)}`,
+      extra?.paymentBkashNagad ? `পেমেন্ট নম্বর: ${extra.paymentBkashNagad}` : '',
+      extra?.phone ? `যোগাযোগ: ${extra.phone}` : '',
+      `অনুগ্রহ করে সুবিধামতো পেমেন্ট করে কনফার্ম করবেন। ধন্যবাদ!`,
+    ].filter(Boolean).join('\n');
+  }
+  if (lang === 'hi') {
+    const deadlineLine = dealer.dueDate
+      ? status === 'overdue'
+        ? `बकाया भुगतान की निर्धारित तिथि (${dealer.dueDate}) निकल चुकी है।`
+        : `बकाया भुगतान की अंतिम तिथि: ${dealer.dueDate}`
+      : '';
+    return [
+      `नमस्कार, *${dealer.name}* (${dealer.shopName})`,
+      `*${shopName}* की ओर से बकाया भुगतान रिमाइंडर:`,
+      `वर्तमान कुल बकाया (Due): ${formatBdt(dealer.currentDue)}`,
+      deadlineLine,
+      `कुल खरीद: ${formatBdt(dealer.totalPurchased)}`,
+      extra?.paymentBkashNagad ? `पेमेंट विवरण: ${extra.paymentBkashNagad}` : '',
+      extra?.phone ? `संपर्क: ${extra.phone}` : '',
+      `कृपया सुविधा अनुसार UPI / बैंक / नकद से भुगतान कर कन्फर्म करें। धन्यवाद!`,
+    ].filter(Boolean).join('\n');
+  }
+  if (lang === 'ur') {
+    const deadlineLine = dealer.dueDate
+      ? status === 'overdue'
+        ? `ادائیگی کی مقررہ تاریخ (${dealer.dueDate}) گزر چکی ہے۔`
+        : `ادائیگی کی آخری تاریخ: ${dealer.dueDate}`
+      : '';
+    return [
+      `السلام علیکم، *${dealer.name}* (${dealer.shopName})`,
+      `*${shopName}* کی طرف سے بقایا ادائیگی کی یاد دہانی:`,
+      `موجودہ کل بقایا (Due): ${formatBdt(dealer.currentDue)}`,
+      deadlineLine,
+      `کل خریداری: ${formatBdt(dealer.totalPurchased)}`,
+      extra?.paymentBkashNagad ? `ادائیگی نمبر: ${extra.paymentBkashNagad}` : '',
+      extra?.phone ? `رابطہ: ${extra.phone}` : '',
+      `براہ کرم اپنی سہولت کے مطابق ادائیگی کر کے تصدیق کریں۔ شکریہ!`,
+    ].filter(Boolean).join('\n');
+  }
   const deadlineLine = dealer.dueDate
     ? status === 'overdue'
-      ? `বকেয়া পরিশোধের নির্ধারিত তারিখ (${dealer.dueDate}) ইতিমধ্যে অতিক্রম হয়েছে।`
-      : `বকেয়া পরিশোধের শেষ তারিখ: ${dealer.dueDate}`
+      ? `The scheduled payment due date (${dealer.dueDate}) has already passed.`
+      : `Scheduled due date: ${dealer.dueDate}`
     : '';
   return [
-    `আসসালামু আলাইকুম, *${dealer.name}* (${dealer.shopName})`,
-    `*${shopName}* থেকে বকেয়া হিসাবের রিমাইন্ডার:`,
-    `বর্তমান মোট বকেয়া (Due): ${formatBdt(dealer.currentDue)}`,
+    `Hello *${dealer.name}* (${dealer.shopName}),`,
+    `Payment reminder from *${shopName}*:`,
+    `Current Due Balance: ${formatBdt(dealer.currentDue)}`,
     deadlineLine,
-    `মোট ক্রয়: ${formatBdt(dealer.totalPurchased)}`,
-    extra?.paymentBkashNagad ? `পেমেন্ট নম্বর: ${extra.paymentBkashNagad}` : '',
-    extra?.phone ? `যোগাযোগ: ${extra.phone}` : '',
-    `অনুগ্রহ করে সুবিধামতো বিকাশ / নগদ / ব্যাংক / কুরিয়ার কন্ডিশনে পেমেন্ট করে কনফার্ম করবেন। ধন্যবাদ!`,
-  ]
-    .filter(Boolean)
-    .join('\n');
+    `Total Purchased: ${formatBdt(dealer.totalPurchased)}`,
+    extra?.paymentBkashNagad ? `Payment Info: ${extra.paymentBkashNagad}` : '',
+    extra?.phone ? `Contact: ${extra.phone}` : '',
+    `Please arrange payment at your convenience and confirm. Thank you!`,
+  ].filter(Boolean).join('\n');
 }
 
 export function parseCsvRows(csvText: string): string[][] {

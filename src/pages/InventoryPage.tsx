@@ -35,8 +35,8 @@ import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools'
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
 import { PurchaseMemoScannerModal } from '../components/PurchaseMemoScannerModal';
 import { ButtonHint } from '../components/UserManualCenter';
-import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
-import { useT } from '../i18n';
+import { getBusinessPreset, getPresetLabel, type BusinessPreset } from '../config/businessPresets';
+import { makeL, useT } from '../i18n';
 import {
   createStockTransfer,
   deleteBranch,
@@ -70,6 +70,7 @@ import {
   formatDateTime,
   formatRmb,
   generateBarcodeDigits,
+  getActiveCurrencySymbol,
   parseCsvRows,
 } from '../utils/format';
 import { getDaysUntilExpiry, getExpiryStatus } from '../utils/digitalMemo';
@@ -122,6 +123,8 @@ export function InventoryPage({
   onRefresh,
 }: InventoryPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
+  const curSym = getActiveCurrencySymbol();
   const preset = businessPreset || getBusinessPreset('mobile_parts');
   const [subTab, setSubTab] = useState<'catalog' | 'branches' | 'stocktake' | 'analytics' | 'bundles'>('catalog');
   const [stockCardProduct, setStockCardProduct] = useState<Product | null>(null);
@@ -298,9 +301,12 @@ export function InventoryPage({
         setRestockTarget(matched);
         setRestockQty(1);
         setScanNotice(
-          lang === 'bn'
-            ? `বারকোড পাওয়া গেছে: ${matched.brand} ${matched.modelName} (স্টক: ${matched.stockQty})`
-            : `Found existing SKU: ${matched.brand} ${matched.modelName} (Stock: ${matched.stockQty})`
+          L(
+            `বারকোড পাওয়া গেছে: ${matched.brand} ${matched.modelName} (স্টক: ${matched.stockQty})`,
+            `Found existing SKU: ${matched.brand} ${matched.modelName} (Stock: ${matched.stockQty})`,
+            `बारकोड मिला: ${matched.brand} ${matched.modelName} (स्टॉक: ${matched.stockQty})`,
+            `بارکوڈ مل گیا: ${matched.brand} ${matched.modelName} (اسٹاک: ${matched.stockQty})`
+          )
         );
       } else {
         setScanNotice(
@@ -312,17 +318,23 @@ export function InventoryPage({
 
     if (isAdminView) {
       setScanNotice(
-        lang === 'bn'
-          ? `নতুন বারকোড (${code}) পাওয়া গেছে — প্রোডাক্ট তথ্য দিয়ে সেভ করুন!`
-          : `New barcode (${code}) ready — enter product details and save!`
+        L(
+          `নতুন বারকোড (${code}) পাওয়া গেছে — প্রোডাক্ট তথ্য দিয়ে সেভ করুন!`,
+          `New barcode (${code}) ready — enter product details and save!`,
+          `नया बारकोड (${code}) तैयार — उत्पाद विवरण दर्ज करके सहेजें!`,
+          `نیا بارکوڈ (${code}) تیار — پروڈکٹ تفصیلات درج کر کے محفوظ کریں!`
+        )
       );
       openNewModal(code);
     } else {
       setSearch(code);
       setScanNotice(
-        lang === 'bn'
-          ? `এই বারকোড (${code}) স্টকে নেই। নতুন পণ্য যোগ করতে অ্যাডমিন অ্যাক্সেস প্রয়োজন।`
-          : `Barcode ${code} not found in stock.`
+        L(
+          `এই বারকোড (${code}) স্টকে নেই। নতুন পণ্য যোগ করতে অ্যাডমিন অ্যাক্সেস প্রয়োজন।`,
+          `Barcode ${code} not found in stock.`,
+          `बारकोड ${code} स्टॉक में नहीं मिला।`,
+          `بارکوڈ ${code} اسٹاک میں نہیں ملا۔`
+        )
       );
     }
   };
@@ -339,9 +351,12 @@ export function InventoryPage({
     try {
       await quickAdjustProductStock(restockTarget, restockQty, 0);
       setScanNotice(
-        lang === 'bn'
-          ? `সফলভাবে ${restockTarget.modelName} এর স্টক ${restockQty > 0 ? `+${restockQty}` : restockQty} আপডেট হয়েছে।`
-          : `Stock updated for ${restockTarget.modelName} (${restockQty > 0 ? `+${restockQty}` : restockQty}).`
+        L(
+          `সফলভাবে ${restockTarget.modelName} এর স্টক ${restockQty > 0 ? `+${restockQty}` : restockQty} আপডেট হয়েছে।`,
+          `Stock updated for ${restockTarget.modelName} (${restockQty > 0 ? `+${restockQty}` : restockQty}).`,
+          `${restockTarget.modelName} का स्टॉक (${restockQty > 0 ? `+${restockQty}` : restockQty}) अपडेट हुआ।`,
+          `${restockTarget.modelName} کا اسٹاک (${restockQty > 0 ? `+${restockQty}` : restockQty}) اپ ڈیٹ ہو گیا۔`
+        )
       );
       setRestockTarget(null);
       await onRefresh();
@@ -733,9 +748,12 @@ export function InventoryPage({
       setTransferItems([]);
       setTransferNotes('');
       setTransferMsg(
-        lang === 'bn'
-          ? `${fromB.name} → ${toB.name} স্টক ট্রান্সফার সম্পন্ন হয়েছে!`
-          : `Transferred stock from ${fromB.name} to ${toB.name}!`
+        L(
+          `${fromB.name} → ${toB.name} স্টক ট্রান্সফার সম্পন্ন হয়েছে!`,
+          `Transferred stock from ${fromB.name} to ${toB.name}!`,
+          `${fromB.name} → ${toB.name} स्टॉक ट्रांसफर पूरा हुआ!`,
+          `${fromB.name} → ${toB.name} اسٹاک ٹرانسفر مکمل ہو گیا!`
+        )
       );
       await onRefresh();
     } finally {
@@ -758,9 +776,12 @@ export function InventoryPage({
             }`}
           >
             <Package className="w-3.5 h-3.5 shrink-0" />
-            {lang === 'bn'
-              ? `প্রোডাক্ট ক্যাটালগ (${products.length})`
-              : `Product Catalog (${products.length})`}
+            {L(
+              `প্রোডাক্ট ক্যাটালগ (${products.length})`,
+              `Product Catalog (${products.length})`,
+              `उत्पाद सूची (${products.length})`,
+              `پروڈکٹ کیٹلاگ (${products.length})`
+            )}
           </button>
           <button
             type="button"
@@ -772,9 +793,12 @@ export function InventoryPage({
             }`}
           >
             <ArrowRightLeft className="w-3.5 h-3.5" />
-            {lang === 'bn'
-              ? `ব্রাঞ্চ/ট্রান্সফার (${branches.length})`
-              : `Branches (${branches.length})`}
+            {L(
+              `ব্রাঞ্চ/ট্রান্সফার (${branches.length})`,
+              `Branches (${branches.length})`,
+              `शाखाएं/ट्रांसफर (${branches.length})`,
+              `برانچز/ٹرانسفر (${branches.length})`
+            )}
           </button>
           <button
             type="button"
@@ -786,7 +810,7 @@ export function InventoryPage({
             }`}
           >
             <ClipboardCheck className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'স্টকটেক / অডিট' : 'Stocktake'}
+            {L('স্টকটেক / অডিট', 'Stocktake', 'स्टॉकटेक / ऑडिट', 'اسٹاک ٹیک / آڈٹ')}
           </button>
           <button
             type="button"
@@ -798,7 +822,7 @@ export function InventoryPage({
             }`}
           >
             <BarChart3 className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'ডেড স্টক / অ্যানালিটিক্স' : 'Analytics'}
+            {L('ডেড স্টক / অ্যানালিটিক্স', 'Analytics', 'एनालिटिक्स / डेड स्टॉक', 'اینالیٹکس / ڈیڈ اسٹاک')}
           </button>
           <button
             type="button"
@@ -810,7 +834,7 @@ export function InventoryPage({
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            {lang === 'bn' ? `বান্ডেল কিট (${bundles.length})` : `Bundles (${bundles.length})`}
+            {L(`বান্ডেল কিট (${bundles.length})`, `Bundles (${bundles.length})`, `बंडल किट (${bundles.length})`, `بنڈل کٹس (${bundles.length})`)}
           </button>
         </div>
       </div>
@@ -833,7 +857,7 @@ export function InventoryPage({
         )}
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="relative w-full sm:flex-1 sm:min-w-[220px]">
-            <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
             <input
               type="text"
               data-barcode-input="true"
@@ -845,12 +869,13 @@ export function InventoryPage({
                   handleBarcodeScan(search.trim());
                 }
               }}
-              placeholder={
-                lang === 'bn'
-                  ? 'বারকোড স্ক্যান করে Enter চাপুন (নতুন হলে অ্যাড ফর্ম খুলবে)...'
-                  : 'Scan barcode & press Enter to add or restock product...'
-              }
-              className="w-full pl-9 pr-24 py-2 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+              placeholder={L(
+                'বারকোড স্ক্যান করে Enter চাপুন (নতুন হলে অ্যাড ফর্ম খুলবে)...',
+                'Scan barcode & press Enter to add or restock product...',
+                'बारकोड स्कैन करें और Enter दबाएं (जोड़ने या स्टॉक-इन हेतु)...',
+                'بارکوڈ اسکین کریں اور Enter دبائیں (نیا شامل یا ری اسٹاک)...'
+              )}
+              className="w-full ps-9 pe-24 py-2 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
             />
             <button
               type="button"
@@ -858,10 +883,10 @@ export function InventoryPage({
                 setScanModeForCamera('add');
                 setShowCamera(true);
               }}
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 rounded-md"
+              className="absolute end-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-blue-600 text-white hover:bg-blue-700 rounded-md"
             >
               <Camera className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'স্ক্যান' : 'Scan'}
+              {L('স্ক্যান', 'Scan', 'स्कैन', 'اسکین')}
             </button>
           </div>
 
@@ -873,12 +898,15 @@ export function InventoryPage({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-200 border border-amber-200 dark:border-amber-800 rounded-lg whitespace-nowrap shrink-0"
               >
                 <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
-                {lang === 'bn'
-                  ? `রিঅর্ডার শিট (${lowStockProducts.length})`
-                  : `Reorder Sheet (${lowStockProducts.length})`}
+                {L(
+                  `রিঅর্ডার শিট (${lowStockProducts.length})`,
+                  `Reorder Sheet (${lowStockProducts.length})`,
+                  `रीऑर्डर शीट (${lowStockProducts.length})`,
+                  `ری آرڈر شیٹ (${lowStockProducts.length})`
+                )}
               </button>
             )}
-            <ButtonHint text={lang === 'bn' ? 'বারকোড স্টিকার প্রিন্ট' : 'Print SKU stickers'}>
+            <ButtonHint text={L('বারকোড স্টিকার প্রিন্ট', 'Print SKU stickers', 'बारकोड स्टिकर प्रिंट करें', 'بارکوڈ اسٹیکر پرنٹ کریں')}>
               <button
                 type="button"
                 onClick={() => setShowLabels(true)}
@@ -888,7 +916,7 @@ export function InventoryPage({
                 {t.printLabels} ({selectedIds.length || Math.min(12, filtered.length)})
               </button>
             </ButtonHint>
-            <ButtonHint text={lang === 'bn' ? 'স্টক তালিকা CSV নামান' : 'Download stock CSV'}>
+            <ButtonHint text={L('স্টক তালিকা CSV নামান', 'Download stock CSV', 'स्टॉक CSV डाउनलोड करें', 'اسٹاک CSV ڈاؤن لوڈ کریں')}>
               <button
                 type="button"
                 onClick={handleExport}
@@ -900,17 +928,17 @@ export function InventoryPage({
             </ButtonHint>
             {isAdminView && (
               <>
-                <ButtonHint text={lang === 'bn' ? 'মেমোর ছবি → অটো স্টক ও CSV' : 'Memo photo → stock & CSV'}>
+                <ButtonHint text={L('মেমোর ছবি → অটো স্টক ও CSV', 'Memo photo → stock & CSV', 'मेमो फोटो → ऑटो स्टॉक व CSV', 'میمو تصویر → آٹو اسٹاک و CSV')}>
                   <button
                     type="button"
                     onClick={() => setMemoScanOpen(true)}
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg whitespace-nowrap shrink-0"
                   >
                     <ScanLine className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'মেমোর ছবি স্ক্যান' : 'Scan Memo Photo'}
+                    {L('মেমোর ছবি স্ক্যান', 'Scan Memo Photo', 'मेमो फोटो स्कैन', 'میمو تصویر اسکین')}
                   </button>
                 </ButtonHint>
-                <ButtonHint text={lang === 'bn' ? 'এক্সেল থেকে একসাথে তুলুন' : 'Bulk upload SKUs'}>
+                <ButtonHint text={L('এক্সেল থেকে একসাথে তুলুন', 'Bulk upload SKUs', 'एक साथ SKU अपलोड करें', 'ایک ساتھ SKU اپ لوڈ کریں')}>
                   <button
                     type="button"
                     onClick={() => {
@@ -920,10 +948,10 @@ export function InventoryPage({
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
                   >
                     <Upload className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'বাল্ক CSV ইমপোর্ট' : 'Bulk CSV Import'}
+                    {L('বাল্ক CSV ইমপোর্ট', 'Bulk CSV Import', 'बल्क CSV आयात', 'بلک CSV امپورٹ')}
                   </button>
                 </ButtonHint>
-                <ButtonHint text={lang === 'bn' ? 'স্ক্যান করে স্টক/নতুন অ্যাড' : 'Scan new or stock-in'}>
+                <ButtonHint text={L('স্ক্যান করে স্টক/নতুন অ্যাড', 'Scan new or stock-in', 'स्कैन करके जोड़ें या स्टॉक-इन करें', 'اسکین کر کے نیا شامل یا اسٹاک ان کریں')}>
                   <button
                     type="button"
                     onClick={() => {
@@ -933,10 +961,10 @@ export function InventoryPage({
                     className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg whitespace-nowrap shrink-0"
                   >
                     <ScanBarcode className="w-4 h-4" />
-                    {lang === 'bn' ? 'বারকোডে অ্যাড' : 'Scan to Add'}
+                    {L('বারকোডে অ্যাড', 'Scan to Add', 'बारकोड से जोड़ें', 'بارکوڈ سے شامل کریں')}
                   </button>
                 </ButtonHint>
-                <ButtonHint text={lang === 'bn' ? 'POS-এ বিক্রির জন্য যোগ' : 'Add sellable item'}>
+                <ButtonHint text={L('POS-এ বিক্রির জন্য যোগ', 'Add sellable item', 'POS बिक्री हेतु आइटम जोड़ें', 'POS فروخت کے لیے آئٹم شامل کریں')}>
                   <button
                     type="button"
                     onClick={() => openNewModal()}
@@ -989,7 +1017,7 @@ export function InventoryPage({
               className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
               <option value="all">
-                {lang === 'bn' ? `সব ${preset.brandLabelBn}` : `All ${preset.brandLabelEn}s`}
+                {L(`সব ${preset.brandLabelBn}`, `All ${preset.brandLabelEn}s`, `सभी ${preset.brandLabelEn}`, `تمام ${preset.brandLabelEn}`)}
               </option>
               {availableBrands.map((b) => (
                 <option key={b} value={b}>
@@ -1003,7 +1031,7 @@ export function InventoryPage({
               className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
             >
               <option value="all">
-                {lang === 'bn' ? `সব ${preset.variantLabelBn}` : `All ${preset.variantLabelEn}s`}
+                {L(`সব ${preset.variantLabelBn}`, `All ${preset.variantLabelEn}s`, `सभी ${preset.variantLabelEn}`, `تمام ${preset.variantLabelEn}`)}
               </option>
               {availableVariants.map((g) => (
                 <option key={g} value={g}>
@@ -1181,7 +1209,7 @@ export function InventoryPage({
                             type="button"
                             onClick={() => setStockCardProduct(p)}
                             className="p-1.5 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400"
-                            title={lang === 'bn' ? 'স্টক কার্ড / মুভমেন্ট লেজার' : 'Stock Movement Card'}
+                            title={L('স্টক কার্ড / মুভমেন্ট লেজার', 'Stock Movement Card', 'स्टॉक मूवमेंट कार्ड', 'اسٹاک موومنٹ کارڈ')}
                           >
                             <History className="w-3.5 h-3.5" />
                           </button>
@@ -1189,7 +1217,7 @@ export function InventoryPage({
                             type="button"
                             onClick={() => setBatchModalProduct(p)}
                             className="p-1.5 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
-                            title={lang === 'bn' ? 'মাল্টি-ব্যাচ ও IMEI পুল' : 'Batches & IMEI Pool'}
+                            title={L('মাল্টি-ব্যাচ ও IMEI পুল', 'Batches & IMEI Pool', 'बैच व IMEI पूल', 'بیچ اور IMEI پول')}
                           >
                             <PackagePlus className="w-3.5 h-3.5" />
                           </button>
@@ -1295,14 +1323,20 @@ export function InventoryPage({
               <div>
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <Building2 className="w-4 h-4 text-blue-600" />
-                  {lang === 'bn'
-                    ? 'মাল্টি-ব্রাঞ্চ / গোডাউন ম্যানেজমেন্ট'
-                    : 'Showrooms, Branches & Godowns'}
+                  {L(
+                    'মাল্টি-ব্রাঞ্চ / গোডাউন ম্যানেজমেন্ট',
+                    'Showrooms, Branches & Godowns',
+                    'शोरूम, शाखाएं व गोदाम प्रबंधन',
+                    'شورومز، برانچز اور گودام مینجمنٹ'
+                  )}
                 </h3>
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {lang === 'bn'
-                    ? 'একাধিক শোরুম বা গোডাউনের মধ্যে স্টক ভাগ করুন এবং ট্রান্সফার ভাউচার তৈরি করুন।'
-                    : 'Track stock across multiple showrooms or warehouses and issue transfer vouchers.'}
+                  {L(
+                    'একাধিক শোরুম বা গোডাউনের মধ্যে স্টক ভাগ করুন এবং ট্রান্সফার ভাউচার তৈরি করুন।',
+                    'Track stock across multiple showrooms or warehouses and issue transfer vouchers.',
+                    'कई शोरूम या गोदामों में स्टॉक ट्रैक करें और ट्रांसफर वाउचर बनाएं।',
+                    'متعدد شورومز یا گوداموں میں اسٹاک ٹریک کریں اور ٹرانسفر واؤچر بنائیں۔'
+                  )}
                 </p>
               </div>
               {isAdminView && (
@@ -1315,7 +1349,7 @@ export function InventoryPage({
                       className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg"
                     >
                       <Building2 className="w-3.5 h-3.5" />
-                      {lang === 'bn' ? 'অটো মেইন + গোডাউন তৈরি' : 'Auto Setup Showroom + Godown'}
+                      {L('অটো মেইন + গোডাউন তৈরি', 'Auto Setup Showroom + Godown', 'ऑटो शोरूम + गोदाम बनाएं', 'آٹو شوروم + گودام بنائیں')}
                     </button>
                   )}
                   <button
@@ -1324,7 +1358,7 @@ export function InventoryPage({
                     className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg"
                   >
                     <Plus className="w-3.5 h-3.5" />
-                    {lang === 'bn' ? 'নতুন ব্রাঞ্চ / গোডাউন' : 'Add Branch / Godown'}
+                    {L('নতুন ব্রাঞ্চ / গোডাউন', 'Add Branch / Godown', 'शाखा / गोदाम जोड़ें', 'برانچ / گودام شامل کریں')}
                   </button>
                 </div>
               )}
@@ -1378,9 +1412,12 @@ export function InventoryPage({
               </div>
             ) : (
               <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-dashed border-slate-300 dark:border-slate-700 text-xs text-slate-500 text-center">
-                {lang === 'bn'
-                  ? 'এখনো কোনো ব্রাঞ্চ বা গোডাউন যুক্ত করা হয়নি। শুরু করতে "অটো মেইন + গোডাউন তৈরি" অথবা "নতুন ব্রাঞ্চ / গোডাউন" চাপুন।'
-                  : 'No branches or godowns configured yet. Add at least 2 locations to transfer stock between them.'}
+                {L(
+                  'এখনো কোনো ব্রাঞ্চ বা গোডাউন যুক্ত করা হয়নি। শুরু করতে "অটো মেইন + গোডাউন তৈরি" অথবা "নতুন ব্রাঞ্চ / গোডাউন" চাপুন।',
+                  'No branches or godowns configured yet. Add at least 2 locations to transfer stock between them.',
+                  'अभी कोई शाखा या गोदाम नहीं है। स्टॉक ट्रांसफर के लिए कम से कम 2 स्थान जोड़ें।',
+                  'ابھی کوئی برانچ یا گودام شامل نہیں ہے۔ اسٹاک ٹرانسفر کے لیے کم از کم 2 مقامات شامل کریں۔'
+                )}
               </div>
             )}
           </div>
@@ -1394,9 +1431,12 @@ export function InventoryPage({
               >
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <ArrowRightLeft className="w-4 h-4 text-blue-600" />
-                  {lang === 'bn'
-                    ? 'ইন্টার-ব্রাঞ্চ স্টক ট্রান্সফার'
-                    : 'Inter-Branch Stock Transfer'}
+                  {L(
+                    'ইন্টার-ব্রাঞ্চ স্টক ট্রান্সফার',
+                    'Inter-Branch Stock Transfer',
+                    'अंतर-शाखा स्टॉक ट्रांसफर',
+                    'انٹر برانچ اسٹاک ٹرانسفر'
+                  )}
                 </h3>
 
                 {transferMsg && (
@@ -1408,7 +1448,7 @@ export function InventoryPage({
                 <div className="grid grid-cols-2 gap-2.5">
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'যেই ব্রাঞ্চ থেকে *' : 'From Branch *'}
+                      {L('যেই ব্রাঞ্চ থেকে *', 'From Branch *', 'किस शाखा से *', 'کس برانچ سے *')}
                     </label>
                     <select
                       value={fromBranchId || branches[0]?.id || ''}
@@ -1424,7 +1464,7 @@ export function InventoryPage({
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'যেই ব্রাঞ্চে যাবে *' : 'To Branch *'}
+                      {L('যেই ব্রাঞ্চে যাবে *', 'To Branch *', 'किस शाखा में *', 'کس برانچ میں *')}
                     </label>
                     <select
                       value={toBranchId || branches[1]?.id || ''}
@@ -1442,7 +1482,7 @@ export function InventoryPage({
 
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'ট্রান্সফারের জন্য প্রোডাক্ট খুঁজুন' : 'Search Product to Move'}
+                    {L('ট্রান্সফারের জন্য প্রোডাক্ট খুঁজুন', 'Search Product to Move', 'ट्रांसफर हेतु उत्पाद खोजें', 'ٹرانسفر کے لیے پروڈکٹ تلاش کریں')}
                   </label>
                   <input
                     value={transferSearch}
@@ -1547,16 +1587,14 @@ export function InventoryPage({
                   <ArrowRightLeft className="w-4 h-4" />
                   {transferBusy
                     ? t.loading
-                    : lang === 'bn'
-                    ? 'স্টক ট্রান্সফার কনফার্ম করুন'
-                    : 'Confirm Stock Transfer'}
+                    : L('স্টক ট্রান্সফার কনফার্ম করুন', 'Confirm Stock Transfer', 'स्टॉक ट्रांसफर पक्का करें', 'اسٹاک ٹرانسفر کنفرم کریں')}
                 </button>
               </form>
 
               <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                   <h3 className="text-sm font-semibold">
-                    {lang === 'bn' ? 'স্টক ট্রান্সফার হিস্টোরি' : 'Stock Transfer History'}
+                    {L('স্টক ট্রান্সফার হিস্টোরি', 'Stock Transfer History', 'स्टॉक ट्रांसफर इतिहास', 'اسٹاک ٹرانسفر تاریخ')}
                   </h3>
                   <button
                     type="button"
@@ -1643,7 +1681,7 @@ export function InventoryPage({
           >
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-sm font-semibold">
-                {lang === 'bn' ? 'নতুন ব্রাঞ্চ / গোডাউন যোগ করুন' : 'Add Showroom / Godown'}
+                {L('নতুন ব্রাঞ্চ / গোডাউন যোগ করুন', 'Add Showroom / Godown', 'शोरूम / गोदाम जोड़ें', 'شوروم / گودام شامل کریں')}
               </h3>
               <button
                 type="button"
@@ -1738,7 +1776,7 @@ export function InventoryPage({
             <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? preset.brandLabelBn : preset.brandLabelEn} *
+                  {L(preset.brandLabelBn, preset.brandLabelEn, preset.brandLabelEn, preset.brandLabelEn)} *
                 </label>
                 <input
                   required
@@ -1755,7 +1793,7 @@ export function InventoryPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? preset.modelLabelBn : preset.modelLabelEn} *
+                  {L(preset.modelLabelBn, preset.modelLabelEn, preset.modelLabelEn, preset.modelLabelEn)} *
                 </label>
                 <input
                   ref={modelInputRef}
@@ -1768,7 +1806,7 @@ export function InventoryPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? preset.categoryLabelBn : preset.categoryLabelEn} *
+                  {L(preset.categoryLabelBn, preset.categoryLabelEn, preset.categoryLabelEn, preset.categoryLabelEn)} *
                 </label>
                 <input
                   required
@@ -1785,7 +1823,7 @@ export function InventoryPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? preset.variantLabelBn : preset.variantLabelEn} *
+                  {L(preset.variantLabelBn, preset.variantLabelEn, preset.variantLabelEn, preset.variantLabelEn)} *
                 </label>
                 <input
                   required
@@ -1829,7 +1867,12 @@ export function InventoryPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  China Price (RMB ¥) · Rate ৳{defaultRmbRate}
+                  {L(
+                    `ইমপোর্ট দর (FX) · রেট ${curSym}${defaultRmbRate}`,
+                    `Import Price (FX) · Rate ${curSym}${defaultRmbRate}`,
+                    `आयात दर (FX) · दर ${curSym}${defaultRmbRate}`,
+                    `درآمد قیمت (FX) · ریٹ ${curSym}${defaultRmbRate}`
+                  )}
                 </label>
                 <input
                   type="number"
@@ -1841,7 +1884,9 @@ export function InventoryPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Landed Cost (BDT ৳)</label>
+                <label className="block font-medium mb-1">
+                  {L(`ল্যান্ডেড ক্রয়মূল্য (${curSym})`, `Landed Cost (${curSym})`, `लैंडेड लागत (${curSym})`, `لینڈڈ لاگت (${curSym})`)}
+                </label>
                 <input
                   type="number"
                   min={0}
@@ -1851,7 +1896,9 @@ export function InventoryPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Wholesale Rate (পাইকারি ৳) *</label>
+                <label className="block font-medium mb-1">
+                  {L(`পাইকারি রেট (${curSym}) *`, `Wholesale Rate (${curSym}) *`, `थोक दर (${curSym}) *`, `تھوک ریٹ (${curSym}) *`)}
+                </label>
                 <input
                   type="number"
                   min={0}
@@ -1862,7 +1909,9 @@ export function InventoryPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Retail Price (খুচরা ৳) *</label>
+                <label className="block font-medium mb-1">
+                  {L(`খুচরা মূল্য (${curSym}) *`, `Retail Price (${curSym}) *`, `खुदरा मूल्य (${curSym}) *`, `پرچون قیمت (${curSym}) *`)}
+                </label>
                 <input
                   type="number"
                   min={0}
@@ -1915,7 +1964,9 @@ export function InventoryPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">China Supplier Name</label>
+                <label className="block font-medium mb-1">
+                  {L('সাপ্লায়ার / ইমপোর্টার নাম', 'Supplier / Origin Name', 'सप्लायर / आपूर्तिकर्ता नाम', 'سپلائر / فراہم کنندہ نام')}
+                </label>
                 <input
                   value={supplierName}
                   onChange={(e) => setSupplierName(e.target.value)}
@@ -1924,7 +1975,7 @@ export function InventoryPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'ব্যাচ / লট নং (ঐচ্ছিক)' : 'Batch / Lot No (Optional)'}
+                  {L('ব্যাচ / লট নং (ঐচ্ছিক)', 'Batch / Lot No (Optional)', 'बैच / लॉट नं. (वैकल्पिक)', 'بیچ / لاٹ نمبر (اختیاری)')}
                 </label>
                 <input
                   value={batchNo}
@@ -1935,7 +1986,7 @@ export function InventoryPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'মেয়াদোত্তীর্ণ তারিখ / Expiry Date' : 'Expiry Date (Optional)'}
+                  {L('মেয়াদোত্তীর্ণ তারিখ / Expiry Date', 'Expiry Date (Optional)', 'समाप्ति तिथि / Expiry Date', 'میعاد ختم ہونے کی تاریخ')}
                 </label>
                 <input
                   type="date"
@@ -1953,15 +2004,18 @@ export function InventoryPage({
                   className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
                 />
                 <label htmlFor="hd-track-serial" className="font-medium text-slate-800 dark:text-slate-200">
-                  {lang === 'bn'
-                    ? 'IMEI / সিরিয়াল নম্বর ট্র্যাক করুন (POS মেমো ও QR ভেরিফিকেশনে দেখাবে)'
-                    : 'Track IMEI / Serial Number on POS memos & QR verification'}
+                  {L(
+                    'IMEI / সিরিয়াল নম্বর ট্র্যাক করুন (POS মেমো ও QR ভেরিফিকেশনে দেখাবে)',
+                    'Track IMEI / Serial Number on POS memos & QR verification',
+                    'POS मेमो व QR सत्यापन में IMEI / सीरियल नंबर ट्रैक करें',
+                    'POS میمو اور QR تصدیق پر IMEI / سیریل نمبر ٹریک کریں'
+                  )}
                 </label>
               </div>
               <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'বেস ইউনিট (বিক্রি)' : 'Base Unit (Sell)'}
+                    {L('বেস ইউনিট (বিক্রি)', 'Base Unit (Sell)', 'बेस इकाई (बिक्री)', 'بنیادی اکائی (فروخت)')}
                   </label>
                   <input
                     value={baseUnit}
@@ -1972,7 +2026,7 @@ export function InventoryPage({
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'বড় ইউনিট (ক্রয়/কার্টন)' : 'Bulk Unit (Optional)'}
+                    {L('বড় ইউনিট (ক্রয়/কার্টন)', 'Bulk Unit (Optional)', 'बल्क इकाई (कार्टन/बॉक्स)', 'بلک اکائی (کارٹن/باکس)')}
                   </label>
                   <input
                     value={purchaseUnit}
@@ -1983,7 +2037,7 @@ export function InventoryPage({
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn' ? '১ বড় ইউনিটে কয়টি?' : 'Qty per Bulk Unit'}
+                    {L('১ বড় ইউনিটে কয়টি?', 'Qty per Bulk Unit', '1 बल्क इकाई में मात्रा', '1 بلک اکائی میں تعداد')}
                   </label>
                   <input
                     type="number"
@@ -2026,7 +2080,7 @@ export function InventoryPage({
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                  {lang === 'bn' ? 'বারকোড পাওয়া গেছে — দ্রুত স্টক-ইন' : 'Barcode Found — Quick Stock-In'}
+                  {L('বারকোড পাওয়া গেছে — দ্রুত স্টক-ইন', 'Barcode Found — Quick Stock-In', 'बारकोड मिला — त्वरित स्टॉक-इन', 'بارکوڈ مل گیا — فوری اسٹاک ان')}
                 </h3>
                 <p className="text-[11px] font-mono text-slate-500 mt-0.5">
                   {restockTarget.barcode} · {restockTarget.sku}
@@ -2047,13 +2101,13 @@ export function InventoryPage({
                 </div>
                 <div className="text-slate-500 mt-0.5">
                   {restockTarget.partType} · {restockTarget.qualityGrade} ·{' '}
-                  {lang === 'bn' ? 'বর্তমান স্টক:' : 'Current Stock:'}{' '}
+                  {L('বর্তমান স্টক:', 'Current Stock:', 'वर्तमान स्टॉक:', 'موجودہ اسٹاک:')}{' '}
                   <strong className="font-mono text-blue-600">{restockTarget.stockQty}</strong>
                 </div>
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'কত পিস স্টকে যোগ করবেন?' : 'Quantity to Add (+)'}
+                  {L('কত পিস স্টকে যোগ করবেন?', 'Quantity to Add (+)', 'कितनी मात्रा जोड़नी है (+)', 'کتنی تعداد شامل کریں (+)')}
                 </label>
                 <div className="flex items-center gap-2">
                   {[1, 5, 10, 25, 50].map((n) => (
@@ -2090,7 +2144,7 @@ export function InventoryPage({
                 className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Edit3 className="w-3.5 h-3.5" />
-                {lang === 'bn' ? 'এডিট করুন' : 'Edit Details'}
+                {L('এডিট করুন', 'Edit Details', 'विवरण संपादित करें', 'تفصیلات تبدیل کریں')}
               </button>
               <button
                 type="submit"
@@ -2099,9 +2153,12 @@ export function InventoryPage({
               >
                 {restockBusy
                   ? t.loading
-                  : lang === 'bn'
-                  ? `স্টক আপডেট (${restockQty > 0 ? `+${restockQty}` : restockQty})`
-                  : `Update Stock (${restockQty > 0 ? `+${restockQty}` : restockQty})`}
+                  : L(
+                      `স্টক আপডেট (${restockQty > 0 ? `+${restockQty}` : restockQty})`,
+                      `Update Stock (${restockQty > 0 ? `+${restockQty}` : restockQty})`,
+                      `स्टॉक अपडेट (${restockQty > 0 ? `+${restockQty}` : restockQty})`,
+                      `اسٹاک اپ ڈیٹ (${restockQty > 0 ? `+${restockQty}` : restockQty})`
+                    )}
               </button>
             </div>
           </form>
@@ -2118,11 +2175,12 @@ export function InventoryPage({
             setSearch(code);
           }
         }}
-        title={
-          lang === 'bn'
-            ? 'বারকোড স্ক্যান (নতুন হলে অ্যাড হবে)'
-            : 'Scan Barcode (Add or Restock)'
-        }
+        title={L(
+          'বারকোড স্ক্যান (নতুন হলে অ্যাড হবে)',
+          'Scan Barcode (Add or Restock)',
+          'बारकोड स्कैन करें (जोड़ें या स्टॉक-इन)',
+          'بارکوڈ اسکین کریں (شامل یا ری اسٹاک)'
+        )}
       />
 
       <PrintBarcodeLabelsModal
@@ -2132,7 +2190,7 @@ export function InventoryPage({
         onClose={() => setShowLabels(false)}
       />
 
-      {/* Low-Stock China / Supplier Reorder Sheet Modal */}
+      {/* Low-Stock Supplier Reorder Sheet Modal */}
       {reorderOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl overflow-hidden my-8">
@@ -2140,14 +2198,20 @@ export function InventoryPage({
               <div>
                 <h3 className="text-base font-semibold flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
-                  {lang === 'bn'
-                    ? `লো-স্টক রিঅর্ডার তালিকা (${lowStockProducts.length}টি আইটেম)`
-                    : `Low-Stock Reorder Sheet (${lowStockProducts.length} SKUs)`}
+                  {L(
+                    `লো-স্টক রিঅর্ডার তালিকা (${lowStockProducts.length}টি আইটেম)`,
+                    `Low-Stock Reorder Sheet (${lowStockProducts.length} SKUs)`,
+                    `कम स्टॉक रीऑर्डर सूची (${lowStockProducts.length} SKU)`,
+                    `کم اسٹاک ری آرڈر فہرست (${lowStockProducts.length} SKU)`
+                  )}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  {lang === 'bn'
-                    ? 'চায়না সাপ্লায়ারকে WeChat বা WhatsApp-এ পাঠানোর জন্য ১ ক্লিকে কপি করুন।'
-                    : 'Copy formatted supplier order for WeChat / WhatsApp or export CSV.'}
+                  {L(
+                    'সাপ্লায়ারকে WeChat বা WhatsApp-এ পাঠানোর জন্য ১ ক্লিকে কপি করুন।',
+                    'Copy formatted supplier order for WeChat / WhatsApp or export CSV.',
+                    'सप्लायर को WeChat / WhatsApp पर भेजने हेतु 1 क्लिक में कॉपी करें।',
+                    'سپلائر کو WeChat / WhatsApp پر بھیجنے کے لیے 1 کلک میں کاپی کریں۔'
+                  )}
                 </p>
               </div>
               <button
@@ -2168,7 +2232,7 @@ export function InventoryPage({
                     <th className="px-4 py-2.5 text-right font-medium">Stock / Min</th>
                     <th className="px-4 py-2.5 text-right font-medium">Suggested Order</th>
                     {isAdminView && (
-                      <th className="px-4 py-2.5 text-right font-medium">Last RMB</th>
+                      <th className="px-4 py-2.5 text-right font-medium">Last FX</th>
                     )}
                   </tr>
                 </thead>
@@ -2186,7 +2250,7 @@ export function InventoryPage({
                           </div>
                         </td>
                         <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
-                          {p.supplierName || 'China Supplier'}
+                          {p.supplierName || 'Supplier'}
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono tabular-nums text-amber-600 font-semibold">
                           {p.stockQty} / {p.reorderLevel}
@@ -2262,9 +2326,12 @@ export function InventoryPage({
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <div>
                 <h3 className="text-base font-semibold">
-                  {lang === 'bn'
-                    ? 'বাল্ক CSV / Excel প্রোডাক্ট ইমপোর্ট'
-                    : 'Bulk CSV / Excel Product Import'}
+                  {L(
+                    'বাল্ক CSV / Excel প্রোডাক্ট ইমপোর্ট',
+                    'Bulk CSV / Excel Product Import',
+                    'बल्क CSV / Excel उत्पाद आयात',
+                    'بلک CSV / Excel پروڈکٹ امپورٹ'
+                  )}
                 </h3>
                 <p className="text-xs text-slate-500">
                   Import dozens or hundreds of mobile display &amp; touch SKUs at once.
@@ -2438,7 +2505,7 @@ export function InventoryPage({
         orgId={orgId}
         uid={uid}
         userName={userName}
-        businessCategory={preset.labelEn}
+        businessCategory={getPresetLabel(preset, lang)}
         products={products}
         suppliers={suppliers}
         onRefresh={onRefresh}

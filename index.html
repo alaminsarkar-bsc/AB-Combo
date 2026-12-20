@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>HishabDesk — Wholesale, Retail POS &amp; China Import ERP</title>
-    <meta name="description" content="HishabDesk by RahelITbd (Developer: Al Amin Hardware Academy) — Complete China import, 64-district wholesale, retail POS, barcode scanning, memo printing, dealer ledger, and RMA warranty management ERP." />
+    <meta name="description" content="HishabDesk by RahelITbd (Developer: Al Amin Hardware Academy) — Multi-country wholesale, retail POS, barcode scanning, import costing (China, India & global), dealer ledger, and RMA warranty ERP in Bengali, English, Hindi & Urdu." />
     <meta name="theme-color" content="#0f172a" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -13,13 +13,13 @@
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
     <link rel="icon" type="image/png" sizes="192x192" href="./pwa-192x192.png" />
-    <meta property="og:title" content="HishabDesk — Wholesale, Retail POS &amp; China Import ERP" />
-    <meta property="og:description" content="HishabDesk by RahelITbd (Developer: Al Amin Hardware Academy) — Complete China import, 64-district wholesale, retail POS, barcode scanning, memo printing, dealer ledger, and RMA warranty management ERP." />
+    <meta property="og:title" content="HishabDesk — Wholesale, Retail POS &amp; Import ERP" />
+    <meta property="og:description" content="HishabDesk by RahelITbd (Developer: Al Amin Hardware Academy) — Multi-country wholesale, retail POS, barcode scanning, import costing (China, India & global), dealer ledger, and RMA warranty ERP in Bengali, English, Hindi & Urdu." />
     <meta property="og:type" content="website" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <script>
       (function () {
         try {
@@ -27,8 +27,9 @@
             document.documentElement.classList.add('dark');
           }
           var savedLang = localStorage.getItem('hishabdesk_lang');
-          if (savedLang === 'en' || savedLang === 'bn') {
+          if (savedLang === 'en' || savedLang === 'bn' || savedLang === 'hi' || savedLang === 'ur') {
             document.documentElement.lang = savedLang;
+            document.documentElement.dir = savedLang === 'ur' ? 'rtl' : 'ltr';
           }
         } catch (e) {}
       })();

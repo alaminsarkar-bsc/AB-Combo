@@ -16,9 +16,9 @@ import {
   Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
-import { useT } from '../i18n';
+import { makeL, useT } from '../i18n';
 import type { PublicInfoTab } from '../components/PublicInfoCenter';
-import type { BusinessPreset } from '../config/businessPresets';
+import { getPresetLabel, type BusinessPreset } from '../config/businessPresets';
 import { computeWalletBalances, markDealerReminded } from '../services/erpService';
 import type {
   ChinaShipment,
@@ -99,6 +99,7 @@ export function DashboardPage({
   seeding,
 }: DashboardPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
   const [confirmClearDemo, setConfirmClearDemo] = useState(false);
   const [clearingDemo, setClearingDemo] = useState(false);
   const [showAllReminders, setShowAllReminders] = useState(false);
@@ -183,18 +184,27 @@ export function DashboardPage({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-3">
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-              {lang === 'bn'
-                ? 'আপনার স্টোর এখন খালি — প্রথম প্রোডাক্ট যোগ করুন বা উদাহরণ ডাটা লোড করুন'
-                : 'Your store workspace is ready — add SKUs or load sample data'}
+              {L(
+                'আপনার স্টোর এখন খালি — প্রথম প্রোডাক্ট যোগ করুন বা উদাহরণ ডাটা লোড করুন',
+                'Your store workspace is ready — add SKUs or load sample data',
+                'आपका स्टोर तैयार है — प्रोडक्ट जोड़ें या सैंपल डेटा लोड करें',
+                'آپ کی دکان تیار ہے — پراڈکٹس شامل کریں یا نمونہ ڈیٹا لوڈ کریں'
+              )}
             </h2>
             <p className="text-sm text-slate-500 dark:text-slate-400">
               {businessPreset && businessPreset.id !== 'mobile_parts'
-                ? lang === 'bn'
-                  ? `${businessPreset.labelBn} এর জন্য বারকোড স্ক্যান বা CSV ফাইল আপলোড করে দ্রুত প্রোডাক্ট ও কাস্টমার যোগ করুন।`
-                  : `Add products & customers for ${businessPreset.labelEn} quickly via barcode scan or CSV import.`
-                : lang === 'bn'
-                ? 'চায়না ইমপোর্ট আইটেম, ৬৪ জেলা ডিলার, স্যাম্পল মেমো এবং ওয়ারেন্টি RMA দেখতে এক ক্লিকেই ডেমো ডাটা লোড করতে পারেন।'
-                : 'Populate sample touch/display SKUs, district dealers, a China air shipment, and wholesale memos to test printing & scanning immediately.'}
+                ? L(
+                    `${getPresetLabel(businessPreset, lang)} এর জন্য বারকোড স্ক্যান বা CSV ফাইল আপলোড করে দ্রুত প্রোডাক্ট ও কাস্টমার যোগ করুন।`,
+                    `Add products & customers for ${getPresetLabel(businessPreset, lang)} quickly via barcode scan or CSV import.`,
+                    `${getPresetLabel(businessPreset, lang)} के लिए बारकोड स्कैन या CSV इम्पोर्ट से तेज़ी से प्रोडक्ट व ग्राहक जोड़ें।`,
+                    `${getPresetLabel(businessPreset, lang)} کے لیے بارکوڈ اسکین یا CSV امپورٹ سے تیزی سے پراڈکٹس اور صارفین شامل کریں۔`
+                  )
+                : L(
+                    'মাল্টি-কান্ট্রি ইমপোর্ট আইটেম, ডিলার তালিকা, স্যাম্পল মেমো এবং ওয়ারেন্টি RMA দেখতে এক ক্লিকেই ডেমো ডাটা লোড করতে পারেন।',
+                    'Populate sample SKUs, wholesale dealers, an import shipment, and memos to test printing & scanning immediately.',
+                    'इम्पोर्ट आइटम, थोक डीलर, सैंपल मेमो और वारंटी RMA देखने के लिए एक क्लिक में डेमो डेटा लोड करें।',
+                    'امپورٹ آئٹمز، ہول سیل ڈیلرز، نمونہ میمو اور وارنٹی RMA دیکھنے کے لیے ایک کلک میں ڈیمو ڈیٹا لوڈ کریں۔'
+                  )}
             </p>
           </div>
           {isAdminView && (
@@ -217,9 +227,12 @@ export function DashboardPage({
           <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
             <Database className="w-4 h-4 text-amber-600 shrink-0" />
             <span>
-              {lang === 'bn'
-                ? 'দোকানে উদাহরণ (Demo) ডাটা চালু আছে — আসল হিসাব শুরুর আগে এক ক্লিকেই স্থায়ীভাবে মুছতে পারেন।'
-                : 'Sample/demo data is currently active — remove it permanently anytime before real operations.'}
+              {L(
+                'দোকানে উদাহরণ (Demo) ডাটা চালু আছে — আসল হিসাব শুরুর আগে এক ক্লিকেই স্থায়ীভাবে মুছতে পারেন।',
+                'Sample/demo data is currently active — remove it permanently anytime before real operations.',
+                'स्टोर में डेमो डेटा चालू है — असली हिसाब शुरू करने से पहले एक क्लिक में हटा सकते हैं।',
+                'دکان میں ڈیمو ڈیٹا فعال ہے — اصل حساب شروع کرنے سے پہلے ایک کلک میں مستقل طور پر حذف کریں۔'
+              )}
             </span>
           </div>
           {confirmClearDemo ? (
@@ -247,7 +260,7 @@ export function DashboardPage({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold disabled:opacity-50"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>{clearingDemo ? t.loading : lang === 'bn' ? 'হ্যাঁ, স্থায়ীভাবে মুছুন' : 'Confirm Delete'}</span>
+                <span>{clearingDemo ? t.loading : L('হ্যাঁ, স্থায়ীভাবে মুছুন', 'Confirm Delete', 'हाँ, स्थायी हटाएँ', 'جی، مستقل حذف کریں')}</span>
               </button>
             </div>
           ) : (
@@ -258,14 +271,14 @@ export function DashboardPage({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-semibold"
               >
                 <Trash2 className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'ডেমো ডাটা মুছুন' : 'Delete Demo Data'}</span>
+                <span>{L('ডেমো ডাটা মুছুন', 'Delete Demo Data', 'डेमो डेटा हटाएँ', 'ڈیمو ڈیٹا حذف کریں')}</span>
               </button>
               <button
                 type="button"
                 onClick={() => onNavigate('settings')}
                 className="px-2.5 py-1.5 rounded-lg border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 font-semibold hover:bg-amber-100/60"
               >
-                {lang === 'bn' ? 'সেটিংস' : 'Settings'}
+                {L('সেটিংস', 'Settings', 'सेटिंग्स', 'سیٹنگز')}
               </button>
             </div>
           )}
@@ -277,9 +290,12 @@ export function DashboardPage({
           <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200">
             <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
             <span>
-              {lang === 'bn'
-                ? `মেয়াদ সতর্কতা: ${expiredProducts.length}টি পণ্যের মেয়াদ শেষ · ${expiringSoonProducts.length}টি পণ্যের মেয়াদ আগামী ৬০ দিনে শেষ হবে`
-                : `Expiry Alert: ${expiredProducts.length} expired · ${expiringSoonProducts.length} expiring within 60 days`}
+              {L(
+                `মেয়াদ সতর্কতা: ${expiredProducts.length}টি পণ্যের মেয়াদ শেষ · ${expiringSoonProducts.length}টি পণ্যের মেয়াদ আগামী ৬০ দিনে শেষ হবে`,
+                `Expiry Alert: ${expiredProducts.length} expired · ${expiringSoonProducts.length} expiring within 60 days`,
+                `एक्सपायरी अलर्ट: ${expiredProducts.length} समाप्त · ${expiringSoonProducts.length} अगले 60 दिनों में समाप्त होंगे`,
+                `ایکسپائری الرٹ: ${expiredProducts.length} ختم · ${expiringSoonProducts.length} اگلے 60 دنوں میں ختم ہوں گے`
+              )}
             </span>
           </div>
           <button
@@ -287,7 +303,7 @@ export function DashboardPage({
             onClick={() => onNavigate('inventory')}
             className="text-xs font-semibold text-amber-800 dark:text-amber-300 hover:underline whitespace-nowrap"
           >
-            {lang === 'bn' ? 'স্টকে দেখুন →' : 'View in Inventory →'}
+            {L('স্টকে দেখুন →', 'View in Inventory →', 'इन्वेंटरी में देखें →', 'اسٹاک میں دیکھیں ←')}
           </button>
         </div>
       )}
@@ -320,7 +336,7 @@ export function DashboardPage({
           <div className="text-[10px] sm:text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1 truncate">
             <span>{dealers.filter((d) => d.currentDue > 0).length} due</span>
             <span aria-hidden="true">·</span>
-            <span>{dealers.length} {lang === 'bn' ? 'ডিলার' : 'dealers'}</span>
+            <span>{dealers.length} {L('ডিলার', 'dealers', 'डीलर', 'ڈیلرز')}</span>
           </div>
         </div>
 
@@ -361,9 +377,12 @@ export function DashboardPage({
           <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200 min-w-0">
             <Wallet className="w-4 h-4 text-blue-600 shrink-0" />
             <span className="truncate">
-              {lang === 'bn'
-                ? 'ক্যাশ ও ডিজিটাল ওয়ালেট ব্যালেন্স'
-                : 'Live Cash & Wallet Balances'}
+              {L(
+                'ক্যাশ ও ডিজিটাল ওয়ালেট ব্যালেন্স',
+                'Live Cash & Wallet Balances',
+                'कैश और डिजिटल वॉलेट बैलेंस',
+                'کیش اور ڈیجیٹل والیٹ بیلنس'
+              )}
             </span>
           </div>
           <button
@@ -396,9 +415,12 @@ export function DashboardPage({
             <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 dark:text-rose-200 min-w-0">
               <BellRing className="w-4 h-4 text-rose-600 shrink-0" />
               <span className="truncate">
-                {lang === 'bn'
-                  ? `বকেয়া তাগাদা (${dueAlertDealers.length} জন ডিলার)`
-                  : `Due Reminders (${dueAlertDealers.length})`}
+                {L(
+                  `বকেয়া তাগাদা (${dueAlertDealers.length} জন ডিলার)`,
+                  `Due Reminders (${dueAlertDealers.length})`,
+                  `बकाया रिमाइंडर (${dueAlertDealers.length})`,
+                  `بقایا یاد دہانی (${dueAlertDealers.length})`
+                )}
               </span>
             </div>
             <button
@@ -430,12 +452,18 @@ export function DashboardPage({
                       }`}
                     >
                       {dueInfo.status === 'overdue'
-                        ? lang === 'bn'
-                          ? `${Math.abs(dueInfo.daysLeft ?? 0)} দিন ওভারডিউ`
-                          : `${Math.abs(dueInfo.daysLeft ?? 0)}d overdue`
-                        : lang === 'bn'
-                        ? `${dueInfo.daysLeft} দিন বাকি`
-                        : `${dueInfo.daysLeft}d left`}
+                        ? L(
+                            `${Math.abs(dueInfo.daysLeft ?? 0)} দিন ওভারডিউ`,
+                            `${Math.abs(dueInfo.daysLeft ?? 0)}d overdue`,
+                            `${Math.abs(dueInfo.daysLeft ?? 0)} दिन ओवरड्यू`,
+                            `${Math.abs(dueInfo.daysLeft ?? 0)} دن اوور ڈیو`
+                          )
+                        : L(
+                            `${dueInfo.daysLeft} দিন বাকি`,
+                            `${dueInfo.daysLeft}d left`,
+                            `${dueInfo.daysLeft} दिन शेष`,
+                            `${dueInfo.daysLeft} دن باقی`
+                          )}
                     </span>
                   </div>
                 </div>
@@ -449,6 +477,7 @@ export function DashboardPage({
                       buildDueWhatsAppText(d, shopName, {
                         paymentBkashNagad,
                         phone: storePhone,
+                        lang,
                       })
                     )}
                     target="_blank"
@@ -459,7 +488,7 @@ export function DashboardPage({
                     className="inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[10px] font-semibold whitespace-nowrap"
                   >
                     <MessageCircle className="w-3 h-3" />
-                    {lang === 'bn' ? 'তাগাদা' : 'Remind'}
+                    {L('তাগাদা', 'Remind', 'रिमाइंडर', 'یاد دہانی')}
                   </a>
                 </div>
               </div>
@@ -472,12 +501,13 @@ export function DashboardPage({
               className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:underline"
             >
               {showAllReminders
-                ? lang === 'bn'
-                  ? 'কম দেখান ↑'
-                  : 'Show fewer ↑'
-                : lang === 'bn'
-                ? `আরো ${dueAlertDealers.length - 3} জন দেখুন ↓`
-                : `View all ${dueAlertDealers.length} reminders ↓`}
+                ? L('কম দেখান ↑', 'Show fewer ↑', 'कम दिखाएँ ↑', 'کم دکھائیں ↑')
+                : L(
+                    `আরো ${dueAlertDealers.length - 3} জন দেখুন ↓`,
+                    `View all ${dueAlertDealers.length} reminders ↓`,
+                    `सभी ${dueAlertDealers.length} रिमाइंडर देखें ↓`,
+                    `تمام ${dueAlertDealers.length} یاد دہانیاں دیکھیں ↓`
+                  )}
             </button>
           )}
         </div>
@@ -548,7 +578,12 @@ export function DashboardPage({
         <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden min-w-0">
           <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
             <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-              {lang === 'bn' ? 'সাম্প্রতিক পাইকারি ও খুচরা মেমো' : 'Recent Memos & POS Invoices'}
+              {L(
+                'সাম্প্রতিক পাইকারি ও খুচরা মেমো',
+                'Recent Memos & POS Invoices',
+                'हालिया थोक और रिटेल मेमो',
+                'حالیہ ہول سیل اور ریٹیل میمو'
+              )}
             </h3>
             <button
               type="button"
@@ -692,7 +727,12 @@ export function DashboardPage({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden min-w-0">
             <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                {lang === 'bn' ? 'জেলাভিত্তিক পাইকারি হিসাব' : 'District Wholesale Volume'}
+                {L(
+                  'এলাকাভিত্তিক পাইকারি হিসাব',
+                  'Regional Wholesale Volume',
+                  'क्षेत्रीय थोक बिक्री',
+                  'علاقائی ہول سیل حجم'
+                )}
               </h3>
               <button
                 type="button"
@@ -728,7 +768,12 @@ export function DashboardPage({
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden min-w-0">
             <div className="px-4 sm:px-5 py-3 sm:py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
-                {lang === 'bn' ? 'লো-স্টক ও রি-অর্ডার লিস্ট' : 'Low Stock Reorder Watch'}
+                {L(
+                  'লো-স্টক ও রি-অর্ডার লিস্ট',
+                  'Low Stock Reorder Watch',
+                  'कम स्टॉक और री-ऑर्डर सूची',
+                  'کم اسٹاک اور ری آرڈر فہرست'
+                )}
               </h3>
               <button
                 type="button"
@@ -781,13 +826,16 @@ export function DashboardPage({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl px-4 sm:px-5 py-3 flex flex-wrap items-center justify-between gap-2.5 text-xs">
           <div className="text-slate-600 dark:text-slate-300">
             <span className="font-semibold text-slate-900 dark:text-white">
-              {lang === 'bn' ? 'সফটওয়্যার গাইড ও নীতিমালা' : 'Platform Guide & Legal Policies'}
+              {L('সফটওয়্যার গাইড ও নীতিমালা', 'Platform Guide & Legal Policies', 'प्लेटफ़ॉर्म गाइड और नीतियाँ', 'پلیٹ فارم گائیڈ اور پالیسیاں')}
             </span>
             <span className="mx-2 text-slate-400" aria-hidden="true">·</span>
             <span className="text-slate-500 dark:text-slate-400">
-              {lang === 'bn'
-                ? 'সকল ফিচার তালিকা কপি/প্রিন্ট ও শর্তাবলী দেখুন'
-                : 'View full feature checklist, Terms & Conditions, and Privacy Policy'}
+              {L(
+                'সকল ফিচার তালিকা কপি/প্রিন্ট ও শর্তাবলী দেখুন',
+                'View full feature checklist, Terms & Conditions, and Privacy Policy',
+                'सभी फ़ीचर सूची, नियम व शर्तें और गोपनीयता नीति देखें',
+                'تمام فیچرز کی فہرست، شرائط و ضوابط اور پرائیویسی پالیسی دیکھیں'
+              )}
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-4 font-medium">
@@ -796,21 +844,21 @@ export function DashboardPage({
               onClick={() => onOpenPublicInfo('features')}
               className="text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap shrink-0"
             >
-              {lang === 'bn' ? 'এক নজরে সব ফিচার' : 'All Features & Benefits'}
+              {L('এক নজরে সব ফিচার', 'All Features & Benefits', 'सभी फ़ीचर और लाभ', 'تمام فیچرز اور فوائد')}
             </button>
             <button
               type="button"
               onClick={() => onOpenPublicInfo('terms')}
               className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap shrink-0"
             >
-              {lang === 'bn' ? 'টার্মস অ্যান্ড কন্ডিশনস' : 'Terms & Conditions'}
+              {L('টার্মস অ্যান্ড কন্ডিশনস', 'Terms & Conditions', 'नियम और शर्तें', 'شرائط و ضوابط')}
             </button>
             <button
               type="button"
               onClick={() => onOpenPublicInfo('privacy')}
               className="text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:underline whitespace-nowrap shrink-0"
             >
-              {lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
+              {L('প্রাইভেসি পলিসি', 'Privacy Policy', 'गोपनीयता नीति', 'پرائیویسی پالیسی')}
             </button>
           </div>
         </div>

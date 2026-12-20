@@ -15,7 +15,7 @@ import {
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { ButtonHint } from '../components/UserManualCenter';
-import { useT } from '../i18n';
+import { makeL, useT } from '../i18n';
 import {
   computeWalletBalances,
   recordCashClosing,
@@ -38,7 +38,7 @@ import {
   type StockAdjustment,
   type UserProfile,
 } from '../types';
-import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
+import { exportCsvFile, formatBdt, formatDateTime, getActiveCurrencySymbol } from '../utils/format';
 
 interface ReportsCashbookPageProps {
   lang: LangCode;
@@ -80,6 +80,8 @@ export function ReportsCashbookPage({
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
+  const curSym = getActiveCurrencySymbol();
   const [subTab, setSubTab] = useState<'cashbook' | 'cash_closing' | 'payroll' | 'audit'>(
     'cashbook'
   );
@@ -318,9 +320,12 @@ export function ReportsCashbookPage({
       });
       setClosingNotes('');
       setClosingFeedback(
-        lang === 'bn'
-          ? 'ডেইলি ক্যাশ ক্লোজিং (Z-Report) সফলভাবে সংরক্ষিত হয়েছে!'
-          : 'Daily Cash Closing Z-Report recorded successfully!'
+        L(
+          'ডেইলি ক্যাশ ক্লোজিং (Z-Report) সফলভাবে সংরক্ষিত হয়েছে!',
+          'Daily Cash Closing Z-Report recorded successfully!',
+          'दैनिक कैश क्लोज़िंग Z-Report सफलतापूर्वक सहेजी गई!',
+          'ڈیلی کیش کلوزنگ Z-Report کامیابی سے محفوظ ہو گئی!'
+        )
       );
       await onRefresh();
     } finally {
@@ -398,7 +403,7 @@ export function ReportsCashbookPage({
             }`}
           >
             <Wallet className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'ওয়ালেট, ক্যাশবুক ও লাভ' : 'Wallets, Cashbook & P&L'}
+            {L('ওয়ালেট, ক্যাশবুক ও লাভ', 'Wallets, Cashbook & P&L', 'वॉलेट, कैशबुक व लाभ-हानि', 'والٹس، کیش بک اور منافع')}
           </button>
           <button
             type="button"
@@ -410,9 +415,12 @@ export function ReportsCashbookPage({
             }`}
           >
             <ClipboardCheck className="w-3.5 h-3.5" />
-            {lang === 'bn'
-              ? `ডেইলি ক্যাশ ক্লোজিং (${cashClosings.length})`
-              : `Cash Closing Z-Report (${cashClosings.length})`}
+            {L(
+              `ডেইলি ক্যাশ ক্লোজিং (${cashClosings.length})`,
+              `Cash Closing Z-Report (${cashClosings.length})`,
+              `कैश क्लोज़िंग Z-Report (${cashClosings.length})`,
+              `کیش کلوزنگ Z-Report (${cashClosings.length})`
+            )}
           </button>
           {isAdminView && (
             <>
@@ -426,9 +434,12 @@ export function ReportsCashbookPage({
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
-                {lang === 'bn'
-                  ? `স্টাফ বেতন ও অগ্রিম (${payrolls.length})`
-                  : `Staff Payroll (${payrolls.length})`}
+                {L(
+                  `স্টাফ বেতন ও অগ্রিম (${payrolls.length})`,
+                  `Staff Payroll (${payrolls.length})`,
+                  `स्टाफ वेतन व अग्रिम (${payrolls.length})`,
+                  `اسٹاف تنخواہ و ایڈوانس (${payrolls.length})`
+                )}
               </button>
               <button
                 type="button"
@@ -440,9 +451,12 @@ export function ReportsCashbookPage({
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
-                {lang === 'bn'
-                  ? `অ্যাক্টিভিটি অডিট লগ (${auditLogs.length})`
-                  : `Audit Log (${auditLogs.length})`}
+                {L(
+                  `অ্যাক্টিভিটি অডিট লগ (${auditLogs.length})`,
+                  `Audit Log (${auditLogs.length})`,
+                  `गतिविधि ऑडिट लॉग (${auditLogs.length})`,
+                  `سرگرمی آڈٹ لاگ (${auditLogs.length})`
+                )}
               </button>
             </>
           )}
@@ -457,12 +471,15 @@ export function ReportsCashbookPage({
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <Wallet className="w-4 h-4 text-blue-600" />
-                {lang === 'bn'
-                  ? 'লাইভ ওয়ালেট ব্যালেন্স (Cash / bKash / Nagad / Rocket / Bank / Courier)'
-                  : 'Live Wallet Balances by Account Channel'}
+                {L(
+                  'লাইভ ওয়ালেট ব্যালেন্স (Cash / UPI / Wallet / Bank)',
+                  'Live Wallet Balances by Account Channel',
+                  'खाता चैनल अनुसार लाइव वॉलेट बैलेंस',
+                  'اکاؤنٹ چینل کے مطابق لائیو والٹ بیلنس'
+                )}
               </h3>
               <span className="text-[11px] text-slate-500">
-                {lang === 'bn' ? 'সর্বমোট লাইভ ব্যালেন্স' : 'All-time net balance'}
+                {L('সর্বমোট লাইভ ব্যালেন্স', 'All-time net balance', 'कुल लाइव बैलेंस', 'کل لائیو بیلنس')}
               </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
@@ -496,15 +513,15 @@ export function ReportsCashbookPage({
           <div className="flex flex-wrap items-center justify-between gap-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3">
             <div className="flex items-center gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
               <Calendar className="w-4 h-4 text-blue-600" />
-              <span>{lang === 'bn' ? 'রিপোর্ট সময়সীমা:' : 'Report Period:'}</span>
+              <span>{L('রিপোর্ট সময়সীমা:', 'Report Period:', 'रिपोर्ट अवधि:', 'رپورٹ مدت:')}</span>
             </div>
             <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
               {(
                 [
-                  ['today', lang === 'bn' ? 'আজকে' : 'Today'],
-                  ['7d', lang === 'bn' ? '৭ দিন' : 'Last 7 Days'],
-                  ['month', lang === 'bn' ? 'এই মাস' : 'This Month'],
-                  ['all', lang === 'bn' ? 'সব সময়' : 'All Time'],
+                  ['today', L('আজকে', 'Today', 'आज', 'آج')],
+                  ['7d', L('৭ দিন', 'Last 7 Days', 'पिछले 7 दिन', 'گزشتہ 7 دن')],
+                  ['month', L('এই মাস', 'This Month', 'इस महीने', 'اس مہینے')],
+                  ['all', L('সব সময়', 'All Time', 'सभी समय', 'تمام وقت')],
                 ] as const
               ).map(([k, lbl]) => (
                 <button
@@ -588,7 +605,7 @@ export function ReportsCashbookPage({
           <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
             <div className="xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs">
               <h3 className="text-sm font-semibold">
-                {lang === 'bn' ? 'পেমেন্ট চ্যানেল ভিত্তিক আদায়' : 'Collections by Payment Method'}
+                {L('পেমেন্ট চ্যানেল ভিত্তিক আদায়', 'Collections by Payment Method', 'भुगतान माध्यम अनुसार वसूली', 'ادائیگی کے طریقے کے مطابق وصولی')}
               </h3>
               {paymentMethodTotals.length > 0 ? (
                 <div className="space-y-2">
@@ -613,7 +630,7 @@ export function ReportsCashbookPage({
               <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
                 <h3 className="text-sm font-semibold flex items-center gap-2">
                   <Award className="w-4 h-4 text-blue-600" />
-                  {lang === 'bn' ? 'টপ সেলিং মডেল ও লাভ রিপোর্ট' : 'Top Selling Display Models'}
+                  {L('টপ সেলিং মডেল ও লাভ রিপোর্ট', 'Top Selling Models', 'सर्वाधिक बिकने वाले मॉडल', 'سب سے زیادہ بکنے والے ماڈلز')}
                 </h3>
                 <span className="text-xs text-slate-500">{topSellingModels.length} models</span>
               </div>
@@ -682,12 +699,8 @@ export function ReportsCashbookPage({
                   <Wallet className="w-4 h-4 text-blue-600" />
                   <span>
                     {entryType === 'expense'
-                      ? lang === 'bn'
-                        ? 'দোকানের খরচ এন্ট্রি'
-                        : 'Log Shop Expense'
-                      : lang === 'bn'
-                      ? 'ক্যাশ ড্রয়ার অ্যাডজাস্টমেন্ট'
-                      : 'Cash Drawer Deposit'}
+                      ? L('দোকানের খরচ এন্ট্রি', 'Log Shop Expense', 'दुकान खर्च दर्ज करें', 'دکان کے اخراجات درج کریں')
+                      : L('ক্যাশ ড্রয়ার অ্যাডজাস্টমেন্ট', 'Cash Drawer Deposit', 'कैश ड्रॉअर जमा', 'کیش ڈراور ڈپازٹ')}
                   </span>
                 </div>
               </div>
@@ -718,7 +731,9 @@ export function ReportsCashbookPage({
               </div>
 
               <div>
-                <label className="block font-medium mb-1">Category</label>
+                <label className="block font-medium mb-1">
+                  {L('ক্যাটাগরি', 'Category', 'श्रेणी', 'زمرہ')}
+                </label>
                 <select
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
@@ -735,7 +750,9 @@ export function ReportsCashbookPage({
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="block font-medium mb-1">Amount (৳) *</label>
+                  <label className="block font-medium mb-1">
+                    {L(`পরিমাণ (${curSym}) *`, `Amount (${curSym}) *`, `राशि (${curSym}) *`, `رقم (${curSym}) *`)}
+                  </label>
                   <input
                     type="number"
                     min={1}
@@ -746,13 +763,18 @@ export function ReportsCashbookPage({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Account</label>
+                  <label className="block font-medium mb-1">
+                    {L('অ্যাকাউন্ট', 'Account', 'खाता', 'اکاؤنٹ')}
+                  </label>
                   <select
                     value={method}
                     onChange={(e) => setMethod(e.target.value as LedgerPaymentMethod)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   >
                     <option value="Cash">Cash Drawer</option>
+                    <option value="UPI">UPI</option>
+                    <option value="JazzCash">JazzCash</option>
+                    <option value="Easypaisa">Easypaisa</option>
                     <option value="bKash">bKash</option>
                     <option value="Nagad">Nagad</option>
                     <option value="Rocket">Rocket</option>
@@ -761,11 +783,13 @@ export function ReportsCashbookPage({
                 </div>
               </div>
               <div>
-                <label className="block font-medium mb-1">Note / Voucher Details</label>
+                <label className="block font-medium mb-1">
+                  {L('নোট / ভাউচার বিবরণ', 'Note / Voucher Details', 'नोट / वाउचर विवरण', 'نوٹ / واؤچر تفصیل')}
+                </label>
                 <input
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Bubble wrap, courier charge, cash deposit..."
+                  placeholder="Packing, courier charge, cash deposit..."
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
@@ -778,16 +802,18 @@ export function ReportsCashbookPage({
                 {saving
                   ? t.loading
                   : entryType === 'expense'
-                  ? 'Add Expense Entry'
-                  : 'Record Cash Deposit'}
+                  ? L('খরচ যোগ করুন', 'Add Expense Entry', 'खर्च जोड़ें', 'اخراجات شامل کریں')
+                  : L('ক্যাশ জমা সেভ করুন', 'Record Cash Deposit', 'कैश जमा दर्ज करें', 'کیش ڈپازٹ محفوظ کریں')}
               </button>
             </form>
 
             <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
               <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-semibold">Cashbook &amp; Ledger Vouchers</h3>
+                <h3 className="text-sm font-semibold">
+                  {L('ক্যাশবুক ও লেজার ভাউচার', 'Cashbook & Ledger Vouchers', 'कैशबुक और लेजर वाउचर', 'کیش بک اور لیجر واؤچرز')}
+                </h3>
                 <div className="flex items-center gap-2">
-                  <ButtonHint text={lang === 'bn' ? 'অডিটের জন্য CSV নামান' : 'Download ledger CSV'}>
+                  <ButtonHint text={L('অডিটের জন্য CSV নামান', 'Download ledger CSV', 'ऑडिट हेतु CSV डाउनलोड करें', 'آڈٹ کے لیے CSV ڈاؤن لوڈ کریں')}>
                     <button
                       type="button"
                       onClick={() =>
@@ -812,14 +838,14 @@ export function ReportsCashbookPage({
                     </button>
                   </ButtonHint>
                   {isAdminView && (
-                    <ButtonHint text={lang === 'bn' ? 'একসাথে খরচ/আয় তুলুন' : 'Bulk upload entries'}>
+                    <ButtonHint text={L('একসাথে খরচ/আয় তুলুন', 'Bulk upload entries', 'एक साथ प्रविष्टियां अपलोड करें', 'ایک ساتھ اندراجات اپ لوڈ کریں')}>
                       <button
                         type="button"
                         onClick={() => setLedgerCsvOpen(true)}
                         className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
                       >
                         <Upload className="w-3.5 h-3.5" />
-                        {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+                        {L('CSV ইমপোর্ট', 'Import CSV', 'CSV आयात', 'CSV امپورٹ')}
                       </button>
                     </ButtonHint>
                   )}
@@ -895,24 +921,24 @@ export function ReportsCashbookPage({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2 font-semibold text-sm">
                 <Users className="w-4 h-4 text-blue-600" />
-                <span>{lang === 'bn' ? 'স্টাফ বেতন / অগ্রিম পেমেন্ট' : 'Record Staff Payout'}</span>
+                <span>{L('স্টাফ বেতন / অগ্রিম পেমেন্ট', 'Record Staff Payout', 'स्टाफ वेतन / अग्रिम भुगतान', 'اسٹاف تنخواہ / ایڈوانس ادائیگی')}</span>
               </div>
             </div>
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex justify-between font-mono">
-              <span className="text-slate-500">This Month Total:</span>
+              <span className="text-slate-500">{L('এই মাসের মোট:', 'This Month Total:', 'इस महीने कुल:', 'اس مہینے کل:')}</span>
               <span className="font-bold text-slate-900 dark:text-white">
                 {formatBdt(totalPayrollThisMonth)}
               </span>
             </div>
 
             <div>
-              <label className="block font-medium mb-1">Select Registered Staff</label>
+              <label className="block font-medium mb-1">{L('নিবন্ধিত স্টাফ নির্বাচন', 'Select Registered Staff', 'पंजीकृत स्टाफ चुनें', 'رجسٹرڈ اسٹاف منتخب کریں')}</label>
               <select
                 value={selectedStaffUid}
                 onChange={(e) => setSelectedStaffUid(e.target.value)}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               >
-                <option value="">-- Enter Name Manually Below --</option>
+                <option value="">{L('-- নিচে ম্যানুয়ালি নাম লিখুন --', '-- Enter Name Manually Below --', '-- नीचे नाम लिखें --', '-- نیچے نام لکھیں --')}</option>
                 {staffUsers.map((u) => (
                   <option key={u.uid} value={u.uid}>
                     {u.displayName} ({u.designation || u.role})
@@ -923,7 +949,7 @@ export function ReportsCashbookPage({
 
             {!selectedStaffUid && (
               <div>
-                <label className="block font-medium mb-1">Staff / Technician Name *</label>
+                <label className="block font-medium mb-1">{L('স্টাফ / টেকনিশিয়ানের নাম *', 'Staff / Technician Name *', 'स्टाफ / तकनीशियन नाम *', 'اسٹاف / ٹیکنیشن نام *')}</label>
                 <input
                   required
                   value={staffNameInput}
@@ -936,7 +962,7 @@ export function ReportsCashbookPage({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium mb-1">Payout Type</label>
+                <label className="block font-medium mb-1">{L('পেমেন্ট ধরন', 'Payout Type', 'भुगतान प्रकार', 'ادائیگی کی قسم')}</label>
                 <select
                   value={payoutType}
                   onChange={(e) => setPayoutType(e.target.value as PayrollPayoutType)}
@@ -949,7 +975,7 @@ export function ReportsCashbookPage({
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Salary Month</label>
+                <label className="block font-medium mb-1">{L('বেতনের মাস', 'Salary Month', 'वेतन माह', 'تنخواہ کا مہینہ')}</label>
                 <input
                   type="month"
                   required
@@ -962,7 +988,7 @@ export function ReportsCashbookPage({
 
             <div className="grid grid-cols-2 gap-2">
               <div>
-                <label className="block font-medium mb-1">Amount (৳) *</label>
+                <label className="block font-medium mb-1">{L(`পরিমাণ (${curSym}) *`, `Amount (${curSym}) *`, `राशि (${curSym}) *`, `رقم (${curSym}) *`)}</label>
                 <input
                   type="number"
                   min={1}
@@ -973,13 +999,16 @@ export function ReportsCashbookPage({
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Paid From Wallet</label>
+                <label className="block font-medium mb-1">{L('ওয়ালেট / পদ্ধতি', 'Paid From Wallet', 'भुगतान वॉलेट', 'ادائیگی والٹ')}</label>
                 <select
                   value={payrollMethod}
                   onChange={(e) => setPayrollMethod(e.target.value as LedgerPaymentMethod)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 >
                   <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="JazzCash">JazzCash</option>
+                  <option value="Easypaisa">Easypaisa</option>
                   <option value="bKash">bKash</option>
                   <option value="Nagad">Nagad</option>
                   <option value="Rocket">Rocket</option>
@@ -989,11 +1018,11 @@ export function ReportsCashbookPage({
             </div>
 
             <div>
-              <label className="block font-medium mb-1">Notes</label>
+              <label className="block font-medium mb-1">{L('নোট', 'Notes', 'नोट', 'نوٹ')}</label>
               <input
                 value={payrollNotes}
                 onChange={(e) => setPayrollNotes(e.target.value)}
-                placeholder="Eid bonus / Monthly advance..."
+                placeholder="Bonus / Monthly advance..."
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               />
             </div>
@@ -1006,16 +1035,14 @@ export function ReportsCashbookPage({
               <PlusCircle className="w-4 h-4" />
               {payrollSaving
                 ? t.loading
-                : lang === 'bn'
-                ? 'বেতন / অগ্রিম সেভ করুন'
-                : 'Save Payroll Payout'}
+                : L('বেতন / অগ্রিম সেভ করুন', 'Save Payroll Payout', 'वेतन / अग्रिम सहेजें', 'تنخواہ / ایڈوانس محفوظ کریں')}
             </button>
           </form>
 
           <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-sm font-semibold">
-                {lang === 'bn' ? 'স্টাফ বেতন ও অগ্রিম খাতা' : 'Staff Salary & Advance Ledger'}
+                {L('স্টাফ বেতন ও অগ্রিম খাতা', 'Staff Salary & Advance Ledger', 'स्टाफ वेतन व अग्रिम खाता', 'اسٹاف تنخواہ اور ایڈوانس کھاتہ')}
               </h3>
               <button
                 type="button"
@@ -1092,12 +1119,17 @@ export function ReportsCashbookPage({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
               <input
                 value={auditSearch}
                 onChange={(e) => setAuditSearch(e.target.value)}
-                placeholder="Filter by staff, memo no, action..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                placeholder={L(
+                  'স্টাফ, মেমো নম্বর বা অ্যাকশন খুঁজুন...',
+                  'Filter by staff, memo no, action...',
+                  'स्टाफ, मेमो नंबर या गतिविधि खोजें...',
+                  'اسٹاف، میمو نمبر یا ایکشن تلاش کریں...'
+                )}
+                className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
               />
             </div>
             <button
@@ -1174,9 +1206,12 @@ export function ReportsCashbookPage({
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-semibold flex items-center gap-2">
                 <ClipboardCheck className="w-4 h-4 text-blue-600" />
-                {lang === 'bn'
-                  ? 'দিন শেষে ক্যাশ ড্রয়ার ক্লোজিং (Z-Report)'
-                  : 'Daily Cash Register Closing (Z-Report)'}
+                {L(
+                  'দিন শেষে ক্যাশ ড্রয়ার ক্লোজিং (Z-Report)',
+                  'Daily Cash Register Closing (Z-Report)',
+                  'दैनिक कैश रजिस्टर क्लोज़िंग (Z-Report)',
+                  'روزانہ کیش رجسٹر کلوزنگ (Z-Report)'
+                )}
               </h3>
             </div>
 
@@ -1190,7 +1225,7 @@ export function ReportsCashbookPage({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'তারিখ' : 'Closing Date'}
+                  {L('তারিখ', 'Closing Date', 'क्लोज़िंग तिथि', 'کلوزنگ تاریخ')}
                 </label>
                 <input
                   type="date"
@@ -1202,7 +1237,7 @@ export function ReportsCashbookPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'শিফট' : 'Shift'}
+                  {L('শিফট', 'Shift', 'शिफ्ट', 'شفٹ')}
                 </label>
                 <select
                   value={shiftLabel}
@@ -1219,13 +1254,13 @@ export function ReportsCashbookPage({
             <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2">
               <div className="flex justify-between">
                 <span className="text-slate-500">
-                  {lang === 'bn' ? 'ওপেনিং ক্যাশ (+):' : 'Opening Drawer Cash (+):'}
+                  {L('ওপেনিং ক্যাশ (+):', 'Opening Drawer Cash (+):', 'ओपनिंग ड्रॉअर कैश (+):', 'اوپننگ ڈراور کیش (+):')}
                 </span>
                 <span className="font-mono font-semibold">{formatBdt(openingCash)}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">
-                  {lang === 'bn' ? 'আজকের ক্যাশ বিক্রি ও আদায় (+):' : 'Cash Sales & Recoveries (+):'}
+                  {L('আজকের ক্যাশ বিক্রি ও আদায় (+):', 'Cash Sales & Recoveries (+):', 'नकद बिक्री व वसूली (+):', 'نقد فروخت اور وصولی (+):')}
                 </span>
                 <span className="font-mono font-semibold text-emerald-600">
                   +{formatBdt(shiftSummary.cashInflows)}
@@ -1233,20 +1268,20 @@ export function ReportsCashbookPage({
               </div>
               <div className="flex justify-between">
                 <span className="text-slate-500">
-                  {lang === 'bn' ? 'ক্যাশ খরচ / সাপ্লায়ার / বেতন (-):' : 'Cash Outflows / Expenses (-):'}
+                  {L('ক্যাশ খরচ / সাপ্লায়ার / বেতন (-):', 'Cash Outflows / Expenses (-):', 'नकद खर्च / भुगतान (-):', 'نقد اخراجات / ادائیگیاں (-):')}
                 </span>
                 <span className="font-mono font-semibold text-red-600">
                   -{formatBdt(shiftSummary.cashOutflows)}
                 </span>
               </div>
               <div className="pt-2 border-t border-slate-200 dark:border-slate-800 flex justify-between text-sm font-bold">
-                <span>{lang === 'bn' ? 'সিস্টেম অনুযায়ী ক্যাশ:' : 'Expected Drawer Cash:'}</span>
+                <span>{L('সিস্টেম অনুযায়ী ক্যাশ:', 'Expected Drawer Cash:', 'सिस्टम अनुसार कैश:', 'سسٹم کے مطابق کیش:')}</span>
                 <span className="font-mono text-blue-600">
                   {formatBdt(shiftSummary.expectedCash)}
                 </span>
               </div>
               <div className="flex justify-between text-[11px] text-slate-500">
-                <span>{lang === 'bn' ? 'ডিজিটাল নেট (bKash/Nagad/Bank):' : 'Net Digital Channels:'}</span>
+                <span>{L('ডিজিটাল নেট (UPI / ওয়ালেট / ব্যাংক):', 'Net Digital Channels:', 'नेट डिजिटल माध्यम:', 'نیٹ ڈیجیٹل چینلز:')}</span>
                 <span className="font-mono">{formatBdt(shiftSummary.digitalTotal)}</span>
               </div>
             </div>
@@ -1254,7 +1289,7 @@ export function ReportsCashbookPage({
             <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'সকালের ওপেনিং ক্যাশ (৳)' : 'Opening Cash (৳)'}
+                  {L(`সকালের ওপেনিং ক্যাশ (${curSym})`, `Opening Cash (${curSym})`, `ओपनिंग कैश (${curSym})`, `اوپننگ کیش (${curSym})`)}
                 </label>
                 <input
                   type="number"
@@ -1266,7 +1301,7 @@ export function ReportsCashbookPage({
               </div>
               <div>
                 <label className="block font-medium mb-1">
-                  {lang === 'bn' ? 'হাতে গোনা আসল ক্যাশ (৳) *' : 'Physical Counted Cash (৳) *'}
+                  {L(`হাতে গোনা আসল ক্যাশ (${curSym}) *`, `Physical Counted Cash (${curSym}) *`, `हाथ से गिना नकद (${curSym}) *`, `ہاتھ سے گنا نقد (${curSym}) *`)}
                 </label>
                 <input
                   type="number"
@@ -1290,16 +1325,10 @@ export function ReportsCashbookPage({
             >
               <span>
                 {shiftSummary.discrepancy === 0
-                  ? lang === 'bn'
-                    ? 'ক্যাশ সম্পূর্ণ মিলেছে (Matched)'
-                    : 'Cash Balanced Perfectly'
+                  ? L('ক্যাশ সম্পূর্ণ মিলেছে (Matched)', 'Cash Balanced Perfectly', 'कैश बिल्कुल बराबर है', 'کیش بالکل برابر ہے')
                   : shiftSummary.discrepancy > 0
-                  ? lang === 'bn'
-                    ? 'অতিরিক্ত ক্যাশ (Excess)'
-                    : 'Cash Excess'
-                  : lang === 'bn'
-                  ? 'ক্যাশ শর্ট (Shortage)'
-                  : 'Cash Shortage'}
+                  ? L('অতিরিক্ত ক্যাশ (Excess)', 'Cash Excess', 'अतिरिक्त कैश', 'اضافی کیش')
+                  : L('ক্যাশ শর্ট (Shortage)', 'Cash Shortage', 'कैश कमी', 'کیش کمی')}
               </span>
               <span>
                 {shiftSummary.discrepancy >= 0 ? '+' : ''}
@@ -1309,16 +1338,17 @@ export function ReportsCashbookPage({
 
             <div>
               <label className="block font-medium mb-1">
-                {lang === 'bn' ? 'নোট / কারণ' : 'Closing Note / Reason'}
+                {L('নোট / কারণ', 'Closing Note / Reason', 'क्लोज़िंग नोट / कारण', 'کلوزنگ نوٹ / وجہ')}
               </label>
               <input
                 value={closingNotes}
                 onChange={(e) => setClosingNotes(e.target.value)}
-                placeholder={
-                  lang === 'bn'
-                    ? 'যেমন: ৫০০ টাকার নোট খুচরা বা শর্ট কারণ...'
-                    : 'Drawer handoff note or variance explanation...'
-                }
+                placeholder={L(
+                  'যেমন: খুচরা বা শর্ট কারণ...',
+                  'Drawer handoff note or variance explanation...',
+                  'कैश हैंडओवर नोट या अंतर का कारण...',
+                  'کیش ہینڈ اوور نوٹ یا فرق کی وجہ...'
+                )}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               />
             </div>
@@ -1331,16 +1361,14 @@ export function ReportsCashbookPage({
               <ClipboardCheck className="w-4 h-4" />
               {closingSaving
                 ? t.loading
-                : lang === 'bn'
-                ? 'শিফট ক্লোজ ও Z-Report সেভ করুন'
-                : 'Close Shift & Save Z-Report'}
+                : L('শিফট ক্লোজ ও Z-Report সেভ করুন', 'Close Shift & Save Z-Report', 'शिफ्ट बंद करें और Z-Report सहेजें', 'شفٹ بند کریں اور Z-Report محفوظ کریں')}
             </button>
           </form>
 
           <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-sm font-semibold">
-                {lang === 'bn' ? 'দৈনিক ক্যাশ ক্লোজিং হিস্টোরি' : 'Daily Z-Report History'}
+                {L('দৈনিক ক্যাশ ক্লোজিং হিস্টোরি', 'Daily Z-Report History', 'दैनिक Z-Report इतिहास', 'روزانہ Z-Report تاریخ')}
               </h3>
               <button
                 type="button"
@@ -1449,11 +1477,12 @@ export function ReportsCashbookPage({
         open={ledgerCsvOpen}
         onClose={() => setLedgerCsvOpen(false)}
         lang={lang}
-        title={
-          lang === 'bn'
-            ? 'ক্যাশবুক ও খরচ তালিকা ইমপোর্ট (CSV)'
-            : 'Bulk Import Cashbook & Expenses (CSV)'
-        }
+        title={L(
+          'ক্যাশবুক ও খরচ তালিকা ইমপোর্ট (CSV)',
+          'Bulk Import Cashbook & Expenses (CSV)',
+          'कैशबुक व खर्च सूची आयात (CSV)',
+          'کیش بک اور اخراجات امپورٹ (CSV)'
+        )}
         templateFilename="hishabdesk_cashbook_template.csv"
         templateHeaders={['Type', 'Category', 'Party', 'Method', 'Amount', 'Reference No', 'Notes']}
         templateSampleRows={[

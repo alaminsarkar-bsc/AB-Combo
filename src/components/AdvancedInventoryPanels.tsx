@@ -36,7 +36,7 @@ import type {
   StockMovement,
   StockTransfer,
 } from '../types';
-import { exportCsvFile, formatBdt, formatDateTime } from '../utils/format';
+import { exportCsvFile, formatBdt, formatDateTime, getActiveCurrencySymbol } from '../utils/format';
 import {
   buildHybridStockCard,
   computeBundleCost,
@@ -470,7 +470,7 @@ export function StocktakePanel({
                 <th className="text-left px-3 py-2 font-medium">{lang === 'bn' ? 'পণ্য ও কারণ' : 'Product & Reason'}</th>
                 <th className="text-right px-3 py-2 font-medium">Sys → New</th>
                 <th className="text-right px-3 py-2 font-medium">{lang === 'bn' ? 'পার্থক্য' : 'Variance'}</th>
-                <th className="text-right px-3 py-2 font-medium">{lang === 'bn' ? 'মূল্য (৳)' : 'Value'}</th>
+                <th className="text-end px-3 py-2 font-medium">{lang === 'bn' ? `মূল্য (${getActiveCurrencySymbol()})` : `Value (${getActiveCurrencySymbol()})`}</th>
                 <th className="text-right px-3 py-2 font-medium">{lang === 'bn' ? 'তারিখ' : 'Date'}</th>
               </tr>
             </thead>

@@ -14,7 +14,8 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HishabDeskLogo, SUPPORT_PHONE_RAW } from '../components/HishabDeskLogo';
-import { BUSINESS_PRESETS, getBusinessPreset } from '../config/businessPresets';
+import { BUSINESS_PRESETS, getBusinessPreset, getPresetShort } from '../config/businessPresets';
+import { makeL } from '../i18n';
 import {
   adminApprovePaymentAndIssueKey,
   adminEnsureReferralCode,
@@ -29,7 +30,7 @@ import {
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from '../services/erpService';
 import type { LangCode, LicenseKey, ShopTenant } from '../types';
-import { formatBdt, formatDateOnly } from '../utils/format';
+import { formatBdt, formatDateOnly, normalizePhoneForWa } from '../utils/format';
 
 interface SuperAdminPageProps {
   lang: LangCode;
@@ -37,6 +38,7 @@ interface SuperAdminPageProps {
 }
 
 export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
+  const L = makeL(lang);
   const [shops, setShops] = useState<ShopTenant[]>([]);
   const [keys, setKeys] = useState<LicenseKey[]>([]);
   const [loading, setLoading] = useState(true);
@@ -216,13 +218,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     [partnerShops]
   );
 
-  const formatWaNumber = (rawPhone: string) => {
-    const digits = rawPhone.replace(/\D/g, '');
-    if (!digits) return '';
-    if (digits.startsWith('0')) return `88${digits}`;
-    if (digits.startsWith('1') && digits.length === 10) return `880${digits}`;
-    return digits;
-  };
+  const formatWaNumber = (rawPhone: string) => normalizePhoneForWa(rawPhone);
 
   return (
     <div className="space-y-6">
@@ -235,14 +231,20 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
               HISHABDESK — COMMERCIAL SAAS CONSOLE · RahelITbd · Support: {SUPPORT_PHONE_RAW}
             </div>
             <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              {lang === 'bn'
-                ? 'সাবস্ক্রাইবার দোকানদার ও অটো লাইসেন্স কী অনুমোদন'
-                : 'Subscriber Shops & Auto-Key Payment Approval'}
+              {L(
+                'সাবস্ক্রাইবার দোকানদার ও অটো লাইসেন্স কী অনুমোদন',
+                'Subscriber Shops & Auto-Key Payment Approval',
+                'सब्सक्राइबर दुकानें और ऑटो लाइसेंस की स्वीकृति',
+                'سبسکرائبر دکانیں اور آٹو لائسنس کی منظوری'
+              )}
             </h2>
             <p className="text-xs text-slate-500">
-              {lang === 'bn'
-                ? 'দোকানদারের পেমেন্ট TrxID যাচাই করে Approve চাপলেই অটো লাইসেন্স কী তৈরি হয়ে ১ বছরের জন্য দোকান চালু হয়ে যাবে।'
-                : 'Approve bKash/Nagad payment TrxIDs in one click to auto-generate a license key and unlock the store for 365 days.'}
+              {L(
+                'দোকানদারের পেমেন্ট TrxID যাচাই করে Approve চাপলেই অটো লাইসেন্স কী তৈরি হয়ে ১ বছরের জন্য দোকান চালু হয়ে যাবে।',
+                'Approve payment TrxIDs in one click to auto-generate a license key and unlock the store for 365 days.',
+                'भुगतान TrxID को एक क्लिक में स्वीकृत करें और 365 दिनों के लिए ऑटो लाइसेंस की बनाएं।',
+                'ادائیگی TrxID کی ایک کلک میں منظوری دیں اور 365 دن کے لیے آٹو لائسنس کی جاری کریں۔'
+              )}
             </p>
           </div>
         </div>
@@ -297,9 +299,12 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
         <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="space-y-0.5">
             <div className="font-bold text-emerald-800 dark:text-emerald-300">
-              {lang === 'bn'
-                ? `অনুমোদন সম্পন্ন ও অটো লাইসেন্স কী তৈরি হয়েছে — ${lastApprovedBanner.shopName}`
-                : `Approved & Auto-Key Issued — ${lastApprovedBanner.shopName}`}
+              {L(
+                `অনুমোদন সম্পন্ন ও অটো লাইসেন্স কী তৈরি হয়েছে — ${lastApprovedBanner.shopName}`,
+                `Approved & Auto-Key Issued — ${lastApprovedBanner.shopName}`,
+                `स्वीकृत और ऑटो-की जारी — ${lastApprovedBanner.shopName}`,
+                `منظور شدہ اور آٹو کی جاری — ${lastApprovedBanner.shopName}`
+              )}
             </div>
             <div className="text-slate-700 dark:text-slate-300">
               Key:{' '}
@@ -319,7 +324,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
               className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg font-semibold text-emerald-700 dark:text-emerald-300"
             >
               <Copy className="w-3.5 h-3.5" />
-              <span>{lang === 'bn' ? 'কী কপি করুন' : 'Copy Key'}</span>
+              <span>{L('কী কপি করুন', 'Copy Key', 'की कॉपी करें', 'کی کاپی کریں')}</span>
             </button>
             {formatWaNumber(lastApprovedBanner.ownerPhone) && (
               <a
@@ -333,7 +338,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>{lang === 'bn' ? 'WhatsApp-এ কী পাঠান' : 'Send Key on WhatsApp'}</span>
+                <span>{L('WhatsApp-এ কী পাঠান', 'Send Key on WhatsApp', 'WhatsApp पर की भेजें', 'WhatsApp پر کی بھیجیں')}</span>
               </a>
             )}
           </div>
@@ -352,12 +357,12 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
 
             <div className="flex flex-wrap items-center gap-2">
               <div className="relative">
-                <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2.5 top-1/2 -translate-y-1/2" />
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-1/2 -translate-y-1/2" />
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Shop, owner, district, TrxID..."
-                  className="pl-8 pr-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                  className="ps-8 pe-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
                 />
               </div>
 
@@ -366,10 +371,10 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 onChange={(e) => setBusinessFilter(e.target.value)}
                 className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
-                <option value="all">All Businesses</option>
+                <option value="all">{L('সব ব্যবসা', 'All Businesses', 'सभी व्यवसाय', 'تمام کاروبار')}</option>
                 {BUSINESS_PRESETS.map((p) => (
                   <option key={p.id} value={p.id}>
-                    {p.shortEn}
+                    {getPresetShort(p, lang)}
                   </option>
                 ))}
               </select>
@@ -412,7 +417,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                           {shop.shopName}
                         </div>
                         <div className="text-[11px] text-slate-500">
-                          {getBusinessPreset(shop.businessType).shortEn} · {shop.ownerName} · {shop.district} · {shop.phone}
+                          {getPresetShort(getBusinessPreset(shop.businessType), lang)} · {shop.ownerName} · {shop.district} · {shop.phone}
                         </div>
                         <div className="text-[11px] font-mono text-slate-400">
                           {shop.ownerEmail}
@@ -525,9 +530,12 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 {filteredShops.length === 0 && (
                   <tr>
                     <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
-                      {lang === 'bn'
-                        ? 'এখনো কোনো অন্য দোকানদার সাবস্ক্রাইব করেনি। নতুন Google অ্যাকাউন্ট দিয়ে সাইন ইন করলে এখানে দেখাবে।'
-                        : 'No subscriber shops registered yet.'}
+                      {L(
+                        'এখনো কোনো অন্য দোকানদার সাবস্ক্রাইব করেনি। নতুন Google অ্যাকাউন্ট দিয়ে সাইন ইন করলে এখানে দেখাবে।',
+                        'No subscriber shops registered yet.',
+                        'अभी तक कोई सब्सक्राइबर दुकान पंजीकृत नहीं हुई है।',
+                        'ابھی تک کوئی سبسکرائبر دکان رجسٹر نہیں ہوئی ہے۔'
+                      )}
                     </td>
                   </tr>
                 )}
@@ -545,9 +553,12 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
             <div className="flex items-center gap-2 font-semibold text-sm">
               <KeyRound className="w-4 h-4 text-blue-600" />
               <span>
-                {lang === 'bn'
-                  ? 'ইয়ারলি লাইসেন্স কী তৈরি করুন'
-                  : 'Generate Yearly Activation Key'}
+                {L(
+                  'ইয়ারলি লাইসেন্স কী তৈরি করুন',
+                  'Generate Yearly Activation Key',
+                  'वार्षिक लाइसेंस की बनाएं',
+                  'سالانہ لائسنس کی بنائیں'
+                )}
               </span>
             </div>
 
@@ -703,9 +714,12 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
           <div className="flex items-center gap-2 font-semibold text-sm">
             <Gift className="w-4 h-4 text-emerald-600" />
             <span>
-              {lang === 'bn'
-                ? 'রেফারেল ও এজেন্ট কমিশন হিসাব'
-                : 'Referral & Agent Commissions'}
+              {L(
+                'রেফারেল ও এজেন্ট কমিশন হিসাব',
+                'Referral & Agent Commissions',
+                'रेफरल और एजेंट कमीशन',
+                'ریفرل اور ایجنٹ کمیشن'
+              )}
             </span>
           </div>
           <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">

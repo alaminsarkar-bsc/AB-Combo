@@ -10,6 +10,7 @@ import {
   buildWhatsAppUrl,
   formatBdt,
   formatDateTime,
+  getActiveCurrencySymbol,
 } from '../utils/format';
 import { BarcodeSvg } from './BarcodeTools';
 import { DigitalMemoVerifyView } from './DigitalMemoVerifyView';
@@ -251,8 +252,8 @@ export function PrintMemoModal({
                 <th className="border border-slate-300 px-2 py-1.5 text-left">Grade / Type</th>
                 <th className="border border-slate-300 px-2 py-1.5 text-center">Warranty</th>
                 <th className="border border-slate-300 px-2 py-1.5 text-right">Qty</th>
-                <th className="border border-slate-300 px-2 py-1.5 text-right">Rate (৳)</th>
-                <th className="border border-slate-300 px-2 py-1.5 text-right">Amount (৳)</th>
+                <th className="border border-slate-300 px-2 py-1.5 text-end">Rate ({getActiveCurrencySymbol()})</th>
+                <th className="border border-slate-300 px-2 py-1.5 text-end">Amount ({getActiveCurrencySymbol()})</th>
               </tr>
             </thead>
             <tbody>

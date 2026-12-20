@@ -1,5 +1,6 @@
 import { AlertCircle, CheckCircle2, Download, Upload, X } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { makeL } from '../i18n';
 import type { LangCode } from '../types';
 import { exportCsvFile, parseCsvRows } from '../utils/format';
 
@@ -40,6 +41,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
   onImport,
   importButtonLabel,
 }: CsvImportModalProps<T>) {
+  const L = makeL(lang);
   const [rawText, setRawText] = useState('');
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -78,10 +80,12 @@ export function CsvImportModal<T extends Record<string, unknown>>({
       const count = await onImport(parsed.items);
       setStatusMsg({
         type: 'ok',
-        text:
-          lang === 'bn'
-            ? `সফলভাবে ${count}টি রেকর্ড ইমপোর্ট সম্পন্ন হয়েছে।`
-            : `Successfully imported ${count} record(s).`,
+        text: L(
+          `সফলভাবে ${count}টি রেকর্ড ইমপোর্ট সম্পন্ন হয়েছে।`,
+          `Successfully imported ${count} record(s).`,
+          `सफलतापूर्वक ${count} रिकॉर्ड आयात किए गए।`,
+          `کامیابی سے ${count} ریکارڈ امپورٹ ہو گئے۔`
+        ),
       });
       setRawText('');
     } catch (err) {
@@ -90,9 +94,12 @@ export function CsvImportModal<T extends Record<string, unknown>>({
         text:
           err instanceof Error
             ? err.message
-            : lang === 'bn'
-            ? 'ইমপোর্ট করতে সমস্যা হয়েছে।'
-            : 'Import failed. Please check CSV format.',
+            : L(
+                'ইমপোর্ট করতে সমস্যা হয়েছে।',
+                'Import failed. Please check CSV format.',
+                'आयात विफल रहा। CSV प्रारूप जांचें।',
+                'امپورٹ ناکام رہا۔ CSV فارمیٹ چیک کریں۔'
+              ),
       });
     } finally {
       setBusy(false);
@@ -125,9 +132,12 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-slate-900 dark:text-white">
-                {lang === 'bn'
-                  ? '১. স্যাম্পল CSV টেমপ্লেট ডাউনলোড করুন বা সরাসরি ফাইল আপলোড করুন'
-                  : '1. Download Sample CSV Template or Upload .csv File'}
+                {L(
+                  '১. স্যাম্পল CSV টেমপ্লেট ডাউনলোড করুন বা সরাসরি ফাইল আপলোড করুন',
+                  '1. Download Sample CSV Template or Upload .csv File',
+                  '1. सैंपल CSV टेम्पलेट डाउनलोड करें या .csv फ़ाइल अपलोड करें',
+                  '1. سیمپل CSV ٹیمپلیٹ ڈاؤن لوڈ کریں یا .csv فائل اپ لوڈ کریں'
+                )}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5 break-words">
                 {templateHeaders.join(' · ')}
@@ -141,27 +151,27 @@ export function CsvImportModal<T extends Record<string, unknown>>({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-medium bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
             >
               <Download className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'স্যাম্পল CSV' : 'Sample CSV'}
+              {L('স্যাম্পল CSV', 'Sample CSV', 'सैंपल CSV', 'سیمپل CSV')}
             </button>
           </div>
 
           {/* Step 2: File picker */}
           <div className="space-y-1.5">
             <label className="block font-medium text-slate-700 dark:text-slate-300">
-              {lang === 'bn' ? '২. .CSV ফাইল নির্বাচন করুন (Excel → Save As CSV)' : '2. Choose .CSV File'}
+              {L('২. .CSV ফাইল নির্বাচন করুন (Excel → Save As CSV)', '2. Choose .CSV File', '2. .CSV फ़ाइल चुनें', '2. .CSV فائل منتخب کریں')}
             </label>
             <input
               type="file"
               accept=".csv,text/csv"
               onChange={handleFileChange}
-              className="block w-full text-xs text-slate-600 dark:text-slate-300 file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 dark:file:border-slate-700 file:bg-slate-100 dark:file:bg-slate-800 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-200 hover:file:bg-slate-200 dark:hover:file:bg-slate-700"
+              className="block w-full text-xs text-slate-600 dark:text-slate-300 file:me-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 dark:file:border-slate-700 file:bg-slate-100 dark:file:bg-slate-800 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-200 hover:file:bg-slate-200 dark:hover:file:bg-slate-700"
             />
           </div>
 
           {/* Step 3: Paste raw text */}
           <div className="space-y-1.5">
             <label className="block font-medium text-slate-700 dark:text-slate-300">
-              {lang === 'bn' ? 'অথবা সরাসরি CSV লাইন পেস্ট করুন' : 'Or Paste CSV Rows Directly'}
+              {L('অথবা সরাসরি CSV লাইন পেস্ট করুন', 'Or Paste CSV Rows Directly', 'या सीधे CSV पंक्तियां पेस्ट करें', 'یا براہ راست CSV سطریں پیسٹ کریں')}
             </label>
             <textarea
               rows={5}
@@ -180,13 +190,16 @@ export function CsvImportModal<T extends Record<string, unknown>>({
             <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
               <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950 font-semibold border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
                 <span className="text-slate-900 dark:text-white">
-                  {lang === 'bn'
-                    ? `প্রিভিউ প্রস্তুত: ${parsed.items.length}টি সারি শনাক্ত হয়েছে`
-                    : `Preview Ready: ${parsed.items.length} row(s) detected`}
+                  {L(
+                    `প্রিভিউ প্রস্তুত: ${parsed.items.length}টি সারি শনাক্ত হয়েছে`,
+                    `Preview Ready: ${parsed.items.length} row(s) detected`,
+                    `प्रीव्यू तैयार: ${parsed.items.length} पंक्तियां मिलीं`,
+                    `پری ویو تیار: ${parsed.items.length} قطاریں ملیں`
+                  )}
                   {parsed.skippedCount > 0 ? ` · ${parsed.skippedCount} skipped` : ''}
                 </span>
                 <span className="text-slate-500 font-normal">
-                  {lang === 'bn' ? 'প্রথম ৬টি সারি দেখানো হচ্ছে' : 'Showing first 6 rows'}
+                  {L('প্রথম ৬টি সারি দেখানো হচ্ছে', 'Showing first 6 rows', 'पहली 6 पंक्तियां दिख रही हैं', 'پہلی 6 قطاریں دکھائی جا رہی ہیں')}
                 </span>
               </div>
               <div className="overflow-x-auto">
@@ -197,7 +210,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
                         <th
                           key={col.key}
                           className={`px-2.5 py-1.5 font-medium ${
-                            col.align === 'right' ? 'text-right' : 'text-left'
+                            col.align === 'right' ? 'text-end' : 'text-start'
                           }`}
                         >
                           {col.label}
@@ -213,8 +226,8 @@ export function CsvImportModal<T extends Record<string, unknown>>({
                             key={col.key}
                             className={`px-2.5 py-1.5 ${
                               col.align === 'right'
-                                ? 'text-right font-mono tabular-nums'
-                                : 'text-left'
+                                ? 'text-end font-mono tabular-nums'
+                                : 'text-start'
                             }`}
                           >
                             {String(item[col.key] ?? '—')}
@@ -232,9 +245,12 @@ export function CsvImportModal<T extends Record<string, unknown>>({
             <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 flex items-center gap-2">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
-                {lang === 'bn'
-                  ? 'কোনো বৈধ সারি পাওয়া যায়নি। স্যাম্পল CSV ফরম্যাট মিলিয়ে দেখুন।'
-                  : 'No valid rows detected. Please match the sample CSV columns.'}
+                {L(
+                  'কোনো বৈধ সারি পাওয়া যায়নি। স্যাম্পল CSV ফরম্যাট মিলিয়ে দেখুন।',
+                  'No valid rows detected. Please match the sample CSV columns.',
+                  'कोई वैध पंक्ति नहीं मिली। कृपया सैंपल CSV कॉलम मिलाएं।',
+                  'کوئی درست قطار نہیں ملی۔ براہ کرم سیمپل CSV کالم ملائیں۔'
+                )}
               </span>
             </div>
           )}
@@ -263,7 +279,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
             onClick={handleClose}
             className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
           >
-            {lang === 'bn' ? 'বন্ধ করুন' : 'Close'}
+            {L('বন্ধ করুন', 'Close', 'बंद करें', 'بند کریں')}
           </button>
           <button
             type="button"
@@ -273,14 +289,15 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           >
             <Upload className="w-3.5 h-3.5" />
             {busy
-              ? lang === 'bn'
-                ? 'ইমপোর্ট হচ্ছে...'
-                : 'Importing...'
+              ? L('ইমপোর্ট হচ্ছে...', 'Importing...', 'आयात हो रहा है...', 'امپورٹ ہو رہا ہے...')
               : importButtonLabel
               ? importButtonLabel(parsed.items.length)
-              : lang === 'bn'
-              ? `${parsed.items.length}টি রেকর্ড ইমপোর্ট করুন`
-              : `Import ${parsed.items.length} Row(s)`}
+              : L(
+                  `${parsed.items.length}টি রেকর্ড ইমপোর্ট করুন`,
+                  `Import ${parsed.items.length} Row(s)`,
+                  `${parsed.items.length} रिकॉर्ड आयात करें`,
+                  `${parsed.items.length} ریکارڈ امپورٹ کریں`
+                )}
           </button>
         </div>
       </div>

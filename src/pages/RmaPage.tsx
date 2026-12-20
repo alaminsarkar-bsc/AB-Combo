@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
-import { useT } from '../i18n';
+import { makeL, useT } from '../i18n';
 import { createRmaClaim, resolveRmaClaim, saveRmaClaimsBulk } from '../services/erpService';
 import type {
   Dealer,
@@ -37,6 +37,7 @@ export function RmaPage({
   onRefresh,
 }: RmaPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
   const preset = businessPreset || getBusinessPreset('mobile_parts');
   const issueTypes = preset.issueTypes;
   const [modalOpen, setModalOpen] = useState(false);
@@ -109,14 +110,15 @@ export function RmaPage({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            {lang === 'bn'
-              ? preset.navRmaBn
-              : preset.navRmaEn}
+            {L(preset.navRmaBn, preset.navRmaEn, 'वारंटी और RMA', 'وارنٹی اور RMA')}
           </h2>
           <p className="text-xs text-slate-500">
-            {lang === 'bn'
-              ? 'রিটার্ন, রিপ্লেসমেন্ট ও ওয়ারেন্টি ক্লেইম ট্র্যাকিং এবং CSV ইমপোর্ট/এক্সপোর্ট।'
-              : 'Verify condition & manage returns, exchanges, or warranty claims with CSV tools.'}
+            {L(
+              'রিটার্ন, রিপ্লেসমেন্ট ও ওয়ারেন্টি ক্লেইম ট্র্যাকিং এবং CSV ইমপোর্ট/এক্সপোর্ট।',
+              'Verify condition & manage returns, exchanges, or warranty claims with CSV tools.',
+              'रिटर्न, रिप्लेसमेंट और वारंटी क्लेम ट्रैक करें व CSV से डेटा मैनेज करें।',
+              'واپسی، تبدیلی اور وارنٹی کلیمز کو ٹریک کریں اور CSV سے ڈیٹا منظم کریں۔'
+            )}
           </p>
         </div>
 
@@ -138,7 +140,7 @@ export function RmaPage({
             ))}
           </div>
 
-          <ButtonHint text={lang === 'bn' ? 'রিটার্ন তালিকা CSV নিন' : 'Export RMA CSV'}>
+          <ButtonHint text={L('রিটার্ন তালিকা CSV নিন', 'Export RMA CSV', 'रिटर्न सूची CSV सेव करें', 'واپسی فہرست CSV محفوظ کریں')}>
             <button
               type="button"
               onClick={() =>
@@ -163,22 +165,22 @@ export function RmaPage({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <Download className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'CSV' : 'Export'}
+              {L('CSV এক্সপোর্ট', 'Export', 'एक्सपोर्ट', 'ایکسپورٹ')}
             </button>
           </ButtonHint>
 
-          <ButtonHint text={lang === 'bn' ? 'ক্লেইম একসাথে তুলুন' : 'Bulk import claims'}>
+          <ButtonHint text={L('ক্লেইম একসাথে তুলুন', 'Bulk import claims', 'एक साथ क्लेम जोड़ें', 'ایک ساتھ کلیمز امپورٹ کریں')}>
             <button
               type="button"
               onClick={() => setCsvImportOpen(true)}
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <Upload className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
+              {L('ইমপোর্ট', 'Import', 'इम्पोर्ट', 'امپورٹ')}
             </button>
           </ButtonHint>
 
-          <ButtonHint text={lang === 'bn' ? 'সিল যাচাই ও ট্র্যাকিং' : 'Track warranty seal'}>
+          <ButtonHint text={L('সিল যাচাই ও ট্র্যাকিং', 'Track warranty seal', 'वारंटी सील जाँचें', 'وارنٹی سیل کی تصدیق')}>
             <button
               type="button"
               onClick={() => {
@@ -279,7 +281,7 @@ export function RmaPage({
                             onClick={() => handleResolve(claim, 'china_return')}
                             className="px-2 py-1 text-[11px] border border-slate-300 dark:border-slate-700 rounded"
                           >
-                            China Return
+                            {L('সাপ্লায়ার রিটার্ন', 'Supplier Return', 'सप्लायर रिटर्न', 'سپلائر واپسی')}
                           </button>
                           <button
                             type="button"
@@ -464,11 +466,12 @@ export function RmaPage({
         open={csvImportOpen}
         onClose={() => setCsvImportOpen(false)}
         lang={lang}
-        title={
-          lang === 'bn'
-            ? `${preset.navRmaBn} তালিকা ইমপোর্ট (CSV)`
-            : `Bulk Import ${preset.navRmaEn} (CSV)`
-        }
+        title={L(
+          `${preset.navRmaBn} তালিকা ইমপোর্ট (CSV)`,
+          `Bulk Import ${preset.navRmaEn} (CSV)`,
+          'वारंटी और RMA इम्पोर्ट (CSV)',
+          'وارنٹی اور RMA امپورٹ (CSV)'
+        )}
         templateFilename="hishabdesk_rma_template.csv"
         templateHeaders={[
           'Claim No',

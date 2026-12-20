@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, CheckCircle2, MessageCircle, PhoneCall, Store, UserPlus } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Globe2, MessageCircle, PhoneCall, Store, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import {
   HishabDeskLogo,
@@ -6,10 +6,33 @@ import {
   SUPPORT_TEL_HREF,
   SUPPORT_WHATSAPP_HREF,
 } from './HishabDeskLogo';
-import { BUSINESS_PRESETS, getBusinessPreset, type BusinessType } from '../config/businessPresets';
-import { DEFAULT_ORG_ID, DEFAULT_SETTINGS, registerNewShopTenant, requestStaffJoinShop, seedSampleErpData, YEARLY_SUBSCRIPTION_FEE_BDT } from '../services/erpService';
-import { BANGLADESH_DISTRICTS, type LangCode, type ShopTenant, type UserProfile } from '../types';
-import { formatBdt } from '../utils/format';
+import {
+  BUSINESS_PRESETS,
+  getBusinessPreset,
+  getPresetDescription,
+  getPresetShort,
+  type BusinessType,
+} from '../config/businessPresets';
+import {
+  COUNTRY_PRESETS,
+  getCountryLabel,
+  getCountryPreset,
+  getDefaultExchangeRate,
+  getImportOrigin,
+  getOriginLabel,
+  IMPORT_ORIGINS,
+} from '../config/countries';
+import { LANG_OPTIONS, makeL } from '../i18n';
+import {
+  DEFAULT_ORG_ID,
+  DEFAULT_SETTINGS,
+  registerNewShopTenant,
+  requestStaffJoinShop,
+  seedSampleErpData,
+  YEARLY_SUBSCRIPTION_FEE_BDT,
+} from '../services/erpService';
+import type { CountryCode, ImportOriginCode, LangCode, ShopTenant, UserProfile } from '../types';
+import { formatBdt, setActiveStoreLocale } from '../utils/format';
 import { normalizeReferralCode, REFERRAL_STORAGE_KEY } from '../utils/digitalMemo';
 
 interface ShopSetupWizardProps {
@@ -21,7 +44,7 @@ interface ShopSetupWizardProps {
   onShopCreated: (profile: UserProfile, shop: ShopTenant) => void;
   onStaffJoined: (profile: UserProfile) => void;
   onSignOut: () => void;
-  onToggleLang: () => void;
+  onChangeLang: (lang: LangCode) => void;
 }
 
 export function ShopSetupWizard({
@@ -33,12 +56,21 @@ export function ShopSetupWizard({
   onShopCreated,
   onStaffJoined,
   onSignOut,
-  onToggleLang,
+  onChangeLang,
 }: ShopSetupWizardProps) {
+  const L = makeL(lang);
   const [mode, setMode] = useState<'new_shop' | 'join_staff'>('new_shop');
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(initialError);
+
+  // Country & Import Origin defaults
+  const initialCountry: CountryCode = lang === 'hi' ? 'IN' : lang === 'ur' ? 'PK' : 'BD';
+  const [countryCode, setCountryCode] = useState<CountryCode>(initialCountry);
+  const activeCountry = getCountryPreset(countryCode);
+
+  const [defaultImportCountry, setDefaultImportCountry] = useState<ImportOriginCode>('CN');
+  const activeOrigin = getImportOrigin(defaultImportCountry);
 
   // Step 1: Business Type & Store Information
   const [businessType, setBusinessType] = useState<BusinessType>('mobile_parts');
@@ -46,7 +78,7 @@ export function ShopSetupWizard({
   const [shopNameBn, setShopNameBn] = useState('');
   const [ownerName, setOwnerName] = useState(defaultOwnerName || '');
   const [phone, setPhone] = useState('');
-  const [district, setDistrict] = useState('Dhaka');
+  const [district, setDistrict] = useState(activeCountry.regions[0] || 'Dhaka');
   const [address, setAddress] = useState('');
   const [referredByCode, setReferredByCode] = useState<string>(() => {
     try {
@@ -58,15 +90,40 @@ export function ShopSetupWizard({
 
   // Step 2: Memo & Currency Customization
   const [memoPrefix, setMemoPrefix] = useState('HD');
-  const [defaultRmbRate, setDefaultRmbRate] = useState(17.2);
+  const [defaultRmbRate, setDefaultRmbRate] = useState<number>(() =>
+    getDefaultExchangeRate(activeOrigin.currencyCode, activeCountry.currencyCode)
+  );
   const [tagline, setTagline] = useState(BUSINESS_PRESETS[0].taglineDefault);
   const [paymentBkashNagad, setPaymentBkashNagad] = useState('');
   const [warrantyNotice, setWarrantyNotice] = useState(
-    DEFAULT_SETTINGS.warrantyNotice || BUSINESS_PRESETS[0].warrantyNoticeDefault
+    lang === 'bn'
+      ? DEFAULT_SETTINGS.warrantyNotice || BUSINESS_PRESETS[0].warrantyNoticeDefault
+      : BUSINESS_PRESETS[0].warrantyNoticeDefault
   );
   const [memoFooterText, setMemoFooterText] = useState('Thank you for your business!');
 
   const activePreset = getBusinessPreset(businessType);
+
+  const handleSelectCountry = (nextCountry: CountryCode) => {
+    const preset = getCountryPreset(nextCountry);
+    setCountryCode(nextCountry);
+    setDistrict(preset.regions[0] || '');
+    setDefaultRmbRate(getDefaultExchangeRate(activeOrigin.currencyCode, preset.currencyCode));
+    setActiveStoreLocale({
+      countryCode: preset.code,
+      currencyCode: preset.currencyCode,
+      currencySymbol: preset.currencySymbol,
+      currencyWord: preset.currencyWord,
+      numberLocale: preset.numberLocale,
+      phoneDialCode: preset.phoneDialCode,
+    });
+  };
+
+  const handleSelectImportOrigin = (nextOrigin: ImportOriginCode) => {
+    const origin = getImportOrigin(nextOrigin);
+    setDefaultImportCountry(nextOrigin);
+    setDefaultRmbRate(getDefaultExchangeRate(origin.currencyCode, activeCountry.currencyCode));
+  };
 
   const handleSelectBusinessType = (nextType: BusinessType) => {
     const preset = getBusinessPreset(nextType);
@@ -86,23 +143,34 @@ export function ShopSetupWizard({
     setError('');
     if (!shopName.trim()) {
       setError(
-        lang === 'bn'
-          ? 'অনুগ্রহ করে আপনার দোকানের নাম লিখুন।'
-          : 'Please enter your shop / business name.'
+        L(
+          'অনুগ্রহ করে আপনার দোকানের নাম লিখুন।',
+          'Please enter your shop / business name.',
+          'कृपया अपनी दुकान / व्यवसाय का नाम लिखें।',
+          'براہ کرم اپنی دکان / کاروبار کا نام درج کریں۔'
+        )
       );
       return;
     }
     if (!ownerName.trim()) {
       setError(
-        lang === 'bn' ? 'অনুগ্রহ করে মালিকের নাম লিখুন।' : 'Please enter the owner name.'
+        L(
+          'অনুগ্রহ করে মালিকের নাম লিখুন।',
+          'Please enter the owner name.',
+          'कृपया मालिक का नाम लिखें।',
+          'براہ کرم مالک کا نام درج کریں۔'
+        )
       );
       return;
     }
     if (phone.trim().length < 6) {
       setError(
-        lang === 'bn'
-          ? 'সঠিক মোবাইল নম্বর দিন (কমপক্ষে ৬ সংখ্যা)।'
-          : 'Please enter a valid mobile number (at least 6 digits).'
+        L(
+          'সঠিক মোবাইল নম্বর দিন (কমপক্ষে ৬ সংখ্যা)।',
+          'Please enter a valid mobile number (at least 6 digits).',
+          'कृपया सही मोबाइल नंबर दर्ज करें (कम से कम 6 अंक)।',
+          'براہ کرم درست موبائل نمبر درج کریں (کم از کم 6 ہندسے)۔'
+        )
       );
       return;
     }
@@ -118,6 +186,7 @@ export function ShopSetupWizard({
     setBusy(true);
     setError('');
     try {
+      const fxRate = Number(defaultRmbRate) > 0 ? Number(defaultRmbRate) : 1;
       const { profile, shop } = await registerNewShopTenant({
         uid,
         email,
@@ -128,13 +197,36 @@ export function ShopSetupWizard({
         tagline: tagline.trim(),
         phone: phone.trim(),
         district,
-        address: address.trim() || `${district}, Bangladesh`,
-        defaultRmbRate,
+        address:
+          address.trim() ||
+          [district, activeCountry.code === 'OTHER' ? '' : activeCountry.nameEn]
+            .filter(Boolean)
+            .join(', '),
+        defaultRmbRate: fxRate,
         memoPrefix: memoPrefix.trim() || activePreset.defaultSkuPrefix || 'HD',
         paymentBkashNagad: paymentBkashNagad.trim(),
         warrantyNotice: warrantyNotice.trim(),
         memoFooterText: memoFooterText.trim(),
         referredByCode: normalizeReferralCode(referredByCode),
+        countryCode: activeCountry.code,
+        currencyCode: activeCountry.currencyCode,
+        currencySymbol: activeCountry.currencySymbol,
+        phoneDialCode: activeCountry.phoneDialCode,
+        vatLabel: activeCountry.taxLabel,
+        defaultImportCountry,
+        defaultImportCurrency: activeOrigin.currencyCode,
+        defaultImportRate: fxRate,
+      });
+
+      setActiveStoreLocale({
+        countryCode: activeCountry.code,
+        currencyCode: activeCountry.currencyCode,
+        currencySymbol: activeCountry.currencySymbol,
+        currencyWord: activeCountry.currencyWord,
+        numberLocale: activeCountry.numberLocale,
+        phoneDialCode: activeCountry.phoneDialCode,
+        defaultImportCurrency: activeOrigin.currencyCode,
+        defaultImportRate: fxRate,
       });
 
       try {
@@ -179,44 +271,57 @@ export function ShopSetupWizard({
     }
   };
 
-  const stepLabels =
-    lang === 'bn'
-      ? ['১. দোকানের তথ্য', '২. মেমো সেটআপ', '৩. ট্রায়াল ও ড্যাশবোর্ড']
-      : ['1. Store Info', '2. Memo Setup', '3. Launch Dashboard'];
+  const stepLabels = [
+    L('১. দোকানের তথ্য', '1. Store Info', '1. स्टोर जानकारी', '1. دکان کی معلومات'),
+    L('২. মেমো ও ইমপোর্ট', '2. Memo & Import', '2. मेमो और इम्पोर्ट', '2. میمو اور امپورٹ'),
+    L('৩. ট্রায়াল ও শুরু', '3. Launch Dashboard', '3. डैशबोर्ड शुरू करें', '3. ڈیش بورڈ شروع کریں'),
+  ];
 
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6">
       <div className="max-w-xl w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5 shadow-xs">
         {/* Header */}
-        <div className="flex items-start justify-between gap-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="flex items-start gap-3">
             <HishabDeskLogo size="md" />
             <div>
               <div className="text-xs font-bold text-blue-600 uppercase tracking-wider">
-                HishabDesk · 15-Day Free Trial
+                HishabDesk · {L('১৫ দিন ফ্রি ট্রায়াল', '15-Day Free Trial', '15 दिन फ़्री ट्रायल', '15 دن مفت ٹرائل')}
               </div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-white mt-0.5">
-                {lang === 'bn'
-                  ? 'আপনার দোকান সেটআপ করুন'
-                  : 'Set Up Your Store Workspace'}
+                {L(
+                  'আপনার দোকান সেটআপ করুন',
+                  'Set Up Your Store Workspace',
+                  'अपना स्टोर सेटअप करें',
+                  'اپنی دکان سیٹ اپ کریں'
+                )}
               </h2>
               <p className="text-xs font-mono text-slate-500 mt-0.5">{email}</p>
             </div>
           </div>
-          <div className="flex items-center gap-3 shrink-0 text-xs">
-            <button
-              type="button"
-              onClick={onToggleLang}
-              className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded-md font-medium text-slate-600 dark:text-slate-300"
-            >
-              {lang === 'bn' ? 'EN' : 'বাংলা'}
-            </button>
+          <div className="flex items-center gap-2 shrink-0 text-xs">
+            <div className="inline-flex items-center rounded-md border border-slate-200 dark:border-slate-700 overflow-hidden">
+              {LANG_OPTIONS.map((opt) => (
+                <button
+                  key={opt.code}
+                  type="button"
+                  onClick={() => onChangeLang(opt.code)}
+                  className={`px-2 py-1 text-[11px] font-medium transition-colors ${
+                    lang === opt.code
+                      ? 'bg-blue-600 text-white'
+                      : 'text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800'
+                  }`}
+                >
+                  {opt.shortLabel}
+                </button>
+              ))}
+            </div>
             <button
               type="button"
               onClick={onSignOut}
               className="text-slate-500 hover:text-slate-900 dark:hover:text-white underline"
             >
-              {lang === 'bn' ? 'লগ আউট' : 'Sign Out'}
+              {L('লগ আউট', 'Sign Out', 'लॉग आउट', 'لاگ آؤٹ')}
             </button>
           </div>
         </div>
@@ -237,7 +342,12 @@ export function ShopSetupWizard({
           >
             <Store className="w-3.5 h-3.5" />
             <span>
-              {lang === 'bn' ? 'নতুন দোকান (১৫ দিন ফ্রি)' : 'New Store (15-Day Free)'}
+              {L(
+                'নতুন দোকান (১৫ দিন ফ্রি)',
+                'New Store (15-Day Free)',
+                'नया स्टोर (15 दिन फ़्री)',
+                'نئی دکان (15 دن مفت)'
+              )}
             </span>
           </button>
           <button
@@ -254,7 +364,12 @@ export function ShopSetupWizard({
           >
             <UserPlus className="w-3.5 h-3.5" />
             <span>
-              {lang === 'bn' ? 'বিদ্যমান দোকানের স্টাফ' : 'Join as Store Staff'}
+              {L(
+                'বিদ্যমান দোকানের স্টাফ',
+                'Join as Store Staff',
+                'मौजूदा स्टोर में स्टाफ़ जुड़ें',
+                'موجودہ دکان میں اسٹاف بنیں'
+              )}
             </span>
           </button>
         </div>
@@ -295,16 +410,63 @@ export function ShopSetupWizard({
             {step === 1 && (
               <div className="space-y-3 text-xs">
                 <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-900 dark:text-emerald-200">
-                  {lang === 'bn'
-                    ? 'Google লগইন সম্পন্ন! আপনার ব্যবসার ধরন নির্বাচন করে ৩টি সহজ ধাপে দোকান সেটআপ করলেই ১৫ দিনের ফ্রি ট্রায়াল চালু হয়ে যাবে।'
-                    : 'Choose your business type and complete 3 quick steps to unlock your 15-day full free trial immediately.'}
+                  {L(
+                    'Google লগইন সম্পন্ন! আপনার দেশ, ব্যবসার ধরন ও ৩টি সহজ ধাপে দোকান সেটআপ করলেই ১৫ দিনের ফ্রি ট্রায়াল চালু হবে।',
+                    'Choose your country, business type, and complete 3 quick steps to unlock your 15-day free trial immediately.',
+                    'अपना देश और व्यवसाय चुनें व 3 आसान चरणों में 15 दिन का फ़्री ट्रायल शुरू करें।',
+                    'اپنا ملک اور کاروبار منتخب کریں اور 3 آسان مراحل میں 15 دن کا مفت ٹرائل شروع کریں۔'
+                  )}
+                </div>
+
+                {/* Country / Region Selector */}
+                <div className="space-y-1.5">
+                  <label className="flex items-center gap-1.5 font-semibold text-slate-800 dark:text-slate-200">
+                    <Globe2 className="w-3.5 h-3.5 text-blue-600" />
+                    <span>
+                      {L(
+                        'আপনার দেশ ও মুদ্রা (Currency) *',
+                        'Store Country & Currency *',
+                        'स्टोर का देश और मुद्रा (Currency) *',
+                        'دکان کا ملک اور کرنسی *'
+                      )}
+                    </span>
+                  </label>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                    {COUNTRY_PRESETS.map((c) => {
+                      const active = countryCode === c.code;
+                      return (
+                        <button
+                          key={c.code}
+                          type="button"
+                          onClick={() => handleSelectCountry(c.code)}
+                          className={`px-2.5 py-2 rounded-lg border text-start transition-colors ${
+                            active
+                              ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200'
+                              : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950'
+                          }`}
+                        >
+                          <div className="font-bold text-[11px] truncate">
+                            {getCountryLabel(c, lang)}
+                          </div>
+                          <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                            {c.currencySymbol} {c.currencyCode} · {c.taxLabel}
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
 
                 <div className="space-y-1.5">
                   <label className="block font-semibold text-slate-800 dark:text-slate-200">
-                    {lang === 'bn' ? 'আপনার ব্যবসার ধরন নির্বাচন করুন *' : 'Select Your Business Type *'}
+                    {L(
+                      'আপনার ব্যবসার ধরন নির্বাচন করুন *',
+                      'Select Your Business Type *',
+                      'अपना व्यवसाय प्रकार चुनें *',
+                      'اپنے کاروبار کی قسم منتخب کریں *'
+                    )}
                   </label>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-48 overflow-y-auto pr-0.5">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-44 overflow-y-auto pe-0.5">
                     {BUSINESS_PRESETS.map((preset) => {
                       const selected = businessType === preset.id;
                       return (
@@ -312,20 +474,18 @@ export function ShopSetupWizard({
                           key={preset.id}
                           type="button"
                           onClick={() => handleSelectBusinessType(preset.id)}
-                          className={`text-left px-3 py-2 rounded-lg border transition-colors ${
+                          className={`text-start px-3 py-2 rounded-lg border transition-colors ${
                             selected
                               ? 'border-blue-600 bg-blue-50 dark:bg-blue-950/40 text-blue-900 dark:text-blue-200'
                               : 'border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950 hover:border-slate-300 dark:hover:border-slate-700'
                           }`}
                         >
                           <div className="font-semibold text-[11px] flex items-center justify-between gap-2">
-                            <span className="truncate">
-                              {lang === 'bn' ? preset.shortBn : preset.shortEn}
-                            </span>
+                            <span className="truncate">{getPresetShort(preset, lang)}</span>
                             {selected && <CheckCircle2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />}
                           </div>
                           <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                            {lang === 'bn' ? preset.descriptionBn : preset.descriptionEn}
+                            {getPresetDescription(preset, lang)}
                           </div>
                         </button>
                       );
@@ -336,24 +496,39 @@ export function ShopSetupWizard({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'দোকানের নাম (English) *' : 'Shop Name (English) *'}
+                      {L(
+                        'দোকানের নাম (English) *',
+                        'Shop Name (English) *',
+                        'दुकान का नाम (English) *',
+                        'دکان کا نام (انگریزی) *'
+                      )}
                     </label>
                     <input
                       required
                       value={shopName}
                       onChange={(e) => setShopName(e.target.value)}
-                      placeholder="e.g. Dhaka Display House"
+                      placeholder="e.g. Metro Display House"
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'দোকানের নাম (বাংলা)' : 'Shop Name (Bengali)'}
+                      {L(
+                        'দোকানের নাম (স্থানীয় ভাষা)',
+                        'Shop Name (Local Script)',
+                        'दुकान का नाम (हिंदी / स्थानीय)',
+                        'دکان کا نام (اردو / مقامی)'
+                      )}
                     </label>
                     <input
                       value={shopNameBn}
                       onChange={(e) => setShopNameBn(e.target.value)}
-                      placeholder="যেমন: ঢাকা ডিসপ্লে হাউজ"
+                      placeholder={L(
+                        'যেমন: ঢাকা ডিসপ্লে হাউজ',
+                        'Optional local script name',
+                        'जैसे: मेट्रो डिस्प्ले हाउस',
+                        'مثلاً: میٹرو ڈسپلے ہاؤس'
+                      )}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
                   </div>
@@ -362,7 +537,7 @@ export function ShopSetupWizard({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'মালিকের নাম *' : 'Owner Name *'}
+                      {L('মালিকের নাম *', 'Owner Name *', 'मालिक का नाम *', 'مالک کا نام *')}
                     </label>
                     <input
                       required
@@ -373,13 +548,13 @@ export function ShopSetupWizard({
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'মোবাইল নম্বর *' : 'Mobile Number *'}
+                      {L('মোবাইল নম্বর *', 'Mobile Number *', 'मोबाइल नंबर *', 'موبائل نمبر *')}
                     </label>
                     <input
                       required
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
-                      placeholder="017XXXXXXXX"
+                      placeholder={activeCountry.phonePlaceholder}
                       className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
                   </div>
@@ -388,14 +563,14 @@ export function ShopSetupWizard({
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'জেলা *' : 'District *'}
+                      {L('জেলা / শহর *', 'City / Region *', 'शहर / राज्य *', 'شہر / علاقہ *')}
                     </label>
                     <select
                       value={district}
                       onChange={(e) => setDistrict(e.target.value)}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     >
-                      {BANGLADESH_DISTRICTS.map((d) => (
+                      {activeCountry.regions.map((d) => (
                         <option key={d} value={d}>
                           {d}
                         </option>
@@ -404,7 +579,7 @@ export function ShopSetupWizard({
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'মার্কেট / ঠিকানা' : 'Market / Road Address'}
+                      {L('মার্কেট / ঠিকানা', 'Market / Road Address', 'मार्केट / पता', 'مارکیٹ / پتہ')}
                     </label>
                     <input
                       value={address}
@@ -417,9 +592,12 @@ export function ShopSetupWizard({
 
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn'
-                      ? 'রেফারেল / এজেন্ট কোড (ঐচ্ছিক)'
-                      : 'Referral / Agent Code (Optional)'}
+                    {L(
+                      'রেফারেল / এজেন্ট কোড (ঐচ্ছিক)',
+                      'Referral / Agent Code (Optional)',
+                      'रेफरल / एजेंट कोड (वैकल्पिक)',
+                      'ریفرل / ایجنٹ کوڈ (اختیاری)'
+                    )}
                   </label>
                   <input
                     maxLength={24}
@@ -436,20 +614,61 @@ export function ShopSetupWizard({
                     onClick={handleNextStep1}
                     className="inline-flex items-center gap-2 py-2.5 px-5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
                   >
-                    <span>{lang === 'bn' ? 'পরবর্তী ধাপ (Next)' : 'Next Step'}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>{L('পরবর্তী ধাপ', 'Next Step', 'अगला चरण', 'اگلا مرحلہ')}</span>
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </button>
                 </div>
               </div>
             )}
 
-            {/* Step 2: Memo & Payment Customization */}
+            {/* Step 2: Memo & Multi-Country Import Customization */}
             {step === 2 && (
               <div className="space-y-3 text-xs">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'মেমো নম্বর প্রিফিক্স' : 'Memo Prefix'}
+                      {L(
+                        'ডিফল্ট পণ্য ইমপোর্ট উৎস (দেশ)',
+                        'Default Import Origin Country',
+                        'डिफ़ॉल्ट इम्पोर्ट देश',
+                        'ڈیفالٹ امپورٹ ملک'
+                      )}
+                    </label>
+                    <select
+                      value={defaultImportCountry}
+                      onChange={(e) => handleSelectImportOrigin(e.target.value as ImportOriginCode)}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    >
+                      {IMPORT_ORIGINS.map((o) => (
+                        <option key={o.code} value={o.code}>
+                          {getOriginLabel(o, lang)} ({o.currencyCode})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block font-medium mb-1">
+                      {L(
+                        `ডিফল্ট রেট (1 ${activeOrigin.currencyCode} → ${activeCountry.currencySymbol})`,
+                        `Default FX Rate (1 ${activeOrigin.currencyCode} → ${activeCountry.currencySymbol})`,
+                        `डिफ़ॉल्ट दर (1 ${activeOrigin.currencyCode} → ${activeCountry.currencySymbol})`,
+                        `ڈیفالٹ ریٹ (1 ${activeOrigin.currencyCode} → ${activeCountry.currencySymbol})`
+                      )}
+                    </label>
+                    <input
+                      type="number"
+                      step="0.01"
+                      value={defaultRmbRate}
+                      onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 1)}
+                      className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-medium mb-1">
+                      {L('মেমো নম্বর প্রিফিক্স', 'Memo Prefix', 'मेमो प्रीफ़िक्स', 'میمو پریفکس')}
                     </label>
                     <input
                       maxLength={12}
@@ -461,47 +680,37 @@ export function ShopSetupWizard({
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
-                      {lang === 'bn' ? 'ডিফল্ট চায়না RMB রেট (৳)' : 'Default China RMB Rate (৳)'}
+                      {L('দোকানের ট্যাগলাইন', 'Store Tagline', 'स्टोर टैगलाइन', 'دکان کی ٹیگ لائن')}
                     </label>
                     <input
-                      type="number"
-                      step="0.05"
-                      value={defaultRmbRate}
-                      onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 17.2)}
-                      className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                      value={tagline}
+                      onChange={(e) => setTagline(e.target.value)}
+                      className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
                   </div>
                 </div>
 
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'দোকানের ট্যাগলাইন' : 'Store Tagline'}
-                  </label>
-                  <input
-                    value={tagline}
-                    onChange={(e) => setTagline(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-medium mb-1">
-                    {lang === 'bn'
-                      ? 'মেমোতে পেমেন্ট নম্বর (bKash / Nagad / Bank)'
-                      : 'Payment Info on Memo (bKash / Nagad / Bank)'}
+                    {L(
+                      `মেমোতে পেমেন্ট নম্বর (${activeCountry.digitalPaymentLabel})`,
+                      `Payment Info on Memo (${activeCountry.digitalPaymentLabel})`,
+                      `मेमो पर पेमेंट विवरण (${activeCountry.digitalPaymentLabel})`,
+                      `میمو پر ادائیگی کی تفصیل (${activeCountry.digitalPaymentLabel})`
+                    )}
                   </label>
                   <input
                     maxLength={120}
                     value={paymentBkashNagad}
                     onChange={(e) => setPaymentBkashNagad(e.target.value)}
-                    placeholder="bKash: 017XX-XXXXXX | Nagad: 017XX-XXXXXX"
+                    placeholder={activeCountry.paymentPlaceholder}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
 
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'মেমো ওয়ারেন্টি নোট' : 'Memo Warranty Notice'}
+                    {L('মেমো ওয়ারেন্টি নোট', 'Memo Warranty Notice', 'मेमो वारंटी नोट', 'میمو وارنٹی نوٹ')}
                   </label>
                   <textarea
                     rows={2}
@@ -514,7 +723,7 @@ export function ShopSetupWizard({
 
                 <div>
                   <label className="block font-medium mb-1">
-                    {lang === 'bn' ? 'মেমোর নিচের শুভেচ্ছা বার্তা' : 'Memo Footer Greeting'}
+                    {L('মেমোর নিচের শুভেচ্ছা বার্তা', 'Memo Footer Greeting', 'मेमो फुटर संदेश', 'میمو فوٹر پیغام')}
                   </label>
                   <input
                     maxLength={250}
@@ -530,16 +739,16 @@ export function ShopSetupWizard({
                     onClick={() => setStep(1)}
                     className="inline-flex items-center gap-1.5 py-2.5 px-4 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>{lang === 'bn' ? 'পেছনে' : 'Back'}</span>
+                    <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                    <span>{L('পেছনে', 'Back', 'पीछे', 'پیچھے')}</span>
                   </button>
                   <button
                     type="button"
                     onClick={handleNextStep2}
                     className="inline-flex items-center gap-2 py-2.5 px-5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
                   >
-                    <span>{lang === 'bn' ? 'পরবর্তী ধাপ (Next)' : 'Next Step'}</span>
-                    <ArrowRight className="w-4 h-4" />
+                    <span>{L('পরবর্তী ধাপ', 'Next Step', 'अगला चरण', 'اگلا مرحلہ')}</span>
+                    <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                   </button>
                 </div>
               </div>
@@ -549,12 +758,12 @@ export function ShopSetupWizard({
             {step === 3 && (
               <div className="space-y-4 text-xs">
                 <div className="p-4 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-2.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-bold text-sm text-slate-900 dark:text-white">
                       {shopName}
                     </span>
                     <span className="px-2 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-bold text-[11px]">
-                      15-DAY FREE TRIAL ACTIVE
+                      {L('১৫ দিন ফ্রি ট্রায়াল চালু', '15-DAY FREE TRIAL ACTIVE', '15 दिन फ़्री ट्रायल चालू', '15 دن مفت ٹرائل فعال')}
                     </span>
                   </div>
                   {shopNameBn && (
@@ -562,17 +771,25 @@ export function ShopSetupWizard({
                   )}
                   <div className="grid grid-cols-2 gap-2 pt-1 text-slate-600 dark:text-slate-400">
                     <div>
-                      <span className="text-slate-400">{lang === 'bn' ? 'ব্যবসা:' : 'Business:'}</span>{' '}
-                      {lang === 'bn' ? activePreset.shortBn : activePreset.shortEn}
+                      <span className="text-slate-400">{L('দেশ:', 'Country:', 'देश:', 'ملک:')}</span>{' '}
+                      {getCountryLabel(activeCountry, lang)} ({activeCountry.currencySymbol} {activeCountry.currencyCode})
                     </div>
                     <div>
-                      <span className="text-slate-400">Owner:</span> {ownerName}
+                      <span className="text-slate-400">{L('ইমপোর্ট:', 'Import:', 'इम्पोर्ट:', 'امپورٹ:')}</span>{' '}
+                      {getOriginLabel(activeOrigin, lang)}
+                    </div>
+                    <div>
+                      <span className="text-slate-400">{L('ব্যবসা:', 'Business:', 'व्यवसाय:', 'کاروبار:')}</span>{' '}
+                      {getPresetShort(activePreset, lang)}
+                    </div>
+                    <div>
+                      <span className="text-slate-400">{L('মালিক:', 'Owner:', 'मालिक:', 'مالک:')}</span> {ownerName}
                     </div>
                     <div className="font-mono">
-                      <span className="text-slate-400">Phone:</span> {phone}
+                      <span className="text-slate-400">{L('ফোন:', 'Phone:', 'फ़ोन:', 'فون:')}</span> {phone}
                     </div>
                     <div>
-                      <span className="text-slate-400">District:</span> {district}
+                      <span className="text-slate-400">{L('শহর:', 'City:', 'शहर:', 'شہر:')}</span> {district}
                     </div>
                     <div className="font-mono col-span-2">
                       <span className="text-slate-400">Memo:</span> {(memoPrefix || activePreset.defaultSkuPrefix || 'HD').toUpperCase()}-1001
@@ -582,18 +799,22 @@ export function ShopSetupWizard({
 
                 <div className="p-3.5 rounded-xl bg-blue-50 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900 text-blue-900 dark:text-blue-200 space-y-1">
                   <div className="font-semibold">
-                    {lang === 'bn'
-                      ? '১৫ দিনের ফ্রি ট্রায়াল প্যাকেজ সক্রিয় হচ্ছে'
-                      : 'Your 15-Day Free Trial Starts Today'}
+                    {L(
+                      '১৫ দিনের ফ্রি ট্রায়াল প্যাকেজ সক্রিয় হচ্ছে',
+                      'Your 15-Day Free Trial Starts Today',
+                      'आपका 15 दिन का फ़्री ट्रायल आज से शुरू हो रहा है',
+                      'آپ کا 15 دن کا مفت ٹرائل آج سے شروع ہو رہا ہے'
+                    )}
                   </div>
                   <p>
-                    {lang === 'bn'
-                      ? `আগামী ১৫ দিন সব ফিচার সম্পূর্ণ ফ্রি ব্যবহার করতে পারবেন। পরবর্তীতে চাইলে মাত্র ${formatBdt(
-                          YEARLY_SUBSCRIPTION_FEE_BDT
-                        )}/বছর দিয়ে রিনিউ করতে পারবেন।`
-                      : `Enjoy all features free for 15 days. Renew anytime later for ${formatBdt(
-                          YEARLY_SUBSCRIPTION_FEE_BDT
-                        )}/year.`}
+                    {L(
+                      `আগামী ১৫ দিন সব ফিচার সম্পূর্ণ ফ্রি ব্যবহার করতে পারবেন। পরবর্তীতে চাইলে মাত্র ${formatBdt(
+                        YEARLY_SUBSCRIPTION_FEE_BDT
+                      )}/বছর সমপরিমাণ ফিতে রিনিউ করতে পারবেন।`,
+                      `Enjoy all features free for 15 days. Renew anytime later (base plan equivalent: ৳${YEARLY_SUBSCRIPTION_FEE_BDT}/year).`,
+                      `अगले 15 दिन सभी फ़ीचर मुफ़्त इस्तेमाल करें। बाद में वार्षिक प्लान (৳${YEARLY_SUBSCRIPTION_FEE_BDT}/वर्ष के समतुल्य) से रिन्यू कर सकते हैं।`,
+                      `اگلے 15 دن تمام فیچرز مفت استعمال کریں۔ بعد میں سالانہ پلان (৳${YEARLY_SUBSCRIPTION_FEE_BDT}/سال کے مساوی) سے تجدید کر سکتے ہیں۔`
+                    )}
                   </p>
                 </div>
 
@@ -606,14 +827,20 @@ export function ShopSetupWizard({
                   />
                   <div>
                     <div className="font-semibold text-slate-900 dark:text-white">
-                      {lang === 'bn'
-                        ? 'নমুনা প্রোডাক্ট ও ডিলার ডাটা দিয়ে শুরু করুন (ঐচ্ছিক)'
-                        : 'Load sample products & dealers to explore faster (Optional)'}
+                      {L(
+                        'নমুনা প্রোডাক্ট ও ডিলার ডাটা দিয়ে শুরু করুন (ঐচ্ছিক)',
+                        'Load sample products & dealers to explore faster (Optional)',
+                        'सैंपल प्रोडक्ट और डीलर डेटा के साथ शुरू करें (वैकल्पिक)',
+                        'نمونہ پراڈکٹس اور ڈیلر ڈیٹا کے ساتھ شروع کریں (اختیاری)'
+                      )}
                     </div>
                     <div className="text-slate-500 mt-0.5">
-                      {lang === 'bn'
-                        ? 'টিন না দিলে একদম খালি নতুন দোকান দিয়ে শুরু হবে।'
-                        : 'Leave unchecked to start with a clean empty inventory.'}
+                      {L(
+                        'টিক না দিলে একদম খালি নতুন দোকান দিয়ে শুরু হবে।',
+                        'Leave unchecked to start with a clean empty inventory.',
+                        'खाली इन्वेंटरी से शुरू करने के लिए इसे अनचेक रहने दें।',
+                        'خالی انوینٹری سے شروع کرنے کے لیے اسے ان چیک رہنے دیں۔'
+                      )}
                     </div>
                   </div>
                 </label>
@@ -625,8 +852,8 @@ export function ShopSetupWizard({
                     onClick={() => setStep(2)}
                     className="inline-flex items-center gap-1.5 py-2.5 px-4 border border-slate-200 dark:border-slate-700 rounded-xl font-semibold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50"
                   >
-                    <ArrowLeft className="w-4 h-4" />
-                    <span>{lang === 'bn' ? 'পেছনে' : 'Back'}</span>
+                    <ArrowLeft className="w-4 h-4 rtl:rotate-180" />
+                    <span>{L('পেছনে', 'Back', 'पीछे', 'پیچھے')}</span>
                   </button>
                   <button
                     type="button"
@@ -637,12 +864,13 @@ export function ShopSetupWizard({
                     <CheckCircle2 className="w-4 h-4" />
                     <span>
                       {busy
-                        ? lang === 'bn'
-                          ? 'সেটআপ হচ্ছে...'
-                          : 'Launching...'
-                        : lang === 'bn'
-                        ? 'সেটআপ সম্পন্ন করে ড্যাশবোর্ডে যান'
-                        : 'Complete Setup & Go to Dashboard'}
+                        ? L('সেটআপ হচ্ছে...', 'Launching...', 'सेटअप हो रहा है...', 'سیٹ اپ ہو رہا ہے...')
+                        : L(
+                            'সেটআপ সম্পন্ন করে ড্যাশবোর্ডে যান',
+                            'Complete Setup & Go to Dashboard',
+                            'सेटअप पूरा करें और डैशबोर्ड खोलें',
+                            'سیٹ اپ مکمل کریں اور ڈیش بورڈ کھولیں'
+                          )}
                     </span>
                   </button>
                 </div>
@@ -652,9 +880,12 @@ export function ShopSetupWizard({
         ) : (
           <form onSubmit={handleJoinStaffSubmit} className="space-y-3 text-xs">
             <p className="text-slate-600 dark:text-slate-400">
-              {lang === 'bn'
-                ? 'আপনার দোকানের মালিকের কাছ থেকে Shop ID নিয়ে এখানে দিন অথবা অ্যাডমিনকে আপনার Gmail প্রি-অ্যাপ্রুভ করতে বলুন।'
-                : 'Enter the Shop ID provided by your shop owner to request counter access.'}
+              {L(
+                'আপনার দোকানের মালিকের কাছ থেকে Shop ID নিয়ে এখানে দিন অথবা অ্যাডমিনকে আপনার Gmail প্রি-অ্যাপ্রুভ করতে বলুন।',
+                'Enter the Shop ID provided by your shop owner to request counter access.',
+                'काउंटर एक्सेस के लिए अपने दुकान मालिक से Shop ID लेकर यहाँ दर्ज करें।',
+                'کاؤنٹر رسائی کے لیے اپنی دکان کے مالک سے Shop ID لے کر یہاں درج کریں۔'
+              )}
             </p>
             <div>
               <label className="block font-medium mb-1">Shop ID (orgId) *</label>
@@ -671,12 +902,13 @@ export function ShopSetupWizard({
               className="w-full py-2.5 px-4 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-xl disabled:opacity-50"
             >
               {busy
-                ? lang === 'bn'
-                  ? 'অপেক্ষা করুন...'
-                  : 'Submitting...'
-                : lang === 'bn'
-                ? 'স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান'
-                : 'Request Staff Access'}
+                ? L('অপেক্ষা করুন...', 'Submitting...', 'कृपया प्रतीक्षा करें...', 'براہ کرم انتظار کریں...')
+                : L(
+                    'স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান',
+                    'Request Staff Access',
+                    'स्टाफ़ एक्सेस अनुरोध भेजें',
+                    'اسٹاف رسائی کی درخواست بھیجیں'
+                  )}
             </button>
           </form>
         )}
@@ -685,7 +917,7 @@ export function ShopSetupWizard({
         <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-[11px] text-slate-500">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              {lang === 'bn' ? 'হেল্প ডেস্ক:' : 'Help Desk:'}{' '}
+              {L('হেল্প ডেস্ক:', 'Help Desk:', 'हेल्प डेस्क:', 'ہیلپ ڈیسک:')}{' '}
               <strong className="font-mono text-slate-800 dark:text-slate-200">{SUPPORT_PHONE_RAW}</strong>
             </span>
             <div className="flex items-center gap-3">
@@ -694,7 +926,7 @@ export function ShopSetupWizard({
                 className="inline-flex items-center gap-1 text-blue-600 hover:underline font-medium"
               >
                 <PhoneCall className="w-3 h-3" />
-                <span>{lang === 'bn' ? 'কল' : 'Call'}</span>
+                <span>{L('কল', 'Call', 'कॉल', 'کال')}</span>
               </a>
               <a
                 href={SUPPORT_WHATSAPP_HREF}

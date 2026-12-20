@@ -1,7 +1,9 @@
 import type { Timestamp } from 'firebase/firestore';
 
 export type UserRole = 'admin' | 'staff';
-export type LangCode = 'bn' | 'en';
+export type LangCode = 'bn' | 'en' | 'hi' | 'ur';
+export type CountryCode = 'BD' | 'IN' | 'PK' | 'OTHER';
+export type ImportOriginCode = 'CN' | 'IN' | 'BD' | 'PK' | 'AE' | 'TH' | 'LOCAL' | 'OTHER';
 
 export type BusinessType =
   | 'mobile_parts'
@@ -25,6 +27,10 @@ export type PaymentMethod =
   | 'bKash'
   | 'Nagad'
   | 'Rocket'
+  | 'UPI'
+  | 'Paytm / PhonePe'
+  | 'JazzCash'
+  | 'Easypaisa'
   | 'Bank Transfer'
   | 'Card'
   | 'Due / Credit'
@@ -35,6 +41,9 @@ export type LedgerPaymentMethod =
   | 'bKash'
   | 'Nagad'
   | 'Rocket'
+  | 'UPI'
+  | 'JazzCash'
+  | 'Easypaisa'
   | 'Bank Transfer'
   | 'Courier Condition';
 
@@ -59,6 +68,9 @@ export interface ShopTenant {
   district: string;
   address?: string;
   businessType?: BusinessType;
+  countryCode?: CountryCode;
+  currencyCode?: string;
+  currencySymbol?: string;
   plan: ShopPlan;
   status: ShopStatus;
   licenseKey?: string;
@@ -143,6 +155,13 @@ export interface StoreSettings {
   loyaltyEnabled?: boolean;
   loyaltySpendPerPoint?: number;
   loyaltyPointValueBdt?: number;
+  countryCode?: CountryCode;
+  currencyCode?: string;
+  currencySymbol?: string;
+  phoneDialCode?: string;
+  defaultImportCountry?: ImportOriginCode;
+  defaultImportCurrency?: string;
+  defaultImportRate?: number;
   updatedBy: string;
   updatedAt?: Timestamp;
 }
@@ -290,6 +309,8 @@ export interface ChinaShipment {
   supplierCity?: string;
   shippingMode: ShippingMode;
   cargoAgent?: string;
+  originCountry?: ImportOriginCode;
+  importCurrency?: string;
   rmbRate: number;
   weightKg: number;
   freightCostBdt: number;

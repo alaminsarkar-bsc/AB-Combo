@@ -1,13 +1,52 @@
 import type { LangCode } from './types';
 
+export const LANG_OPTIONS: Array<{
+  code: LangCode;
+  nativeLabel: string;
+  shortLabel: string;
+  dir: 'ltr' | 'rtl';
+}> = [
+  { code: 'bn', nativeLabel: 'বাংলা', shortLabel: 'বাং', dir: 'ltr' },
+  { code: 'en', nativeLabel: 'English', shortLabel: 'EN', dir: 'ltr' },
+  { code: 'hi', nativeLabel: 'हिन्दी', shortLabel: 'हिं', dir: 'ltr' },
+  { code: 'ur', nativeLabel: 'اردو', shortLabel: 'اردو', dir: 'rtl' },
+];
+
+export function isRtlLang(lang: LangCode): boolean {
+  return lang === 'ur';
+}
+
+export function getLangDir(lang: LangCode): 'ltr' | 'rtl' {
+  return lang === 'ur' ? 'rtl' : 'ltr';
+}
+
+export function makeL(lang: LangCode) {
+  return (bn: string, en: string, hi?: string, ur?: string): string => {
+    if (lang === 'bn') return bn;
+    if (lang === 'hi') return hi ?? en;
+    if (lang === 'ur') return ur ?? en;
+    return en;
+  };
+}
+
+export function pickLang(
+  lang: LangCode,
+  values: { bn: string; en: string; hi?: string; ur?: string }
+): string {
+  if (lang === 'bn') return values.bn;
+  if (lang === 'hi') return values.hi ?? values.en;
+  if (lang === 'ur') return values.ur ?? values.en;
+  return values.en;
+}
+
 export const DICT = {
   bn: {
     appName: 'HishabDesk',
-    appSub: 'টাচ, ডিসপ্লে ও হার্ডওয়্যার ইমপোর্ট, পাইকারি ও খুচরা ম্যানেজমেন্ট',
+    appSub: 'ইমপোর্ট, পাইকারি ও খুচরা ইনভেন্টরি ও POS ম্যানেজমেন্ট',
     navDashboard: 'ড্যাশবোর্ড',
     navPos: 'পস ও মেমো তৈরি',
     navInventory: 'ইনভেন্টরি ও স্টক',
-    navShipments: 'চায়না ইমপোর্ট',
+    navShipments: 'ইমপোর্ট ও শিপমেন্ট',
     navPurchases: 'লোকাল ক্রয় ও সাপ্লায়ার',
     navDealers: 'ডিলার ও খাতা',
     navRma: 'ওয়ারেন্টি ও RMA',
@@ -20,25 +59,25 @@ export const DICT = {
     staffPreviewOff: 'অ্যাডমিন মোড',
     signOut: 'সাইন আউট',
     signInTitle: 'HishabDesk লগইন',
-    signInDesc: 'চায়না ইমপোর্ট, ৬৪ জেলা পাইকারি সেলস, দোকান খুচরা POS, বারকোড স্ক্যানিং এবং ডিলার বকেয়া খাতা — নতুন দোকানের জন্য ১৫ দিন ফ্রি ট্রায়াল সহ।',
+    signInDesc: 'মাল্টি-কান্ট্রি ইমপোর্ট কস্টিং (চায়না, ভারত ও গ্লোবাল), পাইকারি মেমো, দোকান খুচরা POS, বারকোড স্ক্যানিং এবং ডিলার বকেয়া খাতা — নতুন দোকানের জন্য ১৫ দিন ফ্রি ট্রায়াল সহ।',
     signInBtn: 'Google দিয়ে লগইন / ১৫ দিন ফ্রি ট্রায়াল শুরু করুন',
     pendingTitle: 'অ্যাডমিন অনুমোদনের অপেক্ষায়',
     pendingDesc: 'আপনার অ্যাকাউন্টটি তৈরি হয়েছে, কিন্তু দোকান অ্যাডমিনের অনুমোদন এখনো বাকি আছে। নিচের ইমেইল অ্যাডমিনকে দিন:',
     todaySales: 'আজকের বিক্রি',
     totalReceivable: 'বাজারের বকেয়া (ডিলার)',
     inventoryValue: 'স্টক ভ্যালু (পাইকারি)',
-    chinaCostValue: 'চায়না ল্যান্ডেড ভ্যালু',
+    chinaCostValue: 'ল্যান্ডেড স্টক ভ্যালু',
     lowStockCount: 'লো-স্টক সতর্কতা',
     pendingRma: 'পেন্ডিং ওয়ারেন্টি / RMA',
-    inTransitShipments: 'চায়না শিপমেন্ট রানিং',
-    wholesaleLabel: 'পাইকারি (জেলা)',
+    inTransitShipments: 'শিপমেন্ট রানিং',
+    wholesaleLabel: 'পাইকারি (ডিলার)',
     retailLabel: 'খুচরা (দোকান)',
-    scanPlaceholder: 'বারকোড স্ক্যান করুন অথবা মডেল / SKU লিখুন (যেমন: A54, Note 12, OLED)...',
+    scanPlaceholder: 'বারকোড স্ক্যান করুন অথবা মডেল / SKU লিখুন...',
     cameraScan: 'ক্যামেরা স্ক্যান',
     newMemo: 'নতুন মেমো / POS',
     addProduct: 'নতুন প্রোডাক্ট যোগ',
     addDealer: 'নতুন ডিলার যোগ',
-    newShipment: 'নতুন চায়না শিপমেন্ট',
+    newShipment: 'নতুন ইমপোর্ট শিপমেন্ট',
     newRma: 'নতুন RMA ক্লেইম',
     printLabels: 'বারকোড স্টিকার প্রিন্ট',
     exportCsv: 'Excel / CSV ডাউনলোড',
@@ -53,11 +92,11 @@ export const DICT = {
   },
   en: {
     appName: 'HishabDesk',
-    appSub: 'Touch, Display & Hardware Import, Wholesale & Retail ERP',
+    appSub: 'Import, Wholesale & Retail Inventory & POS ERP',
     navDashboard: 'Dashboard',
     navPos: 'POS & Memo',
     navInventory: 'Inventory',
-    navShipments: 'China Imports',
+    navShipments: 'Imports & Cargo',
     navPurchases: 'Local Purchases',
     navDealers: 'Dealers & Khata',
     navRma: 'Warranty & RMA',
@@ -70,25 +109,25 @@ export const DICT = {
     staffPreviewOff: 'Admin Mode',
     signOut: 'Sign Out',
     signInTitle: 'Sign in to HishabDesk',
-    signInDesc: 'China import costing, 64-district wholesale memos, counter POS & dealer ledger — start with a 15-day Free Trial for new stores.',
+    signInDesc: 'Multi-country import costing (China, India & global), wholesale memos, counter POS & dealer ledger — start with a 15-day Free Trial for new stores.',
     signInBtn: 'Continue with Google (15-Day Free Trial)',
     pendingTitle: 'Awaiting Admin Approval',
     pendingDesc: 'Your profile has been registered. Ask your shop administrator to activate your account:',
     todaySales: "Today's Sales",
     totalReceivable: 'Dealer Receivables',
     inventoryValue: 'Stock Value (Wholesale)',
-    chinaCostValue: 'China Landed Value',
+    chinaCostValue: 'Landed Stock Value',
     lowStockCount: 'Low Stock Alerts',
     pendingRma: 'Pending RMA Claims',
     inTransitShipments: 'Shipments In-Transit',
-    wholesaleLabel: 'Wholesale (District)',
+    wholesaleLabel: 'Wholesale (Dealer)',
     retailLabel: 'Retail (Counter)',
-    scanPlaceholder: 'Scan barcode or type Model / SKU (e.g. A54, Note 12, OLED)...',
+    scanPlaceholder: 'Scan barcode or type Model / SKU...',
     cameraScan: 'Camera Scan',
     newMemo: 'New Memo / POS',
     addProduct: 'Add Product',
     addDealer: 'Add Dealer',
-    newShipment: 'New China Shipment',
+    newShipment: 'New Import Shipment',
     newRma: 'New RMA Claim',
     printLabels: 'Print Barcode Labels',
     exportCsv: 'Export CSV',
@@ -101,8 +140,108 @@ export const DICT = {
     noData: 'No records found',
     loading: 'Loading records...',
   },
+  hi: {
+    appName: 'HishabDesk',
+    appSub: 'इम्पोर्ट, थोक और रिटेल इन्वेंटरी व POS प्रबंधन',
+    navDashboard: 'डैशबोर्ड',
+    navPos: 'POS और मेमो',
+    navInventory: 'इन्वेंटरी और स्टॉक',
+    navShipments: 'इम्पोर्ट और शिपमेंट',
+    navPurchases: 'लोकल खरीद व सप्लायर',
+    navDealers: 'डीलर और खाता',
+    navRma: 'वारंटी और RMA',
+    navReports: 'कैशबुक और लाभ-हानि',
+    navSettings: 'सेटिंग्स और यूज़र',
+    navSuperAdmin: 'प्लेटफ़ॉर्म एडमिन (SaaS)',
+    adminRole: 'एडमिन',
+    staffRole: 'स्टाफ़ / सेल्स',
+    staffPreviewOn: 'स्टाफ़ प्रीव्यू चालू',
+    staffPreviewOff: 'एडमिन मोड',
+    signOut: 'साइन आउट',
+    signInTitle: 'HishabDesk लॉगिन',
+    signInDesc: 'मल्टी-कंट्री इम्पोर्ट कॉस्टिंग (चीन, भारत और ग्लोबल), थोक मेमो, रिटेल POS, बारकोड स्कैनिंग और डीलर बकाया खाता — नए स्टोर के लिए 15 दिन का फ़्री ट्रायल।',
+    signInBtn: 'Google से लॉगिन / 15 दिन फ़्री ट्रायल शुरू करें',
+    pendingTitle: 'एडमिन स्वीकृति की प्रतीक्षा में',
+    pendingDesc: 'आपकी प्रोफ़ाइल बन गई है, लेकिन स्टोर एडमिन की मंज़ूरी बाकी है। नीचे दिया ईमेल एडमिन को दें:',
+    todaySales: 'आज की बिक्री',
+    totalReceivable: 'डीलर बकाया राशि',
+    inventoryValue: 'स्टॉक वैल्यू (थोक)',
+    chinaCostValue: 'लैंडेड स्टॉक वैल्यू',
+    lowStockCount: 'कम स्टॉक अलर्ट',
+    pendingRma: 'पेंडिंग वारंटी / RMA',
+    inTransitShipments: 'रनिंग शिपमेंट',
+    wholesaleLabel: 'थोक (डीलर)',
+    retailLabel: 'रिटेल (काउंटर)',
+    scanPlaceholder: 'बारकोड स्कैन करें या मॉडल / SKU लिखें...',
+    cameraScan: 'कैमरा स्कैन',
+    newMemo: 'नया मेमो / POS',
+    addProduct: 'नया प्रोडक्ट जोड़ें',
+    addDealer: 'नया डीलर जोड़ें',
+    newShipment: 'नया इम्पोर्ट शिपमेंट',
+    newRma: 'नया RMA क्लेम',
+    printLabels: 'बारकोड स्टिकर प्रिंट',
+    exportCsv: 'Excel / CSV डाउनलोड',
+    seedDemo: 'सैंपल डेटा लोड करें',
+    save: 'सेव करें',
+    cancel: 'रद्द करें',
+    printA4: 'A4 मेमो प्रिंट करें',
+    printThermal: 'POS थर्मल (80mm)',
+    printCourier: 'कूरियर पार्सल स्लिप',
+    noData: 'कोई डेटा नहीं मिला',
+    loading: 'डेटा लोड हो रहा है...',
+  },
+  ur: {
+    appName: 'HishabDesk',
+    appSub: 'امپورٹ، ہول سیل اور ریٹیل انوینٹری اور POS نظام',
+    navDashboard: 'ڈیش بورڈ',
+    navPos: 'POS اور میمو',
+    navInventory: 'انوینٹری اور اسٹاک',
+    navShipments: 'امپورٹ اور شپمنٹ',
+    navPurchases: 'مقامی خریداری اور سپلائرز',
+    navDealers: 'ڈیلرز اور کھاتہ',
+    navRma: 'وارنٹی اور RMA',
+    navReports: 'کیش بک اور نفع و نقصان',
+    navSettings: 'سیٹنگز اور صارفین',
+    navSuperAdmin: 'پلیٹ فارم ایڈمن (SaaS)',
+    adminRole: 'ایڈمن',
+    staffRole: 'اسٹاف / سیلز',
+    staffPreviewOn: 'اسٹاف پریویو آن',
+    staffPreviewOff: 'ایڈمن موڈ',
+    signOut: 'سائن آؤٹ',
+    signInTitle: 'HishabDesk لاگ ان',
+    signInDesc: 'ملٹی کنٹری امپورٹ کاسٹنگ (چین، بھارت اور گلوبل)، ہول سیل میمو، ریٹیل POS، بارکوڈ اسکیننگ اور ڈیلر ادھار کھاتہ — نئی دکانوں کے لیے 15 دن کا مفت ٹرائل۔',
+    signInBtn: 'Google کے ساتھ لاگ ان / 15 دن مفت ٹرائل شروع کریں',
+    pendingTitle: 'ایڈمن کی منظوری کا انتظار ہے',
+    pendingDesc: 'آپ کا اکاؤنٹ بن گیا ہے، مگر دکان کے ایڈمن کی منظوری باقی ہے۔ نیچے دیا گیا ای میل ایڈمن کو دیں:',
+    todaySales: 'آج کی فروخت',
+    totalReceivable: 'ڈیلر واجب الوصول رقم',
+    inventoryValue: 'اسٹاک ویلیو (ہول سیل)',
+    chinaCostValue: 'لینڈڈ اسٹاک ویلیو',
+    lowStockCount: 'کم اسٹاک الرٹس',
+    pendingRma: 'زیر التواء وارنٹی / RMA',
+    inTransitShipments: 'چلتی ہوئی شپمنٹس',
+    wholesaleLabel: 'ہول سیل (ڈیلر)',
+    retailLabel: 'ریٹیل (کاؤنٹر)',
+    scanPlaceholder: 'بارکوڈ اسکین کریں یا ماڈل / SKU لکھیں...',
+    cameraScan: 'کیمرہ اسکین',
+    newMemo: 'نیا میمو / POS',
+    addProduct: 'نئی پراڈکٹ شامل کریں',
+    addDealer: 'نیا ڈیلر شامل کریں',
+    newShipment: 'نئی امپورٹ شپمنٹ',
+    newRma: 'نیا RMA کلیم',
+    printLabels: 'بارکوڈ اسٹیکرز پرنٹ کریں',
+    exportCsv: 'Excel / CSV ڈاؤن لوڈ',
+    seedDemo: 'نمونہ ڈیٹا لوڈ کریں',
+    save: 'محفوظ کریں',
+    cancel: 'منسوخ کریں',
+    printA4: 'A4 میمو پرنٹ کریں',
+    printThermal: 'POS تھرمل (80mm)',
+    printCourier: 'کورئیر پارسل سلپ',
+    noData: 'کوئی ریکارڈ نہیں ملا',
+    loading: 'ڈیٹا لوڈ ہو رہا ہے...',
+  },
 } as const;
 
 export function useT(lang: LangCode) {
-  return DICT[lang];
+  return DICT[lang] || DICT.en;
 }

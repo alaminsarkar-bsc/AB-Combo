@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
+import { makeL } from '../i18n';
 import type { LangCode } from '../types';
 import {
   downloadNodeDesktopExeKit,
@@ -25,15 +26,19 @@ const PWABUILDER_URL = 'https://www.pwabuilder.com/';
 
 export function OfflineIndicator({ lang = 'bn' }: { lang?: LangCode }) {
   const isOnline = useOnlineStatus();
+  const L = makeL(lang);
   if (isOnline) return null;
 
   return (
-    <div className="no-print fixed bottom-20 lg:bottom-4 left-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
+    <div className="no-print fixed bottom-20 lg:bottom-4 start-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
       <WifiOff className="w-3.5 h-3.5 shrink-0" />
       <span>
-        {lang === 'bn'
-          ? 'অফলাইন মোড — সেভ করা অ্যাপ চলছে'
-          : 'Offline Mode — Cached app active'}
+        {L(
+          'অফলাইন মোড — সেভ করা অ্যাপ চলছে',
+          'Offline Mode — Cached app active',
+          'ऑफ़लाइन मोड — कैश ऐप चालू है',
+          'آف لائن موڈ — محفوظ ایپ چل رہی ہے'
+        )}
       </span>
     </div>
   );
@@ -46,6 +51,7 @@ interface AppInstallModalProps {
 }
 
 export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
+  const L = makeL(lang);
   const { isInstallable, isInstalled, isIOS, isInIframe, install } = usePWAInstall();
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedApkCmd, setCopiedApkCmd] = useState(false);
@@ -93,9 +99,12 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
                 HishabDesk App Center · RahelITbd
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5 truncate">
-                {lang === 'bn'
-                  ? 'মোবাইল অ্যাপ (Android APK) ও ডেস্কটপ EXE ডাউনলোড'
-                  : 'Mobile App (Android APK) & Desktop EXE Downloads'}
+                {L(
+                  'মোবাইল অ্যাপ (Android APK) ও ডেস্কটপ EXE ডাউনলোড',
+                  'Mobile App (Android APK) & Desktop EXE Downloads',
+                  'मोबाइल ऐप (Android APK) व डेस्कटॉप EXE डाउनलोड',
+                  'موبائل ایپ (Android APK) اور ڈیسک ٹاپ EXE ڈاؤن لوڈ'
+                )}
               </h3>
             </div>
           </div>
@@ -338,6 +347,7 @@ export function PWAInstallButton({
   variant = 'compact',
   onOpenCenter,
 }: PWAInstallButtonProps) {
+  const L = makeL(lang);
   const { isInstallable, isInstalled, install } = usePWAInstall();
 
   const handleClick = async () => {
@@ -358,12 +368,18 @@ export function PWAInstallButton({
         <Download className="w-4 h-4 text-blue-400 shrink-0" />
         <span>
           {isInstallable
-            ? lang === 'bn'
-              ? 'অ্যাপ ইনস্টল করুন (মোবাইল / ডেস্কটপ)'
-              : 'Install App (Mobile / Desktop)'
-            : lang === 'bn'
-            ? 'মোবাইল অ্যাপ (APK) ও ডেস্কটপ EXE ডাউনলোড'
-            : 'Download Mobile APK & Desktop EXE'}
+            ? L(
+                'অ্যাপ ইনস্টল করুন (মোবাইল / ডেস্কটপ)',
+                'Install App (Mobile / Desktop)',
+                'ऐप इंस्टॉल करें (मोबाइल / डेस्कटॉप)',
+                'ایپ انسٹال کریں (موبائل / ڈیسک ٹاپ)'
+              )
+            : L(
+                'মোবাইল অ্যাপ (APK) ও ডেস্কটপ EXE ডাউনলোড',
+                'Download Mobile APK & Desktop EXE',
+                'मोबाइल APK व डेस्कटॉप EXE डाउनलोड',
+                'موبائل APK اور ڈیسک ٹاپ EXE ڈاؤن لوڈ'
+              )}
         </span>
       </button>
     );
@@ -373,12 +389,12 @@ export function PWAInstallButton({
     <button
       type="button"
       onClick={handleClick}
-      aria-label={lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Get App'}
-      title={lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Get App'}
+      aria-label={L('অ্যাপ ইনস্টল', 'Get App', 'ऐप इंस्टॉल', 'ایپ حاصل کریں')}
+      title={L('অ্যাপ ইনস্টল', 'Get App', 'ऐप इंस्टॉल', 'ایپ حاصل کریں')}
       className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 whitespace-nowrap shrink-0"
     >
       <Download className="w-3.5 h-3.5 shrink-0" />
-      <span className="hidden sm:inline">{lang === 'bn' ? 'অ্যাপ ইনস্টল' : 'Get App'}</span>
+      <span className="hidden sm:inline">{L('অ্যাপ ইনস্টল', 'Get App', 'ऐप इंस्टॉल', 'ایپ')}</span>
     </button>
   );
 }

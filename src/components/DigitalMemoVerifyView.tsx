@@ -1,6 +1,7 @@
 import React from 'react';
 import { ShieldCheck, Printer, Phone, Calendar, ArrowRight, CheckCircle2, AlertCircle } from 'lucide-react';
 import { DigitalMemoPayload } from '../utils/digitalMemo';
+import { getActiveCurrencySymbol } from '../utils/format';
 import { HishabDeskLogo } from './HishabDeskLogo';
 
 interface DigitalMemoVerifyViewProps {
@@ -8,7 +9,7 @@ interface DigitalMemoVerifyViewProps {
   onClose?: () => void;
 }
 
-const bdt = (val: number) => `৳${Number(val || 0).toLocaleString('en-US')}`;
+const bdt = (val: number) => `${getActiveCurrencySymbol()}${Number(val || 0).toLocaleString('en-US')}`;
 
 export const DigitalMemoVerifyView: React.FC<DigitalMemoVerifyViewProps> = ({ memo, onClose }) => {
   const isPaid = memo.u <= 0;

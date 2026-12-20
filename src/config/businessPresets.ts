@@ -503,3 +503,117 @@ export const BUSINESS_PRESETS: BusinessPreset[] = [
 export function getBusinessPreset(businessType?: string): BusinessPreset {
   return BUSINESS_PRESETS.find((p) => p.id === businessType) || BUSINESS_PRESETS[0];
 }
+
+const PRESET_HI_UR: Record<
+  BusinessType,
+  {
+    labelHi: string;
+    labelUr: string;
+    shortHi: string;
+    shortUr: string;
+    descHi: string;
+    descUr: string;
+  }
+> = {
+  mobile_parts: {
+    labelHi: 'मोबाइल टच, डिस्प्ले और पार्ट्स',
+    labelUr: 'موبائل ٹچ، ڈسپلے اور پارٹس',
+    shortHi: 'मोबाइल पार्ट्स',
+    shortUr: 'موبائل پارٹس',
+    descHi: 'डिस्प्ले, टच ग्लास, OLED, फ्लेक्स, इम्पोर्ट कारगो और RMA वारंटी',
+    descUr: 'ڈسپلے، ٹچ گلاس، OLED، فلیکس، امپورٹ کارگو اور RMA وارنٹی',
+  },
+  electronics: {
+    labelHi: 'इलेक्ट्रॉनिक्स, गैजेट और अप्लायंसेज',
+    labelUr: 'الیکٹرانکس، گیجٹس اور اپلائنسز',
+    shortHi: 'इलेक्ट्रॉनिक्स',
+    shortUr: 'الیکٹرانکس',
+    descHi: 'टीवी, चार्जर, ईयरबड, स्पीकर और सीरियल वारंटी ट्रैकिंग',
+    descUr: 'ٹی وی، چارجر، ایئربڈز، اسپیکر اور سیریل وارنٹی ٹریکنگ',
+  },
+  pharmacy: {
+    labelHi: 'फ़ार्मेसी और मेडिकल स्टोर',
+    labelUr: 'فارمیسی اور میڈیکل اسٹور',
+    shortHi: 'फ़ार्मेसी',
+    shortUr: 'فارمیسی',
+    descHi: 'दवाइयां, बैच, एक्सपायरी अलर्ट, जेनेरिक और सप्लायर खाता',
+    descUr: 'ادویات، بیچ، ایکسپائری الرٹ، جینرک اور سپلائر کھاتہ',
+  },
+  grocery: {
+    labelHi: 'किराना, सुपरशॉप और डिपार्टमेंटल स्टोर',
+    labelUr: 'کریانہ، سپر شاپ اور ڈیپارٹمنٹل اسٹور',
+    shortHi: 'किराना',
+    shortUr: 'کریانہ',
+    descHi: 'चावल, तेल, FMCG, बारकोड POS और तेज़ खुदरा बिलिंग',
+    descUr: 'چاول، تیل، FMCG، بارکوڈ POS اور تیز ریٹیل بلنگ',
+  },
+  fashion: {
+    labelHi: 'फ़ैशन, कपड़े और बुटीक',
+    labelUr: 'فیشن، کپڑے اور بوتیک',
+    shortHi: 'फ़ैशन',
+    shortUr: 'فیشن',
+    descHi: 'साइज़, रंग, कलेक्शन, थोक लॉट और शोरूम POS',
+    descUr: 'سائز، رنگ، کلیکشن، ہول سیل لاٹ اور شوروم POS',
+  },
+  hardware: {
+    labelHi: 'हार्डवेयर, पेंट और इलेक्ट्रिक',
+    labelUr: 'ہارڈویئر، پینٹ اور الیکٹرک',
+    shortHi: 'हार्डवेयर',
+    shortUr: 'ہارڈویئر',
+    descHi: 'टूल्स, तार, पेंट, प्लंबिंग और ठेकेदार बकाया खाता',
+    descUr: 'ٹولز، تار، پینٹ، پلمبنگ اور کنٹریکٹر ادھار کھاتہ',
+  },
+  cosmetics: {
+    labelHi: 'कॉस्मेटिक्स और ब्यूटी प्रोडक्ट्स',
+    labelUr: 'کاسمیٹکس اور بیوٹی پراڈکٹس',
+    shortHi: 'कॉस्मेटिक्स',
+    shortUr: 'کاسمیٹکس',
+    descHi: 'स्किनकेयर, परफ्यूम, बैच एक्सपायरी और बारकोड सेलिंग',
+    descUr: 'اسکن کیئر، پرفیوم، بیچ ایکسپائری اور بارکوڈ سیلنگ',
+  },
+  computer: {
+    labelHi: 'कंप्यूटर, लैपटॉप और CCTV',
+    labelUr: 'کمپیوٹر، لیپ ٹاپ اور CCTV',
+    shortHi: 'कंप्यूटर और IT',
+    shortUr: 'کمپیوٹر اور IT',
+    descHi: 'लैपटॉप, RAM/SSD, राउटर, सीरियल वारंटी और RMA ट्रैकिंग',
+    descUr: 'لیپ ٹاپ، RAM/SSD، راؤٹر، سیریل وارنٹی اور RMA ٹریکنگ',
+  },
+  auto_parts: {
+    labelHi: 'ऑटो और बाइक स्पेयर पार्ट्स',
+    labelUr: 'آٹو اور بائیک اسپیئر پارٹس',
+    shortHi: 'ऑटो पार्ट्स',
+    shortUr: 'آٹو پارٹس',
+    descHi: 'इंजन ऑयल, ब्रेक पैड, OEM ग्रेड और गैराज खाता',
+    descUr: 'انجن آئل، بریک پیڈ، OEM گریڈ اور گیراج کھاتہ',
+  },
+  general: {
+    labelHi: 'जनरल थोक और रिटेल व्यवसाय',
+    labelUr: 'جنرل ہول سیل اور ریٹیل کاروبار',
+    shortHi: 'जनरल ट्रेड',
+    shortUr: 'جنرل ٹریڈ',
+    descHi: 'किसी भी थोक, रिटेल या ट्रेडिंग बिज़नेस के लिए संपूर्ण ERP',
+    descUr: 'کسی بھی ہول سیل، ریٹیل یا ٹریڈنگ کاروبار کے لیے مکمل ERP',
+  },
+};
+
+export function getPresetLabel(preset: BusinessPreset, lang: string): string {
+  if (lang === 'bn') return preset.labelBn;
+  if (lang === 'hi') return PRESET_HI_UR[preset.id]?.labelHi || preset.labelEn;
+  if (lang === 'ur') return PRESET_HI_UR[preset.id]?.labelUr || preset.labelEn;
+  return preset.labelEn;
+}
+
+export function getPresetShort(preset: BusinessPreset, lang: string): string {
+  if (lang === 'bn') return preset.shortBn;
+  if (lang === 'hi') return PRESET_HI_UR[preset.id]?.shortHi || preset.shortEn;
+  if (lang === 'ur') return PRESET_HI_UR[preset.id]?.shortUr || preset.shortEn;
+  return preset.shortEn;
+}
+
+export function getPresetDescription(preset: BusinessPreset, lang: string): string {
+  if (lang === 'bn') return preset.descriptionBn;
+  if (lang === 'hi') return PRESET_HI_UR[preset.id]?.descHi || preset.descriptionEn;
+  if (lang === 'ur') return PRESET_HI_UR[preset.id]?.descUr || preset.descriptionEn;
+  return preset.descriptionEn;
+}

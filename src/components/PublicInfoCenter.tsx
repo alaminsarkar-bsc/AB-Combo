@@ -14,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { makeL } from '../i18n';
 import { YEARLY_SUBSCRIPTION_FEE_BDT } from '../services/erpService';
 import type { LangCode } from '../types';
 import { formatBdt } from '../utils/format';
@@ -47,10 +48,10 @@ interface FeatureItem {
 
 const FEATURE_CATEGORIES: FeatureCategory[] = [
   { id: 'pos', labelBn: 'POS ও বিলিং', labelEn: 'POS & Billing' },
-  { id: 'inventory', labelBn: 'স্টক ও চায়না ইমপোর্ট', labelEn: 'Stock & Import' },
-  { id: 'dealers', labelBn: '৬৪ জেলা ডিলার ও সাপ্লায়ার', labelEn: 'Dealers & Suppliers' },
+  { id: 'inventory', labelBn: 'স্টক ও মাল্টি-অরিজিন ইমপোর্ট', labelEn: 'Stock & Multi-Origin Import' },
+  { id: 'dealers', labelBn: 'ডিলার ও সাপ্লায়ার', labelEn: 'Dealers & Suppliers' },
   { id: 'finance', labelBn: 'ক্যাশবুক ও Z-রিপোর্ট', labelEn: 'Cashbook & Z-Report' },
-  { id: 'platform', labelBn: 'অ্যাপ, নিরাপত্তা ও সাপোর্ট', labelEn: 'Apps & Security' },
+  { id: 'platform', labelBn: 'অ্যাপ, ৪ ভাষা ও নিরাপত্তা', labelEn: 'Apps, 4 Languages & Security' },
 ];
 
 const ALL_FEATURES: FeatureItem[] = [
@@ -98,18 +99,18 @@ const ALL_FEATURES: FeatureItem[] = [
     id: 'china-import',
     num: '03',
     category: 'inventory',
-    titleBn: 'চায়না ইমপোর্ট ও RMB-টু-BDT ল্যান্ডেড কস্টিং',
-    titleEn: 'China Import & Automated RMB Landed Costing',
-    benefitBn: 'কেজি ও ফ্রেইট খরচ সহ প্রতিটি পণ্যের আসল ক্রয়মূল্য মুহূর্তেই বের হবে।',
-    benefitEn: 'Knows exact per-unit landed BDT cost including air/sea freight & customs.',
+    titleBn: 'মাল্টি-অরিজিন ইমপোর্ট (চায়না, ভারত, পাকিস্তান, UAE) ও ল্যান্ডেড কস্টিং',
+    titleEn: 'Multi-Origin Import (China, India, Pakistan, UAE) & Landed Costing',
+    benefitBn: 'যেকোনো দেশ ও মুদ্রায় কেনা পণ্যের ফ্রেইটসহ আসল ক্রয়মূল্য মুহূর্তেই বের হবে।',
+    benefitEn: 'Knows exact per-unit landed cost across China, India, Pakistan, UAE, or local currencies.',
     pointsBn: [
-      'Air Cargo ও Sea Cargo শিপমেন্ট ট্র্যাকিং ও অর্ডার স্ট্যাটাস আপডেট',
-      'RMB রেট, ওজন (Kg), ফ্রেইট ও কাস্টমস খরচ অটোমেটিক প্রতিটি পিস-এ ভাগ',
+      'Air Cargo ও Sea Cargo শিপমেন্ট ট্র্যাকিং (চায়না, ভারত, পাকিস্তান, UAE ও লোকাল)',
+      'RMB / INR / PKR / USD / AED এক্সচেঞ্জ রেট, ওজন (Kg), ফ্রেইট ও কাস্টমস অটো ভাগ',
       'রিসিভ করার সাথে সাথে মূল স্টক, ড্যামেজ স্টক ও গড় ক্রয়মূল্য আপডেট',
     ],
     pointsEn: [
-      'Air & Sea cargo shipment pipeline tracking from order to warehouse receipt',
-      'Automatically splits freight & customs across units by RMB value',
+      'Air & Sea cargo tracking across China, India, Pakistan, UAE & local origins',
+      'Auto-splits FX rates (RMB/INR/PKR/USD/AED), freight & customs across units',
       'Updates sellable stock, damaged count & weighted landed cost on receipt',
     ],
   },
@@ -212,19 +213,19 @@ const ALL_FEATURES: FeatureItem[] = [
     id: 'multiplatform-security',
     num: '09',
     category: 'platform',
-    titleBn: 'মোবাইল, পিসি EXE, রোল সিকিউরিটি ও বাংলা-ইংরেজি মোড',
-    titleEn: 'Android App, Windows EXE, RBAC Security & Bilingual UI',
-    benefitBn: 'যেকোনো ডিভাইস থেকে নিরাপদ রিয়েল-টাইম ক্লাউড সিঙ্ক ও স্টাফ নিয়ন্ত্রণ।',
-    benefitEn: 'Run smoothly on Android, Windows Desktop & Web with strict staff permissions.',
+    titleBn: '৪ ভাষা (বাংলা/EN/हिन्दी/اردو RTL), মোবাইল, পিসি EXE ও নিরাপত্তা',
+    titleEn: '4 Languages (BN/EN/HI/UR RTL), Android, Windows EXE & Security',
+    benefitBn: 'যেকোনো দেশ, ভাষা ও ডিভাইস থেকে নিরাপদ রিয়েল-টাইম ক্লাউড সিঙ্ক ও স্টাফ নিয়ন্ত্রণ।',
+    benefitEn: 'Run smoothly in any supported language/currency across Android, Windows & Web.',
     pointsBn: [
+      'বাংলা, English, हिन्दी ও اردو (স্বয়ংক্রিয় RTL লেআউট) + Light/Dark মোড',
+      'দেশ অনুযায়ী মুদ্রা (৳/₹/Rs/AED) এবং পেমেন্ট (bKash/Nagad/UPI/JazzCash/Easypaisa)',
       'মালিক/অ্যাডমিন অনুমোদন ছাড়া স্টাফ প্রবেশ অসম্ভব + ক্রয়মূল্য ও প্রফিট হাইড (Staff Mode)',
-      'বাংলা ও English ভাষা এবং Light/Dark মোড (ব্রাউজারে সেভ থাকে)',
-      'অ্যান্ড্রয়েড অ্যাপ ও অটো-আপডেটেবল Windows Desktop EXE ইনস্টলার সাপোর্ট',
     ],
     pointsEn: [
+      'Bangla, English, Hindi & Urdu (full RTL layout) plus persisted Light/Dark theme',
+      'Country currency presets (BDT/INR/PKR/AED) & UPI/JazzCash/Easypaisa/bKash/Nagad',
       'Admin approval gate for staff accounts + cost/profit privacy toggle',
-      'Instant Bangla & English switch plus persisted Light/Dark theme',
-      'Installable mobile experience & auto-updating Windows Desktop EXE support',
     ],
   },
 ];
@@ -248,6 +249,7 @@ export function PublicInfoModal({
   onClose,
   onStartTrial,
 }: PublicInfoModalProps) {
+  const L = makeL(lang);
   const [featureFilter, setFeatureFilter] = useState<'all' | FeatureCategory['id']>('all');
   const [copiedList, setCopiedList] = useState(false);
   const [copiedSupport, setCopiedSupport] = useState(false);
@@ -313,7 +315,7 @@ export function PublicInfoModal({
                   : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {lang === 'bn' ? 'সকল ফিচার ও সুবিধা' : 'All Features'}
+              {L('সকল ফিচার ও সুবিধা', 'All Features', 'सभी विशेषताएं', 'تمام خصوصیات')}
             </button>
             <button
               type="button"
@@ -324,7 +326,7 @@ export function PublicInfoModal({
                   : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {lang === 'bn' ? 'হেল্প ডেস্ক (সাপোর্ট)' : 'Help Desk'}
+              {L('হেল্প ডেস্ক (সাপোর্ট)', 'Help Desk', 'सहायता डेस्क', 'ہیلپ ڈیسک')}
             </button>
             <button
               type="button"
@@ -335,7 +337,7 @@ export function PublicInfoModal({
                   : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {lang === 'bn' ? 'শর্তাবলী (Terms)' : 'Terms & Conditions'}
+              {L('শর্তাবলী (Terms)', 'Terms & Conditions', 'नियम व शर्तें', 'شرائط و ضوابط')}
             </button>
             <button
               type="button"
@@ -346,7 +348,7 @@ export function PublicInfoModal({
                   : 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
-              {lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
+              {L('প্রাইভেসি পলিসি', 'Privacy Policy', 'गोपनीयता नीति', 'رازداری کی پالیسی')}
             </button>
           </nav>
 
@@ -360,7 +362,7 @@ export function PublicInfoModal({
                 }}
                 className="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
               >
-                <span>{lang === 'bn' ? '১৫ দিন ফ্রি শুরু করুন' : 'Start Free Trial'}</span>
+                <span>{L('১৫ দিন ফ্রি শুরু করুন', 'Start Free Trial', '15 दिन निःशुल्क शुरू करें', '15 دن مفت شروع کریں')}</span>
                 <ArrowRight className="w-3.5 h-3.5" />
               </button>
             ) : null}
@@ -390,14 +392,20 @@ export function PublicInfoModal({
                     <span>{lang === 'bn' ? 'মোবাইল, ডিসপ্লে ও পার্টস ব্যবসার পূর্ণাঙ্গ সমাধান' : 'Built for Display, Wholesale & Retail Stores'}</span>
                   </div>
                   <h1 className="text-2xl sm:text-4xl font-bold tracking-tight text-slate-900 dark:text-white leading-tight [text-wrap:balance]">
-                    {lang === 'bn'
-                      ? 'এই সফটওয়্যারটি নিলে আপনার দোকানে কী কী সুবিধা পাবেন — এক নজরে সম্পূর্ণ তালিকা'
-                      : 'Everything You Get With HishabDesk — Complete Features & Business Benefits'}
+                    {L(
+                      'এই সফটওয়্যারটি নিলে আপনার দোকানে কী কী সুবিধা পাবেন — এক নজরে সম্পূর্ণ তালিকা',
+                      'Everything You Get With HishabDesk — Complete Features & Business Benefits',
+                      'HishabDesk के साथ आपको क्या मिलता है — सभी सुविधाएं व व्यावसायिक लाभ',
+                      'HishabDesk کے ساتھ آپ کو کیا ملتا ہے — تمام خصوصیات اور کاروباری فوائد'
+                    )}
                   </h1>
                   <p className="text-sm sm:text-base text-slate-600 dark:text-slate-300 leading-relaxed">
-                    {lang === 'bn'
-                      ? 'খাতা-কলম বা একাধিক এক্সেল শিটের ঝামেলা বাদ দিয়ে চায়না ইমপোর্ট কস্টিং, ৬৪ জেলার ডিলার বাকি, কুরিয়ার কন্ডিশন, মাল্টি-ব্রাঞ্চ স্টক এবং ডেইলি ক্যাশ ক্লোজিং এক জায়গা থেকে পরিচালনা করুন।'
-                      : 'Replace manual ledgers and scattered spreadsheets with automated China import costing, 64-district dealer khata, courier COD tracking, multi-branch stock transfers, and daily Z-report cash closing.'}
+                    {L(
+                      'খাতা-কলম বা এক্সেল শিটের ঝামেলা বাদ দিয়ে মাল্টি-অরিজিন ইমপোর্ট কস্টিং (চায়না, ভারত, পাকিস্তান, UAE), ডিলার বাকি, কুরিয়ার কন্ডিশন, মাল্টি-ব্রাঞ্চ স্টক এবং ডেইলি ক্যাশ ক্লোজিং এক জায়গা থেকে পরিচালনা করুন।',
+                      'Replace manual ledgers and scattered spreadsheets with multi-origin import costing (China, India, Pakistan, UAE), dealer khata, courier COD tracking, multi-branch stock transfers, and daily Z-report cash closing.',
+                      'बही-खातों और स्प्रेडशीट को छोड़कर चीन, भारत, पाकिस्तान व UAE इम्पोर्ट कॉस्टिंग, डीलर खाता, कूरियर COD और दैनिक Z-रिपोर्ट एक ही जगह प्रबंधित करें।',
+                      'رجسٹر اور ایکسل شیٹس کی جگہ چین، بھارت، پاکستان اور UAE امپورٹ کاسٹنگ، ڈیلر کھاتہ، کوریئر COD اور روزانہ Z-رپورٹ ایک ہی جگہ سے چلائیں۔'
+                    )}
                   </p>
                 </div>
 
@@ -824,12 +832,15 @@ export function PublicInfoModal({
                 <span>Effective: 2026</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'ব্যবহারের শর্তাবলী (Terms & Conditions)' : 'Terms & Conditions'}
+                {L('ব্যবহারের শর্তাবলী (Terms & Conditions)', 'Terms & Conditions', 'उपयोग की शर्तें (Terms & Conditions)', 'استعمال کی شرائط (Terms & Conditions)')}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                {lang === 'bn'
-                  ? 'HishabDesk (RahelITbd এবং Al Amin Hardware Academy কর্তৃক পরিচালিত) ক্লাউড ERP ও POS সফটওয়্যার ব্যবহারের নিয়মাবলী নিচে উল্লেখ করা হলো।'
-                  : 'Please read these terms carefully before creating a store workspace or purchasing a commercial yearly license for HishabDesk.'}
+                {L(
+                  'HishabDesk (RahelITbd এবং Al Amin Hardware Academy কর্তৃক পরিচালিত) ক্লাউড ERP ও POS সফটওয়্যার ব্যবহারের নিয়মাবলী নিচে উল্লেখ করা হলো।',
+                  'Please read these terms carefully before creating a store workspace or purchasing a commercial yearly license for HishabDesk.',
+                  'HishabDesk स्टोर वर्कस्पेस बनाने या वार्षिक कमर्शियल लाइसेंस खरीदने से पहले इन शर्तों को ध्यानपूर्वक पढ़ें।',
+                  'HishabDesk اسٹور ورک اسپیس بنانے یا سالانہ کمرشل لائسنس خریدنے سے پہلے ان شرائط کو غور سے پڑھیں۔'
+                )}
               </p>
             </div>
 
@@ -862,12 +873,15 @@ export function PublicInfoModal({
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৩. পেমেন্ট, রিনিউয়াল ও রিফান্ড নীতি' : '3. Payments, Activation & Refund Policy'}
+                  {L('৩. পেমেন্ট, রিনিউয়াল ও রিফান্ড নীতি', '3. Payments, Activation & Refund Policy', '3. भुगतान, सक्रियण व रिफंड नीति', '3. ادائیگی، ایکٹیویشن اور ریفنڈ پالیسی')}
                 </h2>
                 <p>
-                  {lang === 'bn'
-                    ? 'বিকাশ, নগদ, রকেট বা অনুমোদিত লাইসেন্স কী-এর মাধ্যমে বাৎসরিক সাবস্ক্রিপশন চালু করা যায়। যেহেতু ব্যবহারের পূর্বে ১৫ দিনের ফ্রি ট্রায়ালের মাধ্যমে সকল ফিচার যাচাইয়ের সুযোগ রয়েছে, তাই ৩৬৫ দিনের লাইসেন্স অ্যাক্টিভ হওয়ার পর সাবস্ক্রিপশন ফি অফেরতযোগ্য।'
-                    : 'Yearly licenses can be activated via official license keys or verified bKash/Nagad payments. Because a full 15-day free trial is provided to evaluate every module prior to purchase, activated 365-day license fees are non-refundable.'}
+                  {L(
+                    'বিকাশ, নগদ, রকেট, UPI, JazzCash, Easypaisa বা অনুমোদিত লাইসেন্স কী-এর মাধ্যমে বাৎসরিক সাবস্ক্রিপশন চালু করা যায়। যেহেতু ব্যবহারের পূর্বে ১৫ দিনের ফ্রি ট্রায়ালের মাধ্যমে সকল ফিচার যাচাইয়ের সুযোগ রয়েছে, তাই ৩৬৫ দিনের লাইসেন্স অ্যাক্টিভ হওয়ার পর সাবস্ক্রিপশন ফি অফেরতযোগ্য।',
+                    'Yearly licenses can be activated via official license keys or verified bKash, Nagad, Rocket, UPI, JazzCash, or Easypaisa payments. Because a full 15-day free trial is provided to evaluate every module prior to purchase, activated 365-day license fees are non-refundable.',
+                    'वार्षिक लाइसेंस आधिकारिक लाइसेंस की या सत्यापित bKash, Nagad, UPI, JazzCash अथवा Easypaisa भुगतान से सक्रिय किए जा सकते हैं। 15-दिवसीय निःशुल्क ट्रायल के बाद सक्रिय लाइसेंस शुल्क वापसी योग्य नहीं है।',
+                    'سالانہ لائسنس آفیشل لائسنس کی یا تصدیق شدہ bKash، Nagad، UPI، JazzCash یا Easypaisa ادائیگی سے ایکٹیویٹ کیے جا سکتے ہیں۔ 15 دن کے مفت ٹرائل کے بعد فعال لائسنس فیس ناقابلِ واپسی ہے۔'
+                  )}
                 </p>
               </section>
 
@@ -907,79 +921,100 @@ export function PublicInfoModal({
                 <span>Updated: December 2026</span>
               </div>
               <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 dark:text-white">
-                {lang === 'bn' ? 'গোপনীয়তা নীতি (Privacy Policy)' : 'Privacy Policy'}
+                {L('গোপনীয়তা নীতি (Privacy Policy)', 'Privacy Policy', 'गोपनीयता नीति (Privacy Policy)', 'رازداری کی پالیسی (Privacy Policy)')}
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
-                {lang === 'bn'
-                  ? 'আপনার দোকানের হিসাব, কাস্টমার তথ্য, ক্যামেরা/মেমো স্ক্যান এবং ব্যক্তিগত গোপনীয়তা কীভাবে সুরক্ষিত রাখা হয় তার বিস্তারিত এখানে দেওয়া হলো।'
-                  : 'How HishabDesk collects, isolates, processes (including optional camera memo scanning), protects, and lets you control your personal and store business data.'}
+                {L(
+                  'আপনার দোকানের হিসাব, কাস্টমার তথ্য, ক্যামেরা/মেমো স্ক্যান এবং ব্যক্তিগত গোপনীয়তা কীভাবে সুরক্ষিত রাখা হয় তার বিস্তারিত এখানে দেওয়া হলো।',
+                  'How HishabDesk collects, isolates, processes (including optional camera memo scanning), protects, and lets you control your personal and store business data.',
+                  'आपका स्टोर डेटा, ग्राहक जानकारी, वैकल्पिक कैमरा मेमो स्कैनिंग और गोपनीयता कैसे सुरक्षित रखी जाती है।',
+                  'آپ کا اسٹور ڈیٹا، کسٹمر معلومات، اختیاری کیمرہ میمو اسکیننگ اور رازداری کیسے محفوظ رکھی جاتی ہے۔'
+                )}
               </p>
             </div>
 
             <div className="space-y-5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '১. আমরা কী কী তথ্য সংগ্রহ ও সংরক্ষণ করি' : '1. Information We Collect & Store'}
+                  {L('১. আমরা কী কী তথ্য সংগ্রহ ও সংরক্ষণ করি', '1. Information We Collect & Store', '1. हम कौन-सी जानकारी एकत्र करते हैं', '1. ہم کون سی معلومات جمع کرتے ہیں')}
                 </h2>
                 <p>
-                  {lang === 'bn'
-                    ? 'নিরাপদ লগইনের জন্য Google Sign-In থেকে শুধুমাত্র আপনার নাম, ইমেইল ঠিকানা, প্রোফাইল ছবি (ঐচ্ছিক) এবং ইউজার আইডি (UID) গ্রহণ করা হয়। আপনার ব্যবসার প্রয়োজনে আপনি যে দোকানের নাম, ঠিকানা, পণ্য ও ব্যাচ/সিরিয়াল, পারচেজ অর্ডার (PO/GRN), স্টক মুভমেন্ট ও অডিট লগ, বান্ডেল, ডিলার/কাস্টমার খাতা (নাম, ফোন, ঠিকানা ও লয়্যালটি পয়েন্ট), সাপ্লায়ার বিল, ভ্যাট/মেমো, ক্যাশবুক এবং স্টাফ পেরোল তথ্য এন্ট্রি করেন, তা শুধুমাত্র আপনার নিজস্ব ওয়ার্কস্পেসে সংরক্ষিত থাকে।'
-                    : 'For sign-in, we receive only your display name, email address, optional profile photo, and Google UID. All records you enter—store info, products, batch/serial pools, purchase orders (PO/GRN), stock movement & stocktake audits, bundles, dealer/customer ledgers (name, phone, address, loyalty points), supplier bills, optional VAT invoice fields, cashbook entries, staff payroll, and activity logs—are stored strictly within your own shop workspace.'}
+                  {L(
+                    'নিরাপদ লগইনের জন্য Google Sign-In থেকে শুধুমাত্র আপনার নাম, ইমেইল ঠিকানা, প্রোফাইল ছবি (ঐচ্ছিক) এবং ইউজার আইডি (UID) গ্রহণ করা হয়। আপনার ব্যবসার প্রয়োজনে আপনি যে দোকানের নাম, দেশ/মুদ্রা/ভাষা, ইমপোর্ট অরিজিন, পণ্য ও ব্যাচ/সিরিয়াল, পারচেজ অর্ডার (PO/GRN), স্টক মুভমেন্ট ও অডিট লগ, ডিলার/কাস্টমার খাতা, সাপ্লায়ার বিল, ভ্যাট/মেমো, ক্যাশবুক এবং স্টাফ পেরোল তথ্য এন্ট্রি করেন, তা শুধুমাত্র আপনার নিজস্ব ওয়ার্কস্পেসে সংরক্ষিত থাকে।',
+                    'For sign-in, we receive only your display name, email address, optional profile photo, and Google UID. All records you enter—store info, country/currency/language settings, multi-origin imports, products, batch/serial pools, purchase orders (PO/GRN), stock audits, dealer/customer ledgers, supplier bills, optional VAT/GST invoice fields, cashbook entries, staff payroll, and activity logs—are stored strictly within your own shop workspace.',
+                    'साइन-इन के लिए हम केवल आपका नाम, ईमेल, प्रोफ़ाइल फ़ोटो (वैकल्पिक) और Google UID प्राप्त करते हैं। आपके द्वारा दर्ज सभी व्यवसाय डेटा (स्टोर, देश/मुद्रा/भाषा, मल्टी-ऑरिजिन इम्पोर्ट, उत्पाद, PO/GRN, डीलर खाता, सप्लायर बिल, VAT/GST, कैशबुक व पेरोल) केवल आपके अपने वर्कस्पेस में सुरक्षित रहता है।',
+                    'سائن ان کے لیے ہم صرف آپ کا نام، ای میل، پروفائل تصویر (اختیاری) اور Google UID حاصل کرتے ہیں۔ آپ کا تمام کاروباری ڈیٹا (اسٹور، ملک/کرنسی/زبان، ملٹی اوریجن امپورٹ، پروڈکٹس، PO/GRN، ڈیلر کھاتہ، سپلائر بل، VAT/GST، کیش بک اور پے رول) صرف آپ کے اپنے ورک اسپیس میں محفوظ رہتا ہے۔'
+                  )}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '২. ক্যামেরা ব্যবহার ও মেমোর ছবি স্ক্যানিং (OCR)' : '2. Camera Access & Purchase Memo Photo Scanning'}
+                  {L('২. ক্যামেরা ব্যবহার ও মেমোর ছবি স্ক্যানিং (OCR)', '2. Camera Access & Purchase Memo Photo Scanning', '2. कैमरा उपयोग व खरीद मेमो फ़ोटो स्कैनिंग', '2. کیمرہ رسائی اور خریداری میمو اسکیننگ')}
                 </h2>
                 <p>
-                  {lang === 'bn'
-                    ? 'আপনি যখন স্বেচ্ছায় “মেমোর ছবি স্ক্যান” বা বারকোড স্ক্যানার ব্যবহার করেন, তখনই শুধুমাত্র ক্যামেরা চালু হয়। বারকোড স্ক্যান সরাসরি আপনার ডিভাইসেই সম্পন্ন হয়। ক্রয় মেমোর ছবি স্ক্যান করার সময় ছবিটি এনক্রিপ্টেড (HTTPS) সংযোগের মাধ্যমে আমাদের সার্ভার হয়ে Google Gemini AI-তে সাময়িকভাবে পাঠানো হয় শুধুমাত্র পণ্যের নাম, পরিমাণ ও দর পড়ার জন্য। ছবিটি সার্ভার বা HishabDesk ডাটাবেজে স্থায়ীভাবে সংরক্ষণ করা হয় না (store: false মোডে প্রসেস করা হয়)। আপনি রিভিউ করে কনফার্ম করলেই কেবল পণ্যের টেক্সট/সংখ্যা ডাটা আপনার স্টকে যোগ হয়।'
-                    : 'Your device camera is accessed only when you explicitly launch the Barcode Scanner or Purchase Memo Photo Scanner. Barcode scanning runs locally on your device. When you scan a purchase memo photo, the image is sent securely over HTTPS via our server to Google Gemini AI strictly to extract product rows, quantities, and prices. Memo images are processed transiently with store: false and are not permanently stored in HishabDesk’s database; only the extracted product rows you review and confirm are saved to your inventory.'}
+                  {L(
+                    'আপনি যখন স্বেচ্ছায় “মেমোর ছবি স্ক্যান” বা বারকোড স্ক্যানার ব্যবহার করেন, তখনই শুধুমাত্র ক্যামেরা চালু হয়। বারকোড স্ক্যান সরাসরি আপনার ডিভাইসেই সম্পন্ন হয়। ক্রয় মেমোর ছবি স্ক্যান করার সময় ছবিটি এনক্রিপ্টেড (HTTPS) সংযোগে Google Gemini AI-তে সাময়িকভাবে পাঠানো হয় শুধুমাত্র পণ্যের নাম, পরিমাণ ও দর পড়ার জন্য। ছবিটি স্থায়ীভাবে সংরক্ষণ করা হয় না (store: false)। আপনি রিভিউ করে কনফার্ম করলেই কেবল টেক্সট ডাটা আপনার স্টকে যোগ হয়।',
+                    'Your device camera is accessed only when you explicitly launch the Barcode Scanner or Purchase Memo Photo Scanner. Barcode scanning runs locally on your device. When you scan a purchase memo photo, the image is sent securely over HTTPS via our server to Google Gemini AI strictly to extract product rows, quantities, and prices. Memo images are processed transiently with store: false and are not permanently stored in HishabDesk’s database; only the extracted product rows you review and confirm are saved to your inventory.',
+                    'कैमरा केवल तभी चालू होता है जब आप बारकोड या खरीद मेमो स्कैनर खोलते हैं। बारकोड स्कैन आपके डिवाइस पर ही होता है। मेमो फ़ोटो स्कैन करते समय छवि HTTPS से Google Gemini AI को केवल उत्पाद विवरण पढ़ने हेतु अस्थायी रूप से (store: false) भेजी जाती है और हमारे डेटाबेस में स्थायी रूप से सेव नहीं होती।',
+                    'کیمرہ صرف اس وقت کھلتا ہے جب آپ خود بارکوڈ یا خریداری میمو اسکینر استعمال کرتے ہیں۔ بارکوڈ اسکین آپ کے ڈیوائس پر ہوتا ہے۔ میمو کی تصویر HTTPS کے ذریعے عارضی طور پر (store: false) Google Gemini AI کو صرف پروڈکٹ تفصیلات پڑھنے کے لیے بھیجی جاتی ہے اور مستقل طور پر محفوظ نہیں کی جاتی۔'
+                  )}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৩. ডেটা আইসোলেশন, স্টাফ গোপনীয়তা ও ক্লাউড নিরাপত্তা' : '3. Tenant Isolation, Staff Privacy & Cloud Security'}
+                  {L('৩. ডেটা আইসোলেশন, স্টাফ গোপনীয়তা ও ক্লাউড নিরাপত্তা', '3. Tenant Isolation, Staff Privacy & Cloud Security', '3. डेटा अलगाव, स्टाफ़ गोपनीयता व क्लाउड सुरक्षा', '3. ڈیٹا علیحدگی، اسٹاف رازداری اور کلاؤڈ سیکیورٹی')}
                 </h2>
                 <p>
-                  {lang === 'bn'
-                    ? 'আপনার দোকানের প্রতিটি ডেটা আলাদা Shop ID (orgId) ও রোল-ভিত্তিক Firebase Security Rules দিয়ে সুরক্ষিত। এক দোকানের কাস্টমার লিস্ট, ক্রয়মূল্য বা বিক্রয় হিসাব অন্য কোনো দোকান বা অনুমোদনহীন ব্যক্তি দেখতে পারে না। দোকান মালিক (Admin) যেকোনো সময় স্টাফ অ্যাকাউন্ট অনুমোদন/বাতিল করতে পারেন এবং স্টাফদের কাছ থেকে ক্রয়মূল্য, পেরোল, অডিট লগ ও প্রকৃত লাভ গোপন থাকে।'
-                    : 'Every record in Google Cloud Firestore is isolated by your Shop ID (orgId) and enforced by role-based Firestore Security Rules. Other stores cannot view or edit your records. Store owners control staff approvals/revocations, and sensitive cost, profit, payroll, and audit data remain restricted to Admin accounts.'}
+                  {L(
+                    'আপনার দোকানের প্রতিটি ডেটা আলাদা Shop ID (orgId) ও রোল-ভিত্তিক Firebase Security Rules দিয়ে সুরক্ষিত। এক দোকানের কাস্টমার লিস্ট, ক্রয়মূল্য বা বিক্রয় হিসাব অন্য কোনো দোকান বা অনুমোদনহীন ব্যক্তি দেখতে পারে না। স্টাফদের কাছ থেকে ক্রয়মূল্য, পেরোল, অডিট লগ ও প্রকৃত লাভ গোপন থাকে।',
+                    'Every record in Google Cloud Firestore is isolated by your Shop ID (orgId) and enforced by role-based Firestore Security Rules. Other stores cannot view or edit your records. Store owners control staff approvals/revocations, and sensitive cost, profit, payroll, and audit data remain restricted to Admin accounts.',
+                    'Google Cloud Firestore में प्रत्येक रिकॉर्ड आपके Shop ID (orgId) और रोल-आधारित नियमों से सुरक्षित है। कोई अन्य स्टोर आपका डेटा नहीं देख सकता। लागत, मुनाफ़ा, पेरोल व ऑडिट लॉग केवल Admin के लिए उपलब्ध रहते हैं।',
+                    'Google Cloud Firestore میں ہر ریکارڈ آپ کی Shop ID (orgId) اور رول پر مبنی قوانین سے محفوظ ہے۔ کوئی دوسرا اسٹور آپ کا ڈیٹا نہیں دیکھ سکتا۔ لاگت، منافع، پے رول اور آڈٹ لاگ صرف Admin تک محدود رہتے ہیں۔'
+                  )}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৪. তৃতীয় পক্ষের সেবা ও তথ্য বিক্রি না করার অঙ্গীকার' : '4. Third-Party Services & Zero Data Selling'}
+                  {L('৪. তৃতীয় পক্ষের সেবা ও তথ্য বিক্রি না করার অঙ্গীকার', '4. Third-Party Services & Zero Data Selling', '4. तृतीय-पक्ष सेवाएं व डेटा न बेचने की प्रतिज्ञा', '4. تھرڈ پارٹی خدمات اور ڈیٹا فروخت نہ کرنے کا عہد')}
                 </h2>
                 <p>
-                  {lang === 'bn'
-                    ? 'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার/ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। সিস্টেম পরিচালনায় ব্যবহৃত মূল সেবাগুলো হলো: (ক) Google Firebase (লগইন ও ক্লাউড ডাটাবেজ হোস্টিং), (খ) Google Gemini API (শুধুমাত্র আপনার নির্দেশে মেমোর ছবি স্ক্যান করার সময়), এবং (গ) WhatsApp সরাসরি লিংক (wa.me — আপনার ট্যাপে আপনার নিজ ডিভাইস থেকেই খুলে)। সাবস্ক্রিপশন পেমেন্টের TrxID শুধুমাত্র ম্যানুয়াল লাইসেন্স যাচাইয়ের জন্য ব্যবহৃত হয়।'
-                    : 'We never sell, rent, or disclose your business records, customer phone numbers, or financial data to advertisers or data brokers. Essential service providers used to run HishabDesk are: (a) Google Firebase (authentication & Firestore cloud hosting), (b) Google Gemini API (only when you actively scan a purchase memo photo), and (c) WhatsApp direct links (wa.me, opened from your own device when tapped). Manual bKash/Nagad/Rocket TrxIDs are used solely to verify license activation.'}
+                  {L(
+                    'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার/ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। মূল সেবাগুলো হলো: (ক) Google Firebase, (খ) Google Gemini API (শুধু মেমো স্ক্যানের সময়), এবং (গ) WhatsApp সরাসরি লিংক (wa.me)। সাবস্ক্রিপশন TrxID (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) শুধুমাত্র লাইসেন্স যাচাইয়ের জন্য ব্যবহৃত হয়।',
+                    'We never sell, rent, or disclose your business records, customer phone numbers, or financial data to advertisers or data brokers. Essential service providers are: (a) Google Firebase (authentication & Firestore hosting), (b) Google Gemini API (only when you scan a purchase memo photo), and (c) WhatsApp direct links (wa.me, opened on your device when tapped). Manual payment TrxIDs (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) are used solely to verify license activation.',
+                    'हम आपका व्यावसायिक डेटा कभी नहीं बेचते या साझा नहीं करते। आवश्यक सेवाएं: (a) Google Firebase, (b) Google Gemini API (केवल मेमो स्कैन के समय), और (c) WhatsApp (wa.me) लिंक। भुगतान TrxID केवल लाइसेंस सत्यापन हेतु प्रयुक्त होते हैं।',
+                    'ہم آپ کا کاروباری ڈیٹا کبھی فروخت یا شیئر نہیں کرتے۔ ضروری خدمات: (a) Google Firebase، (b) Google Gemini API (صرف میمو اسکین کے وقت)، اور (c) WhatsApp (wa.me) لنکس۔ ادائیگی TrxID صرف لائسنس کی تصدیق کے لیے استعمال ہوتے ہیں۔'
+                  )}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৫. ব্রাউজার লোকাল স্টোরেজ ও অফলাইন ক্যাশ' : '5. Local Storage & Offline Preferences'}
+                  {L('৫. ব্রাউজার লোকাল স্টোরেজ ও অফলাইন ক্যাশ', '5. Local Storage & Offline Preferences', '5. लोकल स्टोरेज व ऑफ़लाइन प्राथमिकताएं', '5. لوکل اسٹوریج اور آف لائن ترجیحات')}
                 </h2>
                 <p>
-                  {lang === 'bn'
-                    ? 'আপনার পছন্দের ভাষা (বাংলা / English), থিম (Dark / Light মোড), গাইড বার দেখানো/লুকানো সেটিংস, রেফারেল কোড (যদি কোনো রেফারেল লিংক থেকে আসেন) এবং PWA অফলাইন অ্যাপ ক্যাশ মনে রাখার জন্য ব্রাউজারের localStorage ও Cache ব্যবহার করা হয়। এতে কোনো বিজ্ঞাপনী ট্র্যাকার বা কুকি নেই।'
-                    : 'Browser localStorage and PWA cache are used strictly to remember your language preference (Bangla / English), Light/Dark theme, inline help-guide visibility, optional referral code from a signup link, and offline app loading—with no third-party advertising trackers.'}
+                  {L(
+                    'আপনার পছন্দের ভাষা (বাংলা / English / हिन्दी / اردو RTL), দেশ/মুদ্রা, থিম (Dark / Light মোড), গাইড বার সেটিংস, রেফারেল কোড এবং PWA অফলাইন অ্যাপ ক্যাশ মনে রাখার জন্য ব্রাউজারের localStorage ও Cache ব্যবহার করা হয়। এতে কোনো বিজ্ঞাপনী ট্র্যাকার নেই।',
+                    'Browser localStorage and PWA cache are used strictly to remember your language preference (Bangla / English / Hindi / Urdu RTL), country/currency display, Light/Dark theme, inline help-guide visibility, optional referral code, and offline app loading—with no third-party advertising trackers.',
+                    'ब्राउज़र localStorage और PWA कैश का उपयोग केवल आपकी भाषा (বাংলা/English/हिन्दी/اردو RTL), देश/मुद्रा, थीम (Light/Dark), गाइड सेटिंग व ऑफ़लाइन लोडिंग के लिए किया जाता है—कोई विज्ञापन ट्रैकर नहीं।',
+                    'براؤزر localStorage اور PWA کیش صرف آپ کی زبان (বাংলা/English/हिन्दी/اردو RTL)، ملک/کرنسی، تھیم (Light/Dark)، گائیڈ سیٹنگ اور آف لائن لوڈنگ یاد رکھنے کے لیے استعمال ہوتا ہے—کوئی اشتہاری ٹریکر نہیں ہے۔'
+                  )}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {lang === 'bn' ? '৬. ডেটা এক্সপোর্ট, সংরক্ষণ ও মুছে ফেলার অধিকার' : '6. Data Control, Export & Deletion Rights'}
+                  {L('৬. ডেটা এক্সপোর্ট, সংরক্ষণ ও মুছে ফেলার অধিকার', '6. Data Control, Export & Deletion Rights', '6. डेटा नियंत्रण, एक्सपोर्ट व हटाने का अधिकार', '6. ڈیٹا کنٹرول، ایکسپورٹ اور حذف کرنے کا حق')}
                 </h2>
                 <p>
-                  {lang === 'bn'
-                    ? `দোকানের মালিক যেকোনো সময় Settings প্যানেল থেকে সম্পূর্ণ ডেটার JSON মাস্টার ব্যাকআপ এবং বিভিন্ন ট্যাব থেকে CSV রিপোর্ট ডাউনলোড করতে পারেন। এছাড়াও Settings থেকে ডেমো ডেটা মুছা বা স্টোর রিসেট করার সুযোগ রয়েছে। সম্পূর্ণ অ্যাকাউন্ট বা সব ক্লাউড ডেটা স্থায়ীভাবে মুছে ফেলার জন্য সরাসরি কল বা WhatsApp করুন: ${SUPPORT_PHONE_RAW}।`
-                    : `Store owners can download a full JSON master backup from Settings and export CSV spreadsheets anytime, as well as clear demo data or reset their store workspace. To request permanent account or cloud data deletion, contact Support via call or WhatsApp at ${SUPPORT_PHONE_RAW}.`}
+                  {L(
+                    `দোকানের মালিক যেকোনো সময় Settings প্যানেল থেকে সম্পূর্ণ ডেটার JSON মাস্টার ব্যাকআপ এবং বিভিন্ন ট্যাব থেকে CSV রিপোর্ট ডাউনলোড করতে পারেন। সম্পূর্ণ অ্যাকাউন্ট বা সব ক্লাউড ডেটা স্থায়ীভাবে মুছে ফেলার জন্য সরাসরি কল বা WhatsApp করুন: ${SUPPORT_PHONE_RAW}।`,
+                    `Store owners can download a full JSON master backup from Settings and export CSV spreadsheets anytime, as well as clear demo data or reset their store workspace. To request permanent account or cloud data deletion, contact Support via call or WhatsApp at ${SUPPORT_PHONE_RAW}.`,
+                    `स्टोर मालिक कभी भी Settings से पूरा JSON बैकअप और CSV रिपोर्ट डाउनलोड कर सकते हैं। स्थायी डेटा हटाने के लिए ${SUPPORT_PHONE_RAW} पर कॉल या WhatsApp करें।`,
+                    `اسٹور مالکان کسی بھی وقت Settings سے مکمل JSON بیک اپ اور CSV رپورٹ ڈاؤن لوڈ کر سکتے ہیں۔ مستقل ڈیٹا حذف کرنے کے لیے ${SUPPORT_PHONE_RAW} پر کال یا WhatsApp کریں۔`
+                  )}
                 </p>
               </section>
             </div>
@@ -1002,28 +1037,28 @@ export function PublicInfoModal({
               onClick={() => onChangeTab('features')}
               className="hover:text-slate-900 dark:hover:text-white hover:underline"
             >
-              {lang === 'bn' ? 'সকল ফিচার' : 'Features'}
+              {L('সকল ফিচার', 'Features', 'विशेषताएं', 'خصوصیات')}
             </button>
             <button
               type="button"
               onClick={() => onChangeTab('help')}
               className="hover:text-slate-900 dark:hover:text-white hover:underline"
             >
-              {lang === 'bn' ? 'হেল্প ডেস্ক' : 'Help Desk'}
+              {L('হেল্প ডেস্ক', 'Help Desk', 'सहायता डेस्क', 'ہیلپ ڈیسک')}
             </button>
             <button
               type="button"
               onClick={() => onChangeTab('terms')}
               className="hover:text-slate-900 dark:hover:text-white hover:underline"
             >
-              {lang === 'bn' ? 'শর্তাবলী' : 'Terms & Conditions'}
+              {L('শর্তাবলী', 'Terms & Conditions', 'नियम व शर्तें', 'شرائط و ضوابط')}
             </button>
             <button
               type="button"
               onClick={() => onChangeTab('privacy')}
               className="hover:text-slate-900 dark:hover:text-white hover:underline"
             >
-              {lang === 'bn' ? 'প্রাইভেসি পলিসি' : 'Privacy Policy'}
+              {L('প্রাইভেসি পলিসি', 'Privacy Policy', 'गोपनीयता नीति', 'رازداری کی پالیسی')}
             </button>
           </div>
         </div>

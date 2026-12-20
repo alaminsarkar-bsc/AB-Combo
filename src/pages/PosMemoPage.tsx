@@ -23,24 +23,24 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { CsvImportModal } from '../components/CsvImportModal';
 import type { PrintFormat } from '../components/PrintCenter';
-import { useT } from '../i18n';
+import { getCountryPreset } from '../config/countries';
+import { makeL, useT } from '../i18n';
 import {
   commitSaleMemo,
   reverseSaleMemo,
   saveSalesBulk,
   updateSaleDispatchOrPayment,
 } from '../services/erpService';
-import {
-  COURIERS,
-  type Dealer,
-  type HeldPosBill,
-  type LangCode,
-  type PaymentMethod,
-  type Product,
-  type ProductBundle,
-  type SaleMemo,
-  type SaleMemoItem,
-  type StoreSettings,
+import type {
+  Dealer,
+  HeldPosBill,
+  LangCode,
+  PaymentMethod,
+  Product,
+  ProductBundle,
+  SaleMemo,
+  SaleMemoItem,
+  StoreSettings,
 } from '../types';
 import {
   buildMemoWhatsAppText,
@@ -48,6 +48,8 @@ import {
   exportCsvFile,
   formatBdt,
   formatDateTime,
+  getActiveCountryCode,
+  getActiveCurrencySymbol,
 } from '../utils/format';
 import {
   computeBundleMaxQty,
@@ -85,6 +87,10 @@ export function PosMemoPage({
   onPrintSale,
 }: PosMemoPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
+  const countryPreset = getCountryPreset(settings.countryCode || getActiveCountryCode());
+  const curSym = getActiveCurrencySymbol();
+  const availableCouriers = countryPreset.couriers;
   const [subTab, setSubTab] = useState<'create' | 'history'>('create');
   const [saleType, setSaleType] = useState<'wholesale' | 'retail'>('wholesale');
   const [search, setSearch] = useState('');
@@ -97,7 +103,7 @@ export function PosMemoPage({
   const [selectedDealerId, setSelectedDealerId] = useState('');
   const [retailCustomerName, setRetailCustomerName] = useState('Walk-in Customer');
   const [retailCustomerPhone, setRetailCustomerPhone] = useState('');
-  const [courierName, setCourierName] = useState<string>('Sundarban Courier');
+  const [courierName, setCourierName] = useState<string>(availableCouriers[0] || 'Direct / Self');
   const [courierSlipNo, setCourierSlipNo] = useState('');
   const [cartonCount, setCartonCount] = useState(1);
   const [courierCharge, setCourierCharge] = useState(0);
@@ -225,9 +231,12 @@ export function PosMemoPage({
       const maxBuild = computeBundleMaxQty(bundle, productMap);
       if (maxBuild <= 0) {
         setScanToast(
-          lang === 'bn'
-            ? `"${bundle.name}" বান্ডেলের পর্যাপ্ত কম্পোনেন্ট স্টকে নেই।`
-            : `Not enough component stock for bundle "${bundle.name}".`
+          L(
+            `"${bundle.name}" বান্ডেলের পর্যাপ্ত কম্পোনেন্ট স্টকে নেই।`,
+            `Not enough component stock for bundle "${bundle.name}".`,
+            `बंडल "${bundle.name}" के लिए पर्याप्त स्टॉक नहीं है।`,
+            `بنڈل "${bundle.name}" کے لیے کافی اسٹاک موجود نہیں ہے۔`
+          )
         );
         return;
       }
@@ -287,9 +296,12 @@ export function PosMemoPage({
         return next;
       });
       setScanToast(
-        lang === 'bn'
-          ? `কম্বো কিট যোগ হয়েছে: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`
-          : `Added bundle: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`
+        L(
+          `কম্বো কিট যোগ হয়েছে: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`,
+          `Added bundle: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`,
+          `बंडल जोड़ा गया: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`,
+          `بنڈل شامل کیا گیا: ${bundle.name} (${formatBdt(bundle.bundlePrice)})`
+        )
       );
       setTimeout(() => setScanToast(''), 2500);
     },
@@ -492,9 +504,12 @@ export function PosMemoPage({
     setPaidAmount(0);
     setNotes('');
     setScanToast(
-      lang === 'bn'
-        ? `বিল হোল্ড করা হয়েছে (${label})`
-        : `Bill parked on hold (${label})`
+      L(
+        `বিল হোল্ড করা হয়েছে (${label})`,
+        `Bill parked on hold (${label})`,
+        `बिल होल्ड पर रखा गया (${label})`,
+        `بل ہولڈ کر دیا گیا (${label})`
+      )
     );
     setTimeout(() => setScanToast(''), 2500);
   };
@@ -597,7 +612,7 @@ export function PosMemoPage({
             }`}
           >
             <ShoppingCart className="w-3.5 h-3.5" />
-            {lang === 'bn' ? 'নতুন মেমো / POS বিলিং' : 'New POS / Wholesale Memo'}
+            {L('নতুন মেমো / POS বিলিং', 'New POS / Wholesale Memo', 'नया मेमो / POS बिलिंग', 'نیا میمو / POS بلنگ')}
           </button>
           <button
             type="button"
@@ -609,7 +624,12 @@ export function PosMemoPage({
             }`}
           >
             <History className="w-3.5 h-3.5" />
-            {lang === 'bn' ? `মেমো আর্কাইভ (${sales.length})` : `Memo Archive (${sales.length})`}
+            {L(
+              `মেমো আর্কাইভ (${sales.length})`,
+              `Memo Archive (${sales.length})`,
+              `मेमो रिकॉर्ड (${sales.length})`,
+              `میمو ریکارڈ (${sales.length})`
+            )}
           </button>
         </div>
 
@@ -647,7 +667,7 @@ export function PosMemoPage({
           <div className="xl:col-span-6 space-y-3">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-2.5">
               <div className="relative">
-                <ScanLine className="w-4 h-4 text-blue-600 absolute left-3 top-1/2 -translate-y-1/2" />
+                <ScanLine className="w-4 h-4 text-blue-600 absolute start-3 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
                   data-barcode-input="true"
@@ -660,12 +680,12 @@ export function PosMemoPage({
                     }
                   }}
                   placeholder={t.scanPlaceholder}
-                  className="w-full pl-9 pr-24 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  className="w-full ps-9 pe-24 py-2.5 text-sm bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
                 />
                 <button
                   type="button"
                   onClick={() => setShowCamera(true)}
-                  className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-800 text-white rounded-md"
+                  className="absolute end-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-medium bg-slate-900 dark:bg-slate-800 text-white rounded-md"
                 >
                   <Camera className="w-3.5 h-3.5" />
                   {t.cameraScan}
@@ -683,7 +703,7 @@ export function PosMemoPage({
               <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-2">
                 <div className="flex items-center gap-1.5 text-[11px] font-semibold text-slate-600 dark:text-slate-300">
                   <Layers className="w-3.5 h-3.5 text-blue-600" />
-                  <span>{lang === 'bn' ? 'কম্বো / বান্ডেল কিট (১ ক্লিকে যোগ করুন)' : 'Combo / Bundle Kits'}</span>
+                  <span>{L('কম্বো / বান্ডেল কিট (১ ক্লিকে যোগ করুন)', 'Combo / Bundle Kits', 'कॉम्बो / बंडल किट', 'کومبو / بنڈل کٹس')}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
                   {bundles.map((b) => {
@@ -782,14 +802,14 @@ export function PosMemoPage({
                       className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border border-amber-200 dark:border-amber-800 rounded-md"
                     >
                       <Bookmark className="w-3 h-3" />
-                      {lang === 'bn' ? 'হোল্ড বিল' : 'Hold Bill'}
+                      {L('হোল্ড বিল', 'Hold Bill', 'बिल होल्ड', 'بل ہولڈ')}
                     </button>
                     <button
                       type="button"
                       onClick={() => setCart([])}
                       className="text-xs text-red-600 hover:underline"
                     >
-                      Clear Cart
+                      {L('কার্ট খালি', 'Clear Cart', 'कार्ट खाली करें', 'کارٹ صاف کریں')}
                     </button>
                   </>
                 )}
@@ -801,9 +821,12 @@ export function PosMemoPage({
                 <div className="text-[11px] font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
                   <Bookmark className="w-3.5 h-3.5" />
                   <span>
-                    {lang === 'bn'
-                      ? `হোল্ড করা ড্রাফট বিল (${heldBills.length})`
-                      : `Held Draft Bills (${heldBills.length})`}
+                    {L(
+                      `হোল্ড করা ড্রাফট বিল (${heldBills.length})`,
+                      `Held Draft Bills (${heldBills.length})`,
+                      `होल्ड किए गए बिल (${heldBills.length})`,
+                      `ہولڈ کیے گئے بل (${heldBills.length})`
+                    )}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5">
@@ -881,7 +904,7 @@ export function PosMemoPage({
                     onChange={(e) => setCourierName(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   >
-                    {COURIERS.map((c) => (
+                    {availableCouriers.map((c) => (
                       <option key={c} value={c}>
                         {c}
                       </option>
@@ -925,7 +948,7 @@ export function PosMemoPage({
                   <input
                     value={retailCustomerPhone}
                     onChange={(e) => setRetailCustomerPhone(e.target.value)}
-                    placeholder="017XXXXXXXX"
+                    placeholder={countryPreset.phonePlaceholder}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
@@ -1097,9 +1120,12 @@ export function PosMemoPage({
                           className="px-2 py-1 text-[11px] font-mono rounded bg-white dark:bg-slate-900 border border-blue-300 dark:border-blue-800 max-w-[165px]"
                         >
                           <option value="">
-                            {lang === 'bn'
-                              ? `স্টক IMEI বাছুন (${prod.availableSerials.length})`
-                              : `Pick IMEI (${prod.availableSerials.length})`}
+                            {L(
+                              `স্টক IMEI বাছুন (${prod.availableSerials.length})`,
+                              `Pick IMEI (${prod.availableSerials.length})`,
+                              `IMEI चुनें (${prod.availableSerials.length})`,
+                              `IMEI منتخب کریں (${prod.availableSerials.length})`
+                            )}
                           </option>
                           {prod.availableSerials.map((sn) => (
                             <option key={sn} value={sn}>
@@ -1121,12 +1147,18 @@ export function PosMemoPage({
                         }}
                         placeholder={
                           prod?.trackSerial
-                            ? lang === 'bn'
-                              ? 'IMEI / সিরিয়াল নং লিখুন (প্রস্তাবিত)...'
-                              : 'Enter IMEI / Serial # (recommended)...'
-                            : lang === 'bn'
-                            ? 'IMEI / সিরিয়াল নং (ঐচ্ছিক)'
-                            : 'IMEI / Serial # (optional)'
+                            ? L(
+                                'IMEI / সিরিয়াল নং লিখুন (প্রস্তাবিত)...',
+                                'Enter IMEI / Serial # (recommended)...',
+                                'IMEI / सीरियल नं. दर्ज करें (सुझाया गया)...',
+                                'IMEI / سیریل نمبر درج کریں (تجویز کردہ)...'
+                              )
+                            : L(
+                                'IMEI / সিরিয়াল নং (ঐচ্ছিক)',
+                                'IMEI / Serial # (optional)',
+                                'IMEI / सीरियल नं. (वैकल्पिक)',
+                                'IMEI / سیریل نمبر (اختیاری)'
+                              )
                         }
                         className={`flex-1 min-w-[150px] px-2 py-1 text-[11px] font-mono rounded bg-slate-50 dark:bg-slate-950 border ${
                           prod?.trackSerial && !item.serialNo
@@ -1166,7 +1198,7 @@ export function PosMemoPage({
             {/* Totals & Payment */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div>
-                <label className="block font-medium mb-1">Discount (৳)</label>
+                <label className="block font-medium mb-1">{L('ডিসকাউন্ট', 'Discount', 'छूट', 'رعایت')} ({curSym})</label>
                 <input
                   type="number"
                   min={0}
@@ -1177,7 +1209,7 @@ export function PosMemoPage({
               </div>
               {saleType === 'wholesale' && (
                 <div>
-                  <label className="block font-medium mb-1">Courier Fee (৳)</label>
+                  <label className="block font-medium mb-1">{L('কুরিয়ার চার্জ', 'Courier Fee', 'कूरियर शुल्क', 'کوریئر فیس')} ({curSym})</label>
                   <input
                     type="number"
                     min={0}
@@ -1188,13 +1220,17 @@ export function PosMemoPage({
                 </div>
               )}
               <div>
-                <label className="block font-medium mb-1">Payment Method</label>
+                <label className="block font-medium mb-1">{L('পেমেন্ট মাধ্যম', 'Payment Method', 'भुगतान माध्यम', 'ادائیگی کا طریقہ')}</label>
                 <select
                   value={paymentMethod}
                   onChange={(e) => setPaymentMethod(e.target.value as PaymentMethod)}
                   className="w-full px-2 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 >
                   <option value="Cash">Cash</option>
+                  <option value="UPI">UPI</option>
+                  <option value="Paytm / PhonePe">Paytm / PhonePe</option>
+                  <option value="JazzCash">JazzCash</option>
+                  <option value="Easypaisa">Easypaisa</option>
                   <option value="bKash">bKash</option>
                   <option value="Nagad">Nagad</option>
                   <option value="Rocket">Rocket</option>
@@ -1205,14 +1241,14 @@ export function PosMemoPage({
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label className="font-medium">Paid (জমা ৳)</label>
+                  <label className="font-medium">{L('জমা', 'Paid', 'जमा', 'ادا شدہ')} ({curSym})</label>
                   <div className="flex items-center gap-1.5 text-[11px]">
                     <button
                       type="button"
                       onClick={() => setPaidAmount(grandTotal)}
                       className="text-blue-600 hover:underline font-medium"
                     >
-                      Full
+                      {L('পুরো', 'Full', 'पूरा', 'مکمل')}
                     </button>
                     <button
                       type="button"
@@ -1226,7 +1262,7 @@ export function PosMemoPage({
                       onClick={() => setPaidAmount(0)}
                       className="text-amber-600 hover:underline"
                     >
-                      ৳0
+                      {curSym}0
                     </button>
                   </div>
                 </div>
@@ -1244,13 +1280,12 @@ export function PosMemoPage({
               <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
                 <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
                 <span>
-                  {lang === 'bn'
-                    ? `সতর্কতা: বকেয়া (${formatBdt(closingDue)}) ডিলারের ক্রেডিট লিমিট (${formatBdt(
-                        selectedDealer.creditLimit
-                      )}) অতিক্রম করছে।`
-                    : `Credit Limit Alert: Closing due (${formatBdt(
-                        closingDue
-                      )}) exceeds dealer limit (${formatBdt(selectedDealer.creditLimit)}).`}
+                  {L(
+                    `সতর্কতা: বকেয়া (${formatBdt(closingDue)}) ডিলারের ক্রেডিট লিমিট (${formatBdt(selectedDealer.creditLimit)}) অতিক্রম করছে।`,
+                    `Credit Limit Alert: Closing due (${formatBdt(closingDue)}) exceeds dealer limit (${formatBdt(selectedDealer.creditLimit)}).`,
+                    `क्रेडिट लिमिट चेतावनी: कुल बकाया (${formatBdt(closingDue)}) डीलर लिमिट (${formatBdt(selectedDealer.creditLimit)}) से अधिक है।`,
+                    `کریڈٹ لمٹ الرٹ: کل واجب الادا (${formatBdt(closingDue)}) ڈیلر کی حد (${formatBdt(selectedDealer.creditLimit)}) سے زیادہ ہے۔`
+                  )}
                 </span>
               </div>
             )}
@@ -1258,7 +1293,7 @@ export function PosMemoPage({
             {saleType === 'wholesale' && (
               <div className="grid grid-cols-2 gap-2.5 text-xs">
                 <div>
-                  <label className="block font-medium mb-1">Condition / COD Amount (৳)</label>
+                  <label className="block font-medium mb-1">Condition / COD ({curSym})</label>
                   <input
                     type="number"
                     min={0}
@@ -1299,7 +1334,7 @@ export function PosMemoPage({
                 {loyaltyActive && availableLoyaltyPoints > 0 && (
                   <div className="flex items-center gap-2">
                     <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
-                      {lang === 'bn' ? 'পয়েন্ট রিডিম:' : 'Redeem pts:'}
+                      {L('পয়েন্ট রিডিম:', 'Redeem pts:', 'पॉइंट रिडीम:', 'پوائنٹس ریڈیم:')}
                     </span>
                     <input
                       type="number"
@@ -1340,16 +1375,16 @@ export function PosMemoPage({
               </div>
               {previousDue !== 0 && (
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
-                  <span>Previous Due (সাবেক বকেয়া):</span>
+                  <span>{L('সাবেক বকেয়া:', 'Previous Due:', 'पिछला बकाया:', 'پچھلا واجب الادا:')}</span>
                   <span>{formatBdt(previousDue)}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-800">
-                <span>Grand Payable:</span>
+                <span>{L('মোট প্রদেয়:', 'Grand Payable:', 'कुल देय:', 'کل قابل ادائیگی:')}</span>
                 <span>{formatBdt(grandTotal)}</span>
               </div>
               <div className="flex justify-between text-amber-600 dark:text-amber-400 font-bold">
-                <span>Closing Due (বর্তমান বকেয়া):</span>
+                <span>{L('বর্তমান বকেয়া:', 'Closing Due:', 'कुल बकाया:', 'موجودہ باقی:')}</span>
                 <span>{formatBdt(closingDue)}</span>
               </div>
               {loyaltyActive && loyaltyPointsEarned > 0 && (
@@ -1392,7 +1427,7 @@ export function PosMemoPage({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-lg"
               >
                 <FileText className="w-4 h-4 text-blue-600" />
-                {lang === 'bn' ? 'কোটেশন প্রিন্ট' : 'Quotation'}
+                {L('কোটেশন প্রিন্ট', 'Quotation', 'कोटेशन', 'کوٹیشن')}
               </button>
             </div>
           </div>
@@ -1402,12 +1437,17 @@ export function PosMemoPage({
         <div className="space-y-3">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
               <input
                 value={historySearch}
                 onChange={(e) => setHistorySearch(e.target.value)}
-                placeholder="Search Memo No, Dealer, District, or Courier CN..."
-                className="w-full pl-9 pr-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                placeholder={L(
+                  'মেমো নং, ডিলার, জেলা বা কুরিয়ার CN খুঁজুন...',
+                  'Search Memo No, Dealer, District, or Courier CN...',
+                  'मेमो नं., डीलर, ज़िला या कूरियर CN खोजें...',
+                  'میمو نمبر، ڈیلر، ضلع یا کوریئر CN تلاش کریں...'
+                )}
+                className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
               />
             </div>
             <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
@@ -1464,7 +1504,7 @@ export function PosMemoPage({
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 <Download className="w-3.5 h-3.5" />
-                {lang === 'bn' ? 'CSV' : 'Export'}
+                {L('CSV এক্সপোর্ট', 'Export', 'CSV निर्यात', 'CSV برآمد')}
               </button>
               {isAdminView && (
                 <button
@@ -1473,7 +1513,7 @@ export function PosMemoPage({
                   className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  {lang === 'bn' ? 'ইমপোর্ট' : 'Import'}
+                  {L('ইমপোর্ট', 'Import', 'आयात', 'درآمد')}
                 </button>
               )}
             </div>
@@ -1610,6 +1650,7 @@ export function PosMemoPage({
                                   paymentBkashNagad: settings.paymentBkashNagad,
                                   memoFooterText: settings.memoFooterText,
                                   phone: settings.phone,
+                                  lang,
                                 })
                               )}
                               target="_blank"
@@ -1689,16 +1730,18 @@ export function PosMemoPage({
         open={csvImportOpen}
         onClose={() => setCsvImportOpen(false)}
         lang={lang}
-        title={
-          lang === 'bn'
-            ? 'পুরোনো বিক্রয় মেমো ইমপোর্ট (CSV)'
-            : 'Bulk Import Sales Memos (CSV)'
-        }
-        subtitle={
-          lang === 'bn'
-            ? 'পূর্ববর্তী বিক্রয় বা ইনভয়েস রেকর্ড CSV থেকে সংরক্ষণ করুন।'
-            : 'Import historical sales invoices/memos from Excel or CSV.'
-        }
+        title={L(
+          'পুরোনো বিক্রয় মেমো ইমপোর্ট (CSV)',
+          'Bulk Import Sales Memos (CSV)',
+          'पुराने बिक्री मेमो आयात करें (CSV)',
+          'پرانے سیلز میمو درآمد کریں (CSV)'
+        )}
+        subtitle={L(
+          'পূর্ববর্তী বিক্রয় বা ইনভয়েস রেকর্ড CSV থেকে সংরক্ষণ করুন।',
+          'Import historical sales invoices/memos from Excel or CSV.',
+          'Excel या CSV से पुराने बिक्री इनवॉइस/मेमो आयात करें।',
+          'Excel یا CSV سے پرانے سیلز انوائس/میمو درآمد کریں۔'
+        )}
         templateFilename="hishabdesk_sales_template.csv"
         templateHeaders={[
           'Memo No',

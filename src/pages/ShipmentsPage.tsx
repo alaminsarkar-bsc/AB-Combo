@@ -3,7 +3,13 @@ import { useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
-import { useT } from '../i18n';
+import {
+  getDefaultExchangeRate,
+  getImportOrigin,
+  getOriginLabel,
+  IMPORT_ORIGINS,
+} from '../config/countries';
+import { makeL, useT } from '../i18n';
 import {
   advanceShipmentStatus,
   createChinaShipment,
@@ -12,12 +18,20 @@ import {
 } from '../services/erpService';
 import type {
   ChinaShipment,
+  ImportOriginCode,
   LangCode,
   Product,
   ShipmentItem,
   ShippingMode,
 } from '../types';
-import { exportCsvFile, formatBdt, formatDateOnly, formatRmb } from '../utils/format';
+import {
+  exportCsvFile,
+  formatBdt,
+  formatDateOnly,
+  formatImportCurrency,
+  getActiveCurrencyCode,
+  getActiveCurrencySymbol,
+} from '../utils/format';
 
 interface ShipmentsPageProps {
   lang: LangCode;
@@ -25,6 +39,7 @@ interface ShipmentsPageProps {
   orgId: string;
   uid: string;
   defaultRmbRate: number;
+  defaultImportCountry?: ImportOriginCode;
   businessPreset?: BusinessPreset;
   products: Product[];
   shipments: ChinaShipment[];
@@ -37,12 +52,16 @@ export function ShipmentsPage({
   orgId,
   uid,
   defaultRmbRate,
+  defaultImportCountry = 'CN',
   businessPreset,
   products,
   shipments,
   onRefresh,
 }: ShipmentsPageProps) {
   const t = useT(lang);
+  const L = makeL(lang);
+  const curSym = getActiveCurrencySymbol();
+  const storeCurCode = getActiveCurrencyCode();
   const preset = businessPreset || getBusinessPreset('mobile_parts');
   const [createOpen, setCreateOpen] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
@@ -51,19 +70,31 @@ export function ShipmentsPage({
   const [saving, setSaving] = useState(false);
 
   // Create shipment state
-  const [shipmentNo, setShipmentNo] = useState(`CN-2026-${Math.floor(100 + Math.random() * 899)}`);
-  const [supplierName, setSupplierName] = useState('Shenzhen Huaqiang OLED Tech');
-  const [supplierCity, setSupplierCity] = useState('Shenzhen');
+  const [originCountry, setOriginCountry] = useState<ImportOriginCode>(defaultImportCountry);
+  const activeOrigin = getImportOrigin(originCountry);
+  const [shipmentNo, setShipmentNo] = useState(
+    `${defaultImportCountry}-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 899)}`
+  );
+  const [supplierName, setSupplierName] = useState('');
+  const [supplierCity, setSupplierCity] = useState(activeOrigin.sampleCities[0] || '');
   const [shippingMode, setShippingMode] = useState<ShippingMode>('Air Express');
-  const [cargoAgent, setCargoAgent] = useState('Dragon-BD Cargo');
-  const [rmbRate, setRmbRate] = useState(defaultRmbRate);
+  const [cargoAgent, setCargoAgent] = useState('');
+  const [rmbRate, setRmbRate] = useState(defaultRmbRate || 1);
   const [weightKg, setWeightKg] = useState(15);
-  const [freightCostBdt, setFreightCostBdt] = useState(19500);
-  const [customsOtherBdt, setCustomsOtherBdt] = useState(8000);
+  const [freightCostBdt, setFreightCostBdt] = useState(0);
+  const [customsOtherBdt, setCustomsOtherBdt] = useState(0);
   const [notes, setNotes] = useState('');
   const [draftItems, setDraftItems] = useState<
     { productId: string; qtyOrdered: number; unitRmb: number }[]
   >([]);
+
+  const handleSelectOrigin = (nextOrigin: ImportOriginCode) => {
+    const origin = getImportOrigin(nextOrigin);
+    setOriginCountry(nextOrigin);
+    setSupplierCity(origin.sampleCities[0] || '');
+    setRmbRate(getDefaultExchangeRate(origin.currencyCode, storeCurCode));
+    setShipmentNo(`${nextOrigin}-${new Date().getFullYear()}-${Math.floor(100 + Math.random() * 899)}`);
+  };
 
   const addDraftLine = () => {
     if (products.length === 0) return;
@@ -111,6 +142,8 @@ export function ShipmentsPage({
         supplierCity,
         shippingMode,
         cargoAgent,
+        originCountry,
+        importCurrency: activeOrigin.currencyCode,
         rmbRate,
         weightKg,
         freightCostBdt,
@@ -158,31 +191,39 @@ export function ShipmentsPage({
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900 dark:text-white">
-            {lang === 'bn'
-              ? `${preset.navShipmentsBn} ও ল্যান্ডেড কস্ট`
-              : `${preset.navShipmentsEn} & Landed Costing`}
+            {L(
+              'মাল্টি-কান্ট্রি ইমপোর্ট ও ল্যান্ডেড কস্ট',
+              'Multi-Country Imports & Landed Costing',
+              'मल्टी-कंट्री इम्पोर्ट और लैंडेड कॉस्ट',
+              'ملٹی کنٹری امپورٹ اور لینڈڈ کاسٹ'
+            )}
           </h2>
           <p className="text-xs text-slate-500">
-            {lang === 'bn'
-              ? 'সাপ্লায়ার লট, ভাড়া ও ক্লিয়ারিং খরচ সহ প্রতি পিস প্রকৃত ক্রয়মূল্য হিসাব করুন।'
-              : 'Import / bulk cargo lots with automatic currency, freight & clearing cost allocation.'}
+            {L(
+              'চায়না, ভারত, দুবাই, থাইল্যান্ড বা লোকাল সাপ্লায়ার লট — ভাড়া ও ক্লিয়ারিং খরচ সহ প্রতি পিস প্রকৃত ক্রয়মূল্য।',
+              'Import from China, India, Dubai, Thailand or local hubs with automatic currency, freight & clearing cost split.',
+              'चीन, भारत, दुबई, थाईलैंड या स्थानीय सप्लायर से भाड़ा व क्लियरिंग खर्च सहित सही प्रति-पीस लागत निकालें।',
+              'چین، بھارت، دبئی، تھائی لینڈ یا مقامی سپلائر سے کرایہ اور کلیئرنگ لاگت سمیت فی پیس اصل قیمت نکالیں۔'
+            )}
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <ButtonHint text={lang === 'bn' ? 'শিপমেন্ট হিসাব এক্সেলে নিন' : 'Export lots to CSV'}>
+          <ButtonHint text={L('শিপমেন্ট হিসাব এক্সেলে নিন', 'Export lots to CSV', 'शिपमेंट Excel में सेव करें', 'شپمنٹ Excel میں محفوظ کریں')}>
             <button
               type="button"
               onClick={() =>
                 exportCsvFile(
                   'hishabdesk_shipments.csv',
-                  ['Shipment No', 'Supplier', 'City', 'Mode', 'Agent', 'RMB Rate', 'Weight KG', 'Goods RMB', 'Freight BDT', 'Customs BDT', 'Total Landed BDT', 'Status', 'Notes'],
+                  ['Shipment No', 'Origin', 'Supplier', 'City', 'Mode', 'Agent', 'Currency', 'FX Rate', 'Weight KG', 'Goods Amount', 'Freight', 'Customs', 'Total Landed', 'Status', 'Notes'],
                   shipments.map((s) => [
                     s.shipmentNo,
+                    s.originCountry || 'CN',
                     s.supplierName,
                     s.supplierCity || '',
                     s.shippingMode,
                     s.cargoAgent || '',
+                    s.importCurrency || 'CNY',
                     s.rmbRate,
                     s.weightKg,
                     s.totalGoodsRmb,
@@ -197,23 +238,23 @@ export function ShipmentsPage({
               className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
             >
               <Download className="w-3.5 h-3.5" />
-              {lang === 'bn' ? 'CSV এক্সপোর্ট' : 'Export CSV'}
+              {L('CSV এক্সপোর্ট', 'Export CSV', 'CSV एक्सपोर्ट', 'CSV ایکسپورٹ')}
             </button>
           </ButtonHint>
 
           {isAdminView && (
             <>
-              <ButtonHint text={lang === 'bn' ? 'CSV দিয়ে লট এন্ট্রি করুন' : 'Bulk import lots'}>
+              <ButtonHint text={L('CSV দিয়ে লট এন্ট্রি করুন', 'Bulk import lots', 'CSV से लॉट जोड़ें', 'CSV سے لاٹ شامل کریں')}>
                 <button
                   type="button"
                   onClick={() => setCsvImportOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
                 >
                   <Upload className="w-3.5 h-3.5" />
-                  {lang === 'bn' ? 'CSV ইমপোর্ট' : 'Import CSV'}
+                  {L('CSV ইমপোর্ট', 'Import CSV', 'CSV इम्पोर्ट', 'CSV امپورٹ')}
                 </button>
               </ButtonHint>
-              <ButtonHint text={lang === 'bn' ? 'ল্যান্ডেড কস্ট অটো হিসাব' : 'Auto landed cost split'}>
+              <ButtonHint text={L('ল্যান্ডেড কস্ট অটো হিসাব', 'Auto landed cost split', 'ऑटो लैंडेड कॉस्ट', 'آٹو لینڈڈ کاسٹ')}>
                 <button
                   type="button"
                   onClick={() => {
@@ -258,7 +299,7 @@ export function ShipmentsPage({
                   </span>
                 </div>
                 <div className="text-xs text-slate-600 dark:text-slate-300">
-                  Supplier: {ship.supplierName} ({ship.supplierCity || 'China'}) ·{' '}
+                  {L('সাপ্লায়ার:', 'Supplier:', 'सप्लायर:', 'سپلائر:')} {ship.supplierName} ({ship.supplierCity || getOriginLabel(getImportOrigin(ship.originCountry), lang)}) ·{' '}
                   {formatDateOnly(ship.createdAt)}
                 </div>
               </div>
@@ -267,10 +308,10 @@ export function ShipmentsPage({
                 {isAdminView && (
                   <div className="text-right font-mono tabular-nums text-xs">
                     <div className="font-bold text-slate-900 dark:text-white">
-                      Landed {formatBdt(ship.totalLandedBdt)}
+                      {L('ল্যান্ডেড', 'Landed', 'लैंडेड', 'لینڈڈ')} {formatBdt(ship.totalLandedBdt)}
                     </div>
                     <div className="text-[11px] text-slate-500">
-                      Goods {formatRmb(ship.totalGoodsRmb)} @ ৳{ship.rmbRate} · {ship.weightKg}kg
+                      {formatImportCurrency(ship.totalGoodsRmb, ship.importCurrency)} @ {curSym}{ship.rmbRate} · {ship.weightKg}kg
                     </div>
                   </div>
                 )}
@@ -288,9 +329,9 @@ export function ShipmentsPage({
                       }}
                       className="px-2.5 py-1.5 text-xs border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     >
-                      <option value="ordered">Ordered (China)</option>
-                      <option value="in_transit">In Transit</option>
-                      <option value="customs">Dhaka Customs</option>
+                      <option value="ordered">{L('অর্ডারকৃত', 'Ordered', 'ऑर्डर किया', 'آرڈر شدہ')}</option>
+                      <option value="in_transit">{L('পথে আছে', 'In Transit', 'रास्ते में', 'راستے میں')}</option>
+                      <option value="customs">{L('কাস্টমস / ক্লিয়ারিং', 'Customs / Clearing', 'कस्टम / क्लियरिंग', 'کسٹمز / کلیئرنگ')}</option>
                     </select>
                     <button
                       type="button"
@@ -322,8 +363,8 @@ export function ShipmentsPage({
                     <th className="px-3 py-2 text-right font-medium">Good / Dmg</th>
                     {isAdminView && (
                       <>
-                        <th className="px-3 py-2 text-right font-medium">China RMB</th>
-                        <th className="px-3 py-2 text-right font-medium">Landed Cost/pc</th>
+                        <th className="px-3 py-2 text-right font-medium">{ship.importCurrency || 'CNY'}</th>
+                        <th className="px-3 py-2 text-right font-medium">{L('ল্যান্ডেড / পিস', 'Landed Cost/pc', 'लागत/पीस', 'لاگت/پیس')}</th>
                       </>
                     )}
                   </tr>
@@ -335,7 +376,7 @@ export function ShipmentsPage({
                         <span className="font-medium text-slate-900 dark:text-white">
                           {it.modelName}
                         </span>
-                        <span className="ml-2 font-mono text-[11px] text-slate-500">{it.sku}</span>
+                        <span className="ms-2 font-mono text-[11px] text-slate-500">{it.sku}</span>
                       </td>
                       <td className="px-3 py-2 text-slate-600 dark:text-slate-300">
                         {it.qualityGrade}
@@ -351,7 +392,7 @@ export function ShipmentsPage({
                       {isAdminView && (
                         <>
                           <td className="px-3 py-2 text-right font-mono tabular-nums">
-                            {formatRmb(it.unitRmb)}
+                            {formatImportCurrency(it.unitRmb, ship.importCurrency)}
                           </td>
                           <td className="px-3 py-2 text-right font-mono tabular-nums font-semibold">
                             {formatBdt(it.allocatedCostBdt)}
@@ -394,7 +435,23 @@ export function ShipmentsPage({
             <div className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-medium mb-1">Shipment / Lot No *</label>
+                  <label className="block font-medium mb-1">
+                    {L('ইমপোর্ট দেশ (Origin) *', 'Origin Country *', 'इम्पोर्ट देश *', 'امپورٹ ملک *')}
+                  </label>
+                  <select
+                    value={originCountry}
+                    onChange={(e) => handleSelectOrigin(e.target.value as ImportOriginCode)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  >
+                    {IMPORT_ORIGINS.map((o) => (
+                      <option key={o.code} value={o.code}>
+                        {getOriginLabel(o, lang)} ({o.currencyCode})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">{L('শিপমেন্ট / লট নম্বর *', 'Shipment / Lot No *', 'शिपमेंट / लॉट नंबर *', 'شپمنٹ / لاٹ نمبر *')}</label>
                   <input
                     required
                     value={shipmentNo}
@@ -403,16 +460,25 @@ export function ShipmentsPage({
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">China Supplier *</label>
+                  <label className="block font-medium mb-1">{L('সাপ্লায়ার নাম *', 'Supplier Name *', 'सप्लायर का नाम *', 'سپلائر کا نام *')}</label>
                   <input
                     required
                     value={supplierName}
                     onChange={(e) => setSupplierName(e.target.value)}
+                    placeholder={activeOrigin.sampleCities[0] || 'Supplier'}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Shipping Mode</label>
+                  <label className="block font-medium mb-1">{L('শহর / মার্কেট', 'Origin City / Market', 'शहर / मार्केट', 'شہر / مارکیٹ')}</label>
+                  <input
+                    value={supplierCity}
+                    onChange={(e) => setSupplierCity(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">{L('শিপিং মোড', 'Shipping Mode', 'शिपिंग मोड', 'شپنگ موڈ')}</label>
                   <select
                     value={shippingMode}
                     onChange={(e) => setShippingMode(e.target.value as ShippingMode)}
@@ -421,21 +487,23 @@ export function ShipmentsPage({
                     <option value="Air Express">Air Express</option>
                     <option value="Air Cargo">Air Cargo</option>
                     <option value="Sea Freight">Sea Freight</option>
-                    <option value="Hand Carry">Hand Carry</option>
+                    <option value="Hand Carry">Hand Carry / Road</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">RMB Rate (1 ¥ = ৳)</label>
+                  <label className="block font-medium mb-1">
+                    {L(`রেট (1 ${activeOrigin.currencyCode} → ${curSym})`, `FX Rate (1 ${activeOrigin.currencyCode} → ${curSym})`, `दर (1 ${activeOrigin.currencyCode} → ${curSym})`, `ریٹ (1 ${activeOrigin.currencyCode} → ${curSym})`)}
+                  </label>
                   <input
                     type="number"
-                    step="0.05"
+                    step="0.01"
                     value={rmbRate}
                     onChange={(e) => setRmbRate(Number(e.target.value) || 1)}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Weight (KG) &amp; Freight (৳)</label>
+                  <label className="block font-medium mb-1">{L(`ওজন (KG) ও ভাড়া (${curSym})`, `Weight (KG) & Freight (${curSym})`, `वज़न (KG) और भाड़ा (${curSym})`, `وزن (KG) اور کرایہ (${curSym})`)}</label>
                   <div className="flex gap-2">
                     <input
                       type="number"
@@ -450,17 +518,25 @@ export function ShipmentsPage({
                       value={freightCostBdt}
                       onChange={(e) => setFreightCostBdt(Number(e.target.value))}
                       className="flex-1 px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
-                      placeholder="Freight BDT"
+                      placeholder={`Freight ${curSym}`}
                     />
                   </div>
                 </div>
                 <div>
-                  <label className="block font-medium mb-1">Customs &amp; Clearing (৳)</label>
+                  <label className="block font-medium mb-1">{L(`কাস্টমস ও ক্লিয়ারিং (${curSym})`, `Customs & Clearing (${curSym})`, `कस्टम और क्लियरिंग (${curSym})`, `کسٹمز اور کلیئرنگ (${curSym})`)}</label>
                   <input
                     type="number"
                     value={customsOtherBdt}
                     onChange={(e) => setCustomsOtherBdt(Number(e.target.value))}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                  />
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">{L('কার্গো এজেন্ট', 'Cargo Agent', 'कार्गो एजेंट', 'کارگو ایجنٹ')}</label>
+                  <input
+                    value={cargoAgent}
+                    onChange={(e) => setCargoAgent(e.target.value)}
+                    className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
                 </div>
               </div>
@@ -554,7 +630,7 @@ export function ShipmentsPage({
               </div>
 
               <div className="flex flex-wrap items-center justify-between bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 font-mono tabular-nums">
-                <span>Goods: {formatRmb(totalGoodsRmb)} ({formatBdt(totalGoodsBdt)})</span>
+                <span>Goods: {formatImportCurrency(totalGoodsRmb, activeOrigin.currencyCode)} ({formatBdt(totalGoodsBdt)})</span>
                 <span>Freight + Customs: {formatBdt(overheadBdt)}</span>
                 <span className="font-bold text-slate-900 dark:text-white">
                   Total Landed: {formatBdt(totalLandedBdt)}
@@ -678,16 +754,18 @@ export function ShipmentsPage({
         open={csvImportOpen}
         onClose={() => setCsvImportOpen(false)}
         lang={lang}
-        title={
-          lang === 'bn'
-            ? 'শিপমেন্ট / বাল্ক লট ইমপোর্ট (CSV)'
-            : 'Bulk Import Shipments (CSV)'
-        }
-        subtitle={
-          lang === 'bn'
-            ? 'পূর্ববর্তী শিপমেন্ট বা বাল্ক অর্ডারের রেকর্ড CSV থেকে যোগ করুন।'
-            : 'Import shipment / cargo lot records from Excel or CSV.'
-        }
+        title={L(
+          'শিপমেন্ট / বাল্ক লট ইমপোর্ট (CSV)',
+          'Bulk Import Shipments (CSV)',
+          'शिपमेंट / बल्क लॉट इम्पोर्ट (CSV)',
+          'شپمنٹ / بلک لاٹ امپورٹ (CSV)'
+        )}
+        subtitle={L(
+          'পূর্ববর্তী শিপমেন্ট বা বাল্ক অর্ডারের রেকর্ড CSV থেকে যোগ করুন।',
+          'Import shipment / cargo lot records from Excel or CSV.',
+          'पिछले शिपमेंट या बल्क ऑर्डर CSV से जोड़ें।',
+          'پچھلی شپمنٹ یا بلک آرڈرز CSV سے شامل کریں۔'
+        )}
         templateFilename="hishabdesk_shipments_template.csv"
         templateHeaders={[
           'Shipment No',

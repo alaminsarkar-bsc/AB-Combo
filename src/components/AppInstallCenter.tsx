@@ -23,6 +23,20 @@ import { HishabDeskLogo } from './HishabDeskLogo';
 
 const LIVE_APP_URL = 'https://alaminsarkar-bsc.github.io/AB-Combo/';
 const PWABUILDER_URL = 'https://www.pwabuilder.com/';
+const DIRECT_APK_DOWNLOAD_URL =
+  'https://github.com/alaminsarkar-bsc/AB-Combo/releases/latest/download/HishabDesk-Android.apk';
+
+export function triggerApkDownload() {
+  if (typeof document === 'undefined') return;
+  const link = document.createElement('a');
+  link.href = DIRECT_APK_DOWNLOAD_URL;
+  link.setAttribute('download', 'HishabDesk-Android.apk');
+  link.rel = 'noopener noreferrer';
+  link.style.display = 'none';
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+}
 
 export function OfflineIndicator({ lang = 'bn' }: { lang?: LangCode }) {
   const isOnline = useOnlineStatus();
@@ -48,15 +62,22 @@ interface AppInstallModalProps {
   open: boolean;
   onClose: () => void;
   lang: LangCode;
+  isSuperAdmin?: boolean;
 }
 
-export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
+export function AppInstallModal({
+  open,
+  onClose,
+  lang,
+  isSuperAdmin = false,
+}: AppInstallModalProps) {
   const L = makeL(lang);
   const { isInstallable, isInstalled, isIOS, isInIframe, install } = usePWAInstall();
   const [copiedUrl, setCopiedUrl] = useState(false);
   const [copiedApkCmd, setCopiedApkCmd] = useState(false);
   const [installDone, setInstallDone] = useState(false);
   const [kitDownloaded, setKitDownloaded] = useState(false);
+  const [apkStarted, setApkStarted] = useState(false);
 
   if (!open) return null;
 
@@ -85,6 +106,104 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
     setCopiedApkCmd(true);
     setTimeout(() => setCopiedApkCmd(false), 1800);
   };
+
+  if (!isSuperAdmin) {
+    return (
+      <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4">
+        <div className="w-full sm:max-w-md bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-3xl sm:rounded-2xl p-6 space-y-5">
+          <div className="w-10 h-1.5 bg-slate-300 dark:bg-slate-700 rounded-full mx-auto -mt-2 sm:hidden" />
+
+          <div className="flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <HishabDeskLogo size="md" className="shrink-0" />
+              <div className="min-w-0">
+                <h3 className="text-base font-bold text-slate-900 dark:text-white truncate">
+                  {L('Android অ্যাপ ডাউনলোড', 'Android App Download', 'Android ऐप डाउनलोड', 'Android ایپ ڈاؤن لوڈ')}
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 truncate">
+                  HishabDesk · APK
+                </p>
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="min-h-[40px] min-w-[40px] flex items-center justify-center rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          {(isInstalled || installDone) && (
+            <div className="p-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2 font-medium">
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+              <span>
+                {L(
+                  'অ্যাপটি আপনার ডিভাইসে ইনস্টল করা হয়েছে।',
+                  'HishabDesk is installed on this device.',
+                  'ऐप आपके डिवाइस पर इंस्टॉल हो गया है।',
+                  'ایپ آپ کے ڈیوائس پر انسٹال ہو گئی ہے۔'
+                )}
+              </span>
+            </div>
+          )}
+
+          <div className="space-y-3">
+            <button
+              type="button"
+              onClick={() => {
+                triggerApkDownload();
+                setApkStarted(true);
+                setTimeout(() => setApkStarted(false), 3000);
+              }}
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors"
+            >
+              <Download className="w-4 h-4 shrink-0" />
+              <span>
+                {apkStarted
+                  ? L('ডাউনলোড শুরু হয়েছে...', 'Download Started...', 'डाउनलोड शुरू हो गया...', 'ڈاؤن لوڈ شروع ہو گئی...')
+                  : L('Android APK ডাউনলোড করুন', 'Download Android APK', 'Android APK डाउनलोड करें', 'Android APK ڈاؤن لوڈ کریں')}
+              </span>
+            </button>
+
+            {isInstallable && (
+              <button
+                type="button"
+                onClick={handleNativeInstall}
+                className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-900 dark:text-white text-xs font-semibold rounded-xl transition-colors"
+              >
+                <Smartphone className="w-4 h-4 text-blue-600 shrink-0" />
+                <span>
+                  {L('সরাসরি ফোনে ইনস্টল করুন', 'Install App Directly', 'सीधे डिवाइस पर इंस्टॉल करें', 'براہ راست ڈیوائس پر انسٹال کریں')}
+                </span>
+              </button>
+            )}
+
+            {isIOS && (
+              <div className="p-3 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-1">
+                <div className="font-semibold text-slate-900 dark:text-white">
+                  iPhone / iPad Safari
+                </div>
+                <div>
+                  {L(
+                    'Share (↑) ট্যাপ করে Add to Home Screen সিলেক্ট করুন।',
+                    'Tap Share (↑) and select Add to Home Screen.',
+                    'Share (↑) टैप करें और Add to Home Screen चुनें।',
+                    'Share (↑) ٹیپ کریں اور Add to Home Screen منتخب کریں۔'
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <div className="text-[11px] text-center text-slate-400">
+            © {new Date().getFullYear()} Al Amin Hardware Academy · RahelITbd
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="no-print fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-950/60 backdrop-blur-xs p-0 sm:p-4">
@@ -411,23 +530,33 @@ export function AppInstallModal({ open, onClose, lang }: AppInstallModalProps) {
 interface PWAInstallButtonProps {
   lang: LangCode;
   variant?: 'compact' | 'full';
+  isSuperAdmin?: boolean;
   onOpenCenter: () => void;
 }
 
 export function PWAInstallButton({
   lang,
   variant = 'compact',
+  isSuperAdmin = false,
   onOpenCenter,
 }: PWAInstallButtonProps) {
   const L = makeL(lang);
-  const { isInstallable, isInstalled, install } = usePWAInstall();
+  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
 
   const handleClick = async () => {
+    if (isSuperAdmin) {
+      onOpenCenter();
+      return;
+    }
+    if (isIOS) {
+      onOpenCenter();
+      return;
+    }
     if (isInstallable && !isInstalled) {
       await install();
       return;
     }
-    onOpenCenter();
+    triggerApkDownload();
   };
 
   if (variant === 'full') {
@@ -439,18 +568,18 @@ export function PWAInstallButton({
       >
         <Download className="w-4 h-4 text-blue-400 shrink-0" />
         <span>
-          {isInstallable
+          {isSuperAdmin
             ? L(
-                'অ্যাপ ইনস্টল করুন (মোবাইল / ডেস্কটপ)',
-                'Install App (Mobile / Desktop)',
-                'ऐप इंस्टॉल करें (मोबाइल / डेस्कटॉप)',
-                'ایپ انسٹال کریں (موبائل / ڈیسک ٹاپ)'
+                'অ্যাপ বিল্ড ও ডাউনলোড (APK / EXE)',
+                'App Builder & Downloads (APK / EXE)',
+                'ऐप बिल्डर व डाउनलोड (APK / EXE)',
+                'ایپ بلڈر اور ڈاؤن لوڈ (APK / EXE)'
               )
             : L(
-                'মোবাইল অ্যাপ (APK) ও ডেস্কটপ EXE ডাউনলোড',
-                'Download Mobile APK & Desktop EXE',
-                'मोबाइल APK व डेस्कटॉप EXE डाउनलोड',
-                'موبائل APK اور ڈیسک ٹاپ EXE ڈاؤن لوڈ'
+                'Android অ্যাপ (APK) ডাউনলোড',
+                'Download Android APK',
+                'Android APK डाउनलोड',
+                'Android APK ڈاؤن لوڈ'
               )}
         </span>
       </button>
@@ -461,12 +590,16 @@ export function PWAInstallButton({
     <button
       type="button"
       onClick={handleClick}
-      aria-label={L('অ্যাপ ইনস্টল', 'Get App', 'ऐप इंस्टॉल', 'ایپ حاصل کریں')}
-      title={L('অ্যাপ ইনস্টল', 'Get App', 'ऐप इंस्टॉल', 'ایپ حاصل کریں')}
+      aria-label={isSuperAdmin ? L('অ্যাপ সেন্টার', 'App Center', 'ऐप सेंटर', 'ایپ سینٹر') : L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}
+      title={isSuperAdmin ? L('অ্যাপ সেন্টার', 'App Center', 'ऐप सेंटर', 'ایپ سینٹر') : L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}
       className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 whitespace-nowrap shrink-0"
     >
       <Download className="w-3.5 h-3.5 shrink-0" />
-      <span className="hidden sm:inline">{L('অ্যাপ ইনস্টল', 'Get App', 'ऐप इंस्टॉल', 'ایپ')}</span>
+      <span className="hidden sm:inline">
+        {isSuperAdmin
+          ? L('অ্যাপ / EXE', 'App / EXE', 'ऐप / EXE', 'ایپ / EXE')
+          : L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK')}
+      </span>
     </button>
   );
 }

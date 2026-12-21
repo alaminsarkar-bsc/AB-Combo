@@ -34,6 +34,7 @@ import {
   AppInstallModal,
   OfflineIndicator,
   PWAInstallButton,
+  triggerApkDownload,
 } from './components/AppInstallCenter';
 import { BackupCenterModal } from './components/BackupCenterModal';
 import {
@@ -1475,6 +1476,7 @@ export default function App() {
           <PWAInstallButton
             lang={lang}
             variant="full"
+            isSuperAdmin={isSuperAdmin}
             onOpenCenter={() => setInstallModalOpen(true)}
           />
           <button
@@ -1625,12 +1627,20 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  setInstallModalOpen(true);
+                  if (isSuperAdmin) {
+                    setInstallModalOpen(true);
+                  } else {
+                    triggerApkDownload();
+                  }
                 }}
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"
               >
                 <Download className="w-4 h-4" />
-                <span>{L('APK / EXE ডাউনলোড', 'Install App', 'ऐप इंस्टॉल करें', 'ایپ انسٹال کریں')}</span>
+                <span>
+                  {isSuperAdmin
+                    ? L('APK / EXE কিট', 'App Kit', 'ऐप किट', 'ایپ کٹ')
+                    : L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}
+                </span>
               </button>
               <select
                 value={lang}
@@ -1700,6 +1710,7 @@ export default function App() {
             <PWAInstallButton
               lang={lang}
               variant="compact"
+              isSuperAdmin={isSuperAdmin}
               onOpenCenter={() => setInstallModalOpen(true)}
             />
             <button
@@ -2001,6 +2012,7 @@ export default function App() {
               profile={profile}
               googlePhotoUrl={firebaseUser.photoURL || ''}
               isActualAdmin={isActualAdmin}
+              isSuperAdmin={isSuperAdmin}
               staffPreview={staffPreview}
               onToggleStaffPreview={() => setStaffPreview((v) => !v)}
               settings={settings}
@@ -2155,6 +2167,7 @@ export default function App() {
         open={installModalOpen}
         onClose={() => setInstallModalOpen(false)}
         lang={lang}
+        isSuperAdmin={isSuperAdmin}
       />
 
       <PublicInfoModal

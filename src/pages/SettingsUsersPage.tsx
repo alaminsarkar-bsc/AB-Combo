@@ -35,6 +35,7 @@ import {
   SUPPORT_TEL_HREF,
   SUPPORT_WHATSAPP_HREF,
 } from '../components/HishabDeskLogo';
+import { triggerApkDownload } from '../components/AppInstallCenter';
 import { UserAvatar } from '../components/UserAvatar';
 import {
   BUSINESS_PRESETS,
@@ -96,6 +97,7 @@ interface SettingsUsersPageProps {
   profile: UserProfile;
   googlePhotoUrl?: string;
   isActualAdmin: boolean;
+  isSuperAdmin?: boolean;
   staffPreview: boolean;
   onToggleStaffPreview: () => void;
   settings: StoreSettings;
@@ -120,6 +122,7 @@ export function SettingsUsersPage({
   profile,
   googlePhotoUrl = '',
   isActualAdmin,
+  isSuperAdmin = false,
   staffPreview,
   onToggleStaffPreview,
   settings,
@@ -1900,8 +1903,8 @@ export function SettingsUsersPage({
         </div>
       )}
 
-      {/* Mobile APK & Desktop EXE Install Card */}
-      {settingsTab === 'tools' && onOpenInstallModal && (
+      {/* Mobile APK Download Card (EXE / Build Kit visible strictly to Super Admin) */}
+      {settingsTab === 'tools' && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -1909,21 +1912,36 @@ export function SettingsUsersPage({
             </div>
             <div className="space-y-0.5">
               <div className="font-bold text-slate-900 dark:text-white text-sm">
-                {L('মোবাইল অ্যাপ (Android APK / PWA) ও ডেস্কটপ EXE ডাউনলোড', 'Mobile App (Android APK / iOS) & Desktop EXE Installer', 'मोबाइल ऐप और डेस्कटॉप EXE डाउनलोड', 'موبائل ایپ اور ڈیسک ٹاپ EXE ڈاؤن لوڈ')}
+                {isSuperAdmin
+                  ? L('মোবাইল অ্যাপ (Android APK / PWA) ও ডেস্কটপ EXE বিল্ড কিট', 'Mobile App (Android APK) & Desktop EXE Builder Kit', 'मोबाइल ऐप और डेस्कटॉप EXE किट', 'موبائل ایپ اور ڈیسک ٹاپ EXE کٹ')
+                  : L('Android মোবাইল অ্যাপ (APK)', 'Android Mobile App (APK)', 'Android मोबाइल ऐप (APK)', 'Android موبائل ایپ (APK)')}
               </div>
               <p className="text-slate-500">
-                {L('ফোন এবং কম্পিউটারে ব্রাউজার ছাড়াই নেটিভ অ্যাপ হিসেবে ইনস্টল বা ডাউনলোড করুন।', 'Install HishabDesk directly on your phone or download the Windows Desktop EXE.', 'फ़ोन और कंप्यूटर पर ऐप के रूप में इंस्टॉल या डाउनलोड करें।', 'فون اور کمپیوٹر پر براہ راست ایپ انسٹال یا ڈاؤن لوڈ کریں۔')}
+                {isSuperAdmin
+                  ? L('সুপার অ্যাডমিনের জন্য APK তৈরি, PWABuilder ও Windows EXE বিল্ড কিট।', 'Admin-only APK tools, PWABuilder & Windows EXE builder kit.', 'एडमिन के लिए APK टूल्स व Windows EXE बिल्ड किट।', 'ایڈمن کے لیے APK ٹولز اور Windows EXE بلڈ کٹ۔')
+                  : L('ফোনে সরাসরি HishabDesk Android APK ডাউনলোড করুন।', 'Download the HishabDesk Android APK directly to your phone.', 'फ़ोन पर सीधे HishabDesk Android APK डाउनलोड करें।', 'فون پر براہ راست HishabDesk Android APK ڈاؤن لوڈ کریں۔')}
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={onOpenInstallModal}
-            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
-          >
-            <Download className="w-4 h-4" />
-            <span>{L('ডাউনলোড / ইনস্টল অপশন', 'Open App Downloads', 'ऐप डाउनलोड खोलें', 'ایپ ڈاؤن لوڈ کھولیں')}</span>
-          </button>
+          {isSuperAdmin && onOpenInstallModal ? (
+            <button
+              type="button"
+              onClick={onOpenInstallModal}
+              className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl whitespace-nowrap"
+            >
+              <Download className="w-4 h-4" />
+              <span>{L('অ্যাডমিন অ্যাপ কিট (APK / EXE)', 'Open Admin App Kit', 'एडमिन ऐप किट खोलें', 'ایڈمن ایپ کٹ کھولیں')}</span>
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={() => triggerApkDownload()}
+              className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl whitespace-nowrap"
+            >
+              <Download className="w-4 h-4" />
+              <span>{L('APK ডাউনলোড করুন', 'Download APK', 'APK डाउनलोड करें', 'APK ڈاؤن لوڈ کریں')}</span>
+            </button>
+          )}
         </div>
       )}
 

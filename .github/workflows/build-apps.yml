@@ -32,7 +32,7 @@ jobs:
 
       - name: Build Windows Desktop EXE
         run: |
-          npm install --no-save electron electron-builder
+          npm install --no-save electron electron-builder rcedit@3.1.0
           node -e "
             const fs = require('fs');
             const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
@@ -45,17 +45,23 @@ jobs:
               appId: 'com.rahelitbd.hishabdesk',
               productName: 'HishabDesk',
               directories: { output: 'release-win' },
+              afterPack: './electron/afterPack.cjs',
               files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png', 'public/icon.ico'],
-              win: { target: ['nsis'], icon: 'public/icon.ico', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
+              extraResources: [
+                { from: 'public/icon.ico', to: 'icon.ico' },
+                { from: 'public/pwa-512x512.png', to: 'icon.png' }
+              ],
+              win: { target: ['nsis'], signAndEditExecutable: true, icon: './public/icon.ico', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
               nsis: {
                 oneClick: false,
                 allowToChangeInstallationDirectory: true,
-                createDesktopShortcut: true,
+                createDesktopShortcut: 'always',
                 createStartMenuShortcut: true,
                 shortcutName: 'HishabDesk',
-                installerIcon: 'public/icon.ico',
-                uninstallerIcon: 'public/icon.ico',
-                installerHeaderIcon: 'public/icon.ico'
+                include: 'electron/installer.nsh',
+                installerIcon: './public/icon.ico',
+                uninstallerIcon: './public/icon.ico',
+                installerHeaderIcon: './public/icon.ico'
               }
             };
             fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));

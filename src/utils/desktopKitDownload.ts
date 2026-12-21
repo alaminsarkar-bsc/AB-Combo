@@ -135,25 +135,107 @@ async function fetchBinaryAsset(relativePath: string): Promise<Uint8Array | null
     const url = `${normalizedBase}${relativePath.replace(/^\/+/, '')}`;
     const res = await fetch(url, { cache: 'no-cache' });
     if (!res.ok) return null;
+    const contentType = (res.headers.get('content-type') || '').toLowerCase();
+    // Guard against SPA HTML fallback returning 200 OK instead of a real icon file.
+    if (contentType.includes('text/html')) return null;
     const buf = await res.arrayBuffer();
+    if (buf.byteLength < 32) return null;
     return new Uint8Array(buf);
   } catch {
     return null;
   }
 }
 
+async function buildIcoFromPngBytes(pngBytes: Uint8Array): Promise<Uint8Array | null> {
+  try {
+    const sizes = [256, 128, 64, 48, 32, 16];
+    const safeBuf = pngBytes.buffer.slice(
+      pngBytes.byteOffset,
+      pngBytes.byteOffset + pngBytes.byteLength
+    ) as ArrayBuffer;
+    const blob = new Blob([safeBuf], { type: 'image/png' });
+    const imgUrl = URL.createObjectURL(blob);
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const el = new Image();
+      el.onload = () => resolve(el);
+      el.onerror = () => reject(new Error('Image load failed'));
+      el.src = imgUrl;
+    });
+    URL.revokeObjectURL(imgUrl);
+
+    const frames: Array<{ size: number; bytes: Uint8Array }> = [];
+    for (const size of sizes) {
+      const canvas = document.createElement('canvas');
+      canvas.width = size;
+      canvas.height = size;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      ctx.imageSmoothingEnabled = true;
+      ctx.imageSmoothingQuality = 'high';
+      ctx.drawImage(img, 0, 0, size, size);
+      const frameBlob = await new Promise<Blob | null>((resolve) =>
+        canvas.toBlob((b) => resolve(b), 'image/png')
+      );
+      if (!frameBlob) continue;
+      const frameBuf = await frameBlob.arrayBuffer();
+      frames.push({ size, bytes: new Uint8Array(frameBuf) });
+    }
+
+    if (frames.length === 0) return null;
+
+    const headerSize = 6 + frames.length * 16;
+    const totalBytes = headerSize + frames.reduce((sum, f) => sum + f.bytes.length, 0);
+    const out = new Uint8Array(totalBytes);
+    const view = new DataView(out.buffer);
+    view.setUint16(0, 0, true); // Reserved
+    view.setUint16(2, 1, true); // Type: 1 = ICO
+    view.setUint16(4, frames.length, true); // Image count
+
+    let dataOffset = headerSize;
+    frames.forEach((frame, idx) => {
+      const entryOffset = 6 + idx * 16;
+      out[entryOffset] = frame.size >= 256 ? 0 : frame.size;
+      out[entryOffset + 1] = frame.size >= 256 ? 0 : frame.size;
+      out[entryOffset + 2] = 0; // Color palette
+      out[entryOffset + 3] = 0; // Reserved
+      view.setUint16(entryOffset + 4, 1, true); // Color planes
+      view.setUint16(entryOffset + 6, 32, true); // Bits per pixel
+      view.setUint32(entryOffset + 8, frame.bytes.length, true);
+      view.setUint32(entryOffset + 12, dataOffset, true);
+      out.set(frame.bytes, dataOffset);
+      dataOffset += frame.bytes.length;
+    });
+
+    return out;
+  } catch {
+    return null;
+  }
+}
+
+function isValidIco(bytes: Uint8Array | null): bytes is Uint8Array {
+  return Boolean(
+    bytes && bytes.length >= 22 && bytes[0] === 0 && bytes[1] === 0 && bytes[2] === 1 && bytes[3] === 0
+  );
+}
+
 export async function downloadNodeDesktopExeKit(appUrl: string): Promise<void> {
   const safeUrl = appUrl.replace(/[^a-zA-Z0-9:/._-]/g, '');
 
-  const [iconIcoBytes, iconPngBytes] = await Promise.all([
+  const [fetchedIco, iconPngBytes] = await Promise.all([
     fetchBinaryAsset('icon.ico'),
     fetchBinaryAsset('pwa-512x512.png'),
   ]);
+
+  let iconIcoBytes: Uint8Array | null = isValidIco(fetchedIco) ? fetchedIco : null;
+  if (!iconIcoBytes && iconPngBytes) {
+    iconIcoBytes = await buildIcoFromPngBytes(iconPngBytes);
+  }
 
   const hasIco = Boolean(iconIcoBytes && iconIcoBytes.length > 0);
   const hasPng = Boolean(iconPngBytes && iconPngBytes.length > 0);
 
   const mainCjs = `const { app, BrowserWindow, shell } = require('electron');
+const fs = require('fs');
 const path = require('path');
 
 const APP_URL = '${safeUrl}';
@@ -162,14 +244,25 @@ if (process.platform === 'win32') {
   app.setAppUserModelId('com.rahelitbd.hishabdesk');
 }
 
+function resolveAppIcon() {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'icon.ico'),
+    path.join(process.resourcesPath || '', 'icon.png'),
+    path.join(__dirname, 'build', 'icon.ico'),
+    path.join(__dirname, 'icon.png'),
+  ];
+  return candidates.find((p) => p && fs.existsSync(p));
+}
+
 function createWindow() {
+  const iconPath = resolveAppIcon();
   const win = new BrowserWindow({
     width: 1320,
     height: 840,
     minWidth: 960,
     minHeight: 640,
     title: 'HishabDesk — RahelITbd',
-    icon: path.join(__dirname, ${hasPng ? "'icon.png'" : "'build/icon.ico'"}),
+    ...(iconPath ? { icon: iconPath } : {}),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -199,7 +292,38 @@ app.on('window-all-closed', () => {
 });
 `;
 
-  const winIconPath = hasIco ? 'build/icon.ico' : hasPng ? 'icon.png' : undefined;
+  const afterPackCjs = `const fs = require('fs');
+const path = require('path');
+
+module.exports = async function afterPack(context) {
+  if (context.electronPlatformName !== 'win32') return;
+  const exeName = context.packager.appInfo.productFilename + '.exe';
+  const exePath = path.join(context.appOutDir, exeName);
+  const iconPath = path.resolve(__dirname, 'build', 'icon.ico');
+  if (!fs.existsSync(exePath) || !fs.existsSync(iconPath)) return;
+  try {
+    const rcedit = require('rcedit');
+    await rcedit(exePath, { icon: iconPath });
+    console.log('[afterPack] Custom icon embedded into ' + exeName);
+  } catch (err) {
+    console.warn('[afterPack] rcedit warning:', err.message || err);
+  }
+};
+`;
+
+  const installerNsh = [
+    '!macro customInstall',
+    '  Delete "$DESKTOP\\HishabDesk.lnk"',
+    hasIco
+      ? '  CreateShortCut "$DESKTOP\\HishabDesk.lnk" "$INSTDIR\\HishabDesk.exe" "" "$INSTDIR\\resources\\icon.ico" 0'
+      : '  CreateShortCut "$DESKTOP\\HishabDesk.lnk" "$INSTDIR\\HishabDesk.exe" "" "$INSTDIR\\HishabDesk.exe" 0',
+    '  System::Call \'shell32::SHChangeNotify(i 0x08000000, i 0, i 0, i 0)\'',
+    '!macroend',
+    '!macro customUnInstall',
+    '  Delete "$DESKTOP\\HishabDesk.lnk"',
+    '!macroend',
+    '',
+  ].join('\r\n');
 
   const pkgJson = JSON.stringify(
     {
@@ -215,35 +339,45 @@ app.on('window-all-closed', () => {
       devDependencies: {
         electron: '^33.2.1',
         'electron-builder': '^25.1.8',
+        rcedit: '^3.1.0',
       },
       build: {
         appId: 'com.rahelitbd.hishabdesk',
         productName: 'HishabDesk',
         copyright: '© Al Amin Hardware Academy · Software by RahelITbd',
-        directories: { output: 'output' },
+        directories: {
+          output: 'output',
+          buildResources: 'build',
+        },
+        afterPack: './afterPack.cjs',
         files: [
           'main.cjs',
           'package.json',
           ...(hasPng ? ['icon.png'] : []),
-          ...(hasIco ? ['build/icon.ico'] : []),
+        ],
+        extraResources: [
+          ...(hasIco ? [{ from: 'build/icon.ico', to: 'icon.ico' }] : []),
+          ...(hasPng ? [{ from: 'icon.png', to: 'icon.png' }] : []),
         ],
         win: {
           target: ['nsis'],
-          ...(winIconPath ? { icon: winIconPath } : {}),
+          signAndEditExecutable: true,
+          ...(hasIco ? { icon: './build/icon.ico' } : hasPng ? { icon: './icon.png' } : {}),
           artifactName: 'HishabDesk-Setup-${version}.${ext}',
         },
         nsis: {
           oneClick: false,
           perMachine: false,
           allowToChangeInstallationDirectory: true,
-          createDesktopShortcut: true,
+          createDesktopShortcut: 'always',
           createStartMenuShortcut: true,
           shortcutName: 'HishabDesk',
+          include: 'build/installer.nsh',
           ...(hasIco
             ? {
-                installerIcon: 'build/icon.ico',
-                uninstallerIcon: 'build/icon.ico',
-                installerHeaderIcon: 'build/icon.ico',
+                installerIcon: './build/icon.ico',
+                uninstallerIcon: './build/icon.ico',
+                installerHeaderIcon: './build/icon.ico',
               }
             : {}),
         },
@@ -267,16 +401,27 @@ app.on('window-all-closed', () => {
     '  pause',
     '  exit /b 1',
     ')',
-    'echo [1/2] Installing Electron & Builder...',
+    'if not exist "build\\icon.ico" (',
+    '  echo [ERROR] build\\icon.ico not found! Make sure you extracted the entire ZIP.',
+    '  pause',
+    '  exit /b 1',
+    ')',
+    'echo [1/3] Installing Electron, Builder & Icon Patcher...',
     'call npm install',
     'if %errorlevel% neq 0 (',
     '  pause',
     '  exit /b 1',
     ')',
-    'echo [2/2] Building HishabDesk-Setup-1.0.0.exe (Installer with Icon)...',
+    'echo [2/3] Building HishabDesk-Setup-1.0.0.exe (with Custom Shortcut Icon)...',
     'call npm run build:exe',
+    'if %errorlevel% neq 0 (',
+    '  pause',
+    '  exit /b 1',
+    ')',
+    'echo [3/3] Refreshing Windows Icon Cache...',
+    'ie4uinit.exe -show >nul 2>nul',
     'echo.',
-    'echo Done! Double-click "output\\HishabDesk-Setup-1.0.0.exe" to install on any Windows PC!',
+    'echo Done! First uninstall any old HishabDesk, then run "output\\HishabDesk-Setup-1.0.0.exe"!',
     'explorer output',
     'pause',
     '',
@@ -288,29 +433,36 @@ app.on('window-all-closed', () => {
     'Software Company: RahelITbd',
     '================================================',
     '',
-    'Included Icons:',
-    '- build/icon.ico (Multi-size Windows EXE, Installer & Desktop Shortcut icon)',
+    'Included Icons & Shortcut Patch:',
+    '- build/icon.ico (Multi-size 16-256px Windows EXE, Installer & Desktop Shortcut icon)',
     '- icon.png (Taskbar & Window Title Bar icon)',
+    '- afterPack.cjs (Stamps build/icon.ico into HishabDesk.exe via rcedit)',
+    '- build/installer.nsh (Forces Desktop Shortcut icon to resources\\icon.ico & refreshes Windows cache)',
     '',
     'Requirements:',
     '1. Install Node.js LTS (https://nodejs.org) on your Windows PC.',
     '',
     'Option A (1-Click Build):',
-    '- Extract this ZIP folder.',
+    '- Extract this ZIP folder completely (do NOT run from inside ZIP preview).',
     '- Double-click "BUILD-EXE.bat".',
-    '- Wait 1-2 minutes; "output\\HishabDesk-Setup-1.0.0.exe" (Full Installer) will be created!',
+    '- Uninstall any older HishabDesk version first, then install "output\\HishabDesk-Setup-1.0.0.exe"!',
     '',
     'Option B (Terminal Commands):',
     '  npm install',
     '  npm run build:exe',
     '',
-    'TIP: If Windows still shows an old cached icon after rebuilding,',
-    'rename the .exe or run: ie4uinit.exe -show',
+    'IMPORTANT (If Desktop Shortcut still shows old/default icon):',
+    '1. Delete the old HishabDesk desktop shortcut.',
+    '2. Uninstall old HishabDesk from Settings -> Apps.',
+    '3. Run the NEW HishabDesk-Setup-1.0.0.exe.',
+    '4. If Windows still caches the old icon, run in CMD:  ie4uinit.exe -show',
     '',
   ].join('\r\n');
 
   const entries: ZipEntryInput[] = [
     { name: 'HishabDesk-Desktop/main.cjs', content: mainCjs },
+    { name: 'HishabDesk-Desktop/afterPack.cjs', content: afterPackCjs },
+    { name: 'HishabDesk-Desktop/build/installer.nsh', content: installerNsh },
     { name: 'HishabDesk-Desktop/package.json', content: pkgJson },
     { name: 'HishabDesk-Desktop/BUILD-EXE.bat', content: buildBat },
     { name: 'HishabDesk-Desktop/README.txt', content: readmeTxt },

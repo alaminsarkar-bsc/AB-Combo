@@ -41,11 +41,21 @@ function startLocalStaticServer() {
   });
 }
 
+function resolveWindowIcon() {
+  const candidates = [
+    path.join(process.resourcesPath || '', 'icon.ico'),
+    path.join(process.resourcesPath || '', 'icon.png'),
+    path.join(__dirname, '..', 'public', process.platform === 'win32' ? 'icon.ico' : 'pwa-512x512.png'),
+  ];
+  return candidates.find((p) => p && fs.existsSync(p));
+}
+
 async function createWindow() {
   if (process.platform === 'win32') {
     app.setAppUserModelId('com.rahelitbd.hishabdesk');
   }
   const startUrl = await startLocalStaticServer();
+  const iconPath = resolveWindowIcon();
 
   const win = new BrowserWindow({
     width: 1320,
@@ -53,12 +63,7 @@ async function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: 'HishabDesk — RahelITbd',
-    icon: path.join(
-      __dirname,
-      '..',
-      'public',
-      process.platform === 'win32' ? 'icon.ico' : 'pwa-512x512.png'
-    ),
+    ...(iconPath ? { icon: iconPath } : {}),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

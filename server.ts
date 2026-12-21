@@ -183,8 +183,9 @@ app.post(
           : null);
 
       if (!client) {
-        res.status(500).json({
-          error: 'Gemini API key is not configured on the server. Add GEMINI_API_KEY in Settings > Secrets.',
+        console.error('[scan-purchase-memo] Missing GEMINI_API_KEY configuration on server.');
+        res.status(503).json({
+          error: 'Memo scanner service is temporarily unavailable. Please try again shortly.',
         });
         return;
       }

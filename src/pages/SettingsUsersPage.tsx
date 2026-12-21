@@ -89,6 +89,7 @@ import {
   setActiveStoreLocale,
 } from '../utils/format';
 import { REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
+import { formatUserError } from '../utils/friendlyError';
 import { compressProfileImageFile } from '../utils/profileImage';
 
 interface SettingsUsersPageProps {
@@ -322,9 +323,11 @@ export function SettingsUsersPage({
       setMyPhotoUrl(compressed);
     } catch (err) {
       setProfileErr(
-        err instanceof Error
-          ? err.message
-          : L('ছবি প্রসেস করা যায়নি।', 'Failed to process image.', 'छवि प्रोसेस नहीं हो सकी।', 'تصویر پروسیس نہیں ہو سکی۔')
+        formatUserError(
+          err,
+          lang,
+          L('ছবি প্রসেস করা যায়নি।', 'Failed to process image.', 'छवि प्रोसेस नहीं हो सकी।', 'تصویر پروسیس نہیں ہو سکی۔')
+        )
       );
     } finally {
       setUploadingPhoto(false);
@@ -369,7 +372,11 @@ export function SettingsUsersPage({
       );
     } catch (err) {
       setProfileErr(
-        err instanceof Error ? err.message : 'Profile update failed'
+        formatUserError(
+          err,
+          lang,
+          L('প্রোফাইল আপডেট করা যায়নি।', 'Profile update failed.', 'प्रोफ़ाइल अपडेट नहीं हो सकी।', 'پروفائل اپ ڈیٹ نہیں ہو سکی۔')
+        )
       );
     } finally {
       setSavingProfile(false);
@@ -487,7 +494,13 @@ export function SettingsUsersPage({
         )
       );
     } catch (err) {
-      setRenewMsg(err instanceof Error ? err.message : 'License activation failed');
+      setRenewMsg(
+        formatUserError(
+          err,
+          lang,
+          L('লাইসেন্স চালু করা যায়নি।', 'License activation failed.', 'लाइसेंस सक्रिय नहीं हो सका।', 'لائسنس فعال نہیں ہو سکا۔')
+        )
+      );
     } finally {
       setRenewing(false);
     }
@@ -512,7 +525,13 @@ export function SettingsUsersPage({
         )
       );
     } catch (err) {
-      setPayMsg(err instanceof Error ? err.message : 'Failed to submit TrxID');
+      setPayMsg(
+        formatUserError(
+          err,
+          lang,
+          L('TrxID জমা দেওয়া যায়নি।', 'Failed to submit TrxID.', 'TrxID जमा नहीं हो सका।', 'TrxID جمع نہیں ہو سکا۔')
+        )
+      );
     } finally {
       setSubmittingPay(false);
     }
@@ -803,7 +822,13 @@ export function SettingsUsersPage({
                       )
                     );
                   } catch (err) {
-                    setBackupNotice(err instanceof Error ? err.message : 'Backup download failed');
+                    setBackupNotice(
+                      formatUserError(
+                        err,
+                        lang,
+                        L('ব্যাকআপ ডাউনলোড করা যায়নি।', 'Backup download failed.', 'बैकअप डाउनलोड नहीं हो सका।', 'بیک اپ ڈاؤن لوڈ نہیں ہو سکا۔')
+                      )
+                    );
                   } finally {
                     setBackingUp(false);
                   }
@@ -959,7 +984,11 @@ export function SettingsUsersPage({
                         );
                       } catch (err) {
                         setDemoActionMsg(
-                          err instanceof Error ? err.message : 'Failed to delete demo data'
+                          formatUserError(
+                            err,
+                            lang,
+                            L('ডেমো ডাটা মুছে ফেলা যায়নি।', 'Failed to delete demo data.', 'डेमो डेटा हटाया नहीं जा सका।', 'ڈیمو ڈیٹا حذف نہیں ہو سکا۔')
+                          )
                         );
                       } finally {
                         setDeletingDemo(false);
@@ -1026,7 +1055,11 @@ export function SettingsUsersPage({
                         );
                       } catch (err) {
                         setDemoActionMsg(
-                          err instanceof Error ? err.message : 'Failed to clear store data'
+                          formatUserError(
+                            err,
+                            lang,
+                            L('দোকানের ডাটা পরিষ্কার করা যায়নি।', 'Failed to clear store data.', 'दुकान का डेटा साफ नहीं हो सका।', 'دکان کا ڈیٹا صاف نہیں ہو سکا۔')
+                          )
                         );
                       } finally {
                         setResettingAll(false);

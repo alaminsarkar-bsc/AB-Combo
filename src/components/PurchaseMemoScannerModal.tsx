@@ -19,6 +19,7 @@ import { applyMemoScanStockIn, saveSupplier } from '../services/erpService';
 import { makeL } from '../i18n';
 import type { LangCode, LedgerPaymentMethod, Product, Supplier } from '../types';
 import { exportCsvFile, formatBdt, getActiveCurrencySymbol } from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 import { scanPurchaseMemoInBrowser } from '../utils/clientMemoOcr';
 
 interface PurchaseMemoScannerModalProps {
@@ -319,7 +320,13 @@ export function PurchaseMemoScannerModal({
           setImagePayload({ base64: compressed.base64, mimeType: compressed.mimeType });
           setErrorMsg('');
         } catch (err) {
-          setErrorMsg(err instanceof Error ? err.message : 'Failed to process photo.');
+          setErrorMsg(
+            formatUserError(
+              err,
+              lang,
+              L('ছবি প্রসেস করা যায়নি।', 'Failed to process photo.', 'फ़ोटो प्रोसेस नहीं हो सकी।', 'تصویر پروسیس نہیں ہو سکی۔')
+            )
+          );
         }
       },
       'image/jpeg',
@@ -338,7 +345,13 @@ export function PurchaseMemoScannerModal({
       setPreviewDataUrl(compressed.dataUrl);
       setImagePayload({ base64: compressed.base64, mimeType: compressed.mimeType });
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not read image.');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('ছবি পড়া যায়নি।', 'Could not read image.', 'छवि पढ़ी नहीं जा सकी।', 'تصویر پڑھی نہیں جا سکی۔')
+        )
+      );
     }
   };
 
@@ -482,14 +495,16 @@ export function PurchaseMemoScannerModal({
       setStep('review');
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : L(
-              'মেমো স্ক্যান করতে সমস্যা হয়েছে।',
-              'Failed to scan memo photo.',
-              'मेमो स्कैन करने में त्रुटि हुई।',
-              'میمو اسکین کرنے میں مسئلہ پیش آیا۔'
-            )
+        formatUserError(
+          err,
+          lang,
+          L(
+            'মেমো স্ক্যান করতে সমস্যা হয়েছে।',
+            'Failed to scan memo photo.',
+            'मेमो स्कैन करने में त्रुटि हुई।',
+            'میمو اسکین کرنے میں مسئلہ پیش آیا۔'
+          )
+        )
       );
     } finally {
       setScanning(false);
@@ -683,7 +698,18 @@ export function PurchaseMemoScannerModal({
       setStep('done');
       await onRefresh();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to save scanned products to stock.');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L(
+            'স্ক্যান করা পণ্য স্টকে সেভ করা যায়নি।',
+            'Failed to save scanned products to stock.',
+            'स्कैन किए उत्पाद स्टॉक में सेव नहीं हो सके।',
+            'اسکین شدہ پروڈکٹس اسٹاک میں محفوظ نہیں ہو سکے۔'
+          )
+        )
+      );
     } finally {
       setSaving(false);
     }

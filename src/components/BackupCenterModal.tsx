@@ -33,6 +33,7 @@ import {
   type BackupFallbackSnapshot,
 } from '../services/erpService';
 import { makeL } from '../i18n';
+import { formatUserError } from '../utils/friendlyError';
 import type { LangCode, StoreSettings } from '../types';
 
 interface BackupCenterModalProps {
@@ -103,11 +104,17 @@ export function BackupCenterModal({
         setConnected(false);
         setBackups([]);
       }
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to load Google Drive backups');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('ক্লাউড ব্যাকআপ তালিকা লোড করা যায়নি।', 'Failed to load cloud backups.', 'क्लाउड बैकअप सूची लोड नहीं हो सकी।', 'کلاؤڈ بیک اپ فہرست لوڈ نہیں ہو سکی۔')
+        )
+      );
     } finally {
       setLoadingList(false);
     }
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     if (!open) return;
@@ -147,39 +154,15 @@ export function BackupCenterModal({
 
   const formatDriveError = (err: unknown, fallbackBn: string, fallbackEn: string, fallbackHi?: string, fallbackUr?: string): string => {
     const raw = err instanceof Error ? err.message : '';
-    if (raw.includes('popup-blocked')) {
-      return L(
-        'ব্রাউজার Google Drive পপ-আপ ব্লক করেছে। পপ-আপ Allow করে আবার চেষ্টা করুন।',
-        'Browser blocked the Google Drive popup. Please allow popups and try again.',
-        'ब्राउज़र ने Google Drive पॉप-अप ब्लॉक किया है। पॉप-अप अनुमति देकर पुनः प्रयास करें।',
-        'براؤزر نے Google Drive پاپ اپ بلاک کر دیا ہے۔ پاپ اپ کی اجازت دے کر دوبارہ کوشش کریں۔'
-      );
-    }
     if (raw.includes('user-mismatch')) {
       return L(
-        `অনুগ্রহ করে আপনার বর্তমান লগইন করা Gmail (${userEmail}) দিয়েই Google Drive অনুমোদন দিন।`,
-        `Please select your signed-in Gmail (${userEmail}) in the Google Drive popup.`,
-        `कृपया Google Drive पॉप-अप में अपना वर्तमान Gmail (${userEmail}) चुनें।`,
-        `براہ کرم Google Drive پاپ اپ میں اپنا موجودہ Gmail (${userEmail}) منتخب کریں۔`
+        `অনুগ্রহ করে আপনার বর্তমান লগইন করা Gmail (${userEmail}) দিয়েই ড্রাইভ অনুমোদন দিন।`,
+        `Please select your signed-in Gmail (${userEmail}) in the verification window.`,
+        `कृपया सत्यापन विंडो में अपना वर्तमान Gmail (${userEmail}) चुनें।`,
+        `براہ کرم تصدیق ونڈو میں اپنا موجودہ Gmail (${userEmail}) منتخب کریں۔`
       );
     }
-    if (raw.includes('access_denied') || raw.includes('verification')) {
-      return L(
-        `এই Gmail অ্যাকাউন্টটি (${userEmail}) এখনো Google Cloud Testing-এ অনুমোদিত নয়। নিচের "মাস্টার ব্যাকআপ (JSON)" ব্যবহার করুন অথবা Test User যোগ করুন।`,
-        `This Gmail (${userEmail}) is blocked by Google Cloud OAuth Testing mode. Use "Master Backup (JSON)" below, or Publish App / add Test User in Google Cloud Console.`,
-        `यह Gmail (${userEmail}) OAuth Testing मोड में है। नीचे "Master Backup (JSON)" उपयोग करें।`,
-        `یہ Gmail (${userEmail}) OAuth Testing موڈ میں ہے۔ نیچے "Master Backup (JSON)" استعمال کریں۔`
-      );
-    }
-    if (raw.includes('popup-closed-by-user') || raw.includes('cancelled-popup-request')) {
-      return L(
-        'Google Drive অনুমোদন সম্পন্ন হওয়ার আগেই পপ-আপ বন্ধ হয়েছে।',
-        'Google Drive popup closed before authorization completed.',
-        'अनुमति पूरी होने से पहले Google Drive पॉप-अप बंद हो गया।',
-        'اجازت مکمل ہونے سے پہلے Google Drive پاپ اپ بند ہو گیا۔'
-      );
-    }
-    return raw || L(fallbackBn, fallbackEn, fallbackHi, fallbackUr);
+    return formatUserError(err, lang, L(fallbackBn, fallbackEn, fallbackHi, fallbackUr));
   };
 
   const handleConnectDrive = async () => {
@@ -327,7 +310,13 @@ export function BackupCenterModal({
         clearGoogleAccessToken();
         setConnected(false);
       }
-      setErrorMsg(err instanceof Error ? err.message : 'Download failed');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('ডাউনলোড করা যায়নি।', 'Download failed.', 'डाउनलोड विफल रहा।', 'ڈاؤن لوڈ ناکام رہا۔')
+        )
+      );
     } finally {
       setBusyFileId(null);
     }
@@ -356,7 +345,13 @@ export function BackupCenterModal({
         clearGoogleAccessToken();
         setConnected(false);
       }
-      setErrorMsg(err instanceof Error ? err.message : 'Delete failed');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('ফাইল মুছে ফেলা যায়নি।', 'Delete failed.', 'फ़ाइल नहीं हटाई जा सकी।', 'فائل حذف نہیں ہو سکی۔')
+        )
+      );
     } finally {
       setBusyFileId(null);
     }
@@ -383,7 +378,13 @@ export function BackupCenterModal({
         )
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Backup download failed');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('ব্যাকআপ ডাউনলোড করা যায়নি।', 'Backup download failed.', 'बैकअप डाउनलोड नहीं हो सका।', 'بیک اپ ڈاؤن لوڈ نہیں ہو سکا۔')
+        )
+      );
     } finally {
       setLocalBusy(null);
     }
@@ -416,14 +417,16 @@ export function BackupCenterModal({
       );
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : L(
-              'আগের ব্যাকআপ ফাইলের সাথে মার্জ করা যায়নি।',
-              'Failed to merge with the selected backup file.',
-              'चुनी गई बैकअप फ़ाइल से मर्ज विफल रहा।',
-              'منتخب کردہ بیک اپ فائل کے ساتھ مرج نہیں ہو سکا۔'
-            )
+        formatUserError(
+          err,
+          lang,
+          L(
+            'আগের ব্যাকআপ ফাইলের সাথে মার্জ করা যায়নি।',
+            'Failed to merge with the selected backup file.',
+            'चुनी गई बैकअप फ़ाइल से मर्ज विफल रहा।',
+            'منتخب کردہ بیک اپ فائل کے ساتھ مرج نہیں ہو سکا۔'
+          )
+        )
       );
     } finally {
       setLocalBusy(null);
@@ -463,7 +466,13 @@ export function BackupCenterModal({
         )
       );
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Sync failed');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('সিঙ্ক করা যায়নি।', 'Sync failed.', 'सिंक विफल रहा।', 'سنک ناکام رہا۔')
+        )
+      );
     } finally {
       setLocalBusy(null);
     }

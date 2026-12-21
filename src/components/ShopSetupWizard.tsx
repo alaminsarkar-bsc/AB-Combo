@@ -33,6 +33,7 @@ import {
 } from '../services/erpService';
 import type { CountryCode, ImportOriginCode, LangCode, ShopTenant, UserProfile } from '../types';
 import { formatBdt, setActiveStoreLocale } from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 import { normalizeReferralCode, REFERRAL_STORAGE_KEY } from '../utils/digitalMemo';
 
 interface ShopSetupWizardProps {
@@ -245,7 +246,13 @@ export function ShopSetupWizard({
 
       onShopCreated(profile, shop);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Shop setup failed');
+      setError(
+        formatUserError(
+          err,
+          lang,
+          L('দোকান সেটআপ সম্পন্ন করা যায়নি।', 'Shop setup failed. Please try again.', 'स्टोर सेटअप विफल रहा।', 'اسٹور سیٹ اپ ناکام رہا۔')
+        )
+      );
     } finally {
       setBusy(false);
     }
@@ -265,7 +272,13 @@ export function ShopSetupWizard({
       });
       onStaffJoined(newProf);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Staff request failed');
+      setError(
+        formatUserError(
+          err,
+          lang,
+          L('স্টাফ অনুরোধ পাঠানো যায়নি।', 'Staff request failed. Please check the Shop ID.', 'स्टाफ अनुरोध विफल रहा।', 'اسٹاف درخواست ناکام رہی۔')
+        )
+      );
     } finally {
       setBusy(false);
     }

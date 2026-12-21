@@ -795,9 +795,9 @@ export function PublicInfoModal({
                       <span>
                         {L(
                           'মোবাইল ও কম্পিউটারে রিয়েল-টাইম ক্লাউড সিঙ্ক — পিসি নষ্ট হলেও আপনার হিসাব হারাবে না।',
-                          'Real-time Google Cloud Firestore sync — your store data stays safe even if a PC or phone breaks.',
-                          'रीयल-टाइम Google Cloud सिंक — डिवाइस खराब होने पर भी डेटा सुरक्षित रहता है।',
-                          'ریئل ٹائم Google Cloud سنک — ڈیوائس خراب ہونے پر بھی ڈیٹا محفوظ رہتا ہے۔'
+                          'Real-time cloud sync — your store data stays safe even if a PC or phone breaks.',
+                          'रीयल-टाइम क्लाउड सिंक — डिवाइस खराब होने पर भी डेटा सुरक्षित रहता है।',
+                          'ریئل ٹائم کلاؤڈ سنک — ڈیوائس خراب ہونے پر بھی ڈیٹا محفوظ رہتا ہے۔'
                         )}
                       </span>
                     </li>
@@ -1159,10 +1159,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    'আপনি যখন স্বেচ্ছায় “মেমোর ছবি স্ক্যান” বা বারকোড স্ক্যানার ব্যবহার করেন, তখনই শুধুমাত্র ক্যামেরা চালু হয়। বারকোড স্ক্যান সরাসরি আপনার ডিভাইসেই সম্পন্ন হয়। ক্রয় মেমোর ছবি স্ক্যান করার সময় ছবিটি এনক্রিপ্টেড (HTTPS) সংযোগে Google Gemini AI-তে সাময়িকভাবে পাঠানো হয় শুধুমাত্র পণ্যের নাম, পরিমাণ ও দর পড়ার জন্য। ছবিটি স্থায়ীভাবে সংরক্ষণ করা হয় না (store: false)। আপনি রিভিউ করে কনফার্ম করলেই কেবল টেক্সট ডাটা আপনার স্টকে যোগ হয়।',
-                    'Your device camera is accessed only when you explicitly launch the Barcode Scanner or Purchase Memo Photo Scanner. Barcode scanning runs locally on your device. When you scan a purchase memo photo, the image is sent securely over HTTPS via our server to Google Gemini AI strictly to extract product rows, quantities, and prices. Memo images are processed transiently with store: false and are not permanently stored in HishabDesk’s database; only the extracted product rows you review and confirm are saved to your inventory.',
-                    'कैमरा केवल तभी चालू होता है जब आप बारकोड या खरीद मेमो स्कैनर खोलते हैं। बारकोड स्कैन आपके डिवाइस पर ही होता है। मेमो फ़ोटो स्कैन करते समय छवि HTTPS से Google Gemini AI को केवल उत्पाद विवरण पढ़ने हेतु अस्थायी रूप से (store: false) भेजी जाती है और हमारे डेटाबेस में स्थायी रूप से सेव नहीं होती।',
-                    'کیمرہ صرف اس وقت کھلتا ہے جب آپ خود بارکوڈ یا خریداری میمو اسکینر استعمال کرتے ہیں۔ بارکوڈ اسکین آپ کے ڈیوائس پر ہوتا ہے۔ میمو کی تصویر HTTPS کے ذریعے عارضی طور پر (store: false) Google Gemini AI کو صرف پروڈکٹ تفصیلات پڑھنے کے لیے بھیجی جاتی ہے اور مستقل طور پر محفوظ نہیں کی جاتی۔'
+                    'আপনি যখন স্বেচ্ছায় “মেমোর ছবি স্ক্যান” বা বারকোড স্ক্যানার ব্যবহার করেন, তখনই শুধুমাত্র ক্যামেরা চালু হয়। বারকোড স্ক্যান সরাসরি আপনার ডিভাইসেই সম্পন্ন হয়। ক্রয় মেমোর ছবি স্ক্যান করার সময় ছবিটি এনক্রিপ্টেড (HTTPS) সংযোগে নিরাপদ স্ক্যানিং সেবায় সাময়িকভাবে পাঠানো হয় শুধুমাত্র পণ্যের নাম, পরিমাণ ও দর পড়ার জন্য। ছবিটি স্থায়ীভাবে সংরক্ষণ করা হয় না। আপনি রিভিউ করে কনফার্ম করলেই কেবল টেক্সট ডাটা আপনার স্টকে যোগ হয়।',
+                    'Your device camera is accessed only when you explicitly launch the Barcode Scanner or Purchase Memo Photo Scanner. Barcode scanning runs locally on your device. When you scan a purchase memo photo, the image is sent securely over HTTPS strictly to extract product rows, quantities, and prices. Memo images are processed transiently and are not permanently stored in HishabDesk’s database; only the extracted product rows you review and confirm are saved to your inventory.',
+                    'कैमरा केवल तभी चालू होता है जब आप बारकोड या खरीद मेमो स्कैनर खोलते हैं। बारकोड स्कैन आपके डिवाइस पर ही होता है। मेमो फ़ोटो स्कैन करते समय छवि HTTPS से सुरक्षित स्कैनिंग सेवा को केवल उत्पाद विवरण पढ़ने हेतु अस्थायी रूप से भेजी जाती है और हमारे डेटाबेस में स्थायी रूप से सेव नहीं होती।',
+                    'کیمرہ صرف اس وقت کھلتا ہے جب آپ خود بارکوڈ یا خریداری میمو اسکینر استعمال کرتے ہیں۔ بارکوڈ اسکین آپ کے ڈیوائس پر ہوتا ہے۔ میمو کی تصویر HTTPS کے ذریعے عارضی طور پر صرف پروڈکٹ تفصیلات پڑھنے کے لیے بھیجی جاتی ہے اور مستقل طور پر محفوظ نہیں کی جاتی۔'
                   )}
                 </p>
               </section>
@@ -1173,10 +1173,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    'আপনার দোকানের প্রতিটি ডেটা আলাদা Shop ID (orgId) ও রোল-ভিত্তিক Firebase Security Rules দিয়ে সুরক্ষিত। এক দোকানের কাস্টমার লিস্ট, ক্রয়মূল্য বা বিক্রয় হিসাব অন্য কোনো দোকান বা অনুমোদনহীন ব্যক্তি দেখতে পারে না। স্টাফদের কাছ থেকে ক্রয়মূল্য, পেরোল, অডিট লগ ও প্রকৃত লাভ গোপন থাকে।',
-                    'Every record in Google Cloud Firestore is isolated by your Shop ID (orgId) and enforced by role-based Firestore Security Rules. Other stores cannot view or edit your records. Store owners control staff approvals/revocations, and sensitive cost, profit, payroll, and audit data remain restricted to Admin accounts.',
-                    'Google Cloud Firestore में प्रत्येक रिकॉर्ड आपके Shop ID (orgId) और रोल-आधारित नियमों से सुरक्षित है। कोई अन्य स्टोर आपका डेटा नहीं देख सकता। लागत, मुनाफ़ा, पेरोल व ऑडिट लॉग केवल Admin के लिए उपलब्ध रहते हैं।',
-                    'Google Cloud Firestore میں ہر ریکارڈ آپ کی Shop ID (orgId) اور رول پر مبنی قوانین سے محفوظ ہے۔ کوئی دوسرا اسٹور آپ کا ڈیٹا نہیں دیکھ سکتا۔ لاگت، منافع، پے رول اور آڈٹ لاگ صرف Admin تک محدود رہتے ہیں۔'
+                    'আপনার দোকানের প্রতিটি ডেটা আলাদা Shop ID ও রোল-ভিত্তিক এনক্রিপ্টেড ক্লাউড নিরাপত্তা দিয়ে সুরক্ষিত। এক দোকানের কাস্টমার লিস্ট, ক্রয়মূল্য বা বিক্রয় হিসাব অন্য কোনো দোকান বা অনুমোদনহীন ব্যক্তি দেখতে পারে না। স্টাফদের কাছ থেকে ক্রয়মূল্য, পেরোল, অডিট লগ ও প্রকৃত লাভ গোপন থাকে।',
+                    'Every record in our encrypted cloud database is isolated by your Shop ID and enforced by role-based access rules. Other stores cannot view or edit your records. Store owners control staff approvals/revocations, and sensitive cost, profit, payroll, and audit data remain restricted to Admin accounts.',
+                    'हमारे एन्क्रिप्टेड क्लाउड डेटाबेस में प्रत्येक रिकॉर्ड आपके Shop ID और रोल-आधारित सुरक्षा नियमों से सुरक्षित है। कोई अन्य स्टोर आपका डेटा नहीं देख सकता। लागत, मुनाफ़ा, पेरोल व ऑडिट लॉग केवल Admin के लिए उपलब्ध रहते हैं।',
+                    'ہمارے محفوظ کلاؤڈ ڈیٹا بیس میں ہر ریکارڈ آپ کی Shop ID اور رول پر مبنی سیکیورٹی قوانین سے محفوظ ہے۔ کوئی دوسرا اسٹور آپ کا ڈیٹا نہیں دیکھ سکتا۔ لاگت، منافع، پے رول اور آڈٹ لاگ صرف Admin تک محدود رہتے ہیں۔'
                   )}
                 </p>
               </section>
@@ -1187,24 +1187,24 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার/ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। মূল সেবাগুলো হলো: (ক) Google Firebase, (খ) Google Gemini API (শুধু মেমো স্ক্যানের সময়), এবং (গ) WhatsApp সরাসরি লিংক (wa.me)। সাবস্ক্রিপশন TrxID (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) শুধুমাত্র লাইসেন্স যাচাইয়ের জন্য ব্যবহৃত হয়।',
-                    'We never sell, rent, or disclose your business records, customer phone numbers, or financial data to advertisers or data brokers. Essential service providers are: (a) Google Firebase (authentication & Firestore hosting), (b) Google Gemini API (only when you scan a purchase memo photo), and (c) WhatsApp direct links (wa.me, opened on your device when tapped). Manual payment TrxIDs (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) are used solely to verify license activation.',
-                    'हम आपका व्यावसायिक डेटा कभी नहीं बेचते या साझा नहीं करते। आवश्यक सेवाएं: (a) Google Firebase, (b) Google Gemini API (केवल मेमो स्कैन के समय), और (c) WhatsApp (wa.me) लिंक। भुगतान TrxID केवल लाइसेंस सत्यापन हेतु प्रयुक्त होते हैं।',
-                    'ہم آپ کا کاروباری ڈیٹا کبھی فروخت یا شیئر نہیں کرتے۔ ضروری خدمات: (a) Google Firebase، (b) Google Gemini API (صرف میمو اسکین کے وقت)، اور (c) WhatsApp (wa.me) لنکس۔ ادائیگی TrxID صرف لائسنس کی تصدیق کے لیے استعمال ہوتے ہیں۔'
+                    'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার/ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। মূল সেবাগুলো হলো: (ক) নিরাপদ ক্লাউড হোস্টিং ও লগইন সেবা, (খ) নিরাপদ মেমো রিডিং সেবা (শুধু মেমো স্ক্যানের সময়), এবং (গ) WhatsApp সরাসরি লিংক। সাবস্ক্রিপশন TrxID (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) শুধুমাত্র লাইসেন্স যাচাইয়ের জন্য ব্যবহৃত হয়।',
+                    'We never sell, rent, or disclose your business records, customer phone numbers, or financial data to advertisers or data brokers. Essential services are limited to secure cloud authentication & database hosting, transient memo reading (only when you scan a purchase memo photo), and direct WhatsApp links opened on your device when tapped. Manual payment TrxIDs (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) are used solely to verify license activation.',
+                    'हम आपका व्यावसायिक डेटा कभी नहीं बेचते या साझा करते। आवश्यक सेवाएं सुरक्षित क्लाउड लॉगिन/डेटाबेस, अस्थायी मेमो रीडिंग (केवल मेमो स्कैन के समय), और सीधे WhatsApp लिंक तक सीमित हैं। भुगतान TrxID केवल लाइसेंस सत्यापन हेतु प्रयुक्त होते हैं।',
+                    'ہم آپ کا کاروباری ڈیٹا کبھی فروخت یا شیئر نہیں کرتے۔ ضروری خدمات صرف محفوظ کلاؤڈ لاگ ان/ڈیٹا بیس، عارضی میمو ریڈنگ (صرف اسکین کے وقت)، اور براہ راست WhatsApp لنکس تک محدود ہیں۔ ادائیگی TrxID صرف لائسنس کی تصدیق کے لیے استعمال ہوتے ہیں۔'
                   )}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {L('৫. ব্রাউজার লোকাল স্টোরেজ ও অফলাইন ক্যাশ', '5. Local Storage & Offline Preferences', '5. लोकल स्टोरेज व ऑफ़लाइन प्राथमिकताएं', '5. لوکل اسٹوریج اور آف لائن ترجیحات')}
+                  {L('৫. ব্রাউজার লোকাল স্টোরেজ ও অফলাইন ক্যাশ', '5. Device Preferences & Offline Storage', '5. डिवाइस प्राथमिकताएं व ऑफ़लाइन स्टोरेज', '5. ڈیوائس ترجیحات اور آف لائن اسٹوریج')}
                 </h2>
                 <p>
                   {L(
-                    'আপনার পছন্দের ভাষা (বাংলা / English / हिन्दी / اردو RTL), দেশ/মুদ্রা, থিম (Dark / Light মোড), গাইড বার সেটিংস, রেফারেল কোড এবং PWA অফলাইন অ্যাপ ক্যাশ মনে রাখার জন্য ব্রাউজারের localStorage ও Cache ব্যবহার করা হয়। এতে কোনো বিজ্ঞাপনী ট্র্যাকার নেই।',
-                    'Browser localStorage and PWA cache are used strictly to remember your language preference (Bangla / English / Hindi / Urdu RTL), country/currency display, Light/Dark theme, inline help-guide visibility, optional referral code, and offline app loading—with no third-party advertising trackers.',
-                    'ब्राउज़र localStorage और PWA कैश का उपयोग केवल आपकी भाषा (বাংলা/English/हिन्दी/اردو RTL), देश/मुद्रा, थीम (Light/Dark), गाइड सेटिंग व ऑफ़लाइन लोडिंग के लिए किया जाता है—कोई विज्ञापन ट्रैकर नहीं।',
-                    'براؤزر localStorage اور PWA کیش صرف آپ کی زبان (বাংলা/English/हिन्दी/اردو RTL)، ملک/کرنسی، تھیم (Light/Dark)، گائیڈ سیٹنگ اور آف لائن لوڈنگ یاد رکھنے کے لیے استعمال ہوتا ہے—کوئی اشتہاری ٹریکر نہیں ہے۔'
+                    'আপনার পছন্দের ভাষা (বাংলা / English / हिन्दी / اردو RTL), দেশ/মুদ্রা, থিম (Dark / Light মোড), গাইড বার সেটিংস, রেফারেল কোড এবং অফলাইন ব্যবহারের জন্য ডিভাইসের নিরাপদ ক্যাশ ব্যবহার করা হয়। এতে কোনো বিজ্ঞাপনী ট্র্যাকার নেই।',
+                    'Device storage and offline cache are used strictly to remember your language preference (Bangla / English / Hindi / Urdu RTL), country/currency display, Light/Dark theme, inline help-guide visibility, optional referral code, and offline app loading—with no third-party advertising trackers.',
+                    'डिवाइस स्टोरेज और ऑफ़लाइन कैश का उपयोग केवल आपकी भाषा (বাংলা/English/हिन्दी/اردو RTL), देश/मुद्रा, थीम (Light/Dark), गाइड सेटिंग व ऑफ़लाइन लोडिंग के लिए किया जाता है—कोई विज्ञापन ट्रैकर नहीं।',
+                    'ڈیوائس اسٹوریج اور آف لائن کیش صرف آپ کی زبان (বাংলা/English/हिन्दी/اردو RTL)، ملک/کرنسی، تھیم (Light/Dark)، گائیڈ سیٹنگ اور آف لائن لوڈنگ یاد رکھنے کے لیے استعمال ہوتا ہے—کوئی اشتہاری ٹریکر نہیں ہے۔'
                   )}
                 </p>
               </section>

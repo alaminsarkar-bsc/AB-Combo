@@ -2,6 +2,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 import JsBarcode from 'jsbarcode';
 import { Camera, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { formatUserError } from '../utils/friendlyError';
 
 interface BarcodeSvgProps {
   value: string;
@@ -170,9 +171,11 @@ export function CameraScannerModal({
         await safeStopAndClear(html5Qr);
         if (!cancelled) {
           setErrorMsg(
-            err instanceof Error
-              ? err.message
-              : 'Camera access unavailable. You can still use a USB barcode scanner or type SKU directly.'
+            formatUserError(
+              err,
+              'en',
+              'Camera access unavailable. You can still use a USB barcode scanner or type SKU directly.'
+            )
           );
         }
       }

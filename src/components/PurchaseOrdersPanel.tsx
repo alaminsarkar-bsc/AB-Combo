@@ -24,6 +24,7 @@ import type {
   Supplier,
 } from '../types';
 import { exportCsvFile, formatBdt, formatDateTime, getActiveCurrencySymbol } from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 
 interface PurchaseOrdersPanelProps {
   lang: LangCode;
@@ -201,7 +202,13 @@ export function PurchaseOrdersPanel({
       setTimeout(() => setFeedback(''), 3500);
       await onRefresh();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Failed to create PO');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('PO তৈরি করা যায়নি।', 'Failed to create PO.', 'PO नहीं बनाया जा सका।', 'PO نہیں بن سکا۔')
+        )
+      );
     } finally {
       setSubmitting(false);
     }
@@ -213,7 +220,13 @@ export function PurchaseOrdersPanel({
       await updatePurchaseOrderStatus(po.id, status);
       await onRefresh();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Status update failed');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('স্ট্যাটাস আপডেট করা যায়নি।', 'Status update failed.', 'स्थिति अपडेट नहीं हो सकी।', 'حیثیت اپ ڈیٹ نہیں ہو سکی۔')
+        )
+      );
     }
   };
 
@@ -255,7 +268,13 @@ export function PurchaseOrdersPanel({
       setTimeout(() => setFeedback(''), 3500);
       await onRefresh();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'GRN receive failed');
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L('GRN রিসিভ করা যায়নি।', 'GRN receive failed.', 'GRN प्राप्त नहीं हो सका।', 'GRN موصول نہیں ہو سکا۔')
+        )
+      );
     } finally {
       setReceiving(false);
     }

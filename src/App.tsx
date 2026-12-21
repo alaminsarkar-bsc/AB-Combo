@@ -61,6 +61,7 @@ import {
 import { getBusinessPreset, getPresetShort } from './config/businessPresets';
 import { getCountryPreset } from './config/countries';
 import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
+import { formatUserError } from './utils/friendlyError';
 import { getLangDir, LANG_OPTIONS, makeL, useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
@@ -333,11 +334,11 @@ export default function App() {
       setProfile(userProf);
       setShopTenant(shop);
     } catch (err) {
-      setAuthError(err instanceof Error ? err.message : 'Profile sync failed');
+      setAuthError(formatUserError(err, lang));
     } finally {
       setProfileLoading(false);
     }
-  }, []);
+  }, [lang]);
 
   useEffect(() => {
     let settled = false;
@@ -363,7 +364,7 @@ export default function App() {
       (err) => {
         settled = true;
         clearTimeout(fallbackTimer);
-        setAuthError(err.message || 'Authentication state check failed');
+        setAuthError(formatUserError(err, lang));
         setAuthReady(true);
         setProfileLoading(false);
       }
@@ -505,13 +506,12 @@ export default function App() {
         setFailedCollections(failedLabels);
       }
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      setDataErrorDetail(msg.slice(0, 180));
+      setDataErrorDetail(formatUserError(err, lang));
     } finally {
       setDataLoading(false);
       setHasLoadedWorkspace(true);
     }
-  }, [firebaseUser, profile, canAccessWorkspace]);
+  }, [firebaseUser, profile, canAccessWorkspace, lang]);
 
   useEffect(() => {
     if (authReady && canAccessWorkspace) {
@@ -524,19 +524,7 @@ export default function App() {
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Sign-in failed';
-      if (msg.includes('popup-blocked')) {
-        setAuthError(
-          L(
-            'ব্রাউজারের পপ-আপ ব্লক করা আছে। অনুগ্রহ করে পপ-আপ Allow করে আবার চেষ্টা করুন।',
-            'Browser blocked the Google login popup. Please allow popups for this site and try again.',
-            'ब्राउज़र ने Google लॉगिन पॉप-अप ब्लॉक किया है। कृपया पॉप-अप अनुमति दें और फिर से प्रयास करें।',
-            'براؤزر نے Google لاگ ان پاپ اپ بلاک کر دیا ہے۔ براہ کرم پاپ اپ کی اجازت دیں اور دوبارہ کوشش کریں۔'
-          )
-        );
-      } else {
-        setAuthError(msg);
-      }
+      setAuthError(formatUserError(err, lang));
     }
   };
 
@@ -658,7 +646,13 @@ export default function App() {
       setShopTenant(updated);
       setLicenseInput('');
     } catch (err) {
-      setActMsg(err instanceof Error ? err.message : 'License activation failed');
+      setActMsg(
+        formatUserError(
+          err,
+          lang,
+          L('লাইসেন্স চালু করা যায়নি।', 'License activation failed.', 'लाइसेंस सक्रिय नहीं हो सका।', 'لائسنس فعال نہیں ہو سکا۔')
+        )
+      );
     } finally {
       setActBusy(false);
     }
@@ -682,7 +676,13 @@ export default function App() {
         )
       );
     } catch (err) {
-      setActMsg(err instanceof Error ? err.message : 'Failed to submit TrxID');
+      setActMsg(
+        formatUserError(
+          err,
+          lang,
+          L('TrxID জমা দেওয়া যায়নি।', 'Failed to submit TrxID.', 'TrxID जमा नहीं हो सका।', 'TrxID جمع نہیں ہو سکا۔')
+        )
+      );
     } finally {
       setActBusy(false);
     }
@@ -1909,16 +1909,16 @@ export default function App() {
               <span className="font-medium break-words flex-1 min-w-[200px]">
                 {failedCollections.length > 0
                   ? L(
-                      `ক্লাউড ডাটা লোড করতে সমস্যা হয়েছে (${failedCollections.join(', ')})। ইন্টারনেট ও Firebase পারমিশন চেক করে আবার চেষ্টা করুন। (Store: ${profile.orgId})`,
-                      `Failed to load cloud data (${failedCollections.join(', ')}). Check connection/permissions and retry. (Store: ${profile.orgId})`,
-                      `क्लाउड डेटा लोड करने में समस्या आई (${failedCollections.join(', ')})। इंटरनेट/अनुमति जांचकर पुनः प्रयास करें। (Store: ${profile.orgId})`,
-                      `کلاؤڈ ڈیٹا لوڈ کرنے میں مسئلہ آیا (${failedCollections.join(', ')})۔ انٹرنیٹ/اجازت چیک کر کے دوبارہ کوشش کریں۔ (Store: ${profile.orgId})`
+                      'কিছু তথ্য এই মুহূর্তে লোড করা যায়নি। ইন্টারনেট সংযোগ চেক করে আবার চেষ্টা করুন।',
+                      'Some store data could not be loaded right now. Please check your internet connection and retry.',
+                      'कुछ डेटा अभी लोड नहीं हो सका। कृपया इंटरनेट जांचकर पुनः प्रयास करें।',
+                      'کچھ ڈیٹا اس وقت لوڈ نہیں ہو سکا۔ براہ کرم انٹرنیٹ چیک کر کے دوبارہ کوشش کریں۔'
                     )
                   : L(
-                      `ডাটা সিঙ্ক ব্যর্থ হয়েছে: ${dataErrorDetail}`,
-                      `Database sync failed: ${dataErrorDetail}`,
-                      `डेटा सिंक विफल रहा: ${dataErrorDetail}`,
-                      `ڈیٹا سنک ناکام ہو گیا: ${dataErrorDetail}`
+                      `তথ্য সিঙ্ক করা যায়নি: ${dataErrorDetail}`,
+                      `Could not sync data: ${dataErrorDetail}`,
+                      `डेटा सिंक नहीं हो सका: ${dataErrorDetail}`,
+                      `ڈیٹا سنک نہیں ہو سکا: ${dataErrorDetail}`
                     )}
               </span>
               <button

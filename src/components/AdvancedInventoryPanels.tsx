@@ -38,6 +38,7 @@ import type {
   StockTransfer,
 } from '../types';
 import { exportCsvFile, formatBdt, formatDateTime, getActiveCurrencySymbol } from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 import {
   buildHybridStockCard,
   computeBundleCost,
@@ -203,7 +204,13 @@ export function StocktakePanel({
       );
       await onRefresh();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Failed to apply adjustment');
+      setMsg(
+        formatUserError(
+          err,
+          lang,
+          L('অ্যাডজাস্টমেন্ট সেভ করা যায়নি।', 'Failed to apply adjustment.', 'समायोजन लागू नहीं हो सका।', 'ایڈجسٹمنٹ لاگو نہیں ہو سکی۔')
+        )
+      );
     } finally {
       setBusy(false);
     }
@@ -233,7 +240,13 @@ export function StocktakePanel({
       );
       await onRefresh();
     } catch (err) {
-      setMsg(err instanceof Error ? err.message : 'Write-off failed');
+      setMsg(
+        formatUserError(
+          err,
+          lang,
+          L('রাইট-অফ করা যায়নি।', 'Write-off failed.', 'राइट-ऑफ विफल रहा।', 'رائٹ آف ناکام رہا۔')
+        )
+      );
     } finally {
       setBusy(false);
     }

@@ -151,8 +151,30 @@ export function handleFirestoreError(
     operationType,
     path,
   };
-  console.error('Firestore Error: ', JSON.stringify(errInfo));
-  throw new Error(JSON.stringify(errInfo));
+  console.error('[CloudService]', errInfo);
+  const rawMsg = error instanceof Error ? error.message : String(error);
+  const lower = rawMsg.toLowerCase();
+  let safeMessage = 'Could not complete your request right now. Please try again.';
+  if (lower.includes('permission') || lower.includes('insufficient')) {
+    safeMessage = 'You do not have permission for this action right now. Please sign in again or contact your shop admin.';
+  } else if (lower.includes('offline') || lower.includes('unavailable') || lower.includes('network')) {
+    safeMessage = 'Connection problem detected. Please check your internet and try again.';
+  } else if (lower.includes('quota') || lower.includes('resource-exhausted')) {
+    safeMessage = 'The service is temporarily busy. Please wait a moment and try again.';
+  } else if (lower.includes('unauthenticated') || lower.includes('expired')) {
+    safeMessage = 'Your session has expired. Please sign in again.';
+  } else if (lower.includes('not-found')) {
+    safeMessage = 'The requested record could not be found.';
+  }
+  const safeErr = new Error(safeMessage);
+  const rawCode =
+    error && typeof error === 'object' && 'code' in error && typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : '';
+  if (rawCode) {
+    (safeErr as Error & { code?: string }).code = rawCode;
+  }
+  throw safeErr;
 }
 
 async function testConnection() {
@@ -160,7 +182,7 @@ async function testConnection() {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
     if (error instanceof Error && error.message.includes('the client is offline')) {
-      console.error('Please check your Firebase configuration.');
+      console.warn('[HishabDesk] Connection offline.');
     }
   }
 }

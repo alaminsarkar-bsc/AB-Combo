@@ -18,6 +18,7 @@ import {
 } from '../services/erpService';
 import { makeL } from '../i18n';
 import type { LangCode, UserProfile } from '../types';
+import { formatUserError } from '../utils/friendlyError';
 import { compressProfileImageFile } from '../utils/profileImage';
 import { UserAvatar } from './UserAvatar';
 
@@ -81,9 +82,11 @@ export function ProfileEditModal({
       setPhotoUrl(compressed);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error
-          ? err.message
-          : L('ছবি প্রসেস করা যায়নি।', 'Failed to process image.', 'छवि प्रोसेस नहीं हो सकी।', 'تصویر پروسیس نہیں ہو سکی۔')
+        formatUserError(
+          err,
+          lang,
+          L('ছবি প্রসেস করা যায়নি।', 'Failed to process image.', 'छवि प्रोसेस नहीं हो सकी।', 'تصویر پروسیس نہیں ہو سکی۔')
+        )
       );
     } finally {
       setUploadingImage(false);
@@ -130,7 +133,11 @@ export function ProfileEditModal({
       );
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : 'Could not update your profile.'
+        formatUserError(
+          err,
+          lang,
+          L('প্রোফাইল আপডেট করা যায়নি।', 'Could not update your profile.', 'प्रोफ़ाइल अपडेट नहीं हो सकी।', 'پروفائل اپ ڈیٹ نہیں ہو سکی۔')
+        )
       );
     } finally {
       setSaving(false);

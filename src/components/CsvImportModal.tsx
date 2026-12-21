@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { makeL } from '../i18n';
 import type { LangCode } from '../types';
 import { exportCsvFile, parseCsvRows } from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 
 export interface CsvImportColumn {
   key: string;
@@ -91,15 +92,16 @@ export function CsvImportModal<T extends Record<string, unknown>>({
     } catch (err) {
       setStatusMsg({
         type: 'err',
-        text:
-          err instanceof Error
-            ? err.message
-            : L(
-                'ইমপোর্ট করতে সমস্যা হয়েছে।',
-                'Import failed. Please check CSV format.',
-                'आयात विफल रहा। CSV प्रारूप जांचें।',
-                'امپورٹ ناکام رہا۔ CSV فارمیٹ چیک کریں۔'
-              ),
+        text: formatUserError(
+          err,
+          lang,
+          L(
+            'ইমপোর্ট করতে সমস্যা হয়েছে।',
+            'Import failed. Please check CSV format.',
+            'आयात विफल रहा। CSV प्रारूप जांचें।',
+            'امپورٹ ناکام رہا۔ CSV فارمیٹ چیک کریں۔'
+          )
+        ),
       });
     } finally {
       setBusy(false);

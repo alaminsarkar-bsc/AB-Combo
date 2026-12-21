@@ -7,6 +7,7 @@ import {
   type AccountDeletionStep,
 } from '../services/erpService';
 import type { LangCode, StoreSettings } from '../types';
+import { formatUserError } from '../utils/friendlyError';
 
 interface DeleteAccountModalProps {
   open: boolean;
@@ -86,7 +87,13 @@ export function DeleteAccountModal({
     try {
       await downloadFullShopBackupJson(orgId, settings);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Backup download failed');
+      setError(
+        formatUserError(
+          err,
+          lang,
+          L('ব্যাকআপ ডাউনলোড করা যায়নি।', 'Backup download failed.', 'बैकअप डाउनलोड नहीं हो सका।', 'بیک اپ ڈاؤن لوڈ نہیں ہو سکا۔')
+        )
+      );
     } finally {
       setBackingUp(false);
     }
@@ -101,28 +108,7 @@ export function DeleteAccountModal({
       setConfirmText('');
       onDeleted();
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      if (msg.includes('popup-closed-by-user') || msg.includes('cancelled-popup-request')) {
-        setError(
-          L(
-            'Google যাচাই পপআপ বন্ধ করা হয়েছিল — কোনো ডাটা মুছে ফেলা হয়নি।',
-            'Google verification was cancelled — no data was deleted.',
-            'Google सत्यापन रद्द हो गया — कोई डेटा नहीं हटाया गया।',
-            'Google تصدیق منسوخ کر دی گئی — کوئی ڈیٹا حذف نہیں ہوا۔'
-          )
-        );
-      } else if (msg.includes('popup-blocked')) {
-        setError(
-          L(
-            'ব্রাউজার পপআপ ব্লক করেছে। পপআপ অ্যালাউ করে আবার চেষ্টা করুন।',
-            'Browser blocked the verification popup. Please allow popups and retry.',
-            'ब्राउज़र ने पॉपअप ब्लॉक कर दिया। कृपया पॉपअप अनुमति देकर पुनः प्रयास करें।',
-            'براؤزر نے پاپ اپ بلاک کر دیا۔ پاپ اپ اجازت دے کر دوبارہ کوشش کریں۔'
-          )
-        );
-      } else {
-        setError(msg.slice(0, 220));
-      }
+      setError(formatUserError(err, lang));
       setStep(null);
     } finally {
       setDeleting(false);

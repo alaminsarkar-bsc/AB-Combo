@@ -19,6 +19,7 @@ import { applyMemoScanStockIn, saveSupplier } from '../services/erpService';
 import { makeL } from '../i18n';
 import type { LangCode, LedgerPaymentMethod, Product, Supplier } from '../types';
 import { exportCsvFile, formatBdt, getActiveCurrencySymbol } from '../utils/format';
+import { scanPurchaseMemoInBrowser } from '../utils/clientMemoOcr';
 
 interface PurchaseMemoScannerModalProps {
   open: boolean;
@@ -203,6 +204,8 @@ export function PurchaseMemoScannerModal({
   const [previewDataUrl, setPreviewDataUrl] = useState('');
   const [imagePayload, setImagePayload] = useState<{ base64: string; mimeType: string } | null>(null);
   const [scanning, setScanning] = useState(false);
+  const [scanStatusText, setScanStatusText] = useState('');
+  const [usedBrowserOcr, setUsedBrowserOcr] = useState(false);
   const [saving, setSaving] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
@@ -250,6 +253,8 @@ export function PurchaseMemoScannerModal({
     setStep('capture');
     setPreviewDataUrl('');
     setImagePayload(null);
+    setScanStatusText('');
+    setUsedBrowserOcr(false);
     setErrorMsg('');
     setSupplierName('');
     setInvoiceNo('');
@@ -350,8 +355,13 @@ export function PurchaseMemoScannerModal({
       return;
     }
     setScanning(true);
+    setUsedBrowserOcr(false);
+    setScanStatusText('');
     setErrorMsg('');
     try {
+      let data: ScanApiResult | null = null;
+      let ranClientOcr = false;
+
       const token = (await auth.currentUser?.getIdToken()) || '';
       const res = await fetch('/api/scan-purchase-memo', {
         method: 'POST',
@@ -366,9 +376,51 @@ export function PurchaseMemoScannerModal({
         }),
       });
 
-      const data = (await res.json()) as ScanApiResult;
-      if (!res.ok) {
-        throw new Error(data.error || 'OCR scan failed.');
+      const contentType = res.headers.get('content-type') || '';
+      const isJson = contentType.includes('application/json');
+
+      if (!isJson) {
+        if (res.status === 404 || res.status === 405) {
+          ranClientOcr = true;
+          const imgSource = previewDataUrl || `data:${imagePayload.mimeType};base64,${imagePayload.base64}`;
+          setScanStatusText(
+            L(
+              'ব্রাউজারে মেমো OCR চালু হচ্ছে...',
+              'Starting browser OCR...',
+              'ब्राउज़र OCR शुरू हो रहा है...',
+              'براؤزر OCR شروع ہو رہا ہے...'
+            )
+          );
+          const localResult = await scanPurchaseMemoInBrowser(imgSource, lang, (pct) => {
+            setScanStatusText(
+              L(
+                `ব্রাউজারে মেমো পড়া হচ্ছে... ${pct}%`,
+                `Reading in browser... ${pct}%`,
+                `ब्राउज़र में मेमो पढ़ा जा रहा है... ${pct}%`,
+                `براؤزر میں میمو پڑھا جا رہا ہے... ${pct}%`
+              )
+            );
+          });
+          data = localResult;
+        } else {
+          throw new Error(
+            L(
+              `মেমো স্ক্যান সার্ভার থেকে সঠিক রেসপন্স আসেনি (HTTP ${res.status})। কিছুক্ষণ পর আবার চেষ্টা করুন।`,
+              `Memo scan server returned an unexpected response (HTTP ${res.status}). Please try again.`,
+              `मेमो स्कैन सर्वर से सही उत्तर नहीं मिला (HTTP ${res.status})। कृपया बाद में पुनः प्रयास करें।`,
+              `میمو اسکین سرور سے درست جواب نہیں ملا (HTTP ${res.status})۔ براہ کرم بعد میں دوبارہ کوشش کریں۔`
+            )
+          );
+        }
+      } else {
+        data = (await res.json()) as ScanApiResult;
+        if (!res.ok) {
+          throw new Error(data.error || 'OCR scan failed.');
+        }
+      }
+
+      if (ranClientOcr) {
+        setUsedBrowserOcr(true);
       }
 
       const rawItems = Array.isArray(data.items) ? data.items : [];
@@ -441,6 +493,7 @@ export function PurchaseMemoScannerModal({
       );
     } finally {
       setScanning(false);
+      setScanStatusText('');
     }
   };
 
@@ -785,7 +838,10 @@ export function PurchaseMemoScannerModal({
                       {scanning ? (
                         <>
                           <Loader2 className="w-4 h-4 animate-spin" />
-                          <span>{L('মেমো পড়া হচ্ছে...', 'Reading Memo...', 'मेमो पढ़ा जा रहा है...', 'میمو پڑھا جا رہا ہے...')}</span>
+                          <span>
+                            {scanStatusText ||
+                              L('মেমো পড়া হচ্ছে...', 'Reading Memo...', 'मेमो पढ़ा जा रहा है...', 'میمو پڑھا جا رہا ہے...')}
+                          </span>
                         </>
                       ) : (
                         <>
@@ -820,6 +876,16 @@ export function PurchaseMemoScannerModal({
           {/* STEP 2: Review Extracted Serial Table (CSV Style) */}
           {step === 'review' && (
             <div className="space-y-4">
+              {usedBrowserOcr && (
+                <div className="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-amber-50 dark:bg-amber-950/30 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
+                  {L(
+                    'ব্রাউজার OCR দিয়ে (কোনো API কী ছাড়াই) মেমো পড়া হয়েছে। প্রিন্টেড মেমো ভালো আসে—তবুও সেভ করার আগে সংখ্যা ও দাম একবার মিলিয়ে নিন।',
+                    'Scanned directly in your browser (no API key needed). Please double-check quantities and rates before saving, especially for handwritten memos.',
+                    'ब्राउज़र OCR से (बिना API कुंजी) मेमो पढ़ा गया। सेव करने से पहले मात्रा और दर एक बार जांच लें।',
+                    'براؤزر OCR کے ذریعے (بغیر API کلید) میمو پڑھا گیا۔ محفوظ کرنے سے پہلے مقدار اور نرخ ایک بار چیک کر لیں۔'
+                  )}
+                </div>
+              )}
               {/* Summary Strip */}
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
                 <div className="px-3 py-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">

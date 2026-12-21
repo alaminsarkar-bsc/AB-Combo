@@ -349,6 +349,10 @@ async function startServer() {
                 .replace(
                   'setupForwardConsoleHandler(transport, forwardConsole);',
                   '/* Console forwarding disabled in middleware mode */'
+                )
+                .replace(
+                  'else throw new SendBeforeConnectError("send was called before connect");',
+                  'else return;'
                 );
               if (patched !== code) {
                 return { code: patched, map: null };

@@ -25,17 +25,60 @@ const LIVE_APP_URL = 'https://alaminsarkar-bsc.github.io/AB-Combo/';
 const PWABUILDER_URL = 'https://www.pwabuilder.com/';
 const DIRECT_APK_DOWNLOAD_URL =
   'https://github.com/alaminsarkar-bsc/AB-Combo/releases/latest/download/HishabDesk-Android.apk';
+const LATEST_RELEASE_API_URL =
+  'https://api.github.com/repos/alaminsarkar-bsc/AB-Combo/releases/latest';
 
-export function triggerApkDownload() {
+let lastApkUnavailable = false;
+
+function startFileDownload(url: string, filename: string) {
   if (typeof document === 'undefined') return;
   const link = document.createElement('a');
-  link.href = DIRECT_APK_DOWNLOAD_URL;
-  link.setAttribute('download', 'HishabDesk-Android.apk');
+  link.href = url;
+  link.setAttribute('download', filename);
   link.rel = 'noopener noreferrer';
   link.style.display = 'none';
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+}
+
+export async function triggerApkDownload(onUnavailable?: () => void): Promise<boolean> {
+  if (typeof document === 'undefined') return false;
+  try {
+    const res = await fetch(LATEST_RELEASE_API_URL, {
+      headers: { Accept: 'application/vnd.github+json' },
+      cache: 'no-store',
+    });
+    if (res.status === 404) {
+      lastApkUnavailable = true;
+      onUnavailable?.();
+      return false;
+    }
+    if (res.ok) {
+      const data = (await res.json()) as {
+        assets?: Array<{ name?: string; browser_download_url?: string }>;
+      };
+      const apkAsset = data.assets?.find(
+        (asset) =>
+          typeof asset.name === 'string' &&
+          asset.name.toLowerCase().endsWith('.apk') &&
+          typeof asset.browser_download_url === 'string'
+      );
+      if (apkAsset?.browser_download_url) {
+        lastApkUnavailable = false;
+        startFileDownload(apkAsset.browser_download_url, apkAsset.name || 'HishabDesk-Android.apk');
+        return true;
+      }
+      lastApkUnavailable = true;
+      onUnavailable?.();
+      return false;
+    }
+  } catch {
+    // Fall through to direct URL on transient network or rate-limit errors.
+  }
+  lastApkUnavailable = false;
+  startFileDownload(DIRECT_APK_DOWNLOAD_URL, 'HishabDesk-Android.apk');
+  return true;
 }
 
 export function OfflineIndicator({ lang = 'bn' }: { lang?: LangCode }) {
@@ -78,8 +121,12 @@ export function AppInstallModal({
   const [installDone, setInstallDone] = useState(false);
   const [kitDownloaded, setKitDownloaded] = useState(false);
   const [apkStarted, setApkStarted] = useState(false);
+  const [apkChecking, setApkChecking] = useState(false);
+  const [apkUnavailable, setApkUnavailable] = useState(false);
 
   if (!open) return null;
+
+  const showUnavailableNotice = apkUnavailable || lastApkUnavailable;
 
   const liveUrl =
     typeof window !== 'undefined' && !isInIframe
@@ -150,18 +197,39 @@ export function AppInstallModal({
           )}
 
           <div className="space-y-3">
+            {showUnavailableNotice && (
+              <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
+                {L(
+                  'APK ফাইলটি এখনো আপলোড হয়নি। চাইলে নিচে থেকে সরাসরি ফোনে ইনস্টল করুন অথবা অ্যাডমিনের কাছ থেকে APK/EXE ফাইল নিন।',
+                  'The Android APK file is not published yet. You can install the app directly from your browser below or ask the admin for the installer.',
+                  'Android APK फ़ाइल अभी अपलोड नहीं हुई है। आप नीचे से सीधे ऐप इंस्टॉल कर सकते हैं या एडमिन से फ़ाइल मांग सकते हैं।',
+                  'Android APK فائل ابھی اپ لوڈ نہیں ہوئی۔ آپ نیچے سے براہ راست ایپ انسٹال کر سکتے ہیں یا ایڈمن سے فائل حاصل کریں۔'
+                )}
+              </div>
+            )}
+
             <button
               type="button"
-              onClick={() => {
-                triggerApkDownload();
-                setApkStarted(true);
-                setTimeout(() => setApkStarted(false), 3000);
+              disabled={apkChecking}
+              onClick={async () => {
+                setApkChecking(true);
+                setApkUnavailable(false);
+                const started = await triggerApkDownload(() => {
+                  setApkUnavailable(true);
+                });
+                setApkChecking(false);
+                if (started) {
+                  setApkStarted(true);
+                  setTimeout(() => setApkStarted(false), 3000);
+                }
               }}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors"
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white text-sm font-semibold rounded-xl transition-colors"
             >
               <Download className="w-4 h-4 shrink-0" />
               <span>
-                {apkStarted
+                {apkChecking
+                  ? L('চেক করা হচ্ছে...', 'Checking...', 'जांच हो रही है...', 'چیک ہو رہا ہے...')
+                  : apkStarted
                   ? L('ডাউনলোড শুরু হয়েছে...', 'Download Started...', 'डाउनलोड शुरू हो गया...', 'ڈاؤن لوڈ شروع ہو گئی...')
                   : L('Android APK ডাউনলোড করুন', 'Download Android APK', 'Android APK डाउनलोड करें', 'Android APK ڈاؤن لوڈ کریں')}
               </span>
@@ -556,7 +624,9 @@ export function PWAInstallButton({
       await install();
       return;
     }
-    triggerApkDownload();
+    await triggerApkDownload(() => {
+      onOpenCenter();
+    });
   };
 
   if (variant === 'full') {

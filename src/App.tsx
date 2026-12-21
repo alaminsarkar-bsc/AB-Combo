@@ -1630,7 +1630,7 @@ export default function App() {
                   if (isSuperAdmin) {
                     setInstallModalOpen(true);
                   } else {
-                    triggerApkDownload();
+                    void triggerApkDownload(() => setInstallModalOpen(true));
                   }
                 }}
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"

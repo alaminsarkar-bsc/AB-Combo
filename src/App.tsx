@@ -44,6 +44,7 @@ import {
   SUPPORT_TEL_HREF,
   SUPPORT_WHATSAPP_HREF,
 } from './components/HishabDeskLogo';
+import { HishabDeskLoader, TopSyncProgressBar } from './components/HishabDeskLoader';
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { DigitalMemoVerifyView } from './components/DigitalMemoVerifyView';
 import { LoginShowcase } from './components/LoginShowcase';
@@ -241,6 +242,11 @@ export default function App() {
 
   // ERP Data state
   const [dataLoading, setDataLoading] = useState(false);
+  const [hasLoadedWorkspace, setHasLoadedWorkspace] = useState(false);
+  const [syncProgress, setSyncProgress] = useState<{ done: number; total: number }>({
+    done: 0,
+    total: 20,
+  });
   const [failedCollections, setFailedCollections] = useState<string[]>([]);
   const [dataErrorDetail, setDataErrorDetail] = useState('');
   const [seeding, setSeeding] = useState(false);
@@ -403,11 +409,14 @@ export default function App() {
   const refreshAllData = useCallback(async () => {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
     const orgId = profile.orgId;
+    const isAdmin = profile.role === 'admin';
+    const totalTasks = isAdmin ? 20 : 17;
+    let completedTasks = 0;
     setDataLoading(true);
+    setSyncProgress({ done: 0, total: totalTasks });
     setFailedCollections([]);
     setDataErrorDetail('');
     try {
-      const isAdmin = profile.role === 'admin';
       const failedLabels: string[] = [];
       const readOrTrack = async <T,>(label: string, promise: Promise<T>, fallback: T): Promise<T> => {
         try {
@@ -416,6 +425,9 @@ export default function App() {
           failedLabels.push(label);
           console.error(`[HishabDesk] Failed to load ${label} (org=${orgId}):`, err);
           return fallback;
+        } finally {
+          completedTasks += 1;
+          setSyncProgress({ done: completedTasks, total: totalTasks });
         }
       };
 
@@ -495,6 +507,7 @@ export default function App() {
       setDataErrorDetail(msg.slice(0, 180));
     } finally {
       setDataLoading(false);
+      setHasLoadedWorkspace(true);
     }
   }, [firebaseUser, profile, canAccessWorkspace]);
 
@@ -533,6 +546,8 @@ export default function App() {
     setAuthError('');
     setFailedCollections([]);
     setDataErrorDetail('');
+    setHasLoadedWorkspace(false);
+    setSyncProgress({ done: 0, total: 20 });
     setActiveTab('dashboard');
     setProducts([]);
     setDealers([]);
@@ -702,13 +717,7 @@ export default function App() {
   }
 
   if (!authReady) {
-    return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center">
-        <div className="text-sm font-medium text-slate-600 dark:text-slate-300">
-          {t.loading}
-        </div>
-      </div>
-    );
+    return <HishabDeskLoader lang={lang} mode="boot" />;
   }
 
   // 1. Unauthenticated Commercial SaaS Landing & Sign-In Screen
@@ -948,21 +957,13 @@ export default function App() {
   // 2. Syncing authenticated user's profile from Firestore
   if (profileLoading && !profile) {
     return (
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
-        <div className="max-w-sm w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 text-center space-y-4">
-          <div className="text-sm font-semibold text-slate-900 dark:text-white">
-            {t.loading}
-          </div>
-          <p className="text-xs font-mono text-slate-500">{firebaseUser.email}</p>
-          <button
-            type="button"
-            onClick={handleSignOut}
-            className="text-xs text-slate-500 hover:text-slate-900 dark:hover:text-white underline"
-          >
-            {t.signOut}
-          </button>
-        </div>
-      </div>
+      <HishabDeskLoader
+        lang={lang}
+        mode="profile"
+        email={firebaseUser.email}
+        onSignOut={handleSignOut}
+        signOutLabel={t.signOut}
+      />
     );
   }
 
@@ -1348,6 +1349,20 @@ export default function App() {
   ];
 
   const activeTitle = navItems.find((n) => n.id === activeTab)?.label || t.appName;
+
+  if (!hasLoadedWorkspace && dataLoading) {
+    return (
+      <HishabDeskLoader
+        lang={lang}
+        mode="workspace"
+        shopName={settings.shopName || shopTenant?.shopName}
+        progress={syncProgress}
+        email={firebaseUser.email}
+        onSignOut={handleSignOut}
+        signOutLabel={t.signOut}
+      />
+    );
+  }
 
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 flex">
@@ -1791,6 +1806,7 @@ export default function App() {
             </button>
           </div>
         </header>
+        <TopSyncProgressBar active={dataLoading && hasLoadedWorkspace} />
 
         {!isSuperAdmin &&
           profile.orgId !== DEFAULT_ORG_ID &&

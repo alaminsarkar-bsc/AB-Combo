@@ -37,6 +37,7 @@ import {
   triggerApkDownload,
 } from './components/AppInstallCenter';
 import { BackupCenterModal } from './components/BackupCenterModal';
+import { DeleteAccountModal } from './components/DeleteAccountModal';
 import {
   HishabDeskLogo,
   SUPPORT_PHONE_DISPLAY,
@@ -161,6 +162,7 @@ export default function App() {
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [driveModalOpen, setDriveModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [lockedDeleteOpen, setLockedDeleteOpen] = useState(false);
   const [publicInfoOpen, setPublicInfoOpen] = useState(false);
   const [publicInfoTab, setPublicInfoTab] = useState<PublicInfoTab>('features');
   const [manualModalOpen, setManualModalOpen] = useState(false);
@@ -538,9 +540,7 @@ export default function App() {
     }
   };
 
-  const handleSignOut = async () => {
-    clearGoogleAccessToken();
-    await signOut(auth);
+  const resetClientWorkspaceState = () => {
     setProfile(null);
     setShopTenant(null);
     setAuthError('');
@@ -568,6 +568,18 @@ export default function App() {
     setStockMovements([]);
     setPurchaseOrders([]);
     setProductBundles([]);
+    setLockedDeleteOpen(false);
+  };
+
+  const handleSignOut = async () => {
+    clearGoogleAccessToken();
+    await signOut(auth);
+    resetClientWorkspaceState();
+  };
+
+  const handleAfterAccountDeleted = () => {
+    clearGoogleAccessToken();
+    resetClientWorkspaceState();
   };
 
   const handleSwitchAccount = async () => {
@@ -1033,6 +1045,20 @@ export default function App() {
             >
               {t.signOut}
             </button>
+            {!isSuperAdmin && profile.orgId !== DEFAULT_ORG_ID && (
+              <button
+                type="button"
+                onClick={() => setLockedDeleteOpen(true)}
+                className="w-full py-1.5 px-4 text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400"
+              >
+                {L(
+                  'অ্যাকাউন্ট বাতিল করে নতুন করে শুরু করুন',
+                  'Delete Account & Start Fresh',
+                  'खाता हटाकर नए सिरे से शुरू करें',
+                  'اکاؤنٹ حذف کر کے دوبارہ شروع کریں'
+                )}
+              </button>
+            )}
           </div>
           <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 text-xs text-slate-500">
             <span>
@@ -1054,6 +1080,19 @@ export default function App() {
             </div>
           </div>
         </div>
+        {!isSuperAdmin && profile.orgId !== DEFAULT_ORG_ID && (
+          <DeleteAccountModal
+            open={lockedDeleteOpen}
+            onClose={() => setLockedDeleteOpen(false)}
+            lang={lang}
+            orgId={profile.orgId}
+            uid={firebaseUser.uid}
+            email={profile.email}
+            shopName={shopTenant?.shopName}
+            isOwner={profile.orgId === `shop_${firebaseUser.uid}`}
+            onDeleted={handleAfterAccountDeleted}
+          />
+        )}
       </div>
     );
   }
@@ -1293,7 +1332,33 @@ export default function App() {
               {t.signOut}
             </button>
           </div>
+          <div className="text-center pt-1">
+            <button
+              type="button"
+              onClick={() => setLockedDeleteOpen(true)}
+              className="text-xs font-medium text-red-600 hover:text-red-700 dark:text-red-400 hover:underline"
+            >
+              {L(
+                'সব ডাটাসহ অ্যাকাউন্ট বাতিল করে নতুন করে খুলুন',
+                'Delete Account & All Data (Start Fresh)',
+                'सारे डेटा सहित खाता हटाएँ (नया खाता बनाएं)',
+                'تمام ڈیٹا سمیت اکاؤنٹ حذف کریں (دوبارہ شروع کریں)'
+              )}
+            </button>
+          </div>
         </div>
+        <DeleteAccountModal
+          open={lockedDeleteOpen}
+          onClose={() => setLockedDeleteOpen(false)}
+          lang={lang}
+          orgId={profile.orgId}
+          uid={firebaseUser.uid}
+          email={profile.email}
+          shopName={shopTenant?.shopName}
+          settings={settings}
+          isOwner={profile.orgId === `shop_${firebaseUser.uid}`}
+          onDeleted={handleAfterAccountDeleted}
+        />
       </div>
     );
   }
@@ -2048,6 +2113,7 @@ export default function App() {
               onOpenInstallModal={() => setInstallModalOpen(true)}
               onOpenDriveBackup={() => setDriveModalOpen(true)}
               onOpenHelpDesk={() => openPublicInfo('help')}
+              onAccountDeleted={handleAfterAccountDeleted}
             />
           )}
 

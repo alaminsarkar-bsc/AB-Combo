@@ -1,3 +1,4 @@
+import { deleteUser, GoogleAuthProvider, reauthenticateWithPopup, signOut } from 'firebase/auth';
 import {
   collection,
   deleteDoc,
@@ -15,7 +16,14 @@ import {
   writeBatch,
   type QueryConstraint,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType, SUPER_ADMIN_EMAILS } from '../firebase';
+import {
+  auth,
+  clearGoogleAccessToken,
+  db,
+  handleFirestoreError,
+  OperationType,
+  SUPER_ADMIN_EMAILS,
+} from '../firebase';
 import { normalizeReferralCode, REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
 import { getActiveCurrencySymbol } from '../utils/format';
 import type {
@@ -4741,3 +4749,147 @@ export async function applyMemoScanStockIn(params: {
     handleFirestoreError(err, OperationType.CREATE, 'memo_scan_stock_in');
   }
 }
+
+export type AccountDeletionStep =
+  | 'reauth'
+  | 'deleting_data'
+  | 'deleting_shop'
+  | 'deleting_auth'
+  | 'done';
+
+async function deleteDocsByOrgInChunks(colName: string, orgId: string): Promise<number> {
+  let deleted = 0;
+  // Repeat in bounded chunks so stores with >450 documents are fully removed.
+  for (let round = 0; round < 20; round++) {
+    const snap = await getDocs(
+      query(collection(db, colName), where('orgId', '==', orgId), limit(450))
+    );
+    if (snap.empty) break;
+    const batch = writeBatch(db);
+    snap.docs.forEach((d) => batch.delete(d.ref));
+    await batch.commit();
+    deleted += snap.size;
+    if (snap.size < 450) break;
+  }
+  return deleted;
+}
+
+/**
+ * Permanently deletes the current user's account and — when the user is the
+ * owner of a tenant shop (`shop_${uid}`) — wipes all shop collections, staff
+ * links, settings, shop record, user profile, and Firebase Auth user so the
+ * same Gmail can immediately register a brand-new account.
+ */
+export async function deleteAccountAndAllData(
+  orgId: string,
+  uid: string,
+  onStep?: (step: AccountDeletionStep) => void
+): Promise<{ deletedDocs: number; isOwnerDelete: boolean }> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== uid) {
+    throw new Error('No matching signed-in account found. Please sign in again.');
+  }
+  if (isSuperAdminEmail(currentUser.email)) {
+    throw new Error('Platform owner Super Admin account cannot be self-deleted.');
+  }
+
+  const isOwnerDelete = orgId === `shop_${uid}` && orgId !== 'default_store';
+
+  // Step 1: Re-authenticate FIRST before wiping any Firestore record.
+  // If the user cancels the Google popup, zero data is lost.
+  onStep?.('reauth');
+  const reauthProvider = new GoogleAuthProvider();
+  if (currentUser.email) {
+    reauthProvider.setCustomParameters({
+      login_hint: currentUser.email,
+      prompt: 'select_account',
+    });
+  }
+  await reauthenticateWithPopup(currentUser, reauthProvider);
+
+  let deletedDocs = 0;
+
+  // Step 2: Wipe all shop-scoped collections if this user owns the shop.
+  if (isOwnerDelete) {
+    onStep?.('deleting_data');
+    const ownerCollections = [...STORE_RESET_COLLECTIONS, 'audit_logs', 'invites'];
+    for (const colName of ownerCollections) {
+      deletedDocs += await deleteDocsByOrgInChunks(colName, orgId);
+    }
+
+    // Remove other staff member profiles attached to this shop (keep owner doc until last).
+    for (let round = 0; round < 5; round++) {
+      const usersSnap = await getDocs(
+        query(collection(db, 'users'), where('orgId', '==', orgId), limit(450))
+      );
+      const otherUsers = usersSnap.docs.filter((d) => d.id !== uid);
+      if (otherUsers.length === 0) break;
+      const batch = writeBatch(db);
+      otherUsers.forEach((d) => {
+        batch.delete(d.ref);
+        batch.delete(doc(db, 'admins', d.id));
+      });
+      await batch.commit();
+      deletedDocs += otherUsers.length;
+      if (usersSnap.size < 450) break;
+    }
+
+    // Step 3: Remove store settings, admin marker, and tenant shop document.
+    onStep?.('deleting_shop');
+    try {
+      await deleteDoc(doc(db, 'settings', orgId));
+      deletedDocs += 1;
+    } catch {
+      // ignore if already absent
+    }
+    try {
+      await deleteDoc(doc(db, 'admins', uid));
+      deletedDocs += 1;
+    } catch {
+      // ignore if absent
+    }
+    try {
+      await deleteDoc(doc(db, 'shops', orgId));
+      deletedDocs += 1;
+    } catch {
+      // ignore if absent
+    }
+  } else {
+    onStep?.('deleting_shop');
+    try {
+      await deleteDoc(doc(db, 'admins', uid));
+      deletedDocs += 1;
+    } catch {
+      // ignore if absent
+    }
+  }
+
+  // Step 4: Remove the user's own profile document.
+  await deleteDoc(doc(db, 'users', uid));
+  deletedDocs += 1;
+
+  // Step 5: Delete the Firebase Auth account so the exact same Gmail can register fresh.
+  onStep?.('deleting_auth');
+  try {
+    await deleteUser(currentUser);
+  } catch (err) {
+    const code = (err as { code?: string })?.code || '';
+    if (code === 'auth/requires-recent-login') {
+      await reauthenticateWithPopup(currentUser, reauthProvider);
+      await deleteUser(currentUser);
+    } else {
+      throw err;
+    }
+  }
+
+  clearGoogleAccessToken();
+  try {
+    await signOut(auth);
+  } catch {
+    // deleteUser already signs out in most browsers
+  }
+
+  onStep?.('done');
+  return { deletedDocs, isOwnerDelete };
+}
+

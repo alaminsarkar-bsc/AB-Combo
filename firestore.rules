@@ -97,6 +97,13 @@ service cloud.firestore {
       );
     }
 
+    function isShopOwner(orgId) {
+      return isVerifiedEmail()
+        && orgId == ('shop_' + request.auth.uid)
+        && exists(/databases/$(database)/documents/shops/$(orgId))
+        && get(/databases/$(database)/documents/shops/$(orgId)).data.ownerUid == request.auth.uid;
+    }
+
     // ---------------------------------------------------------
     // Validation Blueprints
     // ---------------------------------------------------------
@@ -675,7 +682,10 @@ service cloud.firestore {
             && getAfter(/databases/$(database)/documents/license_keys/$(incoming().licenseKey)).data.redeemedAt == request.time
           )
         );
-      allow delete: if isValidId(shopId) && isSuperAdmin();
+      allow delete: if isValidId(shopId) && (
+        isSuperAdmin()
+        || (isVerifiedEmail() && shopId == ('shop_' + request.auth.uid) && existing().ownerUid == request.auth.uid)
+      );
     }
 
     // Yearly Activation Keys (Issued by A B Combo Super Admin)
@@ -730,6 +740,7 @@ service cloud.firestore {
       );
       allow list: if isSuperAdmin()
         || (isVerifiedEmail() && userExists() && userDoc().active == true && userDoc().role == 'admin' && resource.data.orgId == userOrgId())
+        || (isVerifiedEmail() && isShopOwner(resource.data.orgId))
         || (isSignedIn() && resource.data.uid == request.auth.uid);
       allow create: if isValidId(userId)
         && isVerifiedEmail()
@@ -799,7 +810,12 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'designation', 'photoUrl', 'bio', 'phone', 'location', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(userId) && userId != request.auth.uid && (isSuperAdmin() || isOrgAdmin(resource.data.orgId));
+      allow delete: if isValidId(userId) && isVerifiedEmail() && (
+        isSuperAdmin()
+        || userId == request.auth.uid
+        || isOrgAdmin(resource.data.orgId)
+        || isShopOwner(resource.data.orgId)
+      );
     }
 
     match /admins/{userId} {
@@ -820,7 +836,12 @@ service cloud.firestore {
           || (isOrgAdmin(incoming().orgId))
         );
       allow update: if isValidId(userId) && isSuperAdmin();
-      allow delete: if isValidId(userId) && userId != request.auth.uid && (isSuperAdmin() || isOrgAdmin(resource.data.orgId));
+      allow delete: if isValidId(userId) && isVerifiedEmail() && (
+        isSuperAdmin()
+        || userId == request.auth.uid
+        || isOrgAdmin(resource.data.orgId)
+        || isShopOwner(resource.data.orgId)
+      );
     }
 
     match /invites/{inviteId} {
@@ -829,7 +850,7 @@ service cloud.firestore {
         || inviteId == emailToInviteId(request.auth.token.email)
         || isOrgAdmin(resource.data.orgId)
       );
-      allow list: if isVerifiedEmail() && (isSuperAdmin() || isOrgAdmin(resource.data.orgId));
+      allow list: if isVerifiedEmail() && (isSuperAdmin() || isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
       allow create: if isValidId(inviteId)
         && isValidInvite(incoming())
         && inviteId == emailToInviteId(incoming().email)
@@ -843,7 +864,7 @@ service cloud.firestore {
         && isOrgAdmin(existing().orgId)
         && incoming().invitedBy == request.auth.uid
         && incoming().createdAt == request.time;
-      allow delete: if isValidId(inviteId) && (isSuperAdmin() || isOrgAdmin(resource.data.orgId));
+      allow delete: if isValidId(inviteId) && (isSuperAdmin() || isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /settings/{settingId} {
@@ -878,12 +899,12 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['nextMemoSeq', 'updatedBy', 'updatedAt'])
           )
         );
-      allow delete: if false;
+      allow delete: if isValidId(settingId) && (isSuperAdmin() || isOrgAdmin(settingId) || isShopOwner(settingId));
     }
 
     match /products/{productId} {
       allow get: if isValidId(productId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(productId)
         && isOrgAdmin(incoming().orgId)
         && isValidProduct(incoming())
@@ -904,12 +925,12 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['stockQty', 'damagedQty', 'branchStocks', 'batches', 'availableSerials', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(productId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(productId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /dealers/{dealerId} {
       allow get: if isValidId(dealerId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(dealerId)
         && isOrgMember(incoming().orgId)
         && isValidDealer(incoming())
@@ -930,12 +951,12 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['currentDue', 'totalPurchased', 'preferredCourier', 'address', 'dueDate', 'loyaltyPoints', 'lastRemindedAt', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(dealerId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(dealerId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /sales/{saleId} {
       allow get: if isValidId(saleId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(saleId)
         && isOrgMember(incoming().orgId)
         && isValidSaleMemo(incoming())
@@ -960,12 +981,12 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'dueAmount', 'paymentStatus', 'courierSlipNo', 'courierName', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(saleId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(saleId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /shipments/{shipmentId} {
       allow get: if isValidId(shipmentId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(shipmentId)
         && isOrgAdmin(incoming().orgId)
         && isValidChinaShipment(incoming())
@@ -980,14 +1001,15 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(shipmentId)
-        && isOrgAdmin(resource.data.orgId)
-        && (existing().status != 'received' || shipmentId.matches('.*_ship_cn_2026_089$'));
+      allow delete: if isValidId(shipmentId) && (
+        isShopOwner(resource.data.orgId)
+        || (isOrgAdmin(resource.data.orgId) && (existing().status != 'received' || shipmentId.matches('.*_ship_cn_2026_089$')))
+      );
     }
 
     match /rma_claims/{claimId} {
       allow get: if isValidId(claimId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(claimId)
         && isOrgMember(incoming().orgId)
         && isValidRmaClaim(incoming())
@@ -1009,12 +1031,12 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['resolution', 'notes', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(claimId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(claimId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /ledger_entries/{entryId} {
       allow get: if isValidId(entryId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(entryId)
         && isOrgMember(incoming().orgId)
         && isValidLedgerTransaction(incoming())
@@ -1028,12 +1050,12 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(entryId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(entryId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /suppliers/{supplierId} {
       allow get: if isValidId(supplierId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(supplierId)
         && isOrgMember(incoming().orgId)
         && isValidSupplier(incoming())
@@ -1054,12 +1076,12 @@ service cloud.firestore {
             && incoming().diff(existing()).affectedKeys().hasOnly(['currentDue', 'totalPurchased', 'address', 'notes', 'updatedAt'])
           )
         );
-      allow delete: if isValidId(supplierId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(supplierId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /purchases/{purchaseId} {
       allow get: if isValidId(purchaseId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(purchaseId)
         && isOrgAdmin(incoming().orgId)
         && isValidLocalPurchase(incoming())
@@ -1073,12 +1095,12 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(purchaseId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(purchaseId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /payrolls/{payrollId} {
       allow get: if isValidId(payrollId) && isOrgAdmin(resource.data.orgId);
-      allow list: if isOrgAdmin(resource.data.orgId);
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(payrollId)
         && isOrgAdmin(incoming().orgId)
         && isValidStaffPayroll(incoming())
@@ -1092,23 +1114,24 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(payrollId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(payrollId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /audit_logs/{logId} {
       allow get: if isValidId(logId) && isOrgAdmin(resource.data.orgId);
-      allow list: if isOrgAdmin(resource.data.orgId);
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(logId)
         && isOrgMember(incoming().orgId)
         && isValidAuditLog(incoming())
         && incoming().actorUid == request.auth.uid
         && incoming().createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if isValidId(logId) && (isSuperAdmin() || isShopOwner(resource.data.orgId));
     }
 
     match /cash_closings/{closingId} {
       allow get: if isValidId(closingId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(closingId)
         && isOrgMember(incoming().orgId)
         && isValidCashClosing(incoming())
@@ -1122,12 +1145,12 @@ service cloud.firestore {
         && incoming().closedBy == existing().closedBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(closingId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(closingId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /branches/{branchId} {
       allow get: if isValidId(branchId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(branchId)
         && isOrgAdmin(incoming().orgId)
         && isValidBranch(incoming())
@@ -1141,12 +1164,12 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(branchId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(branchId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /stock_transfers/{transferId} {
       allow get: if isValidId(transferId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(transferId)
         && isOrgMember(incoming().orgId)
         && isValidStockTransfer(incoming())
@@ -1160,12 +1183,12 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(transferId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(transferId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /purchase_returns/{returnId} {
       allow get: if isValidId(returnId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(returnId)
         && isOrgAdmin(incoming().orgId)
         && isValidPurchaseReturn(incoming())
@@ -1179,36 +1202,36 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(returnId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(returnId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /stock_adjustments/{adjId} {
       allow get: if isValidId(adjId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(adjId)
         && isOrgMember(incoming().orgId)
         && isValidStockAdjustment(incoming())
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isValidId(adjId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(adjId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /stock_movements/{movId} {
       allow get: if isValidId(movId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(movId)
         && isOrgMember(incoming().orgId)
         && isValidStockMovement(incoming())
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time;
       allow update: if false;
-      allow delete: if isValidId(movId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(movId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /purchase_orders/{poId} {
       allow get: if isValidId(poId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(poId)
         && isOrgAdmin(incoming().orgId)
         && isValidPurchaseOrder(incoming())
@@ -1222,12 +1245,12 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(poId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(poId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
 
     match /product_bundles/{bundleId} {
       allow get: if isValidId(bundleId) && isOrgMember(resource.data.orgId);
-      allow list: if isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(bundleId)
         && isOrgAdmin(incoming().orgId)
         && isValidProductBundle(incoming())
@@ -1241,7 +1264,7 @@ service cloud.firestore {
         && incoming().createdBy == existing().createdBy
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
-      allow delete: if isValidId(bundleId) && isOrgAdmin(resource.data.orgId);
+      allow delete: if isValidId(bundleId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
   }
 }

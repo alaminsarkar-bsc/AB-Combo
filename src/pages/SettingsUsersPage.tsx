@@ -36,6 +36,7 @@ import {
   SUPPORT_WHATSAPP_HREF,
 } from '../components/HishabDeskLogo';
 import { triggerApkDownload } from '../components/AppInstallCenter';
+import { DeleteAccountModal } from '../components/DeleteAccountModal';
 import { UserAvatar } from '../components/UserAvatar';
 import {
   BUSINESS_PRESETS,
@@ -113,6 +114,7 @@ interface SettingsUsersPageProps {
   onOpenInstallModal?: () => void;
   onOpenDriveBackup?: () => void;
   onOpenHelpDesk?: () => void;
+  onAccountDeleted?: () => void;
 }
 
 export function SettingsUsersPage({
@@ -138,12 +140,17 @@ export function SettingsUsersPage({
   onOpenInstallModal,
   onOpenDriveBackup,
   onOpenHelpDesk,
+  onAccountDeleted,
 }: SettingsUsersPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
   const [settingsTab, setSettingsTab] = useState<
     'store' | 'users' | 'billing' | 'tools' | 'support'
   >('store');
+  const [deleteAccountOpen, setDeleteAccountOpen] = useState(false);
+  const canSelfDelete =
+    !isSuperAdmin && !isSuperAdminEmail(profile.email) && orgId !== 'default_store';
+  const isShopOwnerAccount = orgId === `shop_${uid}`;
   const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
   const [myDesignation, setMyDesignation] = useState(profile.designation || '');
   const [myPhotoUrl, setMyPhotoUrl] = useState(profile.photoUrl || '');
@@ -1222,16 +1229,37 @@ export function SettingsUsersPage({
             {profileErr && <p className="text-red-600 font-medium">{profileErr}</p>}
             {profileMsg && <p className="text-emerald-600 font-medium">{profileMsg}</p>}
 
-            <button
-              type="submit"
-              disabled={savingProfile || uploadingPhoto}
-              className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-lg disabled:opacity-50"
-            >
-              <Save className="w-3.5 h-3.5" />
-              {savingProfile
-                ? t.loading
-                : L('প্রোফাইল আপডেট করুন', 'Update Profile', 'प्रोफ़ाइल अपडेट करें', 'پروفائل اپ ڈیٹ کریں')}
-            </button>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <button
+                type="submit"
+                disabled={savingProfile || uploadingPhoto}
+                className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 dark:bg-blue-600 text-white font-semibold rounded-lg disabled:opacity-50"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {savingProfile
+                  ? t.loading
+                  : L('প্রোফাইল আপডেট করুন', 'Update Profile', 'प्रोफ़ाइल अपडेट करें', 'پروفائل اپ ڈیٹ کریں')}
+              </button>
+              {canSelfDelete && (
+                <button
+                  type="button"
+                  onClick={() => setDeleteAccountOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 hover:text-red-700 dark:text-red-400 dark:hover:text-red-300"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>
+                    {isShopOwnerAccount
+                      ? L(
+                          'সব ডাটাসহ অ্যাকাউন্ট বাতিল করুন',
+                          'Delete Account & All Data',
+                          'सारे डेटा सहित खाता हटाएँ',
+                          'تمام ڈیٹا سمیت اکاؤنٹ حذف کریں'
+                        )
+                      : L('আমার অ্যাকাউন্ট বাতিল করুন', 'Delete My Account', 'मेरा खाता हटाएँ', 'میرا اکاؤنٹ حذف کریں')}
+                  </span>
+                </button>
+              )}
+            </div>
           </form>
           )}
 
@@ -1947,6 +1975,61 @@ export function SettingsUsersPage({
         </div>
       )}
 
+      {/* Danger Zone — Permanent Account & Data Deletion */}
+      {settingsTab === 'tools' && canSelfDelete && (
+        <div className="bg-red-50/60 dark:bg-red-950/20 border border-red-200 dark:border-red-900/80 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
+          <div className="flex items-start gap-3">
+            <div className="w-10 h-10 rounded-xl bg-red-600 text-white flex items-center justify-center shrink-0">
+              <AlertTriangle className="w-5 h-5" />
+            </div>
+            <div className="space-y-1 max-w-2xl">
+              <div className="font-bold text-red-900 dark:text-red-200 text-sm">
+                {isShopOwnerAccount
+                  ? L(
+                      'অ্যাকাউন্ট ও সমস্ত ডাটা স্থায়ীভাবে বাতিল করুন (Danger Zone)',
+                      'Danger Zone — Delete Account & All Store Data',
+                      'खतरा क्षेत्र — सारे डेटा सहित खाता हटाएँ',
+                      'خطرناک زون — تمام ڈیٹا سمیت اکاؤنٹ حذف کریں'
+                    )
+                  : L(
+                      'ব্যক্তিগত অ্যাকাউন্ট বাতিল করুন (Danger Zone)',
+                      'Danger Zone — Delete My Account',
+                      'खतरा क्षेत्र — मेरा खाता हटाएँ',
+                      'خطرناک زون — میرا اکاؤنٹ حذف کریں'
+                    )}
+              </div>
+              <p className="text-red-800/85 dark:text-red-300/90 leading-relaxed">
+                {isShopOwnerAccount
+                  ? L(
+                      'ডাটাবেস থেকে আপনার দোকানের সকল প্রোডাক্ট, মেমো, ডিলার, ক্যাশবুক, সেটিংস ও লগইন অ্যাকাউন্ট স্থায়ীভাবে মুছে যাবে। পরে এই একই Gmail দিয়ে আবার একদম নতুন অ্যাকাউন্ট খুলতে পারবেন।',
+                      'Permanently removes all products, memos, dealers, cashbook, settings, and your login account from the database. You can sign up fresh anytime using the same Gmail.',
+                      'डेटाबेस से दुकान का सारा डेटा व आपका लॉगिन खाता स्थायी रूप से हट जाएगा। बाद में इसी Gmail से नया खाता बना सकते हैं।',
+                      'ڈیٹا بیس سے دکان کا تمام ڈیٹا اور آپ کا لاگ ان اکاؤنٹ مستقل طور پر حذف ہو جائے گا۔ بعد میں اسی Gmail سے نیا اکاؤنٹ بنا سکتے ہیں۔'
+                    )
+                  : L(
+                      'শুধু আপনার ব্যক্তিগত প্রোফাইল ও লগইন অ্যাকাউন্ট মুছে যাবে — দোকানের মূল ডাটা সুরক্ষিত থাকবে। পরে একই Gmail দিয়ে আবার নতুন করে জয়েন বা অ্যাকাউন্ট খুলতে পারবেন।',
+                      'Only your personal profile and login account will be deleted — the store data stays safe. You can re-register anytime using the same Gmail.',
+                      'केवल आपकी प्रोफ़ाइल और लॉगिन खाता हटेगा — मुख्य दुकान का डेटा सुरक्षित रहेगा। बाद में इसी Gmail से नया खाता बना सकते हैं।',
+                      'صرف آپ کا ذاتی پروفائل اور لاگ ان اکاؤنٹ حذف ہوگا — مرکزی دکان کا ڈیٹا محفوظ رہے گا۔ بعد میں اسی Gmail سے نیا اکاؤنٹ بنا سکتے ہیں۔'
+                    )}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setDeleteAccountOpen(true)}
+            className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-xl whitespace-nowrap"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>
+              {isShopOwnerAccount
+                ? L('অ্যাকাউন্ট বাতিল করুন', 'Delete Account', 'खाता हटाएँ', 'اکاؤنٹ حذف کریں')
+                : L('আমার অ্যাকাউন্ট মুছুন', 'Delete My Account', 'मेरा खाता हटाएँ', 'میرا اکاؤنٹ حذف کریں')}
+            </span>
+          </button>
+        </div>
+      )}
+
       {/* Help Desk Phone & WhatsApp Support Card */}
       {settingsTab === 'support' && (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
@@ -2166,6 +2249,24 @@ export function SettingsUsersPage({
           </div>
         </div>
       </div>
+      )}
+
+      {canSelfDelete && (
+        <DeleteAccountModal
+          open={deleteAccountOpen}
+          onClose={() => setDeleteAccountOpen(false)}
+          lang={lang}
+          orgId={orgId}
+          uid={uid}
+          email={profile.email}
+          shopName={settings.shopName || shopTenant?.shopName}
+          settings={settings}
+          isOwner={isShopOwnerAccount}
+          onDeleted={() => {
+            setDeleteAccountOpen(false);
+            onAccountDeleted?.();
+          }}
+        />
       )}
     </div>
   );

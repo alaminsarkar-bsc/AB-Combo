@@ -503,8 +503,8 @@ export function AppInstallModal({
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
             <button
               type="button"
-              onClick={() => {
-                downloadNodeDesktopExeKit(liveUrl);
+              onClick={async () => {
+                await downloadNodeDesktopExeKit(liveUrl);
                 setKitDownloaded(true);
               }}
               className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3.5 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white font-semibold rounded-xl"

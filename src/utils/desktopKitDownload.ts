@@ -14,7 +14,7 @@ function crc32(bytes: Uint8Array): number {
 
 interface ZipEntryInput {
   name: string;
-  content: string;
+  content: string | Uint8Array;
 }
 
 export function buildZipBlob(entries: ZipEntryInput[]): Blob {
@@ -25,7 +25,8 @@ export function buildZipBlob(entries: ZipEntryInput[]): Blob {
 
   for (const entry of entries) {
     const nameBytes = encoder.encode(entry.name);
-    const dataBytes = encoder.encode(entry.content);
+    const dataBytes =
+      typeof entry.content === 'string' ? encoder.encode(entry.content) : entry.content;
     const checksum = crc32(dataBytes);
     const size = dataBytes.length;
 
@@ -127,12 +128,39 @@ export function downloadWindowsLauncherBat(appUrl: string) {
   triggerFileDownload(new Blob([bat], { type: 'text/plain;charset=utf-8' }), 'HishabDesk-Desktop-Launcher.bat');
 }
 
-export function downloadNodeDesktopExeKit(appUrl: string) {
+async function fetchBinaryAsset(relativePath: string): Promise<Uint8Array | null> {
+  try {
+    const base = import.meta.env.BASE_URL || './';
+    const normalizedBase = base.endsWith('/') ? base : `${base}/`;
+    const url = `${normalizedBase}${relativePath.replace(/^\/+/, '')}`;
+    const res = await fetch(url, { cache: 'no-cache' });
+    if (!res.ok) return null;
+    const buf = await res.arrayBuffer();
+    return new Uint8Array(buf);
+  } catch {
+    return null;
+  }
+}
+
+export async function downloadNodeDesktopExeKit(appUrl: string): Promise<void> {
   const safeUrl = appUrl.replace(/[^a-zA-Z0-9:/._-]/g, '');
 
+  const [iconIcoBytes, iconPngBytes] = await Promise.all([
+    fetchBinaryAsset('icon.ico'),
+    fetchBinaryAsset('pwa-512x512.png'),
+  ]);
+
+  const hasIco = Boolean(iconIcoBytes && iconIcoBytes.length > 0);
+  const hasPng = Boolean(iconPngBytes && iconPngBytes.length > 0);
+
   const mainCjs = `const { app, BrowserWindow, shell } = require('electron');
+const path = require('path');
 
 const APP_URL = '${safeUrl}';
+
+if (process.platform === 'win32') {
+  app.setAppUserModelId('com.rahelitbd.hishabdesk');
+}
 
 function createWindow() {
   const win = new BrowserWindow({
@@ -141,6 +169,7 @@ function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: 'HishabDesk — RahelITbd',
+    icon: path.join(__dirname, ${hasPng ? "'icon.png'" : "'build/icon.ico'"}),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,
@@ -170,6 +199,8 @@ app.on('window-all-closed', () => {
 });
 `;
 
+  const winIconPath = hasIco ? 'build/icon.ico' : hasPng ? 'icon.png' : undefined;
+
   const pkgJson = JSON.stringify(
     {
       name: 'hishabdesk-desktop',
@@ -190,8 +221,15 @@ app.on('window-all-closed', () => {
         productName: 'HishabDesk',
         copyright: '© Al Amin Hardware Academy · Software by RahelITbd',
         directories: { output: 'output' },
+        files: [
+          'main.cjs',
+          'package.json',
+          ...(hasPng ? ['icon.png'] : []),
+          ...(hasIco ? ['build/icon.ico'] : []),
+        ],
         win: {
           target: ['nsis'],
+          ...(winIconPath ? { icon: winIconPath } : {}),
           artifactName: 'HishabDesk-Setup-${version}.${ext}',
         },
         nsis: {
@@ -201,6 +239,13 @@ app.on('window-all-closed', () => {
           createDesktopShortcut: true,
           createStartMenuShortcut: true,
           shortcutName: 'HishabDesk',
+          ...(hasIco
+            ? {
+                installerIcon: 'build/icon.ico',
+                uninstallerIcon: 'build/icon.ico',
+                installerHeaderIcon: 'build/icon.ico',
+              }
+            : {}),
         },
       },
     },
@@ -228,7 +273,7 @@ app.on('window-all-closed', () => {
     '  pause',
     '  exit /b 1',
     ')',
-    'echo [2/2] Building HishabDesk-Setup-1.0.0.exe (Installer)...',
+    'echo [2/2] Building HishabDesk-Setup-1.0.0.exe (Installer with Icon)...',
     'call npm run build:exe',
     'echo.',
     'echo Done! Double-click "output\\HishabDesk-Setup-1.0.0.exe" to install on any Windows PC!',
@@ -243,6 +288,10 @@ app.on('window-all-closed', () => {
     'Software Company: RahelITbd',
     '================================================',
     '',
+    'Included Icons:',
+    '- build/icon.ico (Multi-size Windows EXE, Installer & Desktop Shortcut icon)',
+    '- icon.png (Taskbar & Window Title Bar icon)',
+    '',
     'Requirements:',
     '1. Install Node.js LTS (https://nodejs.org) on your Windows PC.',
     '',
@@ -255,17 +304,26 @@ app.on('window-all-closed', () => {
     '  npm install',
     '  npm run build:exe',
     '',
-    'NOTE: If you previously saw an .exe that opened without installing, that was the Portable version.',
-    'This updated config builds ONLY the proper Windows Setup Installer (Next -> Install -> Desktop Shortcut).',
+    'TIP: If Windows still shows an old cached icon after rebuilding,',
+    'rename the .exe or run: ie4uinit.exe -show',
     '',
   ].join('\r\n');
 
-  const zip = buildZipBlob([
+  const entries: ZipEntryInput[] = [
     { name: 'HishabDesk-Desktop/main.cjs', content: mainCjs },
     { name: 'HishabDesk-Desktop/package.json', content: pkgJson },
     { name: 'HishabDesk-Desktop/BUILD-EXE.bat', content: buildBat },
     { name: 'HishabDesk-Desktop/README.txt', content: readmeTxt },
-  ]);
+  ];
+
+  if (iconIcoBytes) {
+    entries.push({ name: 'HishabDesk-Desktop/build/icon.ico', content: iconIcoBytes });
+  }
+  if (iconPngBytes) {
+    entries.push({ name: 'HishabDesk-Desktop/icon.png', content: iconPngBytes });
+  }
+
+  const zip = buildZipBlob(entries);
 
   triggerFileDownload(zip, 'HishabDesk-NodeJS-Desktop-EXE-Kit.zip');
 }

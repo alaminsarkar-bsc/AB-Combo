@@ -15,7 +15,8 @@ export const DigitalMemoVerifyView: React.FC<DigitalMemoVerifyViewProps> = ({ me
   const isPaid = memo.u <= 0;
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-6 px-4 sm:py-10 print:bg-white print:text-slate-950 print:p-0">
+    <div className="print-modal-root min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 py-6 px-4 sm:py-10 print:bg-white print:text-slate-950 print:p-0">
+      <style>{'@media print { @page { size: A4 portrait; margin: 10mm; } }'}</style>
       <div className="max-w-lg mx-auto">
         <div className="mb-4 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-2">
@@ -45,7 +46,7 @@ export const DigitalMemoVerifyView: React.FC<DigitalMemoVerifyViewProps> = ({ me
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm print:border-slate-300 print:shadow-none">
+        <div className="print-sheet print-verify-memo bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden shadow-sm print:border-slate-300 print:shadow-none">
           <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-emerald-50/70 dark:bg-emerald-950/30 flex items-center justify-between gap-3">
             <div className="flex items-center gap-2.5 min-w-0">
               <ShieldCheck className="w-5 h-5 text-emerald-600 dark:text-emerald-400 shrink-0" />

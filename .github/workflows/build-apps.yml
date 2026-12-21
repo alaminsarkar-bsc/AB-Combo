@@ -45,9 +45,18 @@ jobs:
               appId: 'com.rahelitbd.hishabdesk',
               productName: 'HishabDesk',
               directories: { output: 'release-win' },
-              files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png'],
-              win: { target: ['nsis'], icon: 'public/pwa-512x512.png', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
-              nsis: { oneClick: false, allowToChangeInstallationDirectory: true, createDesktopShortcut: true, createStartMenuShortcut: true, shortcutName: 'HishabDesk' }
+              files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png', 'public/icon.ico'],
+              win: { target: ['nsis'], icon: 'public/icon.ico', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
+              nsis: {
+                oneClick: false,
+                allowToChangeInstallationDirectory: true,
+                createDesktopShortcut: true,
+                createStartMenuShortcut: true,
+                shortcutName: 'HishabDesk',
+                installerIcon: 'public/icon.ico',
+                uninstallerIcon: 'public/icon.ico',
+                installerHeaderIcon: 'public/icon.ico'
+              }
             };
             fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
           "

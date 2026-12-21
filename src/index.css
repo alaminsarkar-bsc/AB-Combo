@@ -137,9 +137,22 @@ html[lang="bn"] .text-\[10px\] {
   }
 }
 
-/* Print Engine: supports A4 Wholesale Memo, 80mm POS Thermal Receipt, Courier Slip & Barcode Stickers */
+/* Print Engine: A4, A5, 80mm Thermal, 58mm Thermal, 4x6 Courier Slip & Barcode Stickers */
 @media print {
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  html,
   body {
+    width: auto !important;
+    height: auto !important;
+    min-height: 0 !important;
+    overflow: visible !important;
     background: #ffffff !important;
     color: #000000 !important;
     margin: 0 !important;
@@ -154,32 +167,159 @@ html[lang="bn"] .text-\[10px\] {
     display: block !important;
   }
 
+  .print-modal-root {
+    position: static !important;
+    inset: auto !important;
+    display: block !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    background: #ffffff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .print-avoid-break,
+  .print-sheet tr {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-sheet thead {
+    display: table-header-group !important;
+  }
+
+  .print-sheet {
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 auto !important;
+  }
+
+  /* A4 Portrait (210mm x 297mm, @page margin 8mm => 194mm usable width) */
   .print-a4 {
-    width: 210mm;
-    min-height: 297mm;
-    padding: 12mm;
-    margin: 0 auto;
-    background: #ffffff;
-    color: #000000;
+    width: 100% !important;
+    max-width: 194mm !important;
+    min-height: 0 !important;
+    padding: 4mm !important;
+    border: none !important;
+    font-size: 11px !important;
+    line-height: 1.38 !important;
   }
 
+  /* A5 Portrait (148mm x 210mm, @page margin 6mm => 136mm usable width) */
+  .print-a5 {
+    width: 100% !important;
+    max-width: 136mm !important;
+    min-height: 0 !important;
+    padding: 2mm !important;
+    border: none !important;
+    font-size: 9.5px !important;
+    line-height: 1.32 !important;
+  }
+
+  .print-a5 h1 {
+    font-size: 16px !important;
+    line-height: 1.2 !important;
+  }
+
+  .print-a5 table th,
+  .print-a5 table td {
+    padding: 3px 4px !important;
+    font-size: 9px !important;
+  }
+
+  .print-a4 table th,
+  .print-a4 table td {
+    padding: 4px 6px !important;
+    font-size: 10.5px !important;
+  }
+
+  .print-a4 table,
+  .print-a5 table {
+    width: 100% !important;
+    word-break: break-word !important;
+  }
+
+  /* 80mm Thermal POS Receipt (@page size 80mm auto, margin 2mm => 76mm usable) */
   .print-thermal {
-    width: 78mm;
-    padding: 4mm;
-    margin: 0 auto;
-    background: #ffffff;
-    color: #000000;
-    font-size: 11px;
-    line-height: 1.35;
+    width: 74mm !important;
+    max-width: 74mm !important;
+    padding: 1.5mm !important;
+    border: none !important;
+    margin: 0 auto !important;
+    font-size: 10.5px !important;
+    line-height: 1.3 !important;
   }
 
+  /* 58mm Mini Thermal POS Receipt (@page size 58mm auto, margin 1.5mm => 55mm usable) */
+  .print-thermal-58 {
+    width: 53mm !important;
+    max-width: 53mm !important;
+    padding: 1mm !important;
+    border: none !important;
+    margin: 0 auto !important;
+    font-size: 9px !important;
+    line-height: 1.25 !important;
+  }
+
+  /* 4x6 in Courier Parcel Slip (100mm x 150mm, @page margin 3mm => 94mm usable) */
+  .print-courier {
+    width: 94mm !important;
+    max-width: 94mm !important;
+    min-height: 0 !important;
+    padding: 3.5mm !important;
+    margin: 0 auto !important;
+    border-width: 1.5px !important;
+    border-color: #000000 !important;
+  }
+
+  /* Barcode Stickers Sheet (A4 Portrait) */
   .print-labels {
-    width: 100%;
-    background: #ffffff;
-    color: #000000;
+    width: 100% !important;
+    max-width: 198mm !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  /* Verified Digital Memo (A4 / A5 clean single sheet) */
+  .print-verify-memo {
+    width: 100% !important;
+    max-width: 136mm !important;
+    margin: 0 auto !important;
+    padding: 0 !important;
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+
+  /* Prevent inflated screen Bangla font overrides from breaking narrow receipts */
+  html[lang="bn"] .print-thermal .text-xs,
+  html[lang="bn"] .print-thermal-58 .text-xs,
+  html[lang="bn"] .print-a5 .text-xs {
+    font-size: inherit !important;
+    line-height: inherit !important;
+  }
+
+  html[lang="bn"] .print-thermal .text-\[11px\],
+  html[lang="bn"] .print-thermal .text-\[10px\],
+  html[lang="bn"] .print-thermal-58 .text-\[11px\],
+  html[lang="bn"] .print-thermal-58 .text-\[10px\],
+  html[lang="bn"] .print-a5 .text-\[11px\],
+  html[lang="bn"] .print-a5 .text-\[10px\] {
+    font-size: 9px !important;
+    line-height: 1.28 !important;
+  }
+
+  html[lang="bn"] .print-a4 .text-xs {
+    font-size: 11px !important;
+    line-height: 1.38 !important;
   }
 
   @page {
-    margin: 6mm;
+    size: A4 portrait;
+    margin: 8mm;
   }
 }

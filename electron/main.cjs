@@ -42,6 +42,9 @@ function startLocalStaticServer() {
 }
 
 async function createWindow() {
+  if (process.platform === 'win32') {
+    app.setAppUserModelId('com.rahelitbd.hishabdesk');
+  }
   const startUrl = await startLocalStaticServer();
 
   const win = new BrowserWindow({
@@ -50,7 +53,12 @@ async function createWindow() {
     minWidth: 960,
     minHeight: 640,
     title: 'HishabDesk — RahelITbd',
-    icon: path.join(__dirname, '..', 'public', 'pwa-512x512.png'),
+    icon: path.join(
+      __dirname,
+      '..',
+      'public',
+      process.platform === 'win32' ? 'icon.ico' : 'pwa-512x512.png'
+    ),
     autoHideMenuBar: true,
     webPreferences: {
       contextIsolation: true,

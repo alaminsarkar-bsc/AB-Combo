@@ -1,6 +1,6 @@
 import { MessageCircle, Printer, Receipt, ShieldCheck, Truck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Product, SaleMemo, StoreSettings } from '../types';
 import { decodeDigitalMemoParam, encodeDigitalMemoUrl } from '../utils/digitalMemo';
 import {
@@ -15,7 +15,15 @@ import {
 import { BarcodeSvg } from './BarcodeTools';
 import { DigitalMemoVerifyView } from './DigitalMemoVerifyView';
 
-export type PrintFormat = 'a4' | 'thermal' | 'courier';
+export type PrintFormat = 'a4' | 'a5' | 'thermal' | 'thermal58' | 'courier';
+
+const PAGE_CSS_BY_FORMAT: Record<PrintFormat, string> = {
+  a4: '@media print { @page { size: A4 portrait; margin: 8mm; } }',
+  a5: '@media print { @page { size: A5 portrait; margin: 6mm; } }',
+  thermal: '@media print { @page { size: 80mm auto; margin: 2mm; } }',
+  thermal58: '@media print { @page { size: 58mm auto; margin: 1.5mm; } }',
+  courier: '@media print { @page { size: 100mm 150mm; margin: 3mm; } }',
+};
 
 interface PrintMemoModalProps {
   sale: SaleMemo | null;
@@ -34,6 +42,10 @@ export function PrintMemoModal({
 }: PrintMemoModalProps) {
   const [format, setFormat] = useState<PrintFormat>(initialFormat);
   const [previewQrOpen, setPreviewQrOpen] = useState(false);
+
+  useEffect(() => {
+    setFormat(initialFormat);
+  }, [initialFormat, sale?.id]);
 
   const verifyUrl = useMemo(
     () => (sale ? encodeDigitalMemoUrl(sale, settings) : ''),
@@ -68,45 +80,70 @@ export function PrintMemoModal({
     sale.courierCharge;
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 overflow-y-auto p-4 print:p-0 print:bg-white print:static">
+    <div className="print-modal-root fixed inset-0 z-50 bg-slate-950/75 overflow-y-auto p-3 sm:p-4 print:p-0 print:bg-white print:static">
+      <style>{PAGE_CSS_BY_FORMAT[format]}</style>
       {/* Screen-only toolbar */}
       <div className="no-print max-w-4xl mx-auto mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
+        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-100 dark:bg-slate-800 rounded-lg">
           <button
             type="button"
             onClick={() => setFormat('a4')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               format === 'a4'
                 ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             <Printer className="w-3.5 h-3.5" />
-            A4 Wholesale Memo
+            A4 Memo
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormat('a5')}
+            className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              format === 'a5'
+                ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Printer className="w-3.5 h-3.5" />
+            A5 Memo
           </button>
           <button
             type="button"
             onClick={() => setFormat('thermal')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               format === 'thermal'
                 ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             <Receipt className="w-3.5 h-3.5" />
-            80mm Thermal POS
+            80mm POS
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormat('thermal58')}
+            className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              format === 'thermal58'
+                ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Receipt className="w-3.5 h-3.5" />
+            58mm POS
           </button>
           <button
             type="button"
             onClick={() => setFormat('courier')}
-            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+            className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
               format === 'courier'
                 ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
                 : 'text-slate-600 dark:text-slate-300'
             }`}
           >
             <Truck className="w-3.5 h-3.5" />
-            Courier Parcel Slip
+            4×6 Courier
           </button>
         </div>
 
@@ -160,9 +197,15 @@ export function PrintMemoModal({
         </div>
       </div>
 
-      {/* Printable Surface */}
-      {format === 'a4' && (
-        <div className="print-a4 bg-white text-slate-900 max-w-4xl mx-auto border border-slate-300 print:border-none rounded-lg print:rounded-none p-8 space-y-5 text-xs">
+      {/* Printable Surface: A4 & A5 Wholesale / Retail Memo */}
+      {(format === 'a4' || format === 'a5') && (
+        <div
+          className={`print-sheet ${
+            format === 'a5'
+              ? 'print-a5 max-w-[148mm] p-4 space-y-3 text-[10px]'
+              : 'print-a4 max-w-[210mm] p-7 space-y-4 text-xs'
+          } bg-white text-slate-900 mx-auto border border-slate-300 print:border-none rounded-lg print:rounded-none`}
+        >
           {/* Header */}
           <div className="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-4">
             <div className="space-y-1">
@@ -292,7 +335,7 @@ export function PrintMemoModal({
           </table>
 
           {/* Summary & Ledger Balance */}
-          <div className="grid grid-cols-12 gap-4 items-start">
+          <div className={`print-avoid-break grid grid-cols-12 ${format === 'a5' ? 'gap-2.5' : 'gap-4'} items-start`}>
             <div className="col-span-7 space-y-2">
               <div className="border border-slate-300 rounded p-2.5 bg-slate-50">
                 <p className="font-semibold text-slate-800">
@@ -382,7 +425,7 @@ export function PrintMemoModal({
           </div>
 
           {/* Signatures */}
-          <div className="pt-10 flex justify-between items-end">
+          <div className={`print-avoid-break ${format === 'a5' ? 'pt-6' : 'pt-8'} flex justify-between items-end gap-3`}>
             <div className="text-center w-44 border-t border-slate-400 pt-1 text-[11px]">
               {settings.signLeftLabel || 'Customer / Receiver Signature'}
             </div>
@@ -401,8 +444,14 @@ export function PrintMemoModal({
         </div>
       )}
 
-      {format === 'thermal' && (
-        <div className="print-thermal bg-white text-black mx-auto border border-slate-300 print:border-none p-4 font-mono text-[11px]">
+      {(format === 'thermal' || format === 'thermal58') && (
+        <div
+          className={`print-sheet ${
+            format === 'thermal58'
+              ? 'print-thermal-58 w-[58mm] p-2.5 text-[9.5px]'
+              : 'print-thermal w-[80mm] p-3.5 text-[11px]'
+          } bg-white text-black mx-auto border border-slate-300 print:border-none font-mono leading-snug`}
+        >
           <div className="text-center border-b border-dashed border-black pb-2 mb-2">
             <div className="font-bold text-sm">{settings.shopName}</div>
             <div>{settings.address}</div>
@@ -498,12 +547,17 @@ export function PrintMemoModal({
               <p className="text-[10px] font-semibold">{settings.paymentBkashNagad}</p>
             )}
             <p className="text-[10px] leading-tight">{settings.warrantyNotice}</p>
-            <div className="flex justify-center">
-              <BarcodeSvg value={sale.memoNo} height={28} width={1.2} fontSize={10} />
+            <div className="flex justify-center overflow-hidden">
+              <BarcodeSvg
+                value={sale.memoNo}
+                height={format === 'thermal58' ? 22 : 28}
+                width={format === 'thermal58' ? 1.0 : 1.2}
+                fontSize={format === 'thermal58' ? 8 : 10}
+              />
             </div>
             {verifyUrl && (
               <div className="flex flex-col items-center gap-0.5 pt-1">
-                <QRCodeSVG value={verifyUrl} size={74} level="L" />
+                <QRCodeSVG value={verifyUrl} size={format === 'thermal58' ? 58 : 74} level="L" />
                 <span className="text-[9px]">Scan to verify digital memo</span>
               </div>
             )}
@@ -515,7 +569,7 @@ export function PrintMemoModal({
       )}
 
       {format === 'courier' && (
-        <div className="bg-white text-slate-900 max-w-xl mx-auto border-2 border-slate-900 p-6 space-y-4">
+        <div className="print-sheet print-courier print-avoid-break bg-white text-slate-900 w-full max-w-[100mm] mx-auto border-2 border-slate-900 p-5 space-y-3.5">
           <div className="flex items-center justify-between border-b-2 border-slate-900 pb-3">
             <div>
               <p className="text-xs font-bold uppercase tracking-wider">FRAGILE · GLASS LCD PARCEL</p>
@@ -586,7 +640,8 @@ export function PrintBarcodeLabelsModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/75 overflow-y-auto p-4 print:p-0 print:bg-white print:static">
+    <div className="print-modal-root fixed inset-0 z-50 bg-slate-950/75 overflow-y-auto p-4 print:p-0 print:bg-white print:static">
+      <style>{'@media print { @page { size: A4 portrait; margin: 6mm; } }'}</style>
       <div className="no-print max-w-4xl mx-auto mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3 text-xs">
           <span className="font-semibold">
@@ -623,7 +678,7 @@ export function PrintBarcodeLabelsModal({
         </div>
       </div>
 
-      <div className="print-labels max-w-4xl mx-auto bg-white p-4 grid grid-cols-3 gap-3 print:grid-cols-3">
+      <div className="print-sheet print-labels max-w-[210mm] mx-auto bg-white p-4 grid grid-cols-3 gap-2.5 print:grid-cols-3 print:p-0">
         {labels.map(({ product, key }) => (
           <div
             key={key}

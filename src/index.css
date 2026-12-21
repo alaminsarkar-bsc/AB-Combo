@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", "Hind Siliguri", "Noto Sans Devanagari", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Serif Bengali", "Noto Sans Bengali", "Hind Siliguri", "Noto Sans Devanagari", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -16,8 +16,8 @@
   }
 
   html[lang="bn"] {
-    font-family: "Noto Sans Bengali", "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
-    line-height: 1.55;
+    font-family: "Noto Serif Bengali", "Noto Sans Bengali", "Plus Jakarta Sans", ui-serif, Georgia, serif;
+    line-height: 1.58;
     text-rendering: optimizeLegibility;
     font-synthesis-weight: none;
   }
@@ -114,6 +114,27 @@ html[lang="bn"] .text-\[11px\] {
 html[lang="bn"] .text-\[10px\] {
   font-size: 0.6875rem;
   line-height: 1.42;
+}
+
+@keyframes hdSlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.hd-slide-in {
+  animation: hdSlideIn 280ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hd-slide-in {
+    animation: none;
+  }
 }
 
 /* Print Engine: supports A4 Wholesale Memo, 80mm POS Thermal Receipt, Courier Slip & Barcode Stickers */

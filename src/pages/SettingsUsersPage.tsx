@@ -21,6 +21,7 @@ import {
   Save,
   ShieldCheck,
   Smartphone,
+  Store,
   Trash2,
   UserCheck,
   UserCog,
@@ -137,6 +138,9 @@ export function SettingsUsersPage({
 }: SettingsUsersPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
+  const [settingsTab, setSettingsTab] = useState<
+    'store' | 'users' | 'billing' | 'tools' | 'support'
+  >('store');
   const [myDisplayName, setMyDisplayName] = useState(profile.displayName);
   const [myDesignation, setMyDesignation] = useState(profile.designation || '');
   const [myPhotoUrl, setMyPhotoUrl] = useState(profile.photoUrl || '');
@@ -507,9 +511,65 @@ export function SettingsUsersPage({
   const summary = getShopStatusSummary(shopTenant);
   const isOwnerFlagship = shopTenant?.plan === 'owner_lifetime' || orgId === 'default_store';
 
+  const adminTabs: Array<{
+    id: 'store' | 'users' | 'billing' | 'tools' | 'support';
+    label: string;
+    icon: typeof Store;
+  }> = [
+    {
+      id: 'store',
+      label: L('দোকান ও মেমো', 'Store & Memo', 'दुकान व मेमो', 'دکان اور میمو'),
+      icon: Store,
+    },
+    {
+      id: 'users',
+      label: L('স্টাফ ও প্রোফাইল', 'Team & Profile', 'टीम व प्रोफ़ाइल', 'ٹیم اور پروفائل'),
+      icon: Users,
+    },
+    {
+      id: 'billing',
+      label: L('প্ল্যান ও রেফারেল', 'Plan & Referrals', 'प्लान व रेफरल', 'پلان اور ریفرلز'),
+      icon: CreditCard,
+    },
+    {
+      id: 'tools',
+      label: L('ব্যাকআপ ও অ্যাপ', 'Backup & Apps', 'बैकअप व ऐप', 'بیک اپ اور ایپ'),
+      icon: CloudUpload,
+    },
+    {
+      id: 'support',
+      label: L('সাপোর্ট ও তথ্য', 'Support & Info', 'सहायता व जानकारी', 'سپورٹ اور معلومات'),
+      icon: Headphones,
+    },
+  ];
+
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 max-w-[1440px] mx-auto">
+      {/* Segmented Settings Tabs */}
+      <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+        {adminTabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = settingsTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setSettingsTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                isActive
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/80 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : ''}`} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </div>
+
       {/* Subscription & Shop ID Panel */}
+      {settingsTab === 'billing' && (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -689,9 +749,10 @@ export function SettingsUsersPage({
           </form>
         )}
       </div>
+      )}
 
       {/* Admin Controls Strip */}
-      {isActualAdmin && (
+      {settingsTab === 'users' && isActualAdmin && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="space-y-1">
@@ -980,9 +1041,11 @@ export function SettingsUsersPage({
         </div>
       )}
 
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+      {(settingsTab === 'store' || settingsTab === 'users') && (
+      <div className={`grid grid-cols-1 gap-6 items-start ${settingsTab === 'users' ? 'xl:grid-cols-12' : 'max-w-4xl'}`}>
         {/* Left Column: My Profile + Store & Memo Customization */}
-        <div className="xl:col-span-6 space-y-6">
+        <div className={settingsTab === 'users' ? 'xl:col-span-6 space-y-6' : 'space-y-6'}>
+          {settingsTab === 'users' && (
           <form
             onSubmit={handleSaveMyProfile}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
@@ -1167,8 +1230,10 @@ export function SettingsUsersPage({
                 : L('প্রোফাইল আপডেট করুন', 'Update Profile', 'प्रोफ़ाइल अपडेट करें', 'پروفائل اپ ڈیٹ کریں')}
             </button>
           </form>
+          )}
 
           {/* Shop & Memo Print Settings */}
+          {settingsTab === 'store' && (
           <form
             onSubmit={handleSaveSettings}
             className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
@@ -1636,9 +1701,11 @@ export function SettingsUsersPage({
               </button>
             )}
           </form>
+          )}
         </div>
 
         {/* User Roles & Pre-Approve Invites */}
+        {settingsTab === 'users' && (
         <div className="xl:col-span-6 space-y-6">
           {isActualAdmin && (
             <form
@@ -1797,10 +1864,12 @@ export function SettingsUsersPage({
             )}
           </div>
         </div>
+        )}
       </div>
+      )}
 
       {/* Google Drive & Master Merge Backup Card */}
-      {onOpenDriveBackup && (
+      {settingsTab === 'tools' && onOpenDriveBackup && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0">
@@ -1832,7 +1901,7 @@ export function SettingsUsersPage({
       )}
 
       {/* Mobile APK & Desktop EXE Install Card */}
-      {onOpenInstallModal && (
+      {settingsTab === 'tools' && onOpenInstallModal && (
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
           <div className="flex items-start gap-3">
             <div className="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center shrink-0">
@@ -1859,6 +1928,7 @@ export function SettingsUsersPage({
       )}
 
       {/* Help Desk Phone & WhatsApp Support Card */}
+      {settingsTab === 'support' && (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div className="flex items-start gap-3">
           <div className="w-10 h-10 rounded-xl bg-slate-900 dark:bg-emerald-600 text-white flex items-center justify-center shrink-0">
@@ -1917,9 +1987,10 @@ export function SettingsUsersPage({
           )}
         </div>
       </div>
+      )}
 
       {/* Referral & Partner Commission Program */}
-      {(() => {
+      {settingsTab === 'billing' && (() => {
         const refCode = shopTenant?.referralCode || '';
         const refUrl =
           refCode && typeof window !== 'undefined'
@@ -2049,6 +2120,7 @@ export function SettingsUsersPage({
       })()}
 
       {/* Software & Copyright Information */}
+      {settingsTab === 'support' && (
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4 text-xs">
         <div className="flex items-center gap-3">
           <HishabDeskLogo size="md" />
@@ -2074,6 +2146,7 @@ export function SettingsUsersPage({
           </div>
         </div>
       </div>
+      )}
     </div>
   );
 }

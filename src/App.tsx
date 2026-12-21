@@ -1420,11 +1420,11 @@ export default function App() {
   return (
     <div className="min-h-screen w-full max-w-full overflow-x-clip bg-slate-50 dark:bg-slate-950 flex">
       {/* Desktop Sidebar */}
-      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-slate-900 text-slate-200 border-e border-slate-800 shrink-0">
-        <div className="px-5 py-5 border-b border-slate-800 flex items-center gap-3">
+      <aside className="no-print hidden lg:flex lg:w-64 lg:flex-col lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto bg-slate-950 text-slate-200 border-e border-slate-800/80 shrink-0">
+        <div className="px-5 py-4 border-b border-slate-800/80 flex items-center gap-3">
           <HishabDeskLogo size="md" />
           <div className="min-w-0 flex-1">
-            <div className="text-base font-bold tracking-tight text-white truncate">
+            <div className="text-[15px] font-bold tracking-tight text-white truncate">
               {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
             </div>
             <div className="text-[11px] text-slate-400 mt-0.5 truncate">
@@ -1434,7 +1434,7 @@ export default function App() {
           </div>
         </div>
 
-        <nav className="flex-1 px-3 py-4 space-y-1">
+        <nav className="flex-1 px-3 py-4 space-y-0.5">
           {navItems.map((item) => {
             const Icon = item.icon;
             const active = activeTab === item.id;
@@ -1443,58 +1443,61 @@ export default function App() {
                 key={item.id}
                 type="button"
                 onClick={() => setActiveTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium transition-colors whitespace-nowrap ${
+                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-[13px] font-medium transition-colors whitespace-nowrap ${
                   active
-                    ? 'bg-blue-600 text-white'
-                    : 'text-slate-300 hover:bg-slate-800/80 hover:text-white'
+                    ? 'bg-blue-600 text-white shadow-xs'
+                    : 'text-slate-300/90 hover:bg-slate-800/70 hover:text-white'
                 }`}
               >
-                <Icon className="w-4 h-4 shrink-0" />
-                <span>{item.label}</span>
+                <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
+                <span className="truncate">{item.label}</span>
               </button>
             );
           })}
 
-          <div className="pt-3 mt-3 border-t border-slate-800 space-y-1">
+          <div className="pt-3 mt-3 border-t border-slate-800/80 space-y-0.5">
+            <div className="px-3 pb-1 text-[11px] font-medium text-slate-500">
+              {L('সিস্টেম ও সহায়তা', 'Tools & Support', 'टूल्स व सहायता', 'ٹولز اور سپورٹ')}
+            </div>
             <button
               type="button"
               onClick={refreshAllData}
               disabled={dataLoading}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors whitespace-nowrap disabled:opacity-60"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-colors whitespace-nowrap disabled:opacity-60"
             >
-              <RefreshCw className={`w-4 h-4 shrink-0 ${dataLoading ? 'animate-spin text-blue-400' : ''}`} />
+              <RefreshCw className={`w-4 h-4 shrink-0 text-slate-400 ${dataLoading ? 'animate-spin text-blue-400' : ''}`} />
               <span>{L('ডাটা রিফ্রেশ (Sync)', 'Refresh Data', 'डेटा रीफ़्रेश करें', 'ڈیٹا ریفریش کریں')}</span>
             </button>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-colors whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-colors whitespace-nowrap"
             >
-              <RotateCw className="w-4 h-4 shrink-0" />
+              <RotateCw className="w-4 h-4 shrink-0 text-slate-400" />
               <span>{L('অ্যাপ রিলোড (Reload)', 'Reload App', 'ऐप रीलोड करें', 'ایپ ری لوڈ کریں')}</span>
             </button>
             <button
               type="button"
               onClick={() => setDriveModalOpen(true)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-emerald-300 hover:bg-emerald-950/50 hover:text-emerald-200 transition-colors whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-colors whitespace-nowrap"
             >
-              <CloudUpload className="w-4 h-4 shrink-0" />
+              <CloudUpload className="w-4 h-4 shrink-0 text-emerald-400" />
               <span>{L('Google Drive / ব্যাকআপ', 'Drive & Cloud Backup', 'ड्राइव व क्लाउड बैकअप', 'ڈرائیو اور کلاؤڈ بیک اپ')}</span>
             </button>
             <button
               type="button"
               onClick={() => setManualModalOpen(true)}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-amber-300 hover:bg-amber-950/40 hover:text-amber-200 transition-colors whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-colors whitespace-nowrap"
             >
-              <BookOpen className="w-4 h-4 shrink-0" />
+              <BookOpen className="w-4 h-4 shrink-0 text-amber-400" />
               <span>{L('ইউজার ম্যানুয়াল (গাইড)', 'User Manual & Guide', 'यूज़र मैनुअल व गाइड', 'یوزر مینوئل اور گائیڈ')}</span>
             </button>
             <button
               type="button"
               onClick={() => openPublicInfo('help')}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-medium text-blue-300 hover:bg-blue-950/50 hover:text-blue-200 transition-colors whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-colors whitespace-nowrap"
             >
-              <Headphones className="w-4 h-4 shrink-0" />
+              <Headphones className="w-4 h-4 shrink-0 text-blue-400" />
               <span className="truncate">
                 {L(`হেল্প ডেস্ক · ${SUPPORT_PHONE_RAW}`, `Help Desk · ${SUPPORT_PHONE_RAW}`, `सहायता · ${SUPPORT_PHONE_RAW}`, `سپورٹ · ${SUPPORT_PHONE_RAW}`)}
               </span>
@@ -1726,7 +1729,7 @@ export default function App() {
 
       {/* Main Content Area */}
       <div className="flex-1 flex flex-col min-w-0 w-full max-w-full overflow-x-clip">
-        <header className="no-print sticky top-0 z-30 lg:static bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 px-3 sm:px-4 lg:px-6 h-14 lg:h-auto lg:py-3 flex items-center justify-between gap-2 min-w-0 w-full">
+        <header className="no-print sticky top-0 z-30 lg:static bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800/80 px-3 sm:px-4 lg:px-6 h-14 lg:h-[64px] flex items-center justify-between gap-3 min-w-0 w-full">
           <div className="flex items-center gap-2 min-w-0 flex-1">
             <HishabDeskLogo size="sm" className="lg:hidden shrink-0" />
             <div className="min-w-0 flex-1">

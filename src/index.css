@@ -2,7 +2,7 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Hind Siliguri", "Noto Sans Devanagari", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Noto Sans Bengali", "Hind Siliguri", "Noto Sans Devanagari", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
@@ -10,7 +10,24 @@
   html {
     font-family: var(--font-sans);
     -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     overflow-x: clip;
+  }
+
+  html[lang="bn"] {
+    font-family: "Noto Sans Bengali", "Hind Siliguri", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    line-height: 1.55;
+    text-rendering: optimizeLegibility;
+    font-synthesis-weight: none;
+  }
+
+  html[lang="bn"] h1,
+  html[lang="bn"] h2,
+  html[lang="bn"] h3,
+  html[lang="bn"] th,
+  html[lang="bn"] button {
+    font-feature-settings: "kern" 1, "liga" 1;
   }
 
   html[lang="ur"] {
@@ -25,6 +42,44 @@
   body {
     overflow-x: clip;
     max-width: 100%;
+    user-select: none;
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    -webkit-touch-callout: none;
+  }
+
+  /* Keep inputs, textareas, selects, and explicitly marked fields fully selectable & editable */
+  input,
+  textarea,
+  select,
+  option,
+  [contenteditable="true"],
+  [data-allow-select="true"] {
+    user-select: text;
+    -webkit-user-select: text;
+    -moz-user-select: text;
+    -ms-user-select: text;
+    -webkit-touch-callout: default;
+  }
+
+  img,
+  a {
+    -webkit-user-drag: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid rgb(37 99 235 / 0.55);
+    outline-offset: 2px;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgb(148 163 184 / 0.45) transparent;
+  }
+
+  .dark * {
+    scrollbar-color: rgb(71 85 105 / 0.65) transparent;
   }
 
   .tabular-nums {
@@ -34,6 +89,31 @@
   .pb-safe {
     padding-bottom: env(safe-area-inset-bottom, 0px);
   }
+}
+
+/* Bangla optical clarity: crisper matra spacing & comfortable small-text sizing */
+html[lang="bn"] body {
+  letter-spacing: 0.005em;
+}
+
+html[lang="bn"] .tracking-tight,
+html[lang="bn"] .tracking-tighter {
+  letter-spacing: 0;
+}
+
+html[lang="bn"] .text-xs {
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+html[lang="bn"] .text-\[11px\] {
+  font-size: 0.75rem;
+  line-height: 1.46;
+}
+
+html[lang="bn"] .text-\[10px\] {
+  font-size: 0.6875rem;
+  line-height: 1.42;
 }
 
 /* Print Engine: supports A4 Wholesale Memo, 80mm POS Thermal Receipt, Courier Slip & Barcode Stickers */

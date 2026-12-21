@@ -4,9 +4,11 @@ import {
   CalendarPlus,
   Check,
   CheckCircle2,
+  Clock,
   Copy,
   Gift,
   KeyRound,
+  LayoutDashboard,
   MessageCircle,
   Plus,
   RefreshCw,
@@ -37,16 +39,26 @@ interface SuperAdminPageProps {
   uid: string;
 }
 
+type AdminTab = 'overview' | 'shops' | 'keys' | 'referrals';
+type KeyFilter = 'all' | 'unused' | 'used' | 'revoked';
+
 export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
   const L = makeL(lang);
+  const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [shops, setShops] = useState<ShopTenant[]>([]);
   const [keys, setKeys] = useState<LicenseKey[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Shops filters
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
     'all' | 'payment_submitted' | 'pending' | 'active' | 'expired' | 'suspended'
   >('all');
   const [businessFilter, setBusinessFilter] = useState<string>('all');
+
+  // Keys filters
+  const [keyFilter, setKeyFilter] = useState<KeyFilter>('all');
+  const [keySearch, setKeySearch] = useState('');
 
   // Generate License Key Form
   const [plan, setPlan] = useState<'yearly_pro' | 'trial'>('yearly_pro');
@@ -83,6 +95,18 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     [shops]
   );
 
+  const pendingShopsList = useMemo(
+    () =>
+      subscriberShops.filter((s) => {
+        const sum = getShopStatusSummary(s);
+        return (
+          sum.reason === 'pending' ||
+          (Boolean(s.paymentTrxId) && (s.plan === 'trial' || !sum.isActive))
+        );
+      }),
+    [subscriberShops]
+  );
+
   const filteredShops = useMemo(() => {
     const q = search.trim().toLowerCase();
     return subscriberShops.filter((s) => {
@@ -110,15 +134,57 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     });
   }, [subscriberShops, search, statusFilter, businessFilter]);
 
+  const filteredKeys = useMemo(() => {
+    const q = keySearch.trim().toLowerCase();
+    return keys.filter((k) => {
+      if (keyFilter !== 'all' && k.status !== keyFilter) return false;
+      if (!q) return true;
+      return (
+        k.keyCode.toLowerCase().includes(q) ||
+        (k.issuedNote || '').toLowerCase().includes(q) ||
+        (k.redeemedByOrgId || '').toLowerCase().includes(q)
+      );
+    });
+  }, [keys, keyFilter, keySearch]);
+
   const activeSubscribers = subscriberShops.filter((s) => getShopStatusSummary(s).isActive).length;
-  const pendingApprovals = subscriberShops.filter((s) => {
-    const sum = getShopStatusSummary(s);
-    return sum.reason === 'pending' || (Boolean(s.paymentTrxId) && (s.plan === 'trial' || !sum.isActive));
-  }).length;
+  const pendingApprovals = pendingShopsList.length;
   const unusedKeys = keys.filter((k) => k.status === 'unused').length;
+  const usedKeys = keys.filter((k) => k.status === 'used').length;
   const licenseRevenue = keys
     .filter((k) => k.status === 'used')
     .reduce((sum, k) => sum + k.priceBdt, 0);
+
+  const partnerShops = useMemo(
+    () =>
+      [...shops].sort((a, b) => {
+        const pendingA = Math.max(0, (a.commissionEarnedBdt || 0) - (a.commissionPaidBdt || 0));
+        const pendingB = Math.max(0, (b.commissionEarnedBdt || 0) - (b.commissionPaidBdt || 0));
+        if (pendingB !== pendingA) return pendingB - pendingA;
+        if ((b.referralCount || 0) !== (a.referralCount || 0)) {
+          return (b.referralCount || 0) - (a.referralCount || 0);
+        }
+        return Number(Boolean(b.referralCode)) - Number(Boolean(a.referralCode));
+      }),
+    [shops]
+  );
+
+  const totalPendingCommission = useMemo(
+    () =>
+      partnerShops.reduce(
+        (sum, s) => sum + Math.max(0, (s.commissionEarnedBdt || 0) - (s.commissionPaidBdt || 0)),
+        0
+      ),
+    [partnerShops]
+  );
+  const totalEarnedCommission = useMemo(
+    () => partnerShops.reduce((sum, s) => sum + (s.commissionEarnedBdt || 0), 0),
+    [partnerShops]
+  );
+  const totalPaidCommission = useMemo(
+    () => partnerShops.reduce((sum, s) => sum + (s.commissionPaidBdt || 0), 0),
+    [partnerShops]
+  );
 
   const handleGenerateKey = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -195,56 +261,171 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     }
   };
 
-  const partnerShops = useMemo(
-    () =>
-      [...shops].sort((a, b) => {
-        const pendingA = Math.max(0, (a.commissionEarnedBdt || 0) - (a.commissionPaidBdt || 0));
-        const pendingB = Math.max(0, (b.commissionEarnedBdt || 0) - (b.commissionPaidBdt || 0));
-        if (pendingB !== pendingA) return pendingB - pendingA;
-        if ((b.referralCount || 0) !== (a.referralCount || 0)) {
-          return (b.referralCount || 0) - (a.referralCount || 0);
-        }
-        return Number(Boolean(b.referralCode)) - Number(Boolean(a.referralCode));
-      }),
-    [shops]
-  );
-
-  const totalPendingCommission = useMemo(
-    () =>
-      partnerShops.reduce(
-        (sum, s) => sum + Math.max(0, (s.commissionEarnedBdt || 0) - (s.commissionPaidBdt || 0)),
-        0
-      ),
-    [partnerShops]
-  );
-
   const formatWaNumber = (rawPhone: string) => normalizePhoneForWa(rawPhone);
 
-  return (
-    <div className="space-y-6">
-      {/* Header Banner */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <HishabDeskLogo size="md" />
-          <div className="space-y-1">
-            <div className="text-blue-600 font-bold text-xs">
-              HISHABDESK — COMMERCIAL SAAS CONSOLE · RahelITbd · Support: {SUPPORT_PHONE_RAW}
+  const tabs: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard; count?: number }> = [
+    {
+      id: 'overview',
+      label: L('ওভারভিউ', 'Overview', 'ओवरव्यू', 'اوورویو'),
+      icon: LayoutDashboard,
+    },
+    {
+      id: 'shops',
+      label: L('সাবস্ক্রাইবার দোকান', 'Subscriber Shops', 'सब्सक्राइबर दुकानें', 'سبسکرائبر دکانیں'),
+      icon: Building2,
+      count: subscriberShops.length,
+    },
+    {
+      id: 'keys',
+      label: L('লাইসেন্স কী', 'License Keys', 'लाइसेंस की', 'لائسنس کیز'),
+      icon: KeyRound,
+      count: unusedKeys,
+    },
+    {
+      id: 'referrals',
+      label: L('রেফারেল ও কমিশন', 'Referrals & Payouts', 'रेफरल व कमीशन', 'ریفرلز اور کمیشن'),
+      icon: Gift,
+      count: totalPendingCommission > 0 ? partnerShops.filter((s) => (s.commissionEarnedBdt || 0) > (s.commissionPaidBdt || 0)).length : undefined,
+    },
+  ];
+
+  const renderShopRow = (shop: ShopTenant) => {
+    const sum = getShopStatusSummary(shop);
+    const busy = actionBusyId === shop.shopId;
+    const isPaymentPending = Boolean(shop.paymentTrxId) && (shop.plan === 'trial' || !sum.isActive);
+    return (
+      <tr
+        key={shop.shopId}
+        className="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 transition-colors"
+      >
+        <td className="px-4 py-3">
+          <div className="font-semibold text-slate-900 dark:text-white">{shop.shopName}</div>
+          <div className="text-[11px] text-slate-500 mt-0.5">
+            {getPresetShort(getBusinessPreset(shop.businessType), lang)} · {shop.ownerName} · {shop.district} · {shop.phone}
+          </div>
+          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+            {shop.ownerEmail}
+            {shop.referredByCode ? ` · Ref: ${shop.referredByCode}` : ''}
+          </div>
+        </td>
+        <td className="px-4 py-3 space-y-1">
+          {shop.paymentTrxId ? (
+            <div>
+              <div className="font-mono font-semibold text-blue-600 dark:text-blue-400">
+                {shop.paymentMethod || 'bKash'}: {shop.paymentTrxId}
+              </div>
+              {isPaymentPending && (
+                <div className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
+                  {L('পেমেন্ট জমা · অনুমোদনের অপেক্ষায়', 'Payment submitted · Ready', 'भुगतान प्राप्त · स्वीकृति बाकी', 'ادائیگی موصول · منظوری باقی')}
+                </div>
+              )}
             </div>
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">
-              {L(
-                'সাবস্ক্রাইবার দোকানদার ও অটো লাইসেন্স কী অনুমোদন',
-                'Subscriber Shops & Auto-Key Payment Approval',
-                'सब्सक्राइबर दुकानें और ऑटो लाइसेंस की स्वीकृति',
-                'سبسکرائبر دکانیں اور آٹو لائسنس کی منظوری'
-              )}
+          ) : !shop.licenseKey ? (
+            <span className="text-slate-400">
+              {L('TrxID জমা দেয়নি', 'No TrxID yet', 'कोई TrxID नहीं', 'کوئی TrxID نہیں')}
+            </span>
+          ) : null}
+          {shop.licenseKey && (
+            <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+              <span>Key: {shop.licenseKey}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  navigator.clipboard?.writeText(shop.licenseKey || '').catch(() => {});
+                  setCopiedKey(shop.licenseKey || '');
+                }}
+                className="p-0.5 hover:text-blue-600 transition-colors"
+                title="Copy Key"
+              >
+                <Copy className="w-3 h-3" />
+              </button>
+            </div>
+          )}
+        </td>
+        <td className="px-4 py-3">
+          <div
+            className={`font-semibold text-[11px] tracking-wide ${
+              sum.reason === 'active'
+                ? 'text-emerald-600 dark:text-emerald-400'
+                : sum.reason === 'pending'
+                ? 'text-amber-600 dark:text-amber-400'
+                : 'text-red-600 dark:text-red-400'
+            }`}
+          >
+            {shop.plan === 'trial' && sum.isActive ? '15d Trial' : sum.reason.charAt(0).toUpperCase() + sum.reason.slice(1)}
+          </div>
+          <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
+            {sum.isActive
+              ? `${sum.daysLeft}d left · ${formatDateOnly(shop.expiresAt)}`
+              : L('সক্রিয় করা প্রয়োজন', 'Needs activation', 'सक्रिय करना आवश्यक', 'فعال کرنا ضروری')}
+          </div>
+        </td>
+        <td className="px-4 py-3 text-right">
+          <div className="inline-flex flex-wrap justify-end gap-1.5">
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleApproveAndIssueKey(shop, 365)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap disabled:opacity-50 transition-colors ${
+                isPaymentPending
+                  ? 'bg-emerald-600 hover:bg-emerald-700'
+                  : 'bg-blue-600 hover:bg-blue-700'
+              }`}
+            >
+              <CalendarPlus className="w-3.5 h-3.5" />
+              {isPaymentPending
+                ? L('Approve (১ বছর)', 'Approve (1 Yr)', 'स्वीकृत (1 वर्ष)', 'منظور (1 سال)')
+                : sum.isActive && shop.plan === 'yearly_pro'
+                ? '+1 Yr & Key'
+                : 'Activate 1 Yr'}
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleApproveAndIssueKey(shop, 15)}
+              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-50 transition-colors"
+            >
+              15d Trial
+            </button>
+            {sum.reason !== 'suspended' ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleStatusChange(shop.shopId, 'suspended')}
+                className="p-1.5 text-red-600 border border-red-200 dark:border-red-900 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
+                title="Suspend Shop"
+              >
+                <Ban className="w-3.5 h-3.5" />
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => handleStatusChange(shop.shopId, 'active')}
+                className="p-1.5 text-emerald-600 border border-emerald-200 dark:border-emerald-900 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/30 transition-colors"
+                title="Reactivate Shop"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+              </button>
+            )}
+          </div>
+        </td>
+      </tr>
+    );
+  };
+
+  return (
+    <div className="space-y-5 max-w-[1440px] mx-auto">
+      {/* Header Bar */}
+      <div className="flex flex-wrap items-center justify-between gap-4 pb-4 border-b border-slate-200 dark:border-slate-800">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <HishabDeskLogo size="md" className="shrink-0" />
+          <div className="min-w-0">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 dark:text-white truncate">
+              {L('সুপার অ্যাডমিন কনসোল', 'Super Admin Console', 'सुपर एडमिन कंसोल', 'سپر ایڈمن کنسول')}
             </h2>
-            <p className="text-xs text-slate-500">
-              {L(
-                'দোকানদারের পেমেন্ট TrxID যাচাই করে Approve চাপলেই অটো লাইসেন্স কী তৈরি হয়ে ১ বছরের জন্য দোকান চালু হয়ে যাবে।',
-                'Approve payment TrxIDs in one click to auto-generate a license key and unlock the store for 365 days.',
-                'भुगतान TrxID को एक क्लिक में स्वीकृत करें और 365 दिनों के लिए ऑटो लाइसेंस की बनाएं।',
-                'ادائیگی TrxID کی ایک کلک میں منظوری دیں اور 365 دن کے لیے آٹو لائسنس کی جاری کریں۔'
-              )}
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+              HishabDesk · RahelITbd · Support {SUPPORT_PHONE_RAW}
             </p>
           </div>
         </div>
@@ -253,52 +434,83 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
           type="button"
           onClick={loadSaaSData}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+          className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-200 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 whitespace-nowrap shrink-0 transition-colors disabled:opacity-60"
         >
           <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh SaaS Data
+          <span>{L('ডাটা রিফ্রেশ', 'Refresh Data', 'डेटा रीफ़्रेश', 'ڈیٹا ریفریش')}</span>
         </button>
       </div>
 
-      {/* SaaS KPI Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <div className="text-xs text-slate-500">Registered Subscriber Shops</div>
-          <div className="text-2xl font-bold font-mono tabular-nums">
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            {L('মোট সাবস্ক্রাইবার দোকান', 'Subscriber Shops', 'कुल दुकानें', 'کل دکانیں')}
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1.5">
             {subscriberShops.length}
           </div>
-          <div className="text-xs text-emerald-600 font-medium">
-            {activeSubscribers} active yearly plans
+          <div className="text-xs text-emerald-600 dark:text-emerald-400 font-medium mt-1">
+            {activeSubscribers} {L('টি সক্রিয়', 'active', 'सक्रिय', 'فعال')}
           </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <div className="text-xs text-slate-500">Pending Payment Approvals</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-amber-600">
+        <button
+          type="button"
+          onClick={() => {
+            setStatusFilter('payment_submitted');
+            setActiveTab('shops');
+          }}
+          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-700 rounded-xl p-4 sm:p-5 transition-colors"
+        >
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            {L('অনুমোদনের অপেক্ষায়', 'Pending Approvals', 'स्वीकृति बाकी', 'منظوری باقی')}
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-1.5">
             {pendingApprovals}
           </div>
-          <div className="text-xs text-slate-500">Awaiting 1-year activation</div>
-        </div>
+          <div className="text-xs text-slate-500 mt-1">
+            {L('দেখতে ক্লিক করুন', 'Review queue', 'समीक्षा करें', 'جائزہ لیں')}
+          </div>
+        </button>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <div className="text-xs text-slate-500">License Key Revenue</div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-blue-600">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 sm:p-5">
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            {L('লাইসেন্স কী আয়', 'License Revenue', 'लाइसेंस आय', 'لائسنس آمدنی')}
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400 mt-1.5">
             {formatBdt(licenseRevenue)}
           </div>
-          <div className="text-xs text-slate-500">From redeemed keys</div>
+          <div className="text-xs text-slate-500 mt-1">
+            {usedKeys} {L('টি ব্যবহৃত কী', 'redeemed keys', 'प्रयुक्त की', 'استعمال شدہ کیز')}
+          </div>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-1">
-          <div className="text-xs text-slate-500">Unused Activation Keys</div>
-          <div className="text-2xl font-bold font-mono tabular-nums">{unusedKeys}</div>
-          <div className="text-xs text-slate-500">{keys.length} total generated</div>
-        </div>
+        <button
+          type="button"
+          onClick={() => {
+            setKeyFilter('unused');
+            setActiveTab('keys');
+          }}
+          className="text-left bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 hover:border-blue-300 dark:hover:border-blue-700 rounded-xl p-4 sm:p-5 transition-colors"
+        >
+          <div className="text-xs text-slate-500 dark:text-slate-400">
+            {L('অব্যবহৃত লাইসেন্স কী', 'Unused Keys', 'अप्रयुक्त की', 'غیر استعمال شدہ کیز')}
+          </div>
+          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1.5">
+            {unusedKeys}
+          </div>
+          <div className="text-xs text-slate-500 mt-1">
+            {keys.length} {L('টি মোট তৈরি', 'total generated', 'कुल निर्मित', 'کل تیار شدہ')}
+          </div>
+        </button>
       </div>
 
+      {/* Auto-Approved Confirmation Banner */}
       {lastApprovedBanner && (
         <div className="bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
           <div className="space-y-0.5">
-            <div className="font-bold text-emerald-800 dark:text-emerald-300">
+            <div className="font-semibold text-emerald-800 dark:text-emerald-300">
               {L(
                 `অনুমোদন সম্পন্ন ও অটো লাইসেন্স কী তৈরি হয়েছে — ${lastApprovedBanner.shopName}`,
                 `Approved & Auto-Key Issued — ${lastApprovedBanner.shopName}`,
@@ -321,7 +533,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 navigator.clipboard?.writeText(lastApprovedBanner.keyCode).catch(() => {});
                 setCopiedKey(lastApprovedBanner.keyCode);
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg font-semibold text-emerald-700 dark:text-emerald-300"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-700 rounded-lg font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap"
             >
               <Copy className="w-3.5 h-3.5" />
               <span>{L('কী কপি করুন', 'Copy Key', 'की कॉपी करें', 'کی کاپی کریں')}</span>
@@ -335,24 +547,203 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 )}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold whitespace-nowrap"
               >
                 <MessageCircle className="w-3.5 h-3.5" />
-                <span>{L('WhatsApp-এ কী পাঠান', 'Send Key on WhatsApp', 'WhatsApp पर की भेजें', 'WhatsApp پر کی بھیجیں')}</span>
+                <span>{L('WhatsApp-এ পাঠান', 'Send on WhatsApp', 'WhatsApp पर भेजें', 'WhatsApp پر بھیجیں')}</span>
               </a>
             )}
           </div>
         </div>
       )}
 
-      {/* Main Split: Subscriber Shops Table + License Key Generator */}
-      <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
-        {/* Subscriber Shops */}
-        <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+      {/* Segmented Admin Tabs */}
+      <div className="flex items-center gap-1 p-1 bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-x-auto">
+        {tabs.map((tab) => {
+          const Icon = tab.icon;
+          const isActive = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-semibold whitespace-nowrap shrink-0 transition-colors ${
+                isActive
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs border border-slate-200/80 dark:border-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+              }`}
+            >
+              <Icon className={`w-3.5 h-3.5 shrink-0 ${isActive ? 'text-blue-600 dark:text-blue-400' : ''}`} />
+              <span>{tab.label}</span>
+              {typeof tab.count === 'number' && (
+                <span className="font-mono tabular-nums text-[11px] opacity-70">
+                  ({tab.count})
+                </span>
+              )}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: OVERVIEW */}
+      {activeTab === 'overview' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Pending Approvals Queue */}
+          <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
+                <Clock className="w-4 h-4 text-amber-600" />
+                <span>
+                  {L(
+                    `অনুমোদনের অপেক্ষায় থাকা দোকান (${pendingShopsList.length})`,
+                    `Pending Payment Approvals (${pendingShopsList.length})`,
+                    `लंबित भुगतान स्वीकृतियां (${pendingShopsList.length})`,
+                    `زیر التوا ادائیگی منظوریاں (${pendingShopsList.length})`
+                  )}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setActiveTab('shops')}
+                className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+              >
+                {L('সব দোকান দেখুন', 'View all shops', 'सभी दुकानें देखें', 'تمام دکانیں دیکھیں')}
+              </button>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-2.5 text-left font-medium">Shop &amp; Owner</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Payment / Key</th>
+                    <th className="px-4 py-2.5 text-left font-medium">Validity</th>
+                    <th className="px-4 py-2.5 text-right font-medium">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {pendingShopsList.slice(0, 6).map(renderShopRow)}
+                  {pendingShopsList.length === 0 && (
+                    <tr>
+                      <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
+                        {L(
+                          'এই মুহূর্তে কোনো পেমেন্ট অনুমোদন বাকি নেই।',
+                          'All caught up — no pending payment approvals right now.',
+                          'इस समय कोई लंबित भुगतान स्वीकृति नहीं है।',
+                          'اس وقت کوئی زیر التوا ادائیگی منظوری نہیں ہے۔'
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          {/* Right Quick Column */}
+          <div className="xl:col-span-4 space-y-5">
+            {/* Quick Key Generator */}
+            <form
+              onSubmit={handleGenerateKey}
+              className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3.5 text-xs"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
+                  <KeyRound className="w-4 h-4 text-blue-600" />
+                  <span>{L('দ্রুত লাইসেন্স কী', 'Quick Key Generator', 'त्वरित की जनरेटर', 'فوری کی جنریٹر')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('keys')}
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                >
+                  {L('সব কী', 'Manage', 'प्रबंधित करें', 'منظم کریں')}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <select
+                  value={plan}
+                  onChange={(e) => {
+                    const p = e.target.value as 'yearly_pro' | 'trial';
+                    setPlan(p);
+                    if (p === 'yearly_pro') {
+                      setDurationDays(365);
+                      setPriceBdt(YEARLY_SUBSCRIPTION_FEE_BDT);
+                    } else {
+                      setDurationDays(15);
+                      setPriceBdt(0);
+                    }
+                  }}
+                  className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                >
+                  <option value="yearly_pro">Yearly Pro (365d)</option>
+                  <option value="trial">Trial (15d)</option>
+                </select>
+                <input
+                  value={issuedNote}
+                  onChange={(e) => setIssuedNote(e.target.value)}
+                  placeholder={L('দোকানের নাম / নোট', 'Shop note', 'दुकान नोट', 'دکان نوٹ')}
+                  className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={creatingKey}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50 transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                {creatingKey ? 'Generating...' : L('কী তৈরি ও কপি করুন', 'Generate & Copy Key', 'की बनाएं व कॉपी करें', 'کی بنائیں اور کاپی کریں')}
+              </button>
+              {copiedKey && (
+                <div className="px-3 py-2 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 font-mono text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
+                  <span className="truncate">{copiedKey}</span>
+                  <Check className="w-3.5 h-3.5 shrink-0" />
+                </div>
+              )}
+            </form>
+
+            {/* Payout Summary Card */}
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
+                  <Gift className="w-4 h-4 text-emerald-600" />
+                  <span>{L('রেফারেল কমিশন', 'Referral Payouts', 'रेफरल भुगतान', 'ریفرل ادائیگیاں')}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('referrals')}
+                  className="text-xs font-medium text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                >
+                  {L('বিস্তারিত', 'View all', 'विवरण', 'تفصیل')}
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3 pt-1">
+                <div>
+                  <div className="text-[11px] text-slate-500">{L('পরিশোধ বাকি', 'Pending Payout', 'बकाया भुगतान', 'واجب الادا')}</div>
+                  <div className="text-lg font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-0.5">
+                    {formatBdt(totalPendingCommission)}
+                  </div>
+                </div>
+                <div>
+                  <div className="text-[11px] text-slate-500">{L('মোট পরিশোধিত', 'Total Paid', 'कुल भुगतान', 'کل ادا شدہ')}</div>
+                  <div className="text-lg font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-0.5">
+                    {formatBdt(totalPaidCommission)}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: SUBSCRIBER SHOPS */}
+      {activeTab === 'shops' && (
+        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
           <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2 font-semibold text-sm">
+            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
               <Building2 className="w-4 h-4 text-blue-600" />
-              <span>Subscriber Shops ({filteredShops.length})</span>
+              <span>
+                {L(`সাবস্ক্রাইবার দোকান (${filteredShops.length})`, `Subscriber Shops (${filteredShops.length})`, `सब्सक्राइबर दुकानें (${filteredShops.length})`, `سبسکرائبر دکانیں (${filteredShops.length})`)}
+              </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
@@ -361,8 +752,8 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 <input
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Shop, owner, district, TrxID..."
-                  className="ps-8 pe-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                  placeholder={L('দোকান, মালিক, জেলা, TrxID...', 'Shop, owner, district, TrxID...', 'दुकान, मालिक, जिला, TrxID...', 'دکان، مالک، ضلع، TrxID...')}
+                  className="ps-8 pe-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg min-w-[200px]"
                 />
               </div>
 
@@ -381,13 +772,11 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
 
               <select
                 value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(e.target.value as typeof statusFilter)
-                }
+                onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)}
                 className="px-2.5 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
               >
                 <option value="all">All Status</option>
-                <option value="payment_submitted">Payment Submitted (Review)</option>
+                <option value="payment_submitted">Payment Submitted</option>
                 <option value="pending">Pending Approval</option>
                 <option value="active">Active</option>
                 <option value="expired">Expired</option>
@@ -403,138 +792,19 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                   <th className="px-4 py-3 text-left font-medium">Shop &amp; Owner</th>
                   <th className="px-4 py-3 text-left font-medium">Payment / Key</th>
                   <th className="px-4 py-3 text-left font-medium">License Validity</th>
-                  <th className="px-4 py-3 text-right font-medium">Super Admin Actions</th>
+                  <th className="px-4 py-3 text-right font-medium">Actions</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                {filteredShops.map((shop) => {
-                  const sum = getShopStatusSummary(shop);
-                  const busy = actionBusyId === shop.shopId;
-                  return (
-                    <tr key={shop.shopId} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900 dark:text-white">
-                          {shop.shopName}
-                        </div>
-                        <div className="text-[11px] text-slate-500">
-                          {getPresetShort(getBusinessPreset(shop.businessType), lang)} · {shop.ownerName} · {shop.district} · {shop.phone}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-400">
-                          {shop.ownerEmail}
-                          {shop.referredByCode ? ` · Ref: ${shop.referredByCode}` : ''}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 space-y-1">
-                        {shop.paymentTrxId ? (
-                          <div>
-                            <div className="font-mono font-semibold text-blue-600 dark:text-blue-400">
-                              {shop.paymentMethod || 'bKash'}: {shop.paymentTrxId}
-                            </div>
-                            {(shop.plan === 'trial' || !sum.isActive) && (
-                              <div className="text-[10px] font-semibold text-amber-600 dark:text-amber-400">
-                                Payment Submitted · Ready to Approve
-                              </div>
-                            )}
-                          </div>
-                        ) : !shop.licenseKey ? (
-                          <span className="text-slate-400">No TrxID submitted yet</span>
-                        ) : null}
-                        {shop.licenseKey && (
-                          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
-                            <span>Key: {shop.licenseKey}</span>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                navigator.clipboard?.writeText(shop.licenseKey || '').catch(() => {});
-                                setCopiedKey(shop.licenseKey || '');
-                              }}
-                              className="p-0.5 hover:text-blue-600"
-                              title="Copy Key"
-                            >
-                              <Copy className="w-3 h-3" />
-                            </button>
-                          </div>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <div
-                          className={`font-semibold uppercase ${
-                            sum.reason === 'active'
-                              ? 'text-emerald-600'
-                              : sum.reason === 'pending'
-                              ? 'text-amber-600'
-                              : 'text-red-600'
-                          }`}
-                        >
-                          {shop.plan === 'trial' && sum.isActive ? '15D TRIAL' : sum.reason}
-                        </div>
-                        <div className="text-[11px] font-mono text-slate-500">
-                          {sum.isActive
-                            ? `${sum.daysLeft}d left · ${formatDateOnly(shop.expiresAt)}`
-                            : 'Needs activation'}
-                        </div>
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex flex-wrap justify-end gap-1.5">
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleApproveAndIssueKey(shop, 365)}
-                            className={`inline-flex items-center gap-1 px-2.5 py-1 text-white rounded text-[11px] font-semibold disabled:opacity-50 ${
-                              shop.paymentTrxId && (shop.plan === 'trial' || !sum.isActive)
-                                ? 'bg-emerald-600 hover:bg-emerald-700'
-                                : 'bg-blue-600 hover:bg-blue-700'
-                            }`}
-                          >
-                            <CalendarPlus className="w-3 h-3" />
-                            {shop.paymentTrxId && (shop.plan === 'trial' || !sum.isActive)
-                              ? 'Approve & Auto Key (1 Yr)'
-                              : sum.isActive && shop.plan === 'yearly_pro'
-                              ? '+1 Yr & Key'
-                              : 'Activate 1 Yr + Key'}
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleApproveAndIssueKey(shop, 15)}
-                            className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded text-[11px] hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
-                          >
-                            15d Trial
-                          </button>
-                          {sum.reason !== 'suspended' ? (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => handleStatusChange(shop.shopId, 'suspended')}
-                              className="p-1 text-red-600 border border-red-200 dark:border-red-900 rounded hover:bg-red-50 dark:hover:bg-red-950/30"
-                              title="Suspend Shop"
-                            >
-                              <Ban className="w-3.5 h-3.5" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={busy}
-                              onClick={() => handleStatusChange(shop.shopId, 'active')}
-                              className="p-1 text-emerald-600 border border-emerald-200 dark:border-emerald-900 rounded"
-                              title="Reactivate Shop"
-                            >
-                              <CheckCircle2 className="w-3.5 h-3.5" />
-                            </button>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {filteredShops.map(renderShopRow)}
                 {filteredShops.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="px-4 py-10 text-center text-slate-500">
+                    <td colSpan={4} className="px-4 py-12 text-center text-slate-500">
                       {L(
-                        'এখনো কোনো অন্য দোকানদার সাবস্ক্রাইব করেনি। নতুন Google অ্যাকাউন্ট দিয়ে সাইন ইন করলে এখানে দেখাবে।',
-                        'No subscriber shops registered yet.',
-                        'अभी तक कोई सब्सक्राइबर दुकान पंजीकृत नहीं हुई है।',
-                        'ابھی تک کوئی سبسکرائبر دکان رجسٹر نہیں ہوئی ہے۔'
+                        'এই ফিল্টারে কোনো সাবস্ক্রাইবার দোকান পাওয়া যায়নি।',
+                        'No subscriber shops match this filter.',
+                        'इस फ़िल्टर में कोई दुकान नहीं मिली।',
+                        'اس فلٹر میں کوئی دکان نہیں ملی۔'
                       )}
                     </td>
                   </tr>
@@ -543,28 +813,33 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
             </table>
           </div>
         </div>
+      )}
 
-        {/* Yearly License Key Generator */}
-        <div className="xl:col-span-4 space-y-5">
+      {/* TAB 3: LICENSE KEYS */}
+      {activeTab === 'keys' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          {/* Generate Form */}
           <form
             onSubmit={handleGenerateKey}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3 text-xs"
+            className="xl:col-span-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
           >
-            <div className="flex items-center gap-2 font-semibold text-sm">
+            <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
               <KeyRound className="w-4 h-4 text-blue-600" />
               <span>
                 {L(
-                  'ইয়ারলি লাইসেন্স কী তৈরি করুন',
-                  'Generate Yearly Activation Key',
-                  'वार्षिक लाइसेंस की बनाएं',
-                  'سالانہ لائسنس کی بنائیں'
+                  'নতুন লাইসেন্স কী তৈরি করুন',
+                  'Generate Activation Key',
+                  'नया लाइसेंस की बनाएं',
+                  'نئی لائسنس کی بنائیں'
                 )}
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium mb-1">Plan Type</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Plan Type
+                </label>
                 <select
                   value={plan}
                   onChange={(e) => {
@@ -585,31 +860,37 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 </select>
               </div>
               <div>
-                <label className="block font-medium mb-1">Days</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Days
+                </label>
                 <input
                   type="number"
                   min={1}
                   max={365}
                   value={durationDays}
                   onChange={(e) => setDurationDays(Number(e.target.value) || 365)}
-                  className="w-full px-2.5 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  className="w-full px-2.5 py-2 font-mono tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2.5">
+            <div className="grid grid-cols-2 gap-3">
               <div>
-                <label className="block font-medium mb-1">Fee (BDT ৳)</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Fee (BDT ৳)
+                </label>
                 <input
                   type="number"
                   min={0}
                   value={priceBdt}
                   onChange={(e) => setPriceBdt(Number(e.target.value) || 0)}
-                  className="w-full px-2.5 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  className="w-full px-2.5 py-2 font-mono tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
               <div>
-                <label className="block font-medium mb-1">Shop / Party Note</label>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Shop / Party Note
+                </label>
                 <input
                   value={issuedNote}
                   onChange={(e) => setIssuedNote(e.target.value)}
@@ -622,51 +903,80 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
             <button
               type="submit"
               disabled={creatingKey}
-              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50"
+              className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50 transition-colors"
             >
               <Plus className="w-4 h-4" />
               {creatingKey ? 'Generating...' : 'Generate & Copy Key'}
             </button>
 
             {copiedKey && (
-              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 font-mono text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between">
-                <span>Generated: {copiedKey}</span>
-                <Check className="w-3.5 h-3.5" />
+              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 font-mono text-xs text-emerald-700 dark:text-emerald-300 flex items-center justify-between gap-2">
+                <span className="truncate">Copied: {copiedKey}</span>
+                <Check className="w-3.5 h-3.5 shrink-0" />
               </div>
             )}
           </form>
 
-          {/* Issued License Keys List */}
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-            <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 font-semibold text-xs">
-              Issued License Keys ({keys.length})
+          {/* Issued Keys Directory */}
+          <div className="xl:col-span-8 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-1 p-0.5 bg-slate-100 dark:bg-slate-950 rounded-lg">
+                {(['all', 'unused', 'used', 'revoked'] as KeyFilter[]).map((kf) => (
+                  <button
+                    key={kf}
+                    type="button"
+                    onClick={() => setKeyFilter(kf)}
+                    className={`px-3 py-1 rounded-md text-xs font-medium capitalize whitespace-nowrap transition-colors ${
+                      keyFilter === kf
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 hover:text-slate-800 dark:hover:text-slate-200'
+                    }`}
+                  >
+                    {kf}
+                  </button>
+                ))}
+              </div>
+
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-slate-400 absolute start-2.5 top-1/2 -translate-y-1/2" />
+                <input
+                  value={keySearch}
+                  onChange={(e) => setKeySearch(e.target.value)}
+                  placeholder="Search key or note..."
+                  className="ps-8 pe-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+                />
+              </div>
             </div>
-            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-96 overflow-y-auto text-xs">
-              {keys.map((k) => (
-                <div key={k.keyCode} className="p-3.5 flex items-center justify-between gap-2">
+
+            <div className="divide-y divide-slate-100 dark:divide-slate-800 max-h-[520px] overflow-y-auto text-xs">
+              {filteredKeys.map((k) => (
+                <div
+                  key={k.keyCode}
+                  className="px-4 py-3.5 flex items-center justify-between gap-3 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                >
                   <div className="min-w-0">
                     <div className="font-mono font-bold text-slate-900 dark:text-white">
                       {k.keyCode}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-slate-500 mt-0.5">
                       {k.durationDays}d · {formatBdt(k.priceBdt)}
                       {k.issuedNote ? ` · ${k.issuedNote}` : ''}
                     </div>
                     {k.redeemedByOrgId && (
-                      <div className="text-[11px] font-mono text-blue-600">
+                      <div className="text-[11px] font-mono text-blue-600 dark:text-blue-400 mt-0.5">
                         Used by: {k.redeemedByOrgId}
                       </div>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <span
-                      className={`text-[11px] font-semibold uppercase ${
+                      className={`text-[11px] font-semibold capitalize ${
                         k.status === 'unused'
-                          ? 'text-emerald-600'
+                          ? 'text-emerald-600 dark:text-emerald-400'
                           : k.status === 'used'
                           ? 'text-slate-500'
-                          : 'text-red-600'
+                          : 'text-red-600 dark:text-red-400'
                       }`}
                     >
                       {k.status}
@@ -676,13 +986,13 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                         <button
                           type="button"
                           onClick={() => {
-                            navigator.clipboard?.writeText(k.keyCode);
+                            navigator.clipboard?.writeText(k.keyCode).catch(() => {});
                             setCopiedKey(k.keyCode);
                           }}
-                          className="p-1 border border-slate-200 dark:border-slate-700 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                          className="p-1.5 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
                           title="Copy Key"
                         >
-                          <Copy className="w-3 h-3" />
+                          <Copy className="w-3.5 h-3.5" />
                         </button>
                         <button
                           type="button"
@@ -690,133 +1000,155 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                             await revokeLicenseKey(k.keyCode);
                             await loadSaaSData();
                           }}
-                          className="p-1 text-red-600 border border-red-200 dark:border-red-900 rounded"
+                          className="p-1.5 text-red-600 border border-red-200 dark:border-red-900 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/30 transition-colors"
                           title="Revoke Key"
                         >
-                          <Ban className="w-3 h-3" />
+                          <Ban className="w-3.5 h-3.5" />
                         </button>
                       </>
                     )}
                   </div>
                 </div>
               ))}
-              {keys.length === 0 && (
-                <div className="p-6 text-center text-slate-500">No license keys generated yet</div>
+              {filteredKeys.length === 0 && (
+                <div className="p-10 text-center text-slate-500">
+                  No license keys match this filter.
+                </div>
               )}
             </div>
           </div>
         </div>
-      </div>
+      )}
 
-      {/* Referral & Agent Commissions Panel */}
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-semibold text-sm">
-            <Gift className="w-4 h-4 text-emerald-600" />
-            <span>
-              {L(
-                'রেফারেল ও এজেন্ট কমিশন হিসাব',
-                'Referral & Agent Commissions',
-                'रेफरल और एजेंट कमीशन',
-                'ریفرل اور ایجنٹ کمیشن'
-              )}
-            </span>
+      {/* TAB 4: REFERRALS & PAYOUTS */}
+      {activeTab === 'referrals' && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <div className="text-xs text-slate-500">{L('মোট অর্জিত কমিশন', 'Total Earned', 'कुल अर्जित', 'کل کمایا')}</div>
+              <div className="text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-1">
+                {formatBdt(totalEarnedCommission)}
+              </div>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <div className="text-xs text-slate-500">{L('পরিশোধিত কমিশন', 'Total Paid Out', 'कुल भुगतान', 'کل ادا شدہ')}</div>
+              <div className="text-xl font-bold font-mono tabular-nums text-emerald-600 dark:text-emerald-400 mt-1">
+                {formatBdt(totalPaidCommission)}
+              </div>
+            </div>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
+              <div className="text-xs text-slate-500">{L('পরিশোধ বাকি', 'Pending Payout', 'बकाया भुगतान', 'واجب الادا')}</div>
+              <div className="text-xl font-bold font-mono tabular-nums text-amber-600 dark:text-amber-400 mt-1">
+                {formatBdt(totalPendingCommission)}
+              </div>
+            </div>
           </div>
-          <div className="text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
-            Pending Payout:{' '}
-            <strong className="text-amber-600 dark:text-amber-400">
-              {formatBdt(totalPendingCommission)}
-            </strong>
-          </div>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
-              <tr>
-                <th className="px-4 py-2.5 text-left font-medium">Partner Shop / Owner</th>
-                <th className="px-4 py-2.5 text-left font-medium">Referral Code</th>
-                <th className="px-4 py-2.5 text-right font-medium">Referrals</th>
-                <th className="px-4 py-2.5 text-right font-medium">Earned</th>
-                <th className="px-4 py-2.5 text-right font-medium">Paid</th>
-                <th className="px-4 py-2.5 text-right font-medium">Pending</th>
-                <th className="px-4 py-2.5 text-right font-medium">Action</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {partnerShops.map((shop) => {
-                const earned = shop.commissionEarnedBdt || 0;
-                const paid = shop.commissionPaidBdt || 0;
-                const pending = Math.max(0, earned - paid);
-                const busy = actionBusyId === shop.shopId;
-                return (
-                  <tr key={`ref_${shop.shopId}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                    <td className="px-4 py-2.5">
-                      <div className="font-semibold text-slate-900 dark:text-white">
-                        {shop.shopName}
-                      </div>
-                      <div className="text-[11px] text-slate-500">
-                        {shop.ownerName} · {shop.phone}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
-                      {shop.referralCode || '—'}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums">
-                      {shop.referralCount || 0}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
-                      {formatBdt(earned)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
-                      {formatBdt(paid)}
-                    </td>
-                    <td
-                      className={`px-4 py-2.5 text-right font-mono tabular-nums font-bold ${
-                        pending > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600'
-                      }`}
-                    >
-                      {formatBdt(pending)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <div className="inline-flex items-center gap-1.5">
-                        {!shop.referralCode && (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleGenerateRefCode(shop.shopId)}
-                            className="px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded text-[11px] font-medium hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-50"
-                          >
-                            Generate Code
-                          </button>
-                        )}
-                        {pending > 0 ? (
-                          <button
-                            type="button"
-                            disabled={busy}
-                            onClick={() => handleMarkCommissionPaid(shop)}
-                            className="px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded text-[11px] font-semibold disabled:opacity-50"
-                          >
-                            Mark Paid
-                          </button>
-                        ) : (
-                          <span className="text-[11px] text-slate-400">Settled</span>
-                        )}
-                      </div>
-                    </td>
+
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
+            <div className="p-4 border-b border-slate-200 dark:border-slate-800 flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
+              <Gift className="w-4 h-4 text-emerald-600" />
+              <span>
+                {L(
+                  'পার্টনার রেফারেল ও কমিশন হিসাব',
+                  'Referral & Agent Commissions',
+                  'रेफरल और एजेंट कमीशन',
+                  'ریفرل اور ایجنٹ کمیشن'
+                )}
+              </span>
+            </div>
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs">
+                <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
+                  <tr>
+                    <th className="px-4 py-3 text-left font-medium">Partner Shop / Owner</th>
+                    <th className="px-4 py-3 text-left font-medium">Referral Code</th>
+                    <th className="px-4 py-3 text-right font-medium">Referrals</th>
+                    <th className="px-4 py-3 text-right font-medium">Earned</th>
+                    <th className="px-4 py-3 text-right font-medium">Paid</th>
+                    <th className="px-4 py-3 text-right font-medium">Pending</th>
+                    <th className="px-4 py-3 text-right font-medium">Action</th>
                   </tr>
-                );
-              })}
-              {partnerShops.length === 0 && (
-                <tr>
-                  <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
-                    No partner referral codes or commissions yet.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {partnerShops.map((shop) => {
+                    const earned = shop.commissionEarnedBdt || 0;
+                    const paid = shop.commissionPaidBdt || 0;
+                    const pending = Math.max(0, earned - paid);
+                    const busy = actionBusyId === shop.shopId;
+                    return (
+                      <tr
+                        key={`ref_${shop.shopId}`}
+                        className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
+                      >
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900 dark:text-white">
+                            {shop.shopName}
+                          </div>
+                          <div className="text-[11px] text-slate-500">
+                            {shop.ownerName} · {shop.phone}
+                          </div>
+                        </td>
+                        <td className="px-4 py-3 font-mono font-semibold text-emerald-700 dark:text-emerald-400">
+                          {shop.referralCode || '—'}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums">
+                          {shop.referralCount || 0}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold">
+                          {formatBdt(earned)}
+                        </td>
+                        <td className="px-4 py-3 text-right font-mono tabular-nums text-slate-600 dark:text-slate-400">
+                          {formatBdt(paid)}
+                        </td>
+                        <td
+                          className={`px-4 py-3 text-right font-mono tabular-nums font-bold ${
+                            pending > 0 ? 'text-amber-600 dark:text-amber-400' : 'text-emerald-600'
+                          }`}
+                        >
+                          {formatBdt(pending)}
+                        </td>
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            {!shop.referralCode && (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleGenerateRefCode(shop.shopId)}
+                                className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-50"
+                              >
+                                Generate Code
+                              </button>
+                            )}
+                            {pending > 0 ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => handleMarkCommissionPaid(shop)}
+                                className="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap disabled:opacity-50"
+                              >
+                                Mark Paid
+                              </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Settled</span>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {partnerShops.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="px-4 py-10 text-center text-slate-500">
+                        No partner referral codes or commissions yet.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

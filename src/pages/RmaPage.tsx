@@ -23,6 +23,7 @@ interface RmaPageProps {
   products: Product[];
   dealers: Dealer[];
   rmaClaims: RmaClaim[];
+  defaultBranchId?: string;
   onRefresh: () => Promise<void>;
 }
 
@@ -34,6 +35,7 @@ export function RmaPage({
   products,
   dealers,
   rmaClaims,
+  defaultBranchId,
   onRefresh,
 }: RmaPageProps) {
   const t = useT(lang);
@@ -100,7 +102,9 @@ export function RmaPage({
       claim,
       resolution,
       `${claim.notes || ''} [Resolved: ${resolution}]`.trim(),
-      credit
+      credit,
+      prod,
+      defaultBranchId
     );
     await onRefresh();
   };

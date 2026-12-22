@@ -17,6 +17,13 @@ import {
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HishabDeskLogo, SUPPORT_PHONE_RAW } from '../components/HishabDeskLogo';
 import { BUSINESS_PRESETS, getBusinessPreset, getPresetShort } from '../config/businessPresets';
+import {
+  getCycleDays,
+  getCycleLabel,
+  getPlanPrice,
+  getPlanShortLabel,
+  isPaidPlan,
+} from '../config/subscriptionPlans';
 import { makeL } from '../i18n';
 import {
   adminApprovePaymentAndIssueKey,
@@ -31,7 +38,7 @@ import {
   revokeLicenseKey,
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from '../services/erpService';
-import type { LangCode, LicenseKey, ShopTenant } from '../types';
+import type { BillingCycle, LangCode, LicenseKey, PaidShopPlan, ShopTenant } from '../types';
 import { formatBdt, formatDateOnly, normalizePhoneForWa } from '../utils/format';
 
 interface SuperAdminPageProps {
@@ -61,7 +68,8 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
   const [keySearch, setKeySearch] = useState('');
 
   // Generate License Key Form
-  const [plan, setPlan] = useState<'yearly_pro' | 'trial'>('yearly_pro');
+  const [plan, setPlan] = useState<PaidShopPlan | 'trial'>('yearly_pro');
+  const [genCycle, setGenCycle] = useState<BillingCycle>('yearly');
   const [durationDays, setDurationDays] = useState(365);
   const [priceBdt, setPriceBdt] = useState(YEARLY_SUBSCRIPTION_FEE_BDT);
   const [issuedNote, setIssuedNote] = useState('');
@@ -206,14 +214,24 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     }
   };
 
-  const handleApproveAndIssueKey = async (shop: ShopTenant, days: number) => {
+  const handleApproveAndIssueKey = async (
+    shop: ShopTenant,
+    days: number,
+    targetPlan?: PaidShopPlan | 'trial',
+    targetCycle?: BillingCycle
+  ) => {
     setActionBusyId(shop.shopId);
     try {
+      const resolvedPlan: PaidShopPlan | 'trial' =
+        targetPlan || (days >= 28 ? shop.requestedPlan || 'yearly_pro' : 'trial');
+      const resolvedCycle: BillingCycle =
+        targetCycle || (days >= 300 ? 'yearly' : 'monthly');
       const keyCode = await adminApprovePaymentAndIssueKey({
         shop,
         adminUid: uid,
         durationDays: days,
-        plan: days >= 360 ? 'yearly_pro' : 'trial',
+        plan: resolvedPlan,
+        billingCycle: resolvedCycle,
       });
       setCopiedKey(keyCode);
       setLastApprovedBanner({
@@ -316,7 +334,26 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
               </div>
               {isPaymentPending && (
                 <div className="text-[11px] font-medium text-amber-600 dark:text-amber-400">
-                  {L('পেমেন্ট জমা · অনুমোদনের অপেক্ষায়', 'Payment submitted · Ready', 'भुगतान प्राप्त · स्वीकृति बाकी', 'ادائیگی موصول · منظوری باقی')}
+                  {shop.requestedPlan
+                    ? L(
+                        `অনুরোধ: ${getPlanShortLabel(shop.requestedPlan, lang)} · ${getCycleLabel(
+                          shop.requestedCycle || 'yearly',
+                          lang
+                        )} (${formatBdt(getPlanPrice(shop.requestedPlan, shop.requestedCycle || 'yearly'))})`,
+                        `Requested: ${getPlanShortLabel(shop.requestedPlan, lang)} · ${getCycleLabel(
+                          shop.requestedCycle || 'yearly',
+                          lang
+                        )} (${formatBdt(getPlanPrice(shop.requestedPlan, shop.requestedCycle || 'yearly'))})`,
+                        `अनुरोध: ${getPlanShortLabel(shop.requestedPlan, lang)} · ${getCycleLabel(
+                          shop.requestedCycle || 'yearly',
+                          lang
+                        )} (${formatBdt(getPlanPrice(shop.requestedPlan, shop.requestedCycle || 'yearly'))})`,
+                        `درخواست: ${getPlanShortLabel(shop.requestedPlan, lang)} · ${getCycleLabel(
+                          shop.requestedCycle || 'yearly',
+                          lang
+                        )} (${formatBdt(getPlanPrice(shop.requestedPlan, shop.requestedCycle || 'yearly'))})`
+                      )
+                    : L('পেমেন্ট জমা · অনুমোদনের অপেক্ষায়', 'Payment submitted · Ready', 'भुगतान प्राप्त · स्वीकृति बाकी', 'ادائیگی موصول · منظوری باقی')}
                 </div>
               )}
             </div>
@@ -352,7 +389,11 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 : 'text-red-600 dark:text-red-400'
             }`}
           >
-            {shop.plan === 'trial' && sum.isActive ? '15d Trial' : sum.reason.charAt(0).toUpperCase() + sum.reason.slice(1)}
+            {isPaidPlan(shop.plan)
+              ? `${getPlanShortLabel(shop.plan, lang)} · ${getCycleLabel(shop.billingCycle || 'yearly', lang)}`
+              : shop.plan === 'trial' && sum.isActive
+              ? '15d Trial'
+              : sum.reason.charAt(0).toUpperCase() + sum.reason.slice(1)}
           </div>
           <div className="text-[11px] font-mono tabular-nums text-slate-500 mt-0.5">
             {sum.isActive
@@ -365,7 +406,11 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
             <button
               type="button"
               disabled={busy}
-              onClick={() => handleApproveAndIssueKey(shop, 365)}
+              onClick={() => {
+                const reqPlan: PaidShopPlan = shop.requestedPlan || (isPaidPlan(shop.plan) ? shop.plan : 'yearly_pro');
+                const reqCycle: BillingCycle = shop.requestedCycle || 'yearly';
+                handleApproveAndIssueKey(shop, getCycleDays(reqCycle), reqPlan, reqCycle);
+              }}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-white rounded-lg text-[11px] font-semibold whitespace-nowrap disabled:opacity-50 transition-colors ${
                 isPaymentPending
                   ? 'bg-emerald-600 hover:bg-emerald-700'
@@ -374,15 +419,32 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
             >
               <CalendarPlus className="w-3.5 h-3.5" />
               {isPaymentPending
-                ? L('Approve (১ বছর)', 'Approve (1 Yr)', 'स्वीकृत (1 वर्ष)', 'منظور (1 سال)')
-                : sum.isActive && shop.plan === 'yearly_pro'
+                ? `Approve (${getPlanShortLabel(shop.requestedPlan || 'yearly_pro', lang)} · ${
+                    (shop.requestedCycle || 'yearly') === 'monthly' ? '1 Mo' : '1 Yr'
+                  })`
+                : sum.isActive && isPaidPlan(shop.plan)
                 ? '+1 Yr & Key'
                 : 'Activate 1 Yr'}
             </button>
             <button
               type="button"
               disabled={busy}
-              onClick={() => handleApproveAndIssueKey(shop, 15)}
+              onClick={() =>
+                handleApproveAndIssueKey(
+                  shop,
+                  30,
+                  shop.requestedPlan || (isPaidPlan(shop.plan) ? shop.plan : 'starter'),
+                  'monthly'
+                )
+              }
+              className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-50 transition-colors"
+            >
+              1 Mo
+            </button>
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => handleApproveAndIssueKey(shop, 15, 'trial', 'monthly')}
               className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg text-[11px] font-medium hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap disabled:opacity-50 transition-colors"
             >
               15d Trial
@@ -425,7 +487,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
               {L('সুপার অ্যাডমিন কনসোল', 'Super Admin Console', 'सुपर एडमिन कंसोल', 'سپر ایڈمن کنسول')}
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-              HishabDesk · RahelITbd · Support {SUPPORT_PHONE_RAW}
+              HishabDesk · RaheeliTbd · Support {SUPPORT_PHONE_RAW}
             </p>
           </div>
         </div>
@@ -663,19 +725,21 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 <select
                   value={plan}
                   onChange={(e) => {
-                    const p = e.target.value as 'yearly_pro' | 'trial';
+                    const p = e.target.value as PaidShopPlan | 'trial';
                     setPlan(p);
-                    if (p === 'yearly_pro') {
-                      setDurationDays(365);
-                      setPriceBdt(YEARLY_SUBSCRIPTION_FEE_BDT);
-                    } else {
+                    if (p === 'trial') {
                       setDurationDays(15);
                       setPriceBdt(0);
+                    } else {
+                      setDurationDays(getCycleDays(genCycle));
+                      setPriceBdt(getPlanPrice(p, genCycle));
                     }
                   }}
                   className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 >
-                  <option value="yearly_pro">Yearly Pro (365d)</option>
+                  <option value="starter">Starter</option>
+                  <option value="yearly_pro">Pro / Standard</option>
+                  <option value="business_pro">Business / Multi-Branch</option>
                   <option value="trial">Trial (15d)</option>
                 </select>
                 <input
@@ -843,22 +907,48 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 <select
                   value={plan}
                   onChange={(e) => {
-                    const p = e.target.value as 'yearly_pro' | 'trial';
+                    const p = e.target.value as PaidShopPlan | 'trial';
                     setPlan(p);
-                    if (p === 'yearly_pro') {
-                      setDurationDays(365);
-                      setPriceBdt(YEARLY_SUBSCRIPTION_FEE_BDT);
-                    } else {
+                    if (p === 'trial') {
                       setDurationDays(15);
                       setPriceBdt(0);
+                    } else {
+                      setDurationDays(getCycleDays(genCycle));
+                      setPriceBdt(getPlanPrice(p, genCycle));
                     }
                   }}
                   className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 >
-                  <option value="yearly_pro">Yearly Pro (365d)</option>
+                  <option value="starter">Starter</option>
+                  <option value="yearly_pro">Pro / Standard</option>
+                  <option value="business_pro">Business / Multi-Branch</option>
                   <option value="trial">Trial (15d)</option>
                 </select>
               </div>
+              <div>
+                <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
+                  Billing Cycle
+                </label>
+                <select
+                  value={genCycle}
+                  disabled={plan === 'trial'}
+                  onChange={(e) => {
+                    const c = e.target.value as BillingCycle;
+                    setGenCycle(c);
+                    if (plan !== 'trial') {
+                      setDurationDays(getCycleDays(c));
+                      setPriceBdt(getPlanPrice(plan, c));
+                    }
+                  }}
+                  className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-50"
+                >
+                  <option value="yearly">Yearly (365d · 2 mo free)</option>
+                  <option value="monthly">Monthly (30d)</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
               <div>
                 <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
                   Days
@@ -959,7 +1049,7 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                       {k.keyCode}
                     </div>
                     <div className="text-[11px] text-slate-500 mt-0.5">
-                      {k.durationDays}d · {formatBdt(k.priceBdt)}
+                      {getPlanShortLabel(k.plan, lang)} · {k.durationDays}d · {formatBdt(k.priceBdt)}
                       {k.issuedNote ? ` · ${k.issuedNote}` : ''}
                     </div>
                     {k.redeemedByOrgId && (

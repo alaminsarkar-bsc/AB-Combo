@@ -43,6 +43,7 @@ interface ShipmentsPageProps {
   businessPreset?: BusinessPreset;
   products: Product[];
   shipments: ChinaShipment[];
+  defaultBranchId?: string;
   onRefresh: () => Promise<void>;
 }
 
@@ -56,6 +57,7 @@ export function ShipmentsPage({
   businessPreset,
   products,
   shipments,
+  defaultBranchId,
   onRefresh,
 }: ShipmentsPageProps) {
   const t = useT(lang);
@@ -178,7 +180,7 @@ export function ShipmentsPage({
     if (!receiving) return;
     setSaving(true);
     try {
-      await receiveShipmentIntoStock(receiving, receiveLines);
+      await receiveShipmentIntoStock(receiving, receiveLines, products, defaultBranchId);
       setReceiving(null);
       await onRefresh();
     } finally {

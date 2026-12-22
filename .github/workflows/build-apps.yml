@@ -39,10 +39,10 @@ jobs:
             pkg.main = 'electron/main.cjs';
             pkg.name = 'hishabdesk';
             pkg.version = '1.0.0';
-            pkg.description = 'HishabDesk Commercial Cloud ERP by RahelITbd';
+            pkg.description = 'HishabDesk Commercial Cloud ERP by RaheeliTbd';
             pkg.author = 'Al Amin Hardware Academy';
             pkg.build = {
-              appId: 'com.rahelitbd.hishabdesk',
+              appId: 'com.raheelitbd.hishabdesk',
               productName: 'HishabDesk',
               directories: { output: 'release-win' },
               afterPack: './electron/afterPack.cjs',
@@ -102,7 +102,7 @@ jobs:
       - name: Wrap with Capacitor Android & compile APK
         run: |
           npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
-          npx cap init "HishabDesk" "com.rahelitbd.hishabdesk" --web-dir dist
+          npx cap init "HishabDesk" "com.raheelitbd.hishabdesk" --web-dir dist
           npx cap add android
           npx cap copy android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
@@ -137,6 +137,6 @@ jobs:
           tag_name: v1.0.0-latest
           name: HishabDesk Desktop (.exe) & Android (.apk)
           body: |
-            Official desktop installer (.exe) and Android APK for **HishabDesk** by **RahelITbd** (Developer: Al Amin Hardware Academy).
+            Official desktop installer (.exe) and Android APK for **HishabDesk** by **RaheeliTbd** (Developer: Al Amin Hardware Academy).
           files: release-assets/*
           make_latest: true

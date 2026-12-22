@@ -25,9 +25,12 @@ import {
   SUPER_ADMIN_EMAILS,
 } from '../firebase';
 import { normalizeReferralCode, REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
+import { getCategoryDemoDataset } from '../config/categoryDemoData';
+import { getPlanPrice, isPaidPlan } from '../config/subscriptionPlans';
 import { getActiveCurrencySymbol } from '../utils/format';
 import type {
   AuditLog,
+  BillingCycle,
   Branch,
   BusinessType,
   CashClosing,
@@ -42,6 +45,7 @@ import type {
   LicenseKey,
   LocalPurchase,
   LocalPurchaseItem,
+  PaidShopPlan,
   PaymentMethod,
   Product,
   ProductBatch,
@@ -247,11 +251,20 @@ export async function syncUserProfileOnLogin(params: {
 
       // Auto-activate if a pre-approved invite matches
       if (!existing.active && invite) {
+        const cleanBranchId = (invite.assignedBranchId || '').trim().slice(0, 128);
+        const cleanBranchName = (invite.assignedBranchName || '').trim().slice(0, 100);
         await updateDoc(doc(db, 'users', uid), {
           orgId: invite.orgId,
           role: invite.role,
           active: true,
-          designation: invite.designation || (invite.role === 'admin' ? 'Manager / Admin' : 'Sales Staff'),
+          designation:
+            invite.designation ||
+            (cleanBranchName
+              ? `Branch Head · ${cleanBranchName}`.slice(0, 80)
+              : invite.role === 'admin'
+              ? 'Manager / Admin'
+              : 'Sales Staff'),
+          ...(cleanBranchId ? { assignedBranchId: cleanBranchId, assignedBranchName: cleanBranchName } : {}),
           updatedAt: serverTimestamp(),
         });
         if (invite.role === 'admin') {
@@ -267,6 +280,7 @@ export async function syncUserProfileOnLogin(params: {
           orgId: invite.orgId,
           role: invite.role,
           active: true,
+          ...(cleanBranchId ? { assignedBranchId: cleanBranchId, assignedBranchName: cleanBranchName } : {}),
         };
       }
 
@@ -277,12 +291,21 @@ export async function syncUserProfileOnLogin(params: {
 
     // 3. New user with pre-approved staff/admin invite from a shop
     if (invite) {
+      const cleanBranchId = (invite.assignedBranchId || '').trim().slice(0, 128);
+      const cleanBranchName = (invite.assignedBranchName || '').trim().slice(0, 100);
       const profile: Omit<UserProfile, 'createdAt' | 'updatedAt'> = {
         uid,
         email: normalizedEmail.slice(0, 200),
         displayName: (displayName || email.split('@')[0] || 'Staff').slice(0, 120),
         role: invite.role,
-        designation: invite.designation || (invite.role === 'admin' ? 'Manager / Admin' : 'Sales Staff'),
+        designation:
+          invite.designation ||
+          (cleanBranchName
+            ? `Branch Head · ${cleanBranchName}`.slice(0, 80)
+            : invite.role === 'admin'
+            ? 'Manager / Admin'
+            : 'Sales Staff'),
+        ...(cleanBranchId ? { assignedBranchId: cleanBranchId, assignedBranchName: cleanBranchName } : {}),
         ...(cleanInitialPhoto ? { photoUrl: cleanInitialPhoto } : {}),
         active: true,
         orgId: invite.orgId,
@@ -530,12 +553,16 @@ export async function fetchShopTenant(shopId: string): Promise<ShopTenant | null
 export async function submitShopPaymentTrx(
   shopId: string,
   paymentMethod: string,
-  trxId: string
+  trxId: string,
+  requestedPlan?: PaidShopPlan,
+  requestedCycle?: BillingCycle
 ): Promise<void> {
   try {
     await updateDoc(doc(db, 'shops', shopId), {
       paymentMethod: paymentMethod.trim().slice(0, 40),
       paymentTrxId: trxId.trim().slice(0, 80),
+      ...(requestedPlan ? { requestedPlan } : {}),
+      ...(requestedCycle ? { requestedCycle } : {}),
       updatedAt: serverTimestamp(),
     });
   } catch (err) {
@@ -557,7 +584,7 @@ export async function redeemYearlyLicenseKey(params: {
     const keyRef = doc(db, 'license_keys', keyCode);
     const keySnap = await getDoc(keyRef);
     if (!keySnap.exists()) {
-      throw new Error('License key not found. Please check with HishabDesk / RahelITbd.');
+      throw new Error('License key not found. Please check with HishabDesk / RaheeliTbd.');
     }
     const keyData = keySnap.data() as LicenseKey;
     if (keyData.status !== 'unused') {
@@ -566,6 +593,7 @@ export async function redeemYearlyLicenseKey(params: {
 
     const cappedDays = Math.min(365, Math.max(1, keyData.durationDays || 365));
     const expiresAt = Timestamp.fromMillis(Date.now() + cappedDays * 86400000);
+    const cycle: BillingCycle = cappedDays >= 300 ? 'yearly' : 'monthly';
 
     const batch = writeBatch(db);
     batch.update(keyRef, {
@@ -577,6 +605,7 @@ export async function redeemYearlyLicenseKey(params: {
     batch.update(doc(db, 'shops', params.shopId), {
       status: 'active',
       plan: keyData.plan,
+      ...(keyData.plan !== 'trial' ? { billingCycle: cycle } : {}),
       licenseKey: keyCode,
       activatedAt: serverTimestamp(),
       expiresAt,
@@ -614,17 +643,27 @@ export async function adminActivateOrRenewShop(params: {
   shop: ShopTenant;
   durationDays: number;
   plan?: ShopTenant['plan'];
+  billingCycle?: BillingCycle;
 }): Promise<void> {
   const { shop, durationDays } = params;
   const nowMs = Date.now();
   const currentExpMs = tsMillis(shop.expiresAt);
   const baseMs = shop.status === 'active' && currentExpMs > nowMs ? currentExpMs : nowMs;
   const nextExpires = Timestamp.fromMillis(baseMs + durationDays * 86400000);
+  const resolvedPlan: ShopTenant['plan'] =
+    params.plan || (durationDays >= 30 ? 'yearly_pro' : 'trial');
+  const resolvedCycle: BillingCycle = params.billingCycle || (durationDays >= 300 ? 'yearly' : 'monthly');
 
   try {
     await updateDoc(doc(db, 'shops', shop.shopId), {
       status: 'active',
-      plan: params.plan || (durationDays >= 360 ? 'yearly_pro' : 'trial'),
+      plan: resolvedPlan,
+      ...(resolvedPlan !== 'trial' && resolvedPlan !== 'owner_lifetime'
+        ? {
+            billingCycle: resolvedCycle,
+            annualFeeBdt: getPlanPrice(resolvedPlan, resolvedCycle),
+          }
+        : {}),
       activatedAt: serverTimestamp(),
       expiresAt: nextExpires,
       updatedAt: serverTimestamp(),
@@ -672,31 +711,42 @@ export async function adminApprovePaymentAndIssueKey(params: {
   shop: ShopTenant;
   adminUid: string;
   durationDays?: number;
-  plan?: 'yearly_pro' | 'trial';
+  plan?: PaidShopPlan | 'trial';
+  billingCycle?: BillingCycle;
 }): Promise<string> {
   const { shop, adminUid } = params;
-  const durationDays = Math.max(1, Math.min(365, Math.round(params.durationDays || 365)));
-  const plan: 'yearly_pro' | 'trial' = params.plan || (durationDays >= 360 ? 'yearly_pro' : 'trial');
+  const resolvedCycle: BillingCycle =
+    params.billingCycle ||
+    (params.durationDays && params.durationDays < 300 ? 'monthly' : shop.requestedCycle || 'yearly');
+  const durationDays = Math.max(
+    1,
+    Math.min(365, Math.round(params.durationDays || (resolvedCycle === 'monthly' ? 30 : 365)))
+  );
+  const plan: PaidShopPlan | 'trial' =
+    params.plan || (durationDays >= 28 ? shop.requestedPlan || 'yearly_pro' : 'trial');
   const keyCode = createKeyCodeString();
   const nowMs = Date.now();
   const currentExpMs = tsMillis(shop.expiresAt);
   const baseMs =
-    shop.status === 'active' && shop.plan === 'yearly_pro' && currentExpMs > nowMs
+    shop.status === 'active' && isPaidPlan(shop.plan) && currentExpMs > nowMs
       ? currentExpMs
       : nowMs;
   const nextExpires = Timestamp.fromMillis(baseMs + durationDays * 86400000);
 
   try {
     const batch = writeBatch(db);
-    const annualFee = shop.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT;
+    const feeBdt =
+      plan === 'trial'
+        ? 0
+        : getPlanPrice(plan, resolvedCycle);
     batch.set(doc(db, 'license_keys', keyCode), {
       keyCode,
       durationDays,
       plan,
       status: 'used',
-      priceBdt: annualFee,
-      issuedNote: `Auto-approved: ${shop.shopName}${
-        shop.paymentTrxId ? ` (${shop.paymentMethod || 'Pay'}: ${shop.paymentTrxId})` : ''
+      priceBdt: feeBdt,
+      issuedNote: `Auto-approved: ${shop.shopName} (${plan}${plan !== 'trial' ? ` · ${resolvedCycle}` : ''})${
+        shop.paymentTrxId ? ` [${shop.paymentMethod || 'Pay'}: ${shop.paymentTrxId}]` : ''
       }`.slice(0, 140),
       redeemedByOrgId: shop.shopId,
       redeemedByUid: shop.ownerUid,
@@ -707,15 +757,21 @@ export async function adminApprovePaymentAndIssueKey(params: {
     batch.update(doc(db, 'shops', shop.shopId), {
       status: 'active',
       plan,
+      ...(plan !== 'trial'
+        ? {
+            billingCycle: resolvedCycle,
+            annualFeeBdt: feeBdt,
+          }
+        : {}),
       licenseKey: keyCode,
       activatedAt: serverTimestamp(),
       expiresAt: nextExpires,
       updatedAt: serverTimestamp(),
     });
 
-    // Credit referrer commission (default 20%) when a referred shop activates yearly_pro
+    // Credit referrer commission (default 20%) when a referred shop activates any paid tier
     const refCode = normalizeReferralCode(shop.referredByCode || '');
-    if (plan === 'yearly_pro' && refCode) {
+    if (isPaidPlan(plan) && refCode && feeBdt > 0) {
       const refSnap = await getDocs(
         query(collection(db, 'shops'), where('referralCode', '==', refCode), limit(1))
       );
@@ -723,8 +779,7 @@ export async function adminApprovePaymentAndIssueKey(params: {
         const refDoc = refSnap.docs[0];
         const refData = refDoc.data() as Partial<ShopTenant>;
         if (refDoc.id !== shop.shopId && refData.ownerUid !== shop.ownerUid) {
-          const safeBaseFee = Math.max(0, Math.min(annualFee, YEARLY_SUBSCRIPTION_FEE_BDT));
-          const commissionAmount = Math.round(safeBaseFee * REFERRAL_COMMISSION_RATE);
+          const commissionAmount = Math.round(feeBdt * REFERRAL_COMMISSION_RATE);
           if (commissionAmount > 0) {
             batch.update(refDoc.ref, {
               referralCount: increment(1),
@@ -772,7 +827,7 @@ export async function adminEnsureReferralCode(shopId: string): Promise<string> {
 
 export async function generateLicenseKey(params: {
   durationDays: number;
-  plan: 'yearly_pro' | 'trial';
+  plan: PaidShopPlan | 'trial';
   priceBdt: number;
   issuedNote?: string;
   createdBy: string;
@@ -833,16 +888,28 @@ export async function createStaffInvite(params: {
   email: string;
   role: UserRole;
   designation?: string;
+  assignedBranchId?: string;
+  assignedBranchName?: string;
   invitedBy: string;
 }): Promise<void> {
   const cleanEmail = params.email.trim().toLowerCase().slice(0, 200);
   const id = emailToInviteId(cleanEmail);
+  const cleanBranchId = (params.assignedBranchId || '').trim().slice(0, 128);
+  const cleanBranchName = (params.assignedBranchName || '').trim().slice(0, 100);
   try {
     await setDoc(doc(db, 'invites', id), {
       orgId: params.orgId,
       email: cleanEmail,
       role: params.role,
-      designation: (params.designation || (params.role === 'admin' ? 'Manager / Admin' : 'Sales Staff')).slice(0, 80),
+      designation: (
+        params.designation ||
+        (cleanBranchName
+          ? `Branch Head · ${cleanBranchName}`
+          : params.role === 'admin'
+          ? 'Manager / Admin'
+          : 'Sales Staff')
+      ).slice(0, 80),
+      ...(cleanBranchId ? { assignedBranchId: cleanBranchId, assignedBranchName: cleanBranchName } : {}),
       invitedBy: params.invitedBy,
       createdAt: serverTimestamp(),
     });
@@ -865,16 +932,30 @@ export async function updateUserAccess(
   targetEmail: string,
   role: UserRole,
   active: boolean,
-  designation?: string
+  designation?: string,
+  assignedBranchId?: string,
+  assignedBranchName?: string
 ): Promise<void> {
   try {
     const batch = writeBatch(db);
-    batch.update(doc(db, 'users', targetUid), {
+    const updateData: Record<string, unknown> = {
       role,
       active,
-      designation: (designation || (role === 'admin' ? 'Manager / Admin' : 'Sales Staff')).slice(0, 80),
+      designation: (
+        designation ||
+        (assignedBranchName
+          ? `Branch Head · ${assignedBranchName}`
+          : role === 'admin'
+          ? 'Manager / Admin'
+          : 'Sales Staff')
+      ).slice(0, 80),
       updatedAt: serverTimestamp(),
-    });
+    };
+    if (typeof assignedBranchId === 'string') {
+      updateData.assignedBranchId = assignedBranchId.trim().slice(0, 128);
+      updateData.assignedBranchName = (assignedBranchName || '').trim().slice(0, 100);
+    }
+    batch.update(doc(db, 'users', targetUid), updateData);
     if (role === 'admin' && active) {
       batch.set(doc(db, 'admins', targetUid), {
         uid: targetUid,
@@ -1433,12 +1514,39 @@ async function writeAuditLogBestEffort(params: {
 // ------------------------------------------------------------------
 // Product CRUD
 // ------------------------------------------------------------------
+// Keeps branchStocks[defaultBranchId] aligned with stockQty changes once a product is split across branches
+function buildBranchDeltaUpdate(
+  prod: Product | undefined,
+  delta: number,
+  defaultBranchId?: string
+): Record<string, number> | undefined {
+  if (!prod || !prod.branchStocks || Object.keys(prod.branchStocks).length === 0 || delta === 0) {
+    return undefined;
+  }
+  const targetBranch = defaultBranchId || Object.keys(prod.branchStocks)[0];
+  if (!targetBranch) return undefined;
+  const next: Record<string, number> = { ...prod.branchStocks };
+  next[targetBranch] = Math.max(0, Math.round((next[targetBranch] || 0) + delta));
+  return next;
+}
+
 export async function saveProduct(
   orgId: string,
   input: Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
-  existingId?: string
+  existingId?: string,
+  existingProduct?: Product,
+  defaultBranchId?: string
 ): Promise<string> {
   const id = existingId || makeId('prod');
+  const nextStockQty = Math.max(0, Math.round(Number(input.stockQty) || 0));
+  const syncedBranchStocks =
+    existingId && existingProduct
+      ? buildBranchDeltaUpdate(
+          existingProduct,
+          nextStockQty - Math.max(0, Math.round(existingProduct.stockQty || 0)),
+          defaultBranchId
+        )
+      : undefined;
   const payload = {
     orgId,
     sku: input.sku.trim().slice(0, 64),
@@ -1454,7 +1562,8 @@ export async function saveProduct(
     wholesalePrice: Number(input.wholesalePrice) || 0,
     dealerMinPrice: Number(input.dealerMinPrice ?? input.wholesalePrice) || 0,
     retailPrice: Number(input.retailPrice) || 0,
-    stockQty: Math.max(0, Math.round(Number(input.stockQty) || 0)),
+    stockQty: nextStockQty,
+    ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
     damagedQty: Math.max(0, Math.round(Number(input.damagedQty) || 0)),
     reorderLevel: Math.max(0, Math.round(Number(input.reorderLevel) || 0)),
     warrantyDays: Math.min(365, Math.max(0, Math.round(Number(input.warrantyDays) || 0))),
@@ -1532,13 +1641,17 @@ export async function saveProduct(
 export async function quickAdjustProductStock(
   product: Product,
   stockDelta: number,
-  damagedDelta = 0
+  damagedDelta = 0,
+  defaultBranchId?: string
 ): Promise<void> {
   const nextStock = Math.max(0, Math.round((product.stockQty || 0) + stockDelta));
+  const actualDelta = nextStock - Math.max(0, Math.round(product.stockQty || 0));
+  const syncedBranchStocks = buildBranchDeltaUpdate(product, actualDelta, defaultBranchId);
   const nextDamaged = Math.max(0, Math.round((product.damagedQty || 0) + damagedDelta));
   try {
     await updateDoc(doc(db, 'products', product.id), {
       stockQty: nextStock,
+      ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
       damagedQty: nextDamaged,
       updatedAt: serverTimestamp(),
     });
@@ -1674,7 +1787,8 @@ export async function commitSaleMemo(
   orgId: string,
   memoInput: Omit<SaleMemo, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
   nextMemoSeq: number,
-  currentProducts: Product[] = []
+  currentProducts: Product[] = [],
+  defaultBranchId?: string
 ): Promise<string> {
   const saleId = makeId('memo');
   const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
@@ -1684,11 +1798,15 @@ export async function commitSaleMemo(
     const loyaltyDiscountAmount = Math.max(0, Number(memoInput.loyaltyDiscountAmount) || 0);
     const loyaltyEarned = Math.max(0, Math.round(Number(memoInput.loyaltyPointsEarned) || 0));
     const loyaltyRedeemed = Math.max(0, Math.round(Number(memoInput.loyaltyPointsRedeemed) || 0));
+    const cleanBranchId = (memoInput.branchId || '').trim().slice(0, 128);
+    const cleanBranchName = (memoInput.branchName || '').trim().slice(0, 100);
 
     batch.set(doc(db, 'sales', saleId), {
       orgId,
       memoNo: memoInput.memoNo.slice(0, 40),
       saleType: memoInput.saleType,
+      ...(cleanBranchId ? { branchId: cleanBranchId } : {}),
+      ...(cleanBranchName ? { branchName: cleanBranchName } : {}),
       customerId: (memoInput.customerId || '').slice(0, 128),
       customerName: memoInput.customerName.slice(0, 120),
       customerShop: (memoInput.customerShop || '').slice(0, 140),
@@ -1756,6 +1874,29 @@ export async function commitSaleMemo(
         updatedAt: serverTimestamp(),
       };
 
+      // Branch-level stock validation & deduction when selling from a specific branch
+      if (cleanBranchId && prod) {
+        const hasBranchMap = Boolean(prod.branchStocks && Object.keys(prod.branchStocks).length > 0);
+        const nextBranchStocks: Record<string, number> = { ...(prod.branchStocks || {}) };
+        if (!hasBranchMap) {
+          if (defaultBranchId && cleanBranchId !== defaultBranchId) {
+            throw new Error(
+              `Insufficient stock in ${cleanBranchName || 'selected branch'} for ${agg.modelName}. Transfer stock first.`
+            );
+          }
+          const initBranch = defaultBranchId || cleanBranchId;
+          nextBranchStocks[initBranch] = Math.max(0, prod.stockQty || 0);
+        }
+        const currentBranchQty = Math.max(0, nextBranchStocks[cleanBranchId] || 0);
+        if (currentBranchQty < agg.qty) {
+          throw new Error(
+            `Insufficient stock in ${cleanBranchName || 'selected branch'} for ${agg.modelName} (available: ${currentBranchQty}).`
+          );
+        }
+        nextBranchStocks[cleanBranchId] = currentBranchQty - agg.qty;
+        updatePayload.branchStocks = nextBranchStocks;
+      }
+
       // FEFO / selected batch deduction when product tracks multi-batch stock
       if (prod?.batches && prod.batches.length > 0) {
         let remaining = agg.qty;
@@ -1803,7 +1944,9 @@ export async function commitSaleMemo(
         qtyDelta: -agg.qty,
         balanceAfter: estBalance,
         referenceNo: memoInput.memoNo,
-        note: `${memoInput.customerShop || memoInput.customerName} (${memoInput.saleType})`,
+        note: `${memoInput.customerShop || memoInput.customerName} (${memoInput.saleType}${
+          cleanBranchName ? ` · ${cleanBranchName}` : ''
+        })`.slice(0, 240),
         actorName: memoInput.createdByName || 'Store Staff',
         createdBy: memoInput.createdBy,
       });
@@ -1941,6 +2084,11 @@ export async function reverseSaleMemo(sale: SaleMemo, uid: string): Promise<void
         stockQty: increment(agg.qty),
         updatedAt: serverTimestamp(),
       };
+      if (sale.branchId && prod?.branchStocks && Object.keys(prod.branchStocks).length > 0) {
+        const nextBranchStocks: Record<string, number> = { ...prod.branchStocks };
+        nextBranchStocks[sale.branchId] = Math.max(0, nextBranchStocks[sale.branchId] || 0) + agg.qty;
+        updateObj.branchStocks = nextBranchStocks;
+      }
       if (prod?.trackSerial && agg.serials.length > 0) {
         updateObj.availableSerials = Array.from(
           new Set([...(prod.availableSerials || []), ...agg.serials])
@@ -1956,7 +2104,9 @@ export async function reverseSaleMemo(sale: SaleMemo, uid: string): Promise<void
         qtyDelta: agg.qty,
         balanceAfter: Math.max(0, (prod?.stockQty || 0) + agg.qty),
         referenceNo: sale.memoNo,
-        note: `Returned memo · ${sale.customerShop || sale.customerName}`,
+        note: `Returned memo · ${sale.customerShop || sale.customerName}${
+          sale.branchName ? ` · ${sale.branchName}` : ''
+        }`.slice(0, 240),
         actorName: 'Admin',
         createdBy: uid,
       });
@@ -2056,8 +2206,11 @@ export async function advanceShipmentStatus(
 
 export async function receiveShipmentIntoStock(
   shipment: ChinaShipment,
-  receivedItems: ShipmentItem[]
+  receivedItems: ShipmentItem[],
+  currentProducts: Product[] = [],
+  defaultBranchId?: string
 ): Promise<void> {
+  const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
   try {
     const batch = writeBatch(db);
     batch.update(doc(db, 'shipments', shipment.id), {
@@ -2070,8 +2223,14 @@ export async function receiveShipmentIntoStock(
       if (item.productId) {
         const goodQty = Math.max(0, Math.round(item.qtyReceived));
         const dmgQty = Math.max(0, Math.round(item.qtyDamaged));
+        const syncedBranchStocks = buildBranchDeltaUpdate(
+          prodMap.get(item.productId),
+          goodQty,
+          defaultBranchId
+        );
         batch.update(doc(db, 'products', item.productId), {
           stockQty: increment(goodQty),
+          ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
           damagedQty: increment(dmgQty),
           chinaPriceRmb: item.unitRmb,
           landedCostBdt: Math.round(item.allocatedCostBdt),
@@ -2179,7 +2338,8 @@ export async function saveSupplier(
 export async function createLocalPurchase(
   orgId: string,
   input: Omit<LocalPurchase, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
-  currentProducts: Product[]
+  currentProducts: Product[],
+  defaultBranchId?: string
 ): Promise<string> {
   const purchaseId = makeId('pur');
   const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
@@ -2220,8 +2380,10 @@ export async function createLocalPurchase(
           ? Math.round((oldQty * oldCost + buyQty * newUnitCost) / (oldQty + buyQty))
           : Math.round(newUnitCost);
 
+      const syncedBranchStocks = buildBranchDeltaUpdate(existingProd, buyQty, defaultBranchId);
       batch.update(doc(db, 'products', item.productId), {
         stockQty: increment(buyQty),
+        ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
         landedCostBdt: weightedCost,
         updatedAt: serverTimestamp(),
       });
@@ -2534,9 +2696,47 @@ export async function createStockTransfer(
 ): Promise<string> {
   const transferId = makeId('trf');
   const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
+
+  const plannedMoves: Array<{
+    prod: Product;
+    item: StockTransfer['items'][number];
+    actualMove: number;
+    nextMap: Record<string, number>;
+  }> = [];
+
+  for (const item of input.items) {
+    const prod = prodMap.get(item.productId);
+    if (!prod) continue;
+    const moveQty = Math.max(1, Math.round(item.qty));
+    const existingMap: Record<string, number> = { ...(prod.branchStocks || {}) };
+
+    // Initialize default branch stock if product had no branch map yet
+    if (Object.keys(existingMap).length === 0) {
+      const initBranch = defaultBranchId || input.fromBranchId;
+      existingMap[initBranch] = Math.max(0, prod.stockQty || 0);
+    }
+
+    const fromAvail = Math.max(0, existingMap[input.fromBranchId] ?? 0);
+    const actualMove = Math.min(moveQty, fromAvail);
+    if (actualMove <= 0) continue;
+
+    existingMap[input.fromBranchId] = fromAvail - actualMove;
+    existingMap[input.toBranchId] = (existingMap[input.toBranchId] || 0) + actualMove;
+    plannedMoves.push({
+      prod,
+      item: { ...item, qty: actualMove },
+      actualMove,
+      nextMap: existingMap,
+    });
+  }
+
+  const actualTotalQty = plannedMoves.reduce((s, m) => s + m.actualMove, 0);
+  if (actualTotalQty <= 0) {
+    throw new Error(`Insufficient stock in ${input.fromBranchName} for transfer.`);
+  }
+
   try {
     const batch = writeBatch(db);
-    const totalQty = input.items.reduce((s, it) => s + Math.max(1, Math.round(it.qty)), 0);
 
     batch.set(doc(db, 'stock_transfers', transferId), {
       orgId,
@@ -2545,8 +2745,8 @@ export async function createStockTransfer(
       fromBranchName: input.fromBranchName.trim().slice(0, 100),
       toBranchId: input.toBranchId,
       toBranchName: input.toBranchName.trim().slice(0, 100),
-      items: input.items.slice(0, 100),
-      totalQty: Math.max(1, totalQty),
+      items: plannedMoves.map((m) => m.item).slice(0, 100),
+      totalQty: actualTotalQty,
       notes: (input.notes || '').trim().slice(0, 300),
       createdBy: input.createdBy,
       createdByName: (input.createdByName || 'Store Staff').trim().slice(0, 120),
@@ -2554,25 +2754,9 @@ export async function createStockTransfer(
       updatedAt: serverTimestamp(),
     });
 
-    for (const item of input.items) {
-      const prod = prodMap.get(item.productId);
-      if (!prod) continue;
-      const moveQty = Math.max(1, Math.round(item.qty));
-      const existingMap: Record<string, number> = { ...(prod.branchStocks || {}) };
-
-      // Initialize default branch stock if product had no branch map yet
-      if (Object.keys(existingMap).length === 0) {
-        const initBranch = defaultBranchId || input.fromBranchId;
-        existingMap[initBranch] = Math.max(0, prod.stockQty || 0);
-      }
-
-      const fromAvail = Math.max(0, existingMap[input.fromBranchId] ?? 0);
-      const actualMove = Math.min(moveQty, fromAvail > 0 ? fromAvail : prod.stockQty);
-      existingMap[input.fromBranchId] = Math.max(0, fromAvail - actualMove);
-      existingMap[input.toBranchId] = (existingMap[input.toBranchId] || 0) + actualMove;
-
-      batch.update(doc(db, 'products', prod.id), {
-        branchStocks: existingMap,
+    for (const move of plannedMoves) {
+      batch.update(doc(db, 'products', move.prod.id), {
+        branchStocks: move.nextMap,
         updatedAt: serverTimestamp(),
       });
     }
@@ -2583,7 +2767,7 @@ export async function createStockTransfer(
       actorName: input.createdByName || 'Store Staff',
       action: 'STOCK_TRANSFERRED',
       targetName: `${input.transferNo}: ${input.fromBranchName} → ${input.toBranchName}`,
-      details: `${input.items.length} SKUs · ${totalQty} pcs moved`,
+      details: `${plannedMoves.length} SKUs · ${actualTotalQty} pcs moved`,
     });
 
     await batch.commit();
@@ -2596,7 +2780,8 @@ export async function createStockTransfer(
 export async function createPurchaseReturn(
   orgId: string,
   input: Omit<PurchaseReturn, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
-  currentProducts: Product[]
+  currentProducts: Product[],
+  defaultBranchId?: string
 ): Promise<string> {
   const returnId = makeId('pret');
   const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
@@ -2626,8 +2811,11 @@ export async function createPurchaseReturn(
       const prod = prodMap.get(item.productId);
       const retQty = Math.max(1, Math.round(item.qty));
       const nextStock = Math.max(0, (prod?.stockQty || 0) - retQty);
+      const actualDelta = nextStock - Math.max(0, Math.round(prod?.stockQty || 0));
+      const syncedBranchStocks = buildBranchDeltaUpdate(prod, actualDelta, defaultBranchId);
       batch.update(doc(db, 'products', item.productId), {
         stockQty: nextStock,
+        ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
         updatedAt: serverTimestamp(),
       });
     }
@@ -2690,6 +2878,7 @@ export async function applyStocktakeAdjustments(params: {
   userName: string;
   adjustmentNo: string;
   items: StocktakeAdjustmentInput[];
+  defaultBranchId?: string;
 }): Promise<number> {
   const changed = params.items.filter(
     (it) => Math.max(0, Math.round(it.countedQty)) !== Math.max(0, Math.round(it.product.stockQty || 0))
@@ -2729,8 +2918,14 @@ export async function applyStocktakeAdjustments(params: {
           createdAt: serverTimestamp(),
         });
 
+        const syncedBranchStocks = buildBranchDeltaUpdate(
+          entry.product,
+          varianceQty,
+          params.defaultBranchId
+        );
         batch.update(doc(db, 'products', entry.product.id), {
           stockQty: cntQty,
+          ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
           updatedAt: serverTimestamp(),
         });
 
@@ -2890,6 +3085,7 @@ export async function receivePurchaseOrderGrn(params: {
   receiveQtyMap: Record<string, number>;
   currentProducts: Product[];
   addSupplierDue?: boolean;
+  defaultBranchId?: string;
 }): Promise<void> {
   const { po, receiveQtyMap, currentProducts } = params;
   const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
@@ -2938,8 +3134,14 @@ export async function receivePurchaseOrderGrn(params: {
           ? Math.round((oldQty * oldCost + rcvNow * newCost) / (oldQty + rcvNow))
           : Math.round(newCost);
 
+      const syncedBranchStocks = buildBranchDeltaUpdate(
+        existingProd,
+        rcvNow,
+        params.defaultBranchId
+      );
       batch.update(doc(db, 'products', item.productId), {
         stockQty: increment(rcvNow),
+        ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
         landedCostBdt: weightedCost,
         updatedAt: serverTimestamp(),
       });
@@ -3068,7 +3270,9 @@ export async function resolveRmaClaim(
   claim: RmaClaim,
   resolution: RmaResolution,
   notes: string,
-  creditAmount = 0
+  creditAmount = 0,
+  product?: Product,
+  defaultBranchId?: string
 ): Promise<void> {
   try {
     const batch = writeBatch(db);
@@ -3079,8 +3283,10 @@ export async function resolveRmaClaim(
     });
 
     if (resolution === 'replaced' && claim.productId) {
+      const syncedBranchStocks = buildBranchDeltaUpdate(product, -claim.qty, defaultBranchId);
       batch.update(doc(db, 'products', claim.productId), {
         stockQty: increment(-claim.qty),
+        ...(syncedBranchStocks ? { branchStocks: syncedBranchStocks } : {}),
         damagedQty: increment(claim.qty),
         updatedAt: serverTimestamp(),
       });
@@ -3108,368 +3314,188 @@ export async function resolveRmaClaim(
 export async function seedSampleErpData(
   orgId: string,
   uid: string,
-  userName: string
+  userName: string,
+  businessType?: BusinessType
 ): Promise<void> {
   const pfx = `${orgId}_`.replace(/[^a-zA-Z0-9_-]/g, '_');
+  const dataset = getCategoryDemoDataset(businessType);
   try {
     const batch = writeBatch(db);
 
-    const p1Id = `${pfx}prod_sam_a54_sp`;
-    const p2Id = `${pfx}prod_ip14p_soft`;
-    const p3Id = `${pfx}prod_redmi_n12_incell`;
-    const p4Id = `${pfx}prod_vivo_y21_og`;
-    const p5Id = `${pfx}prod_oppo_a17_tft`;
-    const p6Id = `${pfx}prod_sam_a14_touch`;
-
-    const sampleProducts: (Omit<Product, 'orgId' | 'createdAt' | 'updatedAt'> & { id: string })[] = [
-      {
-        id: p1Id,
-        sku: 'SAM-A54-SP',
-        barcode: '8941002003011',
-        brand: 'Samsung',
-        modelName: 'Galaxy A54 5G (With Frame)',
-        partType: 'Full Display',
-        qualityGrade: 'Service Pack',
-        colorVariant: 'Awesome Graphite',
-        rackLocation: 'A-01',
-        chinaPriceRmb: 245,
-        landedCostBdt: 4450,
-        wholesalePrice: 5100,
-        dealerMinPrice: 4950,
-        retailPrice: 5800,
-        stockQty: 34,
-        damagedQty: 1,
-        reorderLevel: 10,
-        warrantyDays: 30,
-        supplierName: 'Shenzhen Huaqiang OLED Tech',
-        createdBy: uid,
-      },
-      {
-        id: p2Id,
-        sku: 'APL-14PRO-SOFT',
-        barcode: '8941002003028',
-        brand: 'Apple',
-        modelName: 'iPhone 14 Pro (120Hz TrueTone)',
-        partType: 'Full Display',
-        qualityGrade: 'Soft OLED',
-        colorVariant: 'Black',
-        rackLocation: 'V-02',
-        chinaPriceRmb: 390,
-        landedCostBdt: 7100,
-        wholesalePrice: 8200,
-        dealerMinPrice: 7900,
-        retailPrice: 9500,
-        stockQty: 18,
-        damagedQty: 0,
-        reorderLevel: 8,
-        warrantyDays: 30,
-        supplierName: 'Guangzhou JK Display Co.',
-        createdBy: uid,
-      },
-      {
-        id: p3Id,
-        sku: 'XIA-RN12-INC',
-        barcode: '8941002003035',
-        brand: 'Redmi',
-        modelName: 'Redmi Note 12 4G / Poco X5',
-        partType: 'Full Display',
-        qualityGrade: 'Incell',
-        colorVariant: 'Black',
-        rackLocation: 'B-04',
-        chinaPriceRmb: 48,
-        landedCostBdt: 940,
-        wholesalePrice: 1180,
-        dealerMinPrice: 1120,
-        retailPrice: 1550,
-        stockQty: 120,
-        damagedQty: 3,
-        reorderLevel: 25,
-        warrantyDays: 7,
-        supplierName: 'Shenzhen Crown LCD Factory',
-        createdBy: uid,
-      },
-      {
-        id: p4Id,
-        sku: 'VIV-Y21-OG',
-        barcode: '8941002003042',
-        brand: 'Vivo',
-        modelName: 'Vivo Y21 / Y33s / Y16 Universal',
-        partType: 'Full Display',
-        qualityGrade: 'OG / Diamond',
-        colorVariant: 'Black',
-        rackLocation: 'C-08',
-        chinaPriceRmb: 41,
-        landedCostBdt: 810,
-        wholesalePrice: 980,
-        dealerMinPrice: 940,
-        retailPrice: 1350,
-        stockQty: 86,
-        damagedQty: 2,
-        reorderLevel: 20,
-        warrantyDays: 7,
-        supplierName: 'Guangzhou Tianma Star',
-        createdBy: uid,
-      },
-      {
-        id: p5Id,
-        sku: 'OPP-A17-TFT',
-        barcode: '8941002003059',
-        brand: 'Oppo',
-        modelName: 'Oppo A17 / A57 / A77s',
-        partType: 'Full Display',
-        qualityGrade: 'TFT / Crown',
-        colorVariant: 'Black',
-        rackLocation: 'D-03',
-        chinaPriceRmb: 34,
-        landedCostBdt: 685,
-        wholesalePrice: 850,
-        dealerMinPrice: 810,
-        retailPrice: 1200,
-        stockQty: 7,
-        damagedQty: 0,
-        reorderLevel: 15,
-        warrantyDays: 7,
-        supplierName: 'Shenzhen Crown LCD Factory',
-        createdBy: uid,
-      },
-      {
-        id: p6Id,
-        sku: 'SAM-A14-OCA',
-        barcode: '8941002003066',
-        brand: 'Samsung',
-        modelName: 'Galaxy A14 5G OCA Touch Glass',
-        partType: 'Touch Glass',
-        qualityGrade: 'Touch Only',
-        colorVariant: 'Clear OCA',
-        rackLocation: 'E-11',
-        chinaPriceRmb: 8.5,
-        landedCostBdt: 185,
-        wholesalePrice: 260,
-        dealerMinPrice: 240,
-        retailPrice: 400,
-        stockQty: 210,
-        damagedQty: 4,
-        reorderLevel: 40,
-        warrantyDays: 0,
-        supplierName: 'Shenzhen Huaqiang OLED Tech',
-        createdBy: uid,
-      },
-    ];
-
-    for (const p of sampleProducts) {
-      const { id, ...rest } = p;
-      batch.set(doc(db, 'products', id), {
-        ...rest,
+    const productIds = dataset.products.map((_, idx) => `${pfx}demo_prod_${idx + 1}`);
+    dataset.products.forEach((p, idx) => {
+      batch.set(doc(db, 'products', productIds[idx]), {
+        ...p,
         orgId,
+        createdBy: uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    }
+    });
 
-    const d1Id = `${pfx}dlr_bogura_01`;
-    const sampleDealers: (Omit<Dealer, 'orgId' | 'createdAt' | 'updatedAt'> & { id: string })[] = [
-      {
-        id: d1Id,
-        name: 'Md. Rafiqul Islam',
-        shopName: 'Bogura Mobile Care & Parts',
-        phone: '01712-445566',
-        district: 'Bogura',
-        address: 'Satmatha Super Market, 2nd Floor, Bogura',
-        preferredCourier: 'Sundarban Courier',
-        tier: 'District Wholesale',
-        creditLimit: 250000,
-        currentDue: 42500,
-        totalPurchased: 485000,
-        createdBy: uid,
-      },
-      {
-        id: `${pfx}dlr_ctg_02`,
-        name: 'Tariq Aziz Chowdhury',
-        shopName: 'Chattogram Display Point',
-        phone: '01819-778899',
-        district: 'Chattogram',
-        address: 'Riyazuddin Bazar, Tamakumandi Lane, Chattogram',
-        preferredCourier: 'SA Paribahan',
-        tier: 'District Wholesale',
-        creditLimit: 400000,
-        currentDue: 68000,
-        totalPurchased: 790000,
-        createdBy: uid,
-      },
-      {
-        id: `${pfx}dlr_sylhet_03`,
-        name: 'Kamrul Hasan',
-        shopName: 'Sylhet Touch & LCD Zone',
-        phone: '01715-223344',
-        district: 'Sylhet',
-        address: 'Al-Hamra Shopping City, Zindabazar, Sylhet',
-        preferredCourier: 'Sundarban Courier',
-        tier: 'District Wholesale',
-        creditLimit: 200000,
-        currentDue: 15400,
-        totalPurchased: 312000,
-        createdBy: uid,
-      },
-      {
-        id: `${pfx}dlr_rajshahi_04`,
-        name: 'Shafiqul Alam',
-        shopName: 'Padma Telecom Hardware',
-        phone: '01911-667788',
-        district: 'Rajshahi',
-        address: 'Shaheb Bazar Zero Point, Rajshahi',
-        preferredCourier: 'Korotoa Courier',
-        tier: 'Sub-Dealer',
-        creditLimit: 120000,
-        currentDue: 0,
-        totalPurchased: 165000,
-        createdBy: uid,
-      },
-    ];
-
-    for (const d of sampleDealers) {
-      const { id, ...rest } = d;
-      batch.set(doc(db, 'dealers', id), {
-        ...rest,
+    const dealerIds = dataset.dealers.map((_, idx) => `${pfx}demo_dlr_${idx + 1}`);
+    dataset.dealers.forEach((d, idx) => {
+      batch.set(doc(db, 'dealers', dealerIds[idx]), {
+        ...d,
         orgId,
+        createdBy: uid,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
-    }
+    });
 
-    batch.set(doc(db, 'shipments', `${pfx}ship_cn_2026_089`), {
+    const p1 = dataset.products[0];
+    const p3 = dataset.products[2];
+    const p1Id = productIds[0];
+    const p3Id = productIds[2];
+    const d1 = dataset.dealers[0];
+    const d1Id = dealerIds[0];
+
+    batch.set(doc(db, 'shipments', `${pfx}demo_ship_1`), {
       orgId,
-      shipmentNo: 'CN-2026-089',
-      supplierName: 'Shenzhen Huaqiang OLED Tech',
-      supplierCity: 'Shenzhen',
-      shippingMode: 'Air Express',
-      cargoAgent: 'Dragon-BD Air Cargo',
-      rmbRate: 17.2,
-      weightKg: 24.5,
-      freightCostBdt: 31850,
-      customsOtherBdt: 14500,
-      totalGoodsRmb: 18400,
-      totalLandedBdt: 362830,
+      shipmentNo: dataset.shipment.shipmentNo,
+      supplierName: dataset.shipment.supplierName,
+      supplierCity: dataset.shipment.supplierCity,
+      shippingMode: dataset.shipment.shippingMode,
+      cargoAgent: dataset.shipment.cargoAgent,
+      rmbRate: dataset.shipment.rmbRate,
+      weightKg: dataset.shipment.weightKg,
+      freightCostBdt: dataset.shipment.freightCostBdt,
+      customsOtherBdt: dataset.shipment.customsOtherBdt,
+      totalGoodsRmb: dataset.shipment.totalGoodsRmb,
+      totalLandedBdt: dataset.shipment.totalLandedBdt,
       status: 'in_transit',
       items: [
         {
           productId: p1Id,
-          sku: 'SAM-A54-SP',
-          modelName: 'Galaxy A54 5G (With Frame)',
-          qualityGrade: 'Service Pack',
-          qtyOrdered: 30,
+          sku: p1.sku,
+          modelName: p1.modelName,
+          qualityGrade: p1.qualityGrade,
+          qtyOrdered: dataset.shipment.qtyOrderedA,
           qtyReceived: 0,
           qtyDamaged: 0,
-          unitRmb: 242,
-          allocatedCostBdt: 4410,
+          unitRmb: dataset.shipment.unitRmbA,
+          allocatedCostBdt: p1.landedCostBdt,
         },
         {
           productId: p3Id,
-          sku: 'XIA-RN12-INC',
-          modelName: 'Redmi Note 12 4G / Poco X5',
-          qualityGrade: 'Incell',
-          qtyOrdered: 150,
+          sku: p3.sku,
+          modelName: p3.modelName,
+          qualityGrade: p3.qualityGrade,
+          qtyOrdered: dataset.shipment.qtyOrderedB,
           qtyReceived: 0,
           qtyDamaged: 0,
-          unitRmb: 47,
-          allocatedCostBdt: 925,
+          unitRmb: dataset.shipment.unitRmbB,
+          allocatedCostBdt: p3.landedCostBdt,
         },
       ],
-      notes: 'Dhaka Airport clearance expected within 48 hours',
+      notes: dataset.shipment.notes,
       createdBy: uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
 
-    batch.set(doc(db, 'sales', `${pfx}memo_sample_1001`), {
+    const lineTotalA = dataset.memo.qtyA * p3.wholesalePrice;
+    const lineTotalB = dataset.memo.qtyB * p1.wholesalePrice;
+    const subtotal = lineTotalA + lineTotalB;
+    const totalLandedCost =
+      dataset.memo.qtyA * p3.landedCostBdt + dataset.memo.qtyB * p1.landedCostBdt;
+    const netBill = Math.max(0, subtotal - dataset.memo.discount + dataset.memo.courierCharge);
+    const paidAmount = Math.min(netBill, dataset.memo.paidAmount);
+    const dueAmount = Math.max(0, netBill - paidAmount);
+    const previousDue = Math.max(0, d1.currentDue - dueAmount);
+    const grandTotal = netBill + previousDue;
+
+    batch.set(doc(db, 'sales', `${pfx}demo_memo_1`), {
       orgId,
-      memoNo: 'DP-1001',
-      saleType: 'wholesale',
+      memoNo: dataset.memo.memoNo,
+      saleType: dataset.memo.saleType,
       customerId: d1Id,
-      customerName: 'Md. Rafiqul Islam',
-      customerShop: 'Bogura Mobile Care & Parts',
-      customerPhone: '01712-445566',
-      district: 'Bogura',
-      courierName: 'Sundarban Courier',
-      courierSlipNo: 'SBC-BOG-88412',
-      cartonCount: 2,
-      courierConditionAmount: 20000,
+      customerName: d1.name,
+      customerShop: d1.shopName,
+      customerPhone: d1.phone,
+      district: d1.district,
+      courierName: d1.preferredCourier,
+      courierSlipNo: dataset.memo.courierSlipNo,
+      cartonCount: dataset.memo.cartonCount,
+      courierConditionAmount: dueAmount,
       items: [
         {
           productId: p3Id,
-          sku: 'XIA-RN12-INC',
-          barcode: '8941002003035',
-          modelName: 'Redmi Note 12 4G / Poco X5',
-          brand: 'Redmi',
-          qualityGrade: 'Incell',
-          partType: 'Full Display',
-          qty: 20,
-          unitPrice: 1180,
-          landedCost: 940,
-          lineTotal: 23600,
-          warrantyDays: 7,
+          sku: p3.sku,
+          barcode: p3.barcode,
+          modelName: p3.modelName,
+          brand: p3.brand,
+          qualityGrade: p3.qualityGrade,
+          partType: p3.partType,
+          qty: dataset.memo.qtyA,
+          unitPrice: p3.wholesalePrice,
+          landedCost: p3.landedCostBdt,
+          lineTotal: lineTotalA,
+          warrantyDays: p3.warrantyDays,
         },
         {
           productId: p1Id,
-          sku: 'SAM-A54-SP',
-          barcode: '8941002003011',
-          modelName: 'Galaxy A54 5G (With Frame)',
-          brand: 'Samsung',
-          qualityGrade: 'Service Pack',
-          partType: 'Full Display',
-          qty: 4,
-          unitPrice: 5100,
-          landedCost: 4450,
-          lineTotal: 20400,
-          warrantyDays: 30,
+          sku: p1.sku,
+          barcode: p1.barcode,
+          modelName: p1.modelName,
+          brand: p1.brand,
+          qualityGrade: p1.qualityGrade,
+          partType: p1.partType,
+          qty: dataset.memo.qtyB,
+          unitPrice: p1.wholesalePrice,
+          landedCost: p1.landedCostBdt,
+          lineTotal: lineTotalB,
+          warrantyDays: p1.warrantyDays,
         },
       ],
-      subtotal: 44000,
-      discount: 500,
-      courierCharge: 250,
-      previousDue: 18750,
-      grandTotal: 62500,
-      paidAmount: 20000,
-      dueAmount: 42500,
-      totalLandedCost: 36600,
+      subtotal,
+      discount: dataset.memo.discount,
+      courierCharge: dataset.memo.courierCharge,
+      previousDue,
+      grandTotal,
+      paidAmount,
+      dueAmount: grandTotal - paidAmount,
+      totalLandedCost,
       paymentMethod: 'bKash',
-      paymentStatus: 'partial',
-      notes: 'Condition parcel via Sundarban Bogura Branch',
+      paymentStatus: paidAmount >= grandTotal ? 'paid' : paidAmount > 0 ? 'partial' : 'due',
+      notes: dataset.memo.notes,
       createdBy: uid,
       createdByName: userName,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
 
-    batch.set(doc(db, 'rma_claims', `${pfx}rma_sample_01`), {
+    batch.set(doc(db, 'rma_claims', `${pfx}demo_rma_1`), {
       orgId,
-      claimNo: 'RMA-2026-014',
-      memoNo: 'DP-1001',
+      claimNo: dataset.rma.claimNo,
+      memoNo: dataset.memo.memoNo,
       dealerId: d1Id,
-      customerName: 'Bogura Mobile Care & Parts',
+      customerName: d1.shopName,
       productId: p3Id,
-      productName: 'Redmi Note 12 4G / Poco X5',
-      sku: 'XIA-RN12-INC',
+      productName: p3.modelName,
+      sku: p3.sku,
       qty: 1,
-      issueType: 'Touch Not Working',
-      sealIntact: true,
-      notPasted: true,
+      issueType: dataset.rma.issueType,
+      sealIntact: dataset.rma.sealIntact,
+      notPasted: dataset.rma.notPasted,
       resolution: 'pending',
-      notes: 'Testing report: touch unresponsive on right edge before pasting',
+      notes: dataset.rma.notes,
       createdBy: uid,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });
 
-    batch.set(doc(db, 'ledger_entries', `${pfx}ldg_sample_01`), {
+    batch.set(doc(db, 'ledger_entries', `${pfx}demo_ldg_1`), {
       orgId,
       entryType: 'expense',
       dealerId: '',
       dealerName: '',
-      category: 'Packaging & Bubble Wrap',
-      amount: 1450,
+      category: dataset.expense.category,
+      amount: dataset.expense.amount,
       paymentMethod: 'Cash',
-      referenceNo: 'CASH-01',
-      notes: 'Foam box & bubble wrap rolls for district courier parcels',
+      referenceNo: dataset.expense.referenceNo,
+      notes: dataset.expense.notes,
       createdBy: uid,
       createdByName: userName,
       createdAt: serverTimestamp(),
@@ -3483,6 +3509,22 @@ export async function seedSampleErpData(
 }
 
 const DEMO_SAMPLE_DEFINITIONS: ReadonlyArray<{ col: string; suffix: string }> = [
+  // Category-aware demo record IDs
+  { col: 'products', suffix: 'demo_prod_1' },
+  { col: 'products', suffix: 'demo_prod_2' },
+  { col: 'products', suffix: 'demo_prod_3' },
+  { col: 'products', suffix: 'demo_prod_4' },
+  { col: 'products', suffix: 'demo_prod_5' },
+  { col: 'products', suffix: 'demo_prod_6' },
+  { col: 'dealers', suffix: 'demo_dlr_1' },
+  { col: 'dealers', suffix: 'demo_dlr_2' },
+  { col: 'dealers', suffix: 'demo_dlr_3' },
+  { col: 'dealers', suffix: 'demo_dlr_4' },
+  { col: 'shipments', suffix: 'demo_ship_1' },
+  { col: 'sales', suffix: 'demo_memo_1' },
+  { col: 'rma_claims', suffix: 'demo_rma_1' },
+  { col: 'ledger_entries', suffix: 'demo_ldg_1' },
+  // Legacy mobile-parts demo IDs (backward compatibility)
   { col: 'products', suffix: 'prod_sam_a54_sp' },
   { col: 'products', suffix: 'prod_ip14p_soft' },
   { col: 'products', suffix: 'prod_redmi_n12_incell' },

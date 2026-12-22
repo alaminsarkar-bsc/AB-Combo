@@ -8,8 +8,22 @@ import { GoogleGenAI } from '@google/genai';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const PORT = Number(process.env.PORT) || 3000;
-const HOST = '0.0.0.0';
+function readCliFlag(name: string): string | undefined {
+  const args = process.argv.slice(2);
+  for (let i = 0; i < args.length; i += 1) {
+    const arg = args[i];
+    if (arg === `--${name}` && args[i + 1] && !args[i + 1].startsWith('--')) {
+      return args[i + 1];
+    }
+    if (arg.startsWith(`--${name}=`)) {
+      return arg.slice(name.length + 3);
+    }
+  }
+  return undefined;
+}
+
+const PORT = Number(readCliFlag('port')) || Number(process.env.PORT) || 3000;
+const HOST = readCliFlag('host') || '0.0.0.0';
 
 const ALLOWED_IMAGE_MIME_TYPES = new Set([
   'image/jpeg',

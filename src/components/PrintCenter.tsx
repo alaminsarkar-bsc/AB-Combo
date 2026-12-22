@@ -239,6 +239,11 @@ export function PrintMemoModal({
                 <p className="text-[11px] text-slate-600">
                   Prepared by: {sale.createdByName || 'Store Staff'}
                 </p>
+                {sale.branchName && (
+                  <p className="text-[11px] font-semibold text-slate-800">
+                    Branch: {sale.branchName}
+                  </p>
+                )}
               </div>
               <div className="flex flex-col items-center gap-1">
                 <QRCodeSVG value={verifyUrl || `MEMO:${sale.memoNo}`} size={76} level="L" />
@@ -463,6 +468,7 @@ export function PrintMemoModal({
               <span>{sale.saleType.toUpperCase()}</span>
             </div>
             <div>Date: {formatDateTime(sale.createdAt)}</div>
+            {sale.branchName && <div>Branch: {sale.branchName}</div>}
             <div>Party: {sale.customerShop || sale.customerName}</div>
             {sale.customerPhone && <div>Tel: {sale.customerPhone}</div>}
             {sale.district && <div>Dist: {sale.district}</div>}

@@ -52,7 +52,7 @@ function resolveWindowIcon() {
 
 async function createWindow() {
   if (process.platform === 'win32') {
-    app.setAppUserModelId('com.rahelitbd.hishabdesk');
+    app.setAppUserModelId('com.raheelitbd.hishabdesk');
   }
   const startUrl = await startLocalStaticServer();
   const iconPath = resolveWindowIcon();
@@ -62,7 +62,7 @@ async function createWindow() {
     height: 840,
     minWidth: 960,
     minHeight: 640,
-    title: 'HishabDesk — RahelITbd',
+    title: 'HishabDesk — RaheeliTbd',
     ...(iconPath ? { icon: iconPath } : {}),
     autoHideMenuBar: true,
     webPreferences: {

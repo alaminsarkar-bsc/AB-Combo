@@ -96,16 +96,16 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
       tabLabel: L('বাকি ও ডিলার', 'Due & COD', 'बकाया व डीलर', 'بقایا اور ڈیلر'),
       kicker: L('০৪ · পাইকারি খাতা ও কুরিয়ার', '04 · Dealer Ledger & COD', '04 · डीलर खाता व COD', '04 · ڈیلر کھاتہ اور COD'),
       title: L(
-        'ডিলার বাকি, কুরিয়ার COD ট্র্যাকিং ও লো-স্টক অ্যালার্ট',
-        'Track Dealer Dues, Courier COD & Low-Stock Alerts',
-        'डीलर बकाया, कूरियर COD और लो-स्टॉक अलर्ट ट्रैक करें',
-        'ڈیلر بقایا، کورئیر COD اور کم اسٹاک الرٹس ٹریک کریں'
+        'মাল্টি-ব্রাঞ্চ স্টক, ডিলার বাকি ও কুরিয়ার COD ট্র্যাকিং',
+        'Multi-Branch Stock, Dealer Dues & Courier COD Tracking',
+        'मल्टी-ब्रांच स्टॉक, डीलर बकाया और कूरियर COD ट्रैकिंग',
+        'ملٹی برانچ اسٹاک، ڈیلر بقایا اور کورئیر COD ٹریکنگ'
       ),
       desc: L(
-        'এক নজরে প্রতিদিনের বিক্রি, বকেয়া আদায় এবং এক ক্লিকেই WhatsApp তাগাদা মেসেজ।',
-        'See daily profit, outstanding balances, and send 1-click WhatsApp due reminders.',
-        'दैनिक बिक्री, बकाया वसूली और 1-क्लिक WhatsApp रिमाइंडर।',
-        'روزانہ فروخت، بقایا وصولی اور 1-کلک WhatsApp یاددہانی۔'
+        'আলাদা ব্রাঞ্চ সেলার লগইন, প্রতিদিনের বিক্রি, বকেয়া আদায় ও এক ক্লিকে WhatsApp তাগাদা।',
+        'Dedicated branch seller logins, daily profit, shared due khata & 1-click WhatsApp reminders.',
+        'अलग ब्रांच सेलर लॉगिन, दैनिक बिक्री, साझा उधार खाता और 1-क्लिक WhatsApp रिमाइंडर।',
+        'الگ برانچ سیلر لاگ ان، روزانہ فروخت، مشترکہ ادھار کھاتہ اور 1-کلک WhatsApp یاددہانی۔'
       ),
       icon: TrendingUp,
     },
@@ -327,13 +327,26 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
       <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
         <div>
           <div className="text-[11px] text-slate-400">
-            {L('বাৎসরিক ব্যবসায়িক প্ল্যান', 'Commercial Yearly License', 'वार्षिक व्यावसायिक लाइसेंस', 'سالانہ کمرشل لائسنس')}
+            {L(
+              'মাসিক ও বাৎসরিক প্ল্যান · ১৫ দিন ফ্রি ট্রায়াল',
+              'Monthly & Yearly Plans · 15-Day Free Trial',
+              'मासिक व वार्षिक प्लान · 15 दिन ट्रायल',
+              'ماہانہ اور سالانہ پلانز · 15 دن مفت ٹرائل'
+            )}
           </div>
           <div className="text-2xl font-bold font-mono tabular-nums text-white mt-0.5">
-            {formatBdt(yearlyFeeBdt)}{' '}
+            {formatBdt(199)}{' '}
             <span className="text-xs font-normal text-slate-400">
-              / {L('বছর (৩৬৫ দিন)', 'year (365 days)', 'वर्ष (365 दिन)', 'سال (365 دن)')}
+              / {L('মাস থেকে শুরু', 'mo starting', 'माह से शुरू', 'ماہ سے شروع')}
             </span>
+          </div>
+          <div className="text-[11px] text-slate-400 mt-1">
+            {L(
+              `স্টার্টার ${formatBdt(199)} · প্রো ${formatBdt(yearlyFeeBdt / 10)} · মাল্টি-ব্রাঞ্চ ${formatBdt(600)} / মাস`,
+              `Starter ${formatBdt(199)} · Pro ${formatBdt(yearlyFeeBdt / 10)} · Multi-Branch ${formatBdt(600)} / mo`,
+              `स्टार्टर ${formatBdt(199)} · प्रो ${formatBdt(yearlyFeeBdt / 10)} · मल्टी-ब्रांच ${formatBdt(600)} / माह`,
+              `اسٹارٹر ${formatBdt(199)} · پرو ${formatBdt(yearlyFeeBdt / 10)} · ملٹی برانچ ${formatBdt(600)} / ماہ`
+            )}
           </div>
         </div>
 

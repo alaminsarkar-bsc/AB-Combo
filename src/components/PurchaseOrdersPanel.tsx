@@ -35,6 +35,7 @@ interface PurchaseOrdersPanelProps {
   products: Product[];
   suppliers: Supplier[];
   purchaseOrders: PurchaseOrder[];
+  defaultBranchId?: string;
   onRefresh: () => Promise<void>;
 }
 
@@ -70,6 +71,7 @@ export function PurchaseOrdersPanel({
   products,
   suppliers,
   purchaseOrders,
+  defaultBranchId,
   onRefresh,
 }: PurchaseOrdersPanelProps) {
   const L = makeL(lang);
@@ -255,6 +257,7 @@ export function PurchaseOrdersPanel({
         receiveQtyMap,
         currentProducts: products,
         addSupplierDue,
+        defaultBranchId,
       });
       setGrnPo(null);
       setFeedback(

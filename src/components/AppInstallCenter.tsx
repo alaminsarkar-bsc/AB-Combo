@@ -266,7 +266,7 @@ export function AppInstallModal({
           </div>
 
           <div className="text-[11px] text-center text-slate-400">
-            © {new Date().getFullYear()} Al Amin Hardware Academy · RahelITbd
+            © {new Date().getFullYear()} Al Amin Hardware Academy · RaheeliTbd
           </div>
         </div>
       </div>
@@ -283,7 +283,7 @@ export function AppInstallModal({
             <HishabDeskLogo size="md" />
             <div className="min-w-0">
               <div className="text-xs font-bold text-blue-600 uppercase tracking-wider">
-                HishabDesk App Center · RahelITbd
+                HishabDesk App Center · RaheeliTbd
               </div>
               <h3 className="text-lg font-bold text-slate-900 dark:text-white mt-0.5 truncate">
                 {L(
@@ -588,7 +588,7 @@ export function AppInstallModal({
         </div>
 
         <div className="text-[11px] text-center text-slate-400">
-          © {new Date().getFullYear()} Al Amin Hardware Academy · Software by RahelITbd
+          © {new Date().getFullYear()} Al Amin Hardware Academy · Software by RaheeliTbd
         </div>
       </div>
     </div>

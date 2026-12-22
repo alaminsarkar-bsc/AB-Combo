@@ -50,6 +50,7 @@ import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { DigitalMemoVerifyView } from './components/DigitalMemoVerifyView';
 import { LoginShowcase } from './components/LoginShowcase';
 import { ProfileEditModal } from './components/ProfileEditModal';
+import { PricingPlansSelector } from './components/PricingPlansSelector';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { UserAvatar } from './components/UserAvatar';
@@ -60,6 +61,12 @@ import {
 } from './components/UserManualCenter';
 import { getBusinessPreset, getPresetShort } from './config/businessPresets';
 import { getCountryPreset } from './config/countries';
+import {
+  getCycleLabel,
+  getPlanPrice,
+  getPlanShortLabel,
+  isPaidPlan,
+} from './config/subscriptionPlans';
 import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
 import { formatUserError } from './utils/friendlyError';
 import { getLangDir, LANG_OPTIONS, makeL, useT } from './i18n';
@@ -110,6 +117,7 @@ import {
 } from './services/erpService';
 import type {
   AuditLog,
+  BillingCycle,
   Branch,
   CashClosing,
   ChinaShipment,
@@ -117,6 +125,7 @@ import type {
   LangCode,
   LedgerTransaction,
   LocalPurchase,
+  PaidShopPlan,
   Product,
   ProductBundle,
   PurchaseOrder,
@@ -205,8 +214,10 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const [staffPreview, setStaffPreview] = useState(false);
 
-  // Yearly Activation Gate state
+  // Subscription Activation Gate state
   const [licenseInput, setLicenseInput] = useState('');
+  const [selectedPlan, setSelectedPlan] = useState<PaidShopPlan>('yearly_pro');
+  const [selectedCycle, setSelectedCycle] = useState<BillingCycle>('yearly');
   const [payMethod, setPayMethod] = useState('bKash');
   const [payTrxId, setPayTrxId] = useState('');
   const [actBusy, setActBusy] = useState(false);
@@ -588,7 +599,12 @@ export default function App() {
     if (!firebaseUser || !profile) return;
     setSeeding(true);
     try {
-      await seedSampleErpData(profile.orgId, firebaseUser.uid, profile.displayName);
+      await seedSampleErpData(
+        profile.orgId,
+        firebaseUser.uid,
+        profile.displayName,
+        settings.businessType || shopTenant?.businessType
+      );
       markDemoHandled(profile.orgId);
       await refreshAllData();
     } finally {
@@ -664,15 +680,18 @@ export default function App() {
     setActBusy(true);
     setActMsg('');
     try {
-      await submitShopPaymentTrx(profile.orgId, payMethod, payTrxId);
+      await submitShopPaymentTrx(profile.orgId, payMethod, payTrxId, selectedPlan, selectedCycle);
       const refreshed = await fetchShopTenant(profile.orgId);
       setShopTenant(refreshed);
+      const planText = `${getPlanShortLabel(selectedPlan, lang)} · ${getCycleLabel(selectedCycle, lang)} (${formatBdt(
+        getPlanPrice(selectedPlan, selectedCycle)
+      )})`;
       setActMsg(
         L(
-          'পেমেন্ট TrxID জমা হয়েছে! HishabDesk অ্যাডমিন যাচাই করে ৩৬৫ দিনের লাইসেন্স চালু করে দিবেন।',
-          'Payment TrxID submitted! HishabDesk Super Admin will verify and activate your 1-year license shortly.',
-          'भुगतान TrxID जमा हो गया! HishabDesk एडमिन जांच कर 365 दिन का लाइसेंस सक्रिय कर देंगे।',
-          'ادائیگی TrxID جمع ہو گیا! HishabDesk ایڈمن تصدیق کر کے 365 دن کا لائسنس فعال کر دیں گے۔'
+          `পেমেন্ট TrxID জমা হয়েছে (${planText})! HishabDesk অ্যাডমিন যাচাই করে আপনার প্ল্যান চালু করে দিবেন।`,
+          `Payment TrxID submitted (${planText})! HishabDesk Admin will verify and activate your selected plan shortly.`,
+          `भुगतान TrxID जमा हो गया (${planText})! HishabDesk एडमिन जांच कर आपका प्लान सक्रिय कर देंगे।`,
+          `ادائیگی TrxID جمع ہو گیا (${planText})! HishabDesk ایڈمن تصدیق کر کے آپ کا پلان فعال کر دیں گے۔`
         )
       );
     } catch (err) {
@@ -775,10 +794,11 @@ export default function App() {
             <div className="space-y-3">
               <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 text-xs text-slate-600 dark:text-slate-300 space-y-1.5">
                 <div className="font-semibold text-slate-900 dark:text-white">
-                  {L('দোকানদার ও স্টাফদের জন্য সহজ লগইন:', 'For Shop Owners & Staff:', 'दुकानदार और स्टाफ के लिए लॉगिन:', 'دکاندار اور اسٹاف کے لیے لاگ ان:')}
+                  {L('দোকানদার, ব্রাঞ্চ ও স্টাফদের জন্য সহজ লগইন:', 'For Shop Owners, Branches & Staff:', 'दुकानदार, ब्रांच व स्टाफ के लिए लॉगिन:', 'دکاندار، برانچ اور اسٹاف کے لیے لاگ ان:')}
                 </div>
                 <div>• {L('নতুন দোকানদার: Google দিয়ে লগইন করে ১৫ দিনের ফ্রি ট্রায়ালে নিজের দোকান চালু করুন।', 'New Shopkeepers: Sign in with Google to start your 15-day free trial.', 'नए दुकानदार: Google से लॉगिन कर 15 दिन का निःशुल्क ट्रायल शुरू करें।', 'نئے دکاندار: Google سے لاگ ان کر کے 15 دن کا مفت ٹرائل شروع کریں۔')}</div>
-                <div>• {L('স্টাফ: দোকানের Shop ID দিয়ে স্টাফ অনুমোদনের রিকোয়েস্ট পাঠান।', 'Staff: Enter your Shop ID after login to request counter access.', 'स्टाफ: लॉगिन के बाद अपनी Shop ID दर्ज कर अनुमति का अनुरोध करें।', 'اسٹاف: لاگ ان کے بعد اپنی Shop ID درج کر کے رسائی کی درخواست دیں۔')}</div>
+                <div>• {L('ব্রাঞ্চ হেড / প্রি-অ্যাপ্রুভড স্টাফ: মালিক আপনার Gmail যোগ করে দিলে সেই Gmail দিয়ে লগইন করলেই সরাসরি আপনার ব্রাঞ্চ ও শেয়ার্ড বাকি খাতা খুলে যাবে।', 'Branch Head / Invited Staff: Sign in with the Gmail added by the owner to access your locked branch POS & shared due khata.', 'ब्रांच हेड / आमंत्रित स्टाफ: मालिक द्वारा जोड़े गए Gmail से लॉगिन कर अपनी शाखा व साझा खाता खोलें।', 'برانچ ہیڈ / مدعو اسٹاف: مالک کے شامل کردہ Gmail سے لاگ ان کر کے اپنی برانچ اور مشترکہ کھاتہ کھولیں۔')}</div>
+                <div>• {L('অন্যান্য স্টাফ: লগইনের পর দোকানের Shop ID দিয়ে অনুমোদনের রিকোয়েস্ট পাঠান।', 'Other Staff: Enter your Shop ID after login to request counter access.', 'अन्य स्टाफ: लॉगिन के बाद अपनी Shop ID दर्ज कर अनुमति का अनुरोध करें।', 'دیگر اسٹاف: لاگ ان کے بعد اپنی Shop ID درج کر کے رسائی کی درخواست دیں۔')}</div>
               </div>
 
               {authError && (
@@ -853,12 +873,6 @@ export default function App() {
                 </div>
               </div>
 
-              <PWAInstallButton
-                lang={lang}
-                variant="full"
-                onOpenCenter={() => setInstallModalOpen(true)}
-              />
-
               <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed text-center pt-1">
                 {L('সাইন ইন করার মাধ্যমে আপনি আমাদের ', 'By signing in, you agree to our ', 'साइन इन करके आप हमारी ', 'سائن ان کر کے آپ ہماری ')}
                 <button
@@ -883,7 +897,7 @@ export default function App() {
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-slate-700 dark:text-slate-300">
-                  HishabDesk by RahelITbd
+                  HishabDesk by RaheeliTbd
                 </span>
                 <div className="flex items-center gap-3">
                   <button
@@ -956,11 +970,6 @@ export default function App() {
           onStartTrial={handleGoogleSignIn}
         />
 
-        <AppInstallModal
-          open={installModalOpen}
-          onClose={() => setInstallModalOpen(false)}
-          lang={lang}
-        />
         <OfflineIndicator lang={lang} />
       </div>
     );
@@ -1103,7 +1112,7 @@ export default function App() {
     const isTrialEnded = shopTenant?.plan === 'trial' && shopSummary.reason === 'expired';
     return (
       <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6">
-        <div className="max-w-lg w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5">
+        <div className={`${isOwner ? 'max-w-2xl' : 'max-w-lg'} w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 space-y-5`}>
           <div className="flex items-start gap-3">
             <HishabDeskLogo size="md" />
             <div className="space-y-1 min-w-0 flex-1">
@@ -1113,8 +1122,8 @@ export default function App() {
                   : isTrialEnded
                   ? L('১৫ দিনের ফ্রি ট্রায়াল শেষ হয়েছে', '15-DAY FREE TRIAL ENDED', '15 दिन का निःशुल्क ट्रायल समाप्त', '15 دن کا مفت ٹرائل ختم ہو گیا')
                   : shopSummary.reason === 'expired'
-                  ? 'YEARLY LICENSE EXPIRED'
-                  : 'YEARLY ACTIVATION REQUIRED'}
+                  ? L('সাবস্ক্রিপশনের মেয়াদ শেষ', 'SUBSCRIPTION EXPIRED', 'सब्सक्रिप्शन समाप्त', 'سبسکرپشن ختم')
+                  : L('সাবস্ক্রিপশন সক্রিয় করুন', 'ACTIVATION REQUIRED', 'सक्रियण आवश्यक', 'ایکٹیویشن درکار')}
               </div>
               <h2 className="text-xl font-bold text-slate-900 dark:text-white truncate">
                 {shopTenant?.shopName || 'Subscriber Store'}
@@ -1128,18 +1137,10 @@ export default function App() {
           {isTrialEnded && (
             <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-900 dark:text-amber-200 leading-relaxed">
               {L(
-                `আপনার ১৫ দিনের ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে। দোকানের সকল ডাটা নিরাপদ আছে — ${formatBdt(
-                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                )} পেমেন্ট করে TrxID জমা দিন।`,
-                `Your 15-day free trial has ended. All store records are safe. Send ${formatBdt(
-                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                )} and submit your TrxID below to activate.`,
-                `आपका 15 दिन का ट्रायल समाप्त हो गया है। सारा डेटा सुरक्षित है — ${formatBdt(
-                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                )} भुगतान कर TrxID जमा करें।`,
-                `آپ کا 15 دن کا ٹرائل ختم ہو گیا ہے۔ تمام ڈیٹا محفوظ ہے — ${formatBdt(
-                  shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT
-                )} ادائیگی کر کے TrxID جمع کریں۔`
+                `আপনার ১৫ দিনের ফ্রি ট্রায়ালের মেয়াদ শেষ হয়েছে। দোকানের সকল ডাটা নিরাপদ আছে — নিচ থেকে আপনার পছন্দমতো প্ল্যান বেছে নিয়ে (৳১৯৯/মাস থেকে শুরু) পেমেন্ট করে TrxID জমা দিন।`,
+                `Your 15-day free trial has ended. All store records are safe. Pick a plan below (starting at ৳199/month) and submit your payment TrxID to activate.`,
+                `आपका 15 दिन का ट्रायल समाप्त हो गया है। सारा डेटा सुरक्षित है — नीचे से अपना प्लान चुनकर (৳199/माह से शुरू) TrxID जमा करें।`,
+                `آپ کا 15 دن کا ٹرائل ختم ہو گیا ہے۔ تمام ڈیٹا محفوظ ہے — نیچے سے اپنا پلان منتخب کر کے (৳199/ماہ سے شروع) TrxID جمع کریں۔`
               )}
             </div>
           )}
@@ -1191,13 +1192,30 @@ export default function App() {
                   <CreditCard className="w-4 h-4 text-emerald-600" />
                   <span>
                     {L(
-                      `২. পেমেন্ট TrxID জমা দিন (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / বছর)`,
-                      `2. Submit Payment TrxID (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / year)`,
-                      `2. भुगतान TrxID जमा करें (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / वर्ष)`,
-                      `2. ادائیگی TrxID جمع کریں (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / سال)`
+                      `২. প্ল্যান বেছে নিয়ে পেমেন্ট TrxID জমা দিন (${getPlanShortLabel(selectedPlan, lang)} · ${formatBdt(
+                        getPlanPrice(selectedPlan, selectedCycle)
+                      )})`,
+                      `2. Pick Plan & Submit Payment TrxID (${getPlanShortLabel(selectedPlan, lang)} · ${formatBdt(
+                        getPlanPrice(selectedPlan, selectedCycle)
+                      )})`,
+                      `2. प्लान चुनें और भुगतान TrxID जमा करें (${getPlanShortLabel(selectedPlan, lang)} · ${formatBdt(
+                        getPlanPrice(selectedPlan, selectedCycle)
+                      )})`,
+                      `2. پلان منتخب کریں اور ادائیگی TrxID جمع کریں (${getPlanShortLabel(selectedPlan, lang)} · ${formatBdt(
+                        getPlanPrice(selectedPlan, selectedCycle)
+                      )})`
                     )}
                   </span>
                 </div>
+
+                <PricingPlansSelector
+                  lang={lang}
+                  selectedPlan={selectedPlan}
+                  selectedCycle={selectedCycle}
+                  onSelectPlan={setSelectedPlan}
+                  onSelectCycle={setSelectedCycle}
+                  compact
+                />
 
                 <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex flex-wrap items-center justify-between gap-2">
                   <div>
@@ -1228,7 +1246,14 @@ export default function App() {
 
                 {shopTenant?.paymentTrxId && (
                   <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 font-mono">
-                    Submitted: {shopTenant.paymentMethod} · {shopTenant.paymentTrxId} (Pending Admin Approval)
+                    Submitted: {shopTenant.paymentMethod} · {shopTenant.paymentTrxId}
+                    {shopTenant.requestedPlan
+                      ? ` · ${getPlanShortLabel(shopTenant.requestedPlan, lang)} (${getCycleLabel(
+                          shopTenant.requestedCycle || 'yearly',
+                          lang
+                        )})`
+                      : ''}{' '}
+                    (Pending Admin Approval)
                   </div>
                 )}
 
@@ -1553,12 +1578,6 @@ export default function App() {
               <Pencil className="w-3.5 h-3.5 text-slate-400 group-hover:text-white shrink-0" />
             </button>
           </div>
-          <PWAInstallButton
-            lang={lang}
-            variant="full"
-            isSuperAdmin={isSuperAdmin}
-            onOpenCenter={() => setInstallModalOpen(true)}
-          />
           <button
             type="button"
             onClick={handleSignOut}
@@ -1568,7 +1587,7 @@ export default function App() {
             {t.signOut}
           </button>
           <div className="text-[10px] text-slate-500 leading-tight pt-1">
-            © {new Date().getFullYear()} Al Amin Hardware Academy · RahelITbd
+            © {new Date().getFullYear()} Al Amin Hardware Academy · RaheeliTbd
           </div>
         </div>
       </aside>
@@ -1973,6 +1992,17 @@ export default function App() {
               userName={profile.displayName}
               settings={settings}
               products={products}
+              branches={branches}
+              assignedBranchId={
+                isSuperAdmin || profile.orgId === `shop_${firebaseUser.uid}`
+                  ? ''
+                  : profile.assignedBranchId || ''
+              }
+              assignedBranchName={
+                isSuperAdmin || profile.orgId === `shop_${firebaseUser.uid}`
+                  ? ''
+                  : profile.assignedBranchName || ''
+              }
               dealers={dealers}
               sales={sales}
               bundles={productBundles}
@@ -2002,6 +2032,11 @@ export default function App() {
               stockMovements={stockMovements}
               bundles={productBundles}
               suppliers={suppliers}
+              assignedBranchId={
+                isSuperAdmin || profile.orgId === `shop_${firebaseUser.uid}`
+                  ? ''
+                  : profile.assignedBranchId || ''
+              }
               onRefresh={refreshAllData}
             />
           )}
@@ -2018,6 +2053,7 @@ export default function App() {
               purchases={purchases}
               purchaseReturns={purchaseReturns}
               purchaseOrders={purchaseOrders}
+              defaultBranchId={(branches.find((b) => b.isDefault) || branches[0])?.id}
               onRefresh={refreshAllData}
             />
           )}
@@ -2032,6 +2068,7 @@ export default function App() {
               businessPreset={businessPreset}
               products={products}
               shipments={shipments}
+              defaultBranchId={(branches.find((b) => b.isDefault) || branches[0])?.id}
               onRefresh={refreshAllData}
             />
           )}
@@ -2063,6 +2100,7 @@ export default function App() {
               products={products}
               dealers={dealers}
               rmaClaims={rmaClaims}
+              defaultBranchId={(branches.find((b) => b.isDefault) || branches[0])?.id}
               onRefresh={refreshAllData}
             />
           )}
@@ -2098,6 +2136,7 @@ export default function App() {
               onToggleStaffPreview={() => setStaffPreview((v) => !v)}
               settings={settings}
               shopTenant={shopTenant}
+              branches={branches}
               onRefresh={refreshAllData}
               onShopUpdated={setShopTenant}
               onProfileUpdated={(updated) =>
@@ -2161,7 +2200,7 @@ export default function App() {
             </button>
           </div>
           <span>
-            HishabDesk · <strong className="text-slate-700 dark:text-slate-300">RahelITbd</strong>
+            HishabDesk · <strong className="text-slate-700 dark:text-slate-300">RaheeliTbd</strong>
           </span>
         </footer>
       </div>

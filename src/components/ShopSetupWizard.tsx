@@ -238,7 +238,7 @@ export function ShopSetupWizard({
 
       if (seedDemo) {
         try {
-          await seedSampleErpData(shop.shopId, uid, profile.displayName);
+          await seedSampleErpData(shop.shopId, uid, profile.displayName, businessType);
         } catch {
           // Non-fatal: dashboard will still open smoothly
         }
@@ -821,12 +821,10 @@ export function ShopSetupWizard({
                   </div>
                   <p>
                     {L(
-                      `আগামী ১৫ দিন সব ফিচার সম্পূর্ণ ফ্রি ব্যবহার করতে পারবেন। পরবর্তীতে চাইলে মাত্র ${formatBdt(
-                        YEARLY_SUBSCRIPTION_FEE_BDT
-                      )}/বছর সমপরিমাণ ফিতে রিনিউ করতে পারবেন।`,
-                      `Enjoy all features free for 15 days. Renew anytime later (base plan equivalent: ৳${YEARLY_SUBSCRIPTION_FEE_BDT}/year).`,
-                      `अगले 15 दिन सभी फ़ीचर मुफ़्त इस्तेमाल करें। बाद में वार्षिक प्लान (৳${YEARLY_SUBSCRIPTION_FEE_BDT}/वर्ष के समतुल्य) से रिन्यू कर सकते हैं।`,
-                      `اگلے 15 دن تمام فیچرز مفت استعمال کریں۔ بعد میں سالانہ پلان (৳${YEARLY_SUBSCRIPTION_FEE_BDT}/سال کے مساوی) سے تجدید کر سکتے ہیں۔`
+                      `আগামী ১৫ দিন সব ফিচার সম্পূর্ণ ফ্রি ব্যবহার করতে পারবেন। পরবর্তীতে স্টার্টার ${formatBdt(199)}/মাস, প্রো ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/মাস বা মাল্টি-ব্রাঞ্চ ${formatBdt(600)}/মাস (মাসিক বা বাৎসরিক) প্ল্যানে রিনিউ করতে পারবেন।`,
+                      `Enjoy all features free for 15 days. Renew later with Starter (${formatBdt(199)}/mo), Pro (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/mo), or Multi-Branch (${formatBdt(600)}/mo) — monthly or yearly.`,
+                      `अगले 15 दिन सभी फ़ीचर मुफ़्त इस्तेमाल करें। बाद में स्टार्टर (${formatBdt(199)}/माह), प्रो (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/माह) या मल्टी-ब्रांच (${formatBdt(600)}/माह) प्लान से रिन्यू कर सकते हैं।`,
+                      `اگلے 15 دن تمام فیچرز مفت استعمال کریں۔ بعد میں اسٹارٹر (${formatBdt(199)}/ماہ)، پرو (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/ماہ) یا ملٹی برانچ (${formatBdt(600)}/ماہ) پلان سے تجدید کر سکتے ہیں۔`
                     )}
                   </p>
                 </div>
@@ -954,7 +952,7 @@ export function ShopSetupWizard({
           </div>
           <div className="text-center text-slate-400">
             © {new Date().getFullYear()} Al Amin Hardware Academy · Software by{' '}
-            <span className="font-semibold text-slate-600 dark:text-slate-300">RahelITbd</span>
+            <span className="font-semibold text-slate-600 dark:text-slate-300">RaheeliTbd</span>
           </div>
         </div>
       </div>

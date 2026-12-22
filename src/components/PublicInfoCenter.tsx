@@ -179,24 +179,24 @@ const ALL_FEATURES: FeatureItem[] = [
     benefitHi: 'मेन शोरूम, गोदाम और सर्विस सेंटर का स्टॉक अलग-अलग नियंत्रित करें।',
     benefitUr: 'مین شوروم، گودام اور سروس سینٹر کا اسٹاک الگ الگ منظم کریں۔',
     pointsBn: [
-      'শোরুম, গোডাউন ও সার্ভিস পয়েন্ট অনুযায়ী আলাদা স্টক হিসাব',
-      'এক ব্রাঞ্চ থেকে অন্য ব্রাঞ্চে পার্সেল ট্রান্সফার ভাউচার ও ইতিহাস',
-      'বারকোড স্টিকার লেবেল প্রিন্ট, বাল্ক CSV ইমপোর্ট ও লো-স্টক অ্যালার্ট',
+      'শোরুম, গোডাউন ও সার্ভিস পয়েন্ট অনুযায়ী আলাদা স্টক হিসাব ও নিরাপদ ট্রান্সফার ভাউচার',
+      'Gmail দিয়ে আলাদা Branch Head / সেলার লগইন (তার POS শুধু নিজ ব্রাঞ্চে লক থাকবে)',
+      'সকল ব্রাঞ্চ মূল দোকানের একই বাকি খাতা, টাকা আদায়, ডিলার ও মেমো আর্কাইভ শেয়ার করে',
     ],
     pointsEn: [
-      'Location-level stock quantities across showrooms, godowns & service centers',
-      'Atomic stock transfer vouchers with full movement audit log',
-      'Barcode sticker printing, bulk CSV SKU import & low-stock reorder alerts',
+      'Location-level stock quantities across showrooms, godowns & strict transfer vouchers',
+      'Assign a dedicated Branch Head / Seller by Gmail (POS locked to their branch stock)',
+      'Every branch shares the main store due khata, collections, dealers & memo archive',
     ],
     pointsHi: [
-      'शोरूम, गोदाम व सर्विस प्वाइंट के अनुसार अलग स्टॉक हिसाब',
-      'एक ब्रांच से दूसरी ब्रांच में ट्रांसफर वाउचर व पूरा इतिहास',
-      'बारकोड स्टिकर प्रिंट, बल्क CSV इम्पोर्ट व लो-स्टॉक अलर्ट',
+      'शोरूम, गोदाम व सर्विस प्वाइंट के अनुसार अलग स्टॉक हिसाब व सुरक्षित ट्रांसफर वाउचर',
+      'Gmail द्वारा अलग Branch Head / सेलर लॉगिन (POS केवल अपनी शाखा के लिए लॉक)',
+      'सभी शाखाएं मुख्य दुकान का वही उधार खाता, वसूली, डीलर और मेमो साझा करती हैं',
     ],
     pointsUr: [
-      'شوروم، گودام اور سروس پوائنٹ کے لحاظ سے الگ اسٹاک حساب',
-      'ایک برانچ سے دوسری برانچ میں ٹرانسفر واؤچر اور مکمل تاریخ',
-      'بارکوڈ اسٹیکر پرنٹ، بلک CSV امپورٹ اور لو-اسٹاک الرٹ',
+      'شوروم، گودام اور سروس پوائنٹ کے لحاظ سے الگ اسٹاک اور محفوظ ٹرانسفر واؤچر',
+      'Gmail کے ذریعے الگ Branch Head / سیلر لاگ ان (POS صرف اپنی برانچ کے لیے لاک)',
+      'تمام برانچز مرکزی دکان کا ایک ہی ادھار کھاتہ، وصولی، ڈیلرز اور میمو شیئر کرتی ہیں',
     ],
   },
   {
@@ -406,10 +406,10 @@ export function PublicInfoModal({
         'HishabDesk — مکمل ہول سیل، ریٹیل POS اور امپورٹ ERP'
       ),
       L(
-        `১৫ দিন ফ্রি ট্রায়াল | বাৎসরিক প্যাকেজ: ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} / বছর`,
-        `15-Day Free Trial | Yearly Plan: ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} / Year`,
-        `15 दिन निःशुल्क ट्रायल | वार्षिक पैकेज: ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} / वर्ष`,
-        `15 دن مفت ٹرائل | سالانہ پیکیج: ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} / سال`
+        `১৫ দিন ফ্রি ট্রায়াল | স্টার্টার ${formatBdt(199)}/মাস · প্রো ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/মাস · মাল্টি-ব্রাঞ্চ ${formatBdt(600)}/মাস (বাৎসরিক পেমেন্টে ২ মাস ফ্রি)`,
+        `15-Day Free Trial | Starter ${formatBdt(199)}/mo · Pro ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/mo · Multi-Branch ${formatBdt(600)}/mo (2 months free on yearly)`,
+        `15 दिन ट्रायल | स्टार्टर ${formatBdt(199)}/माह · प्रो ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/माह · मल्टी-ब्रांच ${formatBdt(600)}/माह`,
+        `15 دن ٹرائل | اسٹارٹر ${formatBdt(199)}/ماہ · پرو ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/ماہ · ملٹی برانچ ${formatBdt(600)}/ماہ`
       ),
       '',
       ...ALL_FEATURES.map((f) => {
@@ -586,13 +586,16 @@ export function PublicInfoModal({
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 pt-5 border-t border-slate-200 dark:border-slate-800">
                 <div>
                   <div className="text-xs text-slate-500 dark:text-slate-400">
-                    {L('বাৎসরিক ব্যবসায়িক ফি', 'Yearly Commercial License', 'वार्षिक कमर्शियल लाइसेंस', 'سالانہ کمرشل لائسنس')}
+                    {L('মাসিক ও বাৎসরিক প্যাকেজ', 'Monthly & Yearly Plans', 'मासिक व वार्षिक प्लान', 'ماہانہ اور سالانہ پلانز')}
                   </div>
                   <div className="text-xl sm:text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
-                    {formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)}
+                    {formatBdt(199)}
                     <span className="text-xs font-normal text-slate-500 ms-1">
-                      / {L('৩৬৫ দিন', '365 days', '365 दिन', '365 دن')}
+                      / {L('মাস থেকে', 'mo onwards', 'माह से', 'ماہ سے')}
                     </span>
+                  </div>
+                  <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                    Starter · Pro ({formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}) · Multi-Branch ({formatBdt(600)})
                   </div>
                 </div>
                 <div>
@@ -717,10 +720,10 @@ export function PublicInfoModal({
                   </h2>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {L(
-                      'কোনো লুকানো চার্জ বা প্রতি মেমোতে আলাদা ফি নেই — এক বাৎসরিক ফিতে সব সুবিধা',
-                      'Transparent single yearly fee with zero per-invoice charges or hidden add-ons',
-                      'बिना किसी छुपे शुल्क के एक वार्षिक फ़ीस में सभी सुविधाएं',
-                      'بغیر کسی پوشیدہ چارجز کے ایک سالانہ فیس میں تمام سہولیات'
+                      'কোনো লুকানো চার্জ বা প্রতি মেমোতে আলাদা ফি নেই — মাসিক বা বাৎসরিক (২ মাস ফ্রি) সুবিধাজনক প্ল্যান',
+                      'Flexible Starter, Pro & Multi-Branch plans (monthly or yearly) with zero per-invoice charges',
+                      'बिना छुपे शुल्क के स्टार्टर, प्रो व मल्टी-ब्रांच प्लान (मासिक या वार्षिक)',
+                      'بغیر پوشیدہ چارجز کے اسٹارٹر، پرو اور ملٹی برانچ پلانز (ماہانہ یا سالانہ)'
                     )}
                   </p>
                 </div>
@@ -774,10 +777,10 @@ export function PublicInfoModal({
                       <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <span>
                         {L(
-                          'bKash, Nagad, UPI, JazzCash, Easypaisa অথবা সরাসরি লাইসেন্স কী দিয়ে ১ মিনিটে ৩৬৫ দিনের এক্টিভেশন।',
-                          'Instant 365-day activation via license key or verified bKash / Nagad / UPI / JazzCash / Easypaisa TrxID.',
-                          'लाइसेंस की या सत्यापित bKash / Nagad / UPI / JazzCash / Easypaisa से तुरंत 365 दिन का सक्रियण।',
-                          'لائسنس کی یا تصدیق شدہ bKash / Nagad / UPI / JazzCash / Easypaisa سے فوری 365 دن ایکٹیویشن۔'
+                          'bKash, Nagad, UPI, JazzCash, Easypaisa অথবা সরাসরি লাইসেন্স কী দিয়ে মাসিক বা বাৎসরিক অ্যাক্টিভেশন।',
+                          'Instant monthly or yearly activation via license key or verified bKash / Nagad / UPI / JazzCash / Easypaisa TrxID.',
+                          'लाइसेंस की या सत्यापित bKash / Nagad / UPI / JazzCash / Easypaisa से तुरंत मासिक या वार्षिक सक्रियण।',
+                          'لائسنس کی یا تصدیق شدہ bKash / Nagad / UPI / JazzCash / Easypaisa سے فوری ماہانہ یا سالانہ ایکٹیویشن۔'
                         )}
                       </span>
                     </li>
@@ -875,7 +878,7 @@ export function PublicInfoModal({
                   <HishabDeskLogo size="lg" />
                   <div>
                     <div className="text-xs font-medium text-blue-600 dark:text-blue-400">
-                      HishabDesk Help Desk · RahelITbd
+                      HishabDesk Help Desk · RaheeliTbd
                     </div>
                     <h1 className="text-xl sm:text-2xl font-bold text-slate-900 dark:text-white">
                       {L(
@@ -900,10 +903,10 @@ export function PublicInfoModal({
                   </div>
                   <p className="text-xs text-slate-500">
                     {L(
-                      'সফটওয়্যার সেটআপ, স্টাফ অনুমোদন, কিংবা বাৎসরিক লাইসেন্স পেমেন্ট সংক্রান্ত যেকোনো সহায়তার জন্য সরাসরি কল করুন।',
-                      'Call directly for onboarding assistance, staff setup, or yearly license activation support.',
-                      'सेटअप, स्टाफ़ अनुमोदन या वार्षिक लाइसेंस सहायता के लिए सीधे कॉल करें।',
-                      'سیٹ اپ، اسٹاف منظوری یا سالانہ لائسنس مدد کے لیے براہِ راست کال کریں۔'
+                      'সফটওয়্যার সেটআপ, স্টাফ ও ব্রাঞ্চ অ্যাক্সেস, কিংবা মাসিক/বাৎসরিক প্ল্যান পেমেন্ট সংক্রান্ত যেকোনো সহায়তার জন্য সরাসরি কল করুন।',
+                      'Call directly for onboarding, branch & staff setup, or monthly/yearly plan activation support.',
+                      'सेटअप, शाखा व स्टाफ़ अनुमोदन, या मासिक/वार्षिक प्लान सहायता के लिए सीधे कॉल करें।',
+                      'سیٹ اپ، برانچ و اسٹاف منظوری، یا ماہانہ/سالانہ پلان مدد کے لیے براہِ راست کال کریں۔'
                     )}
                   </p>
                   <div className="flex flex-wrap gap-2 pt-1 text-xs">
@@ -963,38 +966,38 @@ export function PublicInfoModal({
               <div className="pt-4 border-t border-slate-200 dark:border-slate-800 space-y-4">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
                   {L(
-                    '১৫ দিনের ফ্রি ট্রায়াল শেষে কীভাবে পেমেন্ট করে ১ বছরের অ্যাক্টিভেশন পাবেন?',
-                    'How to Pay & Receive Auto-Activation After Your 15-Day Free Trial',
-                    '15 दिन के ट्रायल के बाद भुगतान और 1 साल का सक्रियण कैसे प्राप्त करें?',
-                    '15 دن کے مفت ٹرائل کے بعد ادائیگی اور 1 سال کی ایکٹیویشن کیسے حاصل کریں؟'
+                    '১৫ দিনের ফ্রি ট্রায়াল শেষে কীভাবে পেমেন্ট করে প্ল্যান চালু করবেন?',
+                    'How to Pay & Activate Your Plan After Your 15-Day Free Trial',
+                    '15 दिन के ट्रायल के बाद भुगतान और प्लान सक्रियण कैसे प्राप्त करें?',
+                    '15 دن کے مفت ٹرائل کے بعد ادائیگی اور پلان ایکٹیویشن کیسے حاصل کریں؟'
                   )}
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 text-xs">
                   <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
                     <div className="font-mono font-bold text-blue-600">01</div>
                     <div className="font-bold text-slate-900 dark:text-white">
-                      {L('bKash / Nagad / UPI / JazzCash পেমেন্ট', 'Send Yearly Fee', 'वार्षिक शुल्क भेजें', 'سالانہ فیس بھیجیں')}
+                      {L('প্ল্যান বেছে পেমেন্ট করুন', 'Choose Plan & Send Fee', 'प्लान चुनें व शुल्क भेजें', 'پلان منتخب کریں اور فیس بھیجیں')}
                     </div>
                     <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                       {L(
-                        `ট্রায়াল শেষ হলে (অথবা আগেই) ${SUPPORT_PHONE_RAW} নম্বরে bKash / Nagad / Rocket / UPI / JazzCash-এ বাৎসরিক ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} পাঠান।`,
-                        `Send ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} via bKash / Nagad / Rocket / UPI / JazzCash / Easypaisa to ${SUPPORT_PHONE_RAW}.`,
-                        `bKash / Nagad / UPI / JazzCash / Easypaisa से ${SUPPORT_PHONE_RAW} पर वार्षिक ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} भेजें।`,
-                        `bKash / Nagad / UPI / JazzCash / Easypaisa کے ذریعے ${SUPPORT_PHONE_RAW} پر سالانہ ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} بھیجیں۔`
+                        `Starter (${formatBdt(199)}/মাস), Pro (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/মাস) বা Multi-Branch (${formatBdt(600)}/মাস) — মাসিক বা বাৎসরিক (২ মাস ফ্রি) ফি ${SUPPORT_PHONE_RAW} নম্বরে bKash / Nagad / Rocket / UPI / JazzCash-এ পাঠান।`,
+                        `Send the fee for Starter (${formatBdt(199)}/mo), Pro (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/mo), or Multi-Branch (${formatBdt(600)}/mo) — monthly or yearly (save 2 months) — to ${SUPPORT_PHONE_RAW}.`,
+                        `Starter (${formatBdt(199)}/माह), Pro (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/माह) या Multi-Branch (${formatBdt(600)}/माह) का शुल्क ${SUPPORT_PHONE_RAW} पर भेजें।`,
+                        `Starter (${formatBdt(199)}/ماہ)، Pro (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/ماہ) یا Multi-Branch (${formatBdt(600)}/ماہ) کی فیس ${SUPPORT_PHONE_RAW} پر بھیجیں۔`
                       )}
                     </p>
                   </div>
                   <div className="p-4 rounded-xl border border-slate-200 dark:border-slate-800 space-y-1.5">
                     <div className="font-mono font-bold text-blue-600">02</div>
                     <div className="font-bold text-slate-900 dark:text-white">
-                      {L('অ্যাপে TrxID জমা দিন', 'Submit TrxID in App', 'ऐप में TrxID जमा करें', 'ایپ میں TrxID جمع کریں')}
+                      {L('অ্যাপে প্ল্যান ও TrxID জমা দিন', 'Submit Plan & TrxID', 'ऐप में प्लान व TrxID जमा करें', 'ایپ میں پلان اور TrxID جمع کریں')}
                     </div>
                     <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                       {L(
-                        'আপনার দোকানের এক্টিভেশন স্ক্রিনে অথবা Settings পেজে গিয়ে পেমেন্ট মাধ্যম ও TrxID জমা দিন।',
-                        'Submit your payment method and TrxID right inside the renewal screen or Settings.',
-                        'रिन्यूअल स्क्रीन या Settings में भुगतान माध्यम व TrxID दर्ज करें।',
-                        'رینیول اسکرین یا Settings میں ادائیگی کا ذریعہ اور TrxID جمع کریں۔'
+                        'আপনার দোকানের এক্টিভেশন স্ক্রিনে অথবা Settings পেজে পছন্দের প্ল্যান, বিলিং সাইকেল, পেমেন্ট মাধ্যম ও TrxID জমা দিন।',
+                        'Pick your plan, billing cycle (monthly/yearly), payment method, and TrxID inside the activation screen or Settings.',
+                        'रिन्यूअल स्क्रीन या Settings में प्लान, अवधि, भुगतान माध्यम व TrxID दर्ज करें।',
+                        'رینیول اسکرین یا Settings میں پلان، مدت، ادائیگی کا ذریعہ اور TrxID جمع کریں۔'
                       )}
                     </p>
                   </div>
@@ -1005,10 +1008,10 @@ export function PublicInfoModal({
                     </div>
                     <p className="text-slate-600 dark:text-slate-400 leading-relaxed">
                       {L(
-                        'অ্যাডমিন প্যানেল থেকে Approve করার সাথে সাথেই আপনার অটো-লাইসেন্স কী ইস্যু হবে এবং ৩৬৫ দিনের অ্যাক্সেস চালু হয়ে যাবে!',
-                        'As soon as Super Admin approves, your auto-issued license key is attached and 365 days unlock automatically!',
-                        'सुपर एडमिन स्वीकृति के साथ ही ऑटो लाइसेंस की जारी होकर 365 दिन अनलॉक हो जाते हैं।',
-                        'سپر ایڈمن منظوری کے فوراً بعد آٹو لائسنس کی جاری ہو جاتی ہے اور 365 دن ان لاک ہو جاتے ہیں۔'
+                        'অ্যাডমিন Approve করার সাথে সাথেই আপনার নির্বাচিত মাসিক (৩০ দিন) বা বাৎসরিক (৩৬৫ দিন) লাইসেন্স চালু হয়ে যাবে!',
+                        'As soon as Super Admin approves, your selected monthly (30-day) or yearly (365-day) license unlocks automatically!',
+                        'सुपर एडमिन स्वीकृति के साथ ही आपका चुना हुआ मासिक (30 दिन) या वार्षिक (365 दिन) प्लान अनलॉक हो जाता है।',
+                        'سپر ایڈمن منظوری کے فوراً بعد آپ کا منتخب کردہ ماہانہ (30 دن) یا سالانہ (365 دن) لائسنس ان لاک ہو جاتا ہے۔'
                       )}
                     </p>
                   </div>
@@ -1033,10 +1036,10 @@ export function PublicInfoModal({
               </h1>
               <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300">
                 {L(
-                  'HishabDesk (RahelITbd এবং Al Amin Hardware Academy কর্তৃক পরিচালিত) ক্লাউড ERP ও POS সফটওয়্যার ব্যবহারের নিয়মাবলী নিচে উল্লেখ করা হলো।',
-                  'Please read these terms carefully before creating a store workspace or purchasing a commercial yearly license for HishabDesk.',
-                  'HishabDesk स्टोर वर्कस्पेस बनाने या वार्षिक कमर्शियल लाइसेंस खरीदने से पहले इन शर्तों को ध्यानपूर्वक पढ़ें।',
-                  'HishabDesk اسٹور ورک اسپیس بنانے یا سالانہ کمرشل لائسنس خریدنے سے پہلے ان شرائط کو غور سے پڑھیں۔'
+                  'HishabDesk (RaheeliTbd এবং Al Amin Hardware Academy কর্তৃক পরিচালিত) ক্লাউড ERP ও POS সফটওয়্যার ব্যবহারের নিয়মাবলী নিচে উল্লেখ করা হলো।',
+                  'Please read these terms carefully before creating a store workspace or purchasing a monthly/yearly plan for HishabDesk.',
+                  'HishabDesk स्टोर वर्कस्पेस बनाने या मासिक/वार्षिक प्लान खरीदने से पहले इन शर्तों को ध्यानपूर्वक पढ़ें।',
+                  'HishabDesk اسٹور ورک اسپیس بنانے یا ماہانہ/سالانہ پلان خریدنے سے پہلے ان شرائط کو غور سے پڑھیں۔'
                 )}
               </p>
             </div>
@@ -1048,24 +1051,24 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    `HishabDesk একটি সাবস্ক্রিপশন-ভিত্তিক কমার্শিয়াল Cloud POS ও ব্যবসা ম্যানেজমেন্ট সফটওয়্যার। প্রতিটি নতুন দোকান ১৫ দিনের সম্পূর্ণ ফ্রি ট্রায়াল পায়। ট্রায়াল শেষে নিরবচ্ছিন্ন ব্যবহারের জন্য বাৎসরিক ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} (৩৬৫ দিন) লাইসেন্স রিনিউ করতে হবে।`,
-                    `HishabDesk is a subscription-based cloud ERP & POS platform. Every new store receives a 15-day free trial. Continued access after the trial requires a ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} per-year (365-day) commercial store license.`,
-                    `HishabDesk एक सब्सक्रिप्शन-आधारित क्लाउड ERP और POS प्लेटफ़ॉर्म है। हर नए स्टोर को 15 दिन का निःशुल्क ट्रायल मिलता है, जिसके बाद वार्षिक ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} (365 दिन) लाइसेंस आवश्यक है।`,
-                    `HishabDesk ایک سبسکرپشن پر مبنی کلاؤڈ ERP اور POS پلیٹ فارم ہے۔ ہر نئے اسٹور کو 15 دن کا مفت ٹرائل ملتا ہے، جس کے بعد سالانہ ${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT)} (365 دن) لائسنس درکار ہوگا۔`
+                    `HishabDesk একটি সাবস্ক্রিপশন-ভিত্তিক কমার্শিয়াল Cloud POS ও ব্যবসা ম্যানেজমেন্ট সফটওয়্যার। প্রতিটি নতুন দোকান ১৫ দিনের সম্পূর্ণ ফ্রি ট্রায়াল পায়। ট্রায়াল শেষে Starter (${formatBdt(199)}/মাস), Pro (${formatBdt(YEARLY_SUBSCRIPTION_FEE_BDT / 10)}/মাস), অথবা Multi-Branch Business (${formatBdt(600)}/মাস) — মাসিক বা বাৎসরিক প্ল্যান চালু করতে হবে।`,
+                    `HishabDesk is a subscription-based cloud ERP & POS platform. Every new store receives a 15-day free trial. Continued access requires a monthly or yearly plan starting at ${formatBdt(199)}/month (Starter, Pro, or Multi-Branch Business).`,
+                    `HishabDesk एक सब्सक्रिप्शन-आधारित क्लाउड ERP और POS प्लेटफ़ॉर्म है। हर नए स्टोर को 15 दिन का निःशुल्क ट्रायल मिलता है, जिसके बाद ${formatBdt(199)}/माह से शुरू होने वाले मासिक या वार्षिक प्लान उपलब्ध हैं।`,
+                    `HishabDesk ایک سبسکرپشن پر مبنی کلاؤڈ ERP اور POS پلیٹ فارم ہے۔ ہر نئے اسٹور کو 15 دن کا مفت ٹرائل ملتا ہے، جس کے بعد ${formatBdt(199)}/ماہ سے شروع ہونے والے ماہانہ یا سالانہ پلانز دستیاب ہیں۔`
                   )}
                 </p>
               </section>
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {L('২. অ্যাকাউন্ট, স্টাফ ও নিরাপত্তা দায়িত্ব', '2. Store Accounts, Staff & Security', '2. स्टोर खाते, स्टाफ़ व सुरक्षा', '2. اسٹور اکاؤنٹس، اسٹاف اور سیکیورٹی')}
+                  {L('২. অ্যাকাউন্ট, ব্রাঞ্চ ও স্টাফ নিরাপত্তা দায়িত্ব', '2. Store Accounts, Branches, Staff & Security', '2. स्टोर खाते, शाखाएं, स्टाफ़ व सुरक्षा', '2. اسٹور اکاؤنٹس، برانچز، اسٹاف اور سیکیورٹی')}
                 </h2>
                 <p>
                   {L(
-                    'দোকানের মালিক (Admin) তার দোকানের Shop ID ও স্টাফ অনুমোদনের (Approve/Revoke) পূর্ণ নিয়ন্ত্রণ রাখেন। কোন স্টাফকে কতটুকু অ্যাক্সেস দেওয়া হবে এবং স্টাফ অ্যাকাউন্টের নিরাপত্তার দায়িত্ব দোকান মালিকের।',
-                    'The store owner (Admin) retains full authority over their Shop ID and staff approvals. You are responsible for managing staff permissions and safeguarding the Google accounts authorized to access your workspace.',
-                    'स्टोर मालिक (Admin) के पास Shop ID और स्टाफ़ अनुमोदन का पूर्ण अधिकार होता है। स्टाफ़ अनुमतियों और अधिकृत Google खातों की सुरक्षा की जिम्मेदारी मालिक की है।',
-                    'اسٹور مالک (Admin) کو Shop ID اور اسٹاف منظوری کا مکمل اختیار حاصل ہے۔ اسٹاف کی اجازتوں اور مجاز Google اکاؤنٹس کی حفاظت کی ذمہ داری مالک کی ہے۔'
+                    'দোকানের মালিক (Admin) তার দোকানের Shop ID, ব্রাঞ্চ অ্যাসাইনমেন্ট ও স্টাফ অনুমোদনের (Approve/Revoke) পূর্ণ নিয়ন্ত্রণ রাখেন। কোন ব্রাঞ্চ হেড বা স্টাফকে কতটুকু অ্যাক্সেস দেওয়া হবে এবং অনুমোদিত Google অ্যাকাউন্টের নিরাপত্তার দায়িত্ব দোকান মালিকের।',
+                    'The store owner (Admin) retains full authority over their Shop ID, branch assignments, and staff approvals. You are responsible for managing branch/staff permissions and safeguarding the Google accounts authorized to access your workspace.',
+                    'स्टोर मालिक (Admin) के पास Shop ID, शाखा असाइनमेंट और स्टाफ़ अनुमोदन का पूर्ण अधिकार होता है। शाखा/स्टाफ़ अनुमतियों और अधिकृत Google खातों की सुरक्षा की जिम्मेदारी मालिक की है।',
+                    'اسٹور مالک (Admin) کو Shop ID، برانچ اسائنمنٹ اور اسٹاف منظوری کا مکمل اختیار حاصل ہے۔ برانچ/اسٹاف اجازتوں اور مجاز Google اکاؤنٹس کی حفاظت کی ذمہ داری مالک کی ہے۔'
                   )}
                 </p>
               </section>
@@ -1076,10 +1079,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    'বিকাশ, নগদ, রকেট, UPI, JazzCash, Easypaisa বা অনুমোদিত লাইসেন্স কী-এর মাধ্যমে বাৎসরিক সাবস্ক্রিপশন চালু করা যায়। যেহেতু ব্যবহারের পূর্বে ১৫ দিনের ফ্রি ট্রায়ালের মাধ্যমে সকল ফিচার যাচাইয়ের সুযোগ রয়েছে, তাই ৩৬৫ দিনের লাইসেন্স অ্যাক্টিভ হওয়ার পর সাবস্ক্রিপশন ফি অফেরতযোগ্য।',
-                    'Yearly licenses can be activated via official license keys or verified bKash, Nagad, Rocket, UPI, JazzCash, or Easypaisa payments. Because a full 15-day free trial is provided to evaluate every module prior to purchase, activated 365-day license fees are non-refundable.',
-                    'वार्षिक लाइसेंस आधिकारिक लाइसेंस की या सत्यापित bKash, Nagad, UPI, JazzCash अथवा Easypaisa भुगतान से सक्रिय किए जा सकते हैं। 15-दिवसीय निःशुल्क ट्रायल के बाद सक्रिय लाइसेंस शुल्क वापसी योग्य नहीं है।',
-                    'سالانہ لائسنس آفیشل لائسنس کی یا تصدیق شدہ bKash، Nagad، UPI، JazzCash یا Easypaisa ادائیگی سے ایکٹیویٹ کیے جا سکتے ہیں۔ 15 دن کے مفت ٹرائل کے بعد فعال لائسنس فیس ناقابلِ واپسی ہے۔'
+                    'বিকাশ, নগদ, রকেট, UPI, JazzCash, Easypaisa বা অনুমোদিত লাইসেন্স কী-এর মাধ্যমে মাসিক বা বাৎসরিক সাবস্ক্রিপশন চালু করা যায়। যেহেতু ব্যবহারের পূর্বে ১৫ দিনের ফ্রি ট্রায়ালের মাধ্যমে সকল ফিচার যাচাইয়ের সুযোগ রয়েছে, তাই প্ল্যান অ্যাক্টিভ হওয়ার পর সাবস্ক্রিপশন ফি অফেরতযোগ্য।',
+                    'Monthly or yearly plans can be activated via official license keys or verified bKash, Nagad, Rocket, UPI, JazzCash, or Easypaisa payments. Because a full 15-day free trial is provided to evaluate every module prior to purchase, activated subscription fees are non-refundable.',
+                    'मासिक या वार्षिक प्लान आधिकारिक लाइसेंस की या सत्यापित bKash, Nagad, UPI, JazzCash अथवा Easypaisa भुगतान से सक्रिय किए जा सकते हैं। 15-दिवसीय निःशुल्क ट्रायल के बाद सक्रिय प्लान शुल्क वापसी योग्य नहीं है।',
+                    'ماہانہ یا سالانہ پلان آفیشل لائسنس کی یا تصدیق شدہ bKash، Nagad، UPI، JazzCash یا Easypaisa ادائیگی سے ایکٹیویٹ کیے جا سکتے ہیں۔ 15 دن کے مفت ٹرائل کے بعد فعال پلان فیس ناقابلِ واپسی ہے۔'
                   )}
                 </p>
               </section>
@@ -1104,10 +1107,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    'HishabDesk সফটওয়্যারের সোর্স কোড, ডিজাইন এবং ব্র্যান্ডিং RahelITbd ও Al Amin Hardware Academy-এর মেধাস্বত্ব দ্বারা সংরক্ষিত। সফটওয়্যারের লাইসেন্স কী অনুমোদন ছাড়া পুনঃবিক্রয়, অবৈধভাবে ব্যবহার বা সিস্টেমের নিরাপত্তা ভাঙার চেষ্টা করা যাবে না।',
-                    'All software source code, UI assets, and trademarks belong to RahelITbd and Al Amin Hardware Academy. Reselling unauthorized license keys, reverse-engineering, or attempting to bypass tenant security controls is strictly prohibited.',
-                    'सभी स्रोत कोड, UI डिज़ाइन और ट्रेडमार्क RahelITbd व Al Amin Hardware Academy के हैं। अनधिकृत लाइसेंस की बेचना या सुरक्षा नियम तोड़ना सख्त वर्जित है।',
-                    'تمام سورس کوڈ، UI ڈیزائن اور ٹریڈ مارکس RahelITbd اور Al Amin Hardware Academy کی ملکیت ہیں۔ غیر مجاز لائسنس کی فروخت کرنا یا سیکیورٹی توڑنا سخت منع ہے۔'
+                    'HishabDesk সফটওয়্যারের সোর্স কোড, ডিজাইন এবং ব্র্যান্ডিং RaheeliTbd ও Al Amin Hardware Academy-এর মেধাস্বত্ব দ্বারা সংরক্ষিত। সফটওয়্যারের লাইসেন্স কী অনুমোদন ছাড়া পুনঃবিক্রয়, অবৈধভাবে ব্যবহার বা সিস্টেমের নিরাপত্তা ভাঙার চেষ্টা করা যাবে না।',
+                    'All software source code, UI assets, and trademarks belong to RaheeliTbd and Al Amin Hardware Academy. Reselling unauthorized license keys, reverse-engineering, or attempting to bypass tenant security controls is strictly prohibited.',
+                    'सभी स्रोत कोड, UI डिज़ाइन और ट्रेडमार्क RaheeliTbd व Al Amin Hardware Academy के हैं। अनधिकृत लाइसेंस की बेचना या सुरक्षा नियम तोड़ना सख्त वर्जित है।',
+                    'تمام سورس کوڈ، UI ڈیزائن اور ٹریڈ مارکس RaheeliTbd اور Al Amin Hardware Academy کی ملکیت ہیں۔ غیر مجاز لائسنس کی فروخت کرنا یا سیکیورٹی توڑنا سخت منع ہے۔'
                   )}
                 </p>
               </section>
@@ -1215,10 +1218,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    `দোকানের মালিক যেকোনো সময় Settings প্যানেল থেকে সম্পূর্ণ ডেটার JSON মাস্টার ব্যাকআপ এবং বিভিন্ন ট্যাব থেকে CSV রিপোর্ট ডাউনলোড করতে পারেন। সম্পূর্ণ অ্যাকাউন্ট বা সব ক্লাউড ডেটা স্থায়ীভাবে মুছে ফেলার জন্য সরাসরি কল বা WhatsApp করুন: ${SUPPORT_PHONE_RAW}।`,
-                    `Store owners can download a full JSON master backup from Settings and export CSV spreadsheets anytime, as well as clear demo data or reset their store workspace. To request permanent account or cloud data deletion, contact Support via call or WhatsApp at ${SUPPORT_PHONE_RAW}.`,
-                    `स्टोर मालिक कभी भी Settings से पूरा JSON बैकअप और CSV रिपोर्ट डाउनलोड कर सकते हैं। स्थायी डेटा हटाने के लिए ${SUPPORT_PHONE_RAW} पर कॉल या WhatsApp करें।`,
-                    `اسٹور مالکان کسی بھی وقت Settings سے مکمل JSON بیک اپ اور CSV رپورٹ ڈاؤن لوڈ کر سکتے ہیں۔ مستقل ڈیٹا حذف کرنے کے لیے ${SUPPORT_PHONE_RAW} پر کال یا WhatsApp کریں۔`
+                    `দোকানের মালিক যেকোনো সময় Settings প্যানেল থেকে সম্পূর্ণ ডেটার JSON মাস্টার ব্যাকআপ এবং বিভিন্ন ট্যাব থেকে CSV রিপোর্ট ডাউনলোড করতে পারেন। Settings থেকেই নিজেই স্থায়ীভাবে অ্যাকাউন্ট ও ক্লাউড ডেটা মুছে ফেলতে পারবেন, অথবা প্রয়োজনে সাপোর্টে কল/WhatsApp করুন: ${SUPPORT_PHONE_RAW}।`,
+                    `Store owners can download a full JSON master backup, export CSV spreadsheets, or permanently delete their own account and store data directly inside Settings. For any extra help, contact Support via call or WhatsApp at ${SUPPORT_PHONE_RAW}.`,
+                    `स्टोर मालिक कभी भी Settings से पूरा JSON बैकअप, CSV रिपोर्ट डाउनलोड कर सकते हैं या अपना खाता व डेटा स्थायी रूप से हटा सकते हैं। सहायता के लिए ${SUPPORT_PHONE_RAW} पर कॉल या WhatsApp करें।`,
+                    `اسٹور مالکان کسی بھی وقت Settings سے مکمل JSON بیک اپ، CSV رپورٹ ڈاؤن لوڈ کر سکتے ہیں یا اپنا اکاؤنٹ اور ڈیٹا مستقل طور پر حذف کر سکتے ہیں۔ مدد کے لیے ${SUPPORT_PHONE_RAW} پر کال یا WhatsApp کریں۔`
                   )}
                 </p>
               </section>
@@ -1234,7 +1237,7 @@ export function PublicInfoModal({
             <span aria-hidden="true">·</span>
             <span>Help Desk: {SUPPORT_PHONE_RAW}</span>
             <span aria-hidden="true">·</span>
-            <span>© {new Date().getFullYear()} Al Amin Hardware Academy · RahelITbd</span>
+            <span>© {new Date().getFullYear()} Al Amin Hardware Academy · RaheeliTbd</span>
           </div>
           <div className="flex flex-wrap items-center gap-4">
             <button

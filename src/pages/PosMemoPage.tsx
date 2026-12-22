@@ -1,6 +1,7 @@
 import {
   AlertCircle,
   Bookmark,
+  Building2,
   Camera,
   CheckCircle2,
   Download,
@@ -8,6 +9,7 @@ import {
   Gift,
   History,
   Layers,
+  Lock,
   MessageCircle,
   Minus,
   Plus,
@@ -32,6 +34,7 @@ import {
   updateSaleDispatchOrPayment,
 } from '../services/erpService';
 import type {
+  Branch,
   Dealer,
   HeldPosBill,
   LangCode,
@@ -65,6 +68,9 @@ interface PosMemoPageProps {
   userName: string;
   settings: StoreSettings;
   products: Product[];
+  branches?: Branch[];
+  assignedBranchId?: string;
+  assignedBranchName?: string;
   dealers: Dealer[];
   sales: SaleMemo[];
   bundles?: ProductBundle[];
@@ -80,6 +86,9 @@ export function PosMemoPage({
   userName,
   settings,
   products,
+  branches = [],
+  assignedBranchId = '',
+  assignedBranchName = '',
   dealers,
   sales,
   bundles = [],
@@ -97,6 +106,68 @@ export function PosMemoPage({
   const [scanToast, setScanToast] = useState('');
   const [showCamera, setShowCamera] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+
+  // Multi-Branch POS selection (locked when user is assigned to a specific branch)
+  const isBranchLocked = Boolean(assignedBranchId);
+  const branchStorageKey = `hishabdesk_pos_branch_${orgId}`;
+  const defaultBranch = useMemo(
+    () => branches.find((b) => b.isDefault) || branches[0] || null,
+    [branches]
+  );
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(() => {
+    if (assignedBranchId) return assignedBranchId;
+    try {
+      return localStorage.getItem(branchStorageKey) || '';
+    } catch {
+      return '';
+    }
+  });
+
+  useEffect(() => {
+    if (assignedBranchId) {
+      setSelectedBranchId(assignedBranchId);
+      return;
+    }
+    if (branches.length === 0) return;
+    if (!selectedBranchId || !branches.some((b) => b.id === selectedBranchId)) {
+      const nextId = defaultBranch?.id || branches[0].id;
+      setSelectedBranchId(nextId);
+      try {
+        localStorage.setItem(branchStorageKey, nextId);
+      } catch {
+        // ignore storage errors
+      }
+    }
+  }, [assignedBranchId, branches, defaultBranch, selectedBranchId, branchStorageKey]);
+
+  const selectedBranch = useMemo(() => {
+    if (assignedBranchId) {
+      const found = branches.find((b) => b.id === assignedBranchId);
+      if (found) return found;
+      return {
+        id: assignedBranchId,
+        orgId,
+        name: assignedBranchName || 'Assigned Branch',
+        branchType: 'Showroom' as const,
+        isDefault: false,
+        createdBy: uid,
+      };
+    }
+    return branches.length > 0 ? branches.find((b) => b.id === selectedBranchId) || defaultBranch : null;
+  }, [assignedBranchId, assignedBranchName, branches, selectedBranchId, defaultBranch, orgId, uid]);
+
+  const getAvailableQty = useCallback(
+    (product: Product): number => {
+      if (!selectedBranch) return Math.max(0, product.stockQty || 0);
+      if (product.branchStocks && Object.keys(product.branchStocks).length > 0) {
+        return Math.max(0, product.branchStocks[selectedBranch.id] || 0);
+      }
+      return defaultBranch && defaultBranch.id === selectedBranch.id
+        ? Math.max(0, product.stockQty || 0)
+        : 0;
+    },
+    [selectedBranch, defaultBranch]
+  );
 
   // Cart & Buyer state
   const [cart, setCart] = useState<SaleMemoItem[]>([]);
@@ -181,8 +252,18 @@ export function PosMemoPage({
 
   const addProductToCart = useCallback(
     (product: Product) => {
-      if (product.stockQty <= 0) {
-        setScanToast(`Out of stock: ${product.brand} ${product.modelName}`);
+      const availQty = getAvailableQty(product);
+      if (availQty <= 0) {
+        setScanToast(
+          selectedBranch
+            ? L(
+                `${selectedBranch.name}-এ স্টক নেই: ${product.brand} ${product.modelName}`,
+                `Out of stock in ${selectedBranch.name}: ${product.brand} ${product.modelName}`,
+                `${selectedBranch.name} में स्टॉक नहीं: ${product.brand} ${product.modelName}`,
+                `${selectedBranch.name} میں اسٹاک نہیں: ${product.brand} ${product.modelName}`
+              )
+            : `Out of stock: ${product.brand} ${product.modelName}`
+        );
         return;
       }
       const price = getTierUnitPrice(product, saleType, selectedDealer?.tier, settings);
@@ -191,7 +272,7 @@ export function PosMemoPage({
       setCart((prev) => {
         const existing = prev.find((it) => it.productId === product.id);
         if (existing) {
-          const nextQty = Math.min(product.stockQty, existing.qty + 1);
+          const nextQty = Math.min(availQty, existing.qty + 1);
           return prev.map((it) =>
             it.productId === product.id
               ? { ...it, qty: nextQty, lineTotal: nextQty * it.unitPrice }
@@ -223,20 +304,32 @@ export function PosMemoPage({
       );
       setTimeout(() => setScanToast(''), 2500);
     },
-    [saleType, selectedDealer?.tier, settings]
+    [saleType, selectedDealer?.tier, settings, getAvailableQty, selectedBranch, L]
   );
 
   const addBundleToCart = useCallback(
     (bundle: ProductBundle) => {
-      const maxBuild = computeBundleMaxQty(bundle, productMap);
+      const canBuildInBranch = bundle.components.every((c) => {
+        const prod = productMap.get(c.productId);
+        if (!prod) return false;
+        return getAvailableQty(prod) >= Math.max(1, Math.round(c.qty));
+      });
+      const maxBuild = canBuildInBranch ? computeBundleMaxQty(bundle, productMap) : 0;
       if (maxBuild <= 0) {
         setScanToast(
-          L(
-            `"${bundle.name}" বান্ডেলের পর্যাপ্ত কম্পোনেন্ট স্টকে নেই।`,
-            `Not enough component stock for bundle "${bundle.name}".`,
-            `बंडल "${bundle.name}" के लिए पर्याप्त स्टॉक नहीं है।`,
-            `بنڈل "${bundle.name}" کے لیے کافی اسٹاک موجود نہیں ہے۔`
-          )
+          selectedBranch
+            ? L(
+                `${selectedBranch.name}-এ "${bundle.name}" বান্ডেলের পর্যাপ্ত স্টক নেই।`,
+                `Not enough component stock in ${selectedBranch.name} for bundle "${bundle.name}".`,
+                `${selectedBranch.name} में बंडल "${bundle.name}" के लिए पर्याप्त स्टॉक नहीं है।`,
+                `${selectedBranch.name} میں بنڈل "${bundle.name}" کے لیے کافی اسٹاک موجود نہیں ہے۔`
+              )
+            : L(
+                `"${bundle.name}" বান্ডেলের পর্যাপ্ত কম্পোনেন্ট স্টকে নেই।`,
+                `Not enough component stock for bundle "${bundle.name}".`,
+                `बंडल "${bundle.name}" के लिए पर्याप्त स्टॉक नहीं है।`,
+                `بنڈل "${bundle.name}" کے لیے کافی اسٹاک موجود نہیں ہے۔`
+              )
         );
         return;
       }
@@ -253,6 +346,8 @@ export function PosMemoPage({
           const prod = productMap.get(c.productId);
           if (!prod) return;
           const compQty = Math.max(1, Math.round(c.qty));
+          const availInBranch = getAvailableQty(prod);
+          if (availInBranch <= 0) return;
           const isLast = idx === bundle.components.length - 1;
           const unitRef = saleType === 'wholesale' ? prod.wholesalePrice : prod.retailPrice;
           const compLineTarget = isLast
@@ -267,7 +362,7 @@ export function PosMemoPage({
           const existingIdx = next.findIndex((x) => x.productId === prod.id);
           if (existingIdx >= 0) {
             const ex = next[existingIdx];
-            const nextQty = Math.min(prod.stockQty, ex.qty + compQty);
+            const nextQty = Math.min(availInBranch, ex.qty + compQty);
             next[existingIdx] = {
               ...ex,
               qty: nextQty,
@@ -275,6 +370,7 @@ export function PosMemoPage({
               bundleName: bundle.name,
             };
           } else {
+            const cappedQty = Math.min(availInBranch, compQty);
             next.push({
               productId: prod.id,
               sku: prod.sku,
@@ -283,10 +379,10 @@ export function PosMemoPage({
               brand: prod.brand,
               qualityGrade: prod.qualityGrade,
               partType: prod.partType,
-              qty: compQty,
+              qty: cappedQty,
               unitPrice,
               landedCost: prod.landedCostBdt,
-              lineTotal: unitPrice * compQty,
+              lineTotal: unitPrice * cappedQty,
               warrantyDays: prod.warrantyDays,
               bundleName: bundle.name,
               ...(autoBatch ? { batchId: autoBatch.id, batchNo: autoBatch.batchNo } : {}),
@@ -305,7 +401,7 @@ export function PosMemoPage({
       );
       setTimeout(() => setScanToast(''), 2500);
     },
-    [productMap, saleType, lang]
+    [productMap, saleType, getAvailableQty, selectedBranch, L]
   );
 
   const handleBarcodeMatch = useCallback(
@@ -404,6 +500,7 @@ export function PosMemoPage({
       const memoPayload: Omit<SaleMemo, 'id' | 'orgId' | 'createdAt' | 'updatedAt'> = {
         memoNo,
         saleType,
+        ...(selectedBranch ? { branchId: selectedBranch.id, branchName: selectedBranch.name } : {}),
         customerId: saleType === 'wholesale' ? selectedDealer?.id || '' : '',
         customerName:
           saleType === 'wholesale' && selectedDealer
@@ -450,7 +547,8 @@ export function PosMemoPage({
         orgId,
         memoPayload,
         (settings.nextMemoSeq || 1001) + 1,
-        products
+        products,
+        defaultBranch?.id
       );
 
       setCart([]);
@@ -523,8 +621,31 @@ export function PosMemoPage({
     setDiscount(draft.discount);
     setCourierCharge(draft.courierCharge);
     setNotes(draft.notes);
-    setCart(draft.cart);
+    let adjusted = 0;
+    const clampedCart = draft.cart
+      .map((item) => {
+        const p = productMap.get(item.productId);
+        if (!p) return item;
+        const avail = getAvailableQty(p);
+        if (avail < item.qty) adjusted += 1;
+        if (avail <= 0) return null;
+        const nextQty = Math.min(item.qty, avail);
+        return { ...item, qty: nextQty, lineTotal: nextQty * item.unitPrice };
+      })
+      .filter((x): x is SaleMemoItem => Boolean(x));
+    setCart(clampedCart);
     setHeldBills((prev) => prev.filter((x) => x.id !== draft.id));
+    if (adjusted > 0 && selectedBranch) {
+      setScanToast(
+        L(
+          `${selectedBranch.name}-এর স্টক অনুযায়ী হোল্ড বিল অ্যাডজাস্ট করা হয়েছে।`,
+          `Held bill adjusted to match ${selectedBranch.name} stock.`,
+          `${selectedBranch.name} के स्टॉक के अनुसार होल्ड बिल अपडेट किया गया।`,
+          `${selectedBranch.name} کے اسٹاک کے مطابق ہولڈ بل اپ ڈیٹ کر دیا گیا۔`
+        )
+      );
+      setTimeout(() => setScanToast(''), 3000);
+    }
   };
 
   const handleOpenQuotation = () => {
@@ -534,6 +655,7 @@ export function PosMemoPage({
       orgId,
       memoNo: `QTN-${String(Date.now()).slice(-4)}`,
       saleType,
+      ...(selectedBranch ? { branchId: selectedBranch.id, branchName: selectedBranch.name } : {}),
       customerId: saleType === 'wholesale' ? selectedDealer?.id || '' : '',
       customerName:
         saleType === 'wholesale' && selectedDealer
@@ -592,6 +714,7 @@ export function PosMemoPage({
         s.customerName.toLowerCase().includes(q) ||
         (s.customerShop || '').toLowerCase().includes(q) ||
         (s.district || '').toLowerCase().includes(q) ||
+        (s.branchName || '').toLowerCase().includes(q) ||
         (s.courierSlipNo || '').toLowerCase().includes(q)
       );
     });
@@ -634,29 +757,106 @@ export function PosMemoPage({
         </div>
 
         {subTab === 'create' && (
-          <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('wholesale')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                saleType === 'wholesale'
-                  ? 'bg-blue-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {t.wholesaleLabel}
-            </button>
-            <button
-              type="button"
-              onClick={() => handleModeSwitch('retail')}
-              className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
-                saleType === 'retail'
-                  ? 'bg-emerald-600 text-white'
-                  : 'text-slate-600 dark:text-slate-300'
-              }`}
-            >
-              {t.retailLabel}
-            </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {(branches.length > 0 || isBranchLocked) && (
+              isBranchLocked && selectedBranch ? (
+                <div
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-xs font-semibold text-blue-800 dark:text-blue-200"
+                  title={L(
+                    'আপনার অ্যাকাউন্ট এই ব্রাঞ্চে নির্ধারিত — অন্য ব্রাঞ্চের স্টক বিক্রি করা যাবে না।',
+                    'Your account is locked to this branch for POS selling.',
+                    'आपका खाता इस शाखा के लिए लॉक है।',
+                    'آپ کا اکاؤنٹ اس برانچ کے لیے لاک ہے۔'
+                  )}
+                >
+                  <Building2 className="w-3.5 h-3.5 shrink-0" />
+                  <span className="truncate max-w-[180px]">{selectedBranch.name}</span>
+                  <Lock className="w-3 h-3 opacity-80 shrink-0" />
+                </div>
+              ) : (
+                <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs">
+                  <Building2 className="w-3.5 h-3.5 text-blue-600 shrink-0" />
+                  <select
+                    aria-label={L('ব্রাঞ্চ নির্বাচন করুন', 'Select branch', 'शाखा चुनें', 'برانچ منتخب کریں')}
+                    value={selectedBranch?.id || ''}
+                    onChange={(e) => {
+                      const nextId = e.target.value;
+                      const nextBranch = branches.find((b) => b.id === nextId) || null;
+                      setSelectedBranchId(nextId);
+                      try {
+                        localStorage.setItem(branchStorageKey, nextId);
+                      } catch {
+                        // ignore storage errors
+                      }
+                      if (cart.length > 0 && nextBranch) {
+                        let adjusted = 0;
+                        setCart((prev) =>
+                          prev
+                            .map((item) => {
+                              const p = productMap.get(item.productId);
+                              if (!p) return item;
+                              const avail =
+                                p.branchStocks && Object.keys(p.branchStocks).length > 0
+                                  ? Math.max(0, p.branchStocks[nextBranch.id] || 0)
+                                  : defaultBranch && defaultBranch.id === nextBranch.id
+                                  ? Math.max(0, p.stockQty || 0)
+                                  : 0;
+                              if (avail < item.qty) adjusted += 1;
+                              if (avail <= 0) return null;
+                              const clamped = Math.min(item.qty, avail);
+                              return { ...item, qty: clamped, lineTotal: clamped * item.unitPrice };
+                            })
+                            .filter((x): x is SaleMemoItem => Boolean(x))
+                        );
+                        if (adjusted > 0) {
+                          setScanToast(
+                            L(
+                              `${nextBranch.name}-এর স্টক অনুযায়ী কার্ট আপডেট করা হয়েছে।`,
+                              `Cart adjusted to match ${nextBranch.name} stock.`,
+                              `${nextBranch.name} के स्टॉक के अनुसार कार्ट अपडेट किया गया।`,
+                              `${nextBranch.name} کے اسٹاک کے مطابق کارٹ اپ ڈیٹ کر دیا گیا۔`
+                            )
+                          );
+                          setTimeout(() => setScanToast(''), 3000);
+                        }
+                      }
+                    }}
+                    className="bg-transparent font-semibold text-slate-900 dark:text-white focus:outline-none max-w-[200px]"
+                  >
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id} className="text-slate-900 bg-white">
+                        {b.name} ({b.branchType})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )
+            )}
+
+            <div className="flex items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-lg border border-slate-200 dark:border-slate-800">
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('wholesale')}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                  saleType === 'wholesale'
+                    ? 'bg-blue-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {t.wholesaleLabel}
+              </button>
+              <button
+                type="button"
+                onClick={() => handleModeSwitch('retail')}
+                className={`px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                  saleType === 'retail'
+                    ? 'bg-emerald-600 text-white'
+                    : 'text-slate-600 dark:text-slate-300'
+                }`}
+              >
+                {t.retailLabel}
+              </button>
+            </div>
           </div>
         )}
       </div>
@@ -742,11 +942,12 @@ export function PosMemoPage({
                     saleType === 'wholesale' ? selectedDealer?.tier : undefined,
                     settings
                   );
+                  const availQty = getAvailableQty(p);
                   return (
                     <button
                       key={p.id}
                       type="button"
-                      disabled={p.stockQty <= 0}
+                      disabled={availQty <= 0}
                       onClick={() => addProductToCart(p)}
                       className="w-full px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-slate-800/50 disabled:opacity-45 flex items-center justify-between gap-3 transition-colors"
                     >
@@ -764,13 +965,18 @@ export function PosMemoPage({
                         </div>
                         <div
                           className={`text-[11px] ${
-                            p.stockQty <= p.reorderLevel
+                            availQty <= p.reorderLevel
                               ? 'text-amber-600'
                               : 'text-emerald-600'
                           }`}
                         >
-                          Stock: {p.stockQty}
+                          {selectedBranch ? `Branch: ${availQty}` : `Stock: ${availQty}`}
                         </div>
+                        {selectedBranch && (
+                          <div className="text-[10px] text-slate-400">
+                            Total: {p.stockQty}
+                          </div>
+                        )}
                       </div>
                     </button>
                   );
@@ -791,6 +997,7 @@ export function PosMemoPage({
                 </h3>
                 <p className="text-[11px] font-mono text-slate-500">
                   Next Memo: {nextMemoNo}
+                  {selectedBranch ? ` · ${selectedBranch.name}` : ''}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -1038,12 +1245,13 @@ export function PosMemoPage({
                         <input
                           type="number"
                           min={1}
-                          max={prod?.stockQty || 999}
+                          max={prod ? getAvailableQty(prod) : 999}
                           value={item.qty}
                           onChange={(e) => {
+                            const maxStock = prod ? getAvailableQty(prod) : 999;
                             const next = Math.max(
                               1,
-                              Math.min(prod?.stockQty || 999, Number(e.target.value) || 1)
+                              Math.min(maxStock, Number(e.target.value) || 1)
                             );
                             setCart((prev) =>
                               prev.map((x) =>
@@ -1061,7 +1269,7 @@ export function PosMemoPage({
                             setCart((prev) =>
                               prev.map((x) => {
                                 const step = Math.max(1, x.unitFactor || 1);
-                                const maxQty = prod?.stockQty || 999;
+                                const maxQty = prod ? getAvailableQty(prod) : 999;
                                 if (x.productId !== item.productId || x.qty >= maxQty) return x;
                                 const nextQty = Math.min(maxQty, x.qty + step);
                                 return { ...x, qty: nextQty, lineTotal: nextQty * x.unitPrice };
@@ -1557,7 +1765,8 @@ export function PosMemoPage({
                             {sale.memoNo}
                           </div>
                           <div className="text-[11px] text-slate-500">
-                            {sale.saleType} · {formatDateTime(sale.createdAt)}
+                            {sale.saleType}
+                            {sale.branchName ? ` · ${sale.branchName}` : ''} · {formatDateTime(sale.createdAt)}
                           </div>
                         </td>
                         <td className="px-4 py-2.5">

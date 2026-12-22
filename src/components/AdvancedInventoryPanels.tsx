@@ -58,6 +58,7 @@ interface StocktakePanelProps {
   userName: string;
   products: Product[];
   stockAdjustments: StockAdjustment[];
+  defaultBranchId?: string;
   onRefresh: () => Promise<void>;
 }
 
@@ -78,6 +79,7 @@ export function StocktakePanel({
   userName,
   products,
   stockAdjustments,
+  defaultBranchId,
   onRefresh,
 }: StocktakePanelProps) {
   const L = makeL(lang);
@@ -191,6 +193,7 @@ export function StocktakePanel({
         userName,
         adjustmentNo: adjNo,
         items: changedEntries,
+        defaultBranchId,
       });
       setCounts({});
       setNotes('');

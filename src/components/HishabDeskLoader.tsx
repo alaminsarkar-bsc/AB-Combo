@@ -238,7 +238,7 @@ export function HishabDeskLoader({
 
         {/* Clean brand footer */}
         <p className="mt-5 text-center text-[11px] text-slate-400 dark:text-slate-500">
-          Al Amin Hardware Academy · RahelITbd
+          Al Amin Hardware Academy · RaheeliTbd
         </p>
       </div>
     </div>

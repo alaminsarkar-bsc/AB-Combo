@@ -54,7 +54,9 @@ export type RmaIssueType = string;
 
 export type RmaResolution = 'pending' | 'replaced' | 'credited' | 'china_return' | 'rejected';
 
-export type ShopPlan = 'owner_lifetime' | 'yearly_pro' | 'trial';
+export type PaidShopPlan = 'starter' | 'yearly_pro' | 'business_pro';
+export type ShopPlan = 'owner_lifetime' | PaidShopPlan | 'trial';
+export type BillingCycle = 'monthly' | 'yearly';
 export type ShopStatus = 'pending' | 'active' | 'expired' | 'suspended';
 export type LicenseStatus = 'unused' | 'used' | 'revoked';
 
@@ -72,6 +74,9 @@ export interface ShopTenant {
   currencyCode?: string;
   currencySymbol?: string;
   plan: ShopPlan;
+  billingCycle?: BillingCycle;
+  requestedPlan?: PaidShopPlan;
+  requestedCycle?: BillingCycle;
   status: ShopStatus;
   licenseKey?: string;
   paymentMethod?: string;
@@ -91,7 +96,7 @@ export interface ShopTenant {
 export interface LicenseKey {
   keyCode: string;
   durationDays: number;
-  plan: 'yearly_pro' | 'trial';
+  plan: PaidShopPlan | 'trial';
   status: LicenseStatus;
   priceBdt: number;
   issuedNote?: string;
@@ -108,6 +113,8 @@ export interface UserProfile {
   displayName: string;
   role: UserRole;
   designation?: string;
+  assignedBranchId?: string;
+  assignedBranchName?: string;
   photoUrl?: string;
   bio?: string;
   phone?: string;
@@ -124,6 +131,8 @@ export interface StaffInvite {
   email: string;
   role: UserRole;
   designation?: string;
+  assignedBranchId?: string;
+  assignedBranchName?: string;
   invitedBy: string;
   createdAt?: Timestamp;
 }
@@ -257,6 +266,8 @@ export interface SaleMemo {
   orgId: string;
   memoNo: string;
   saleType: 'wholesale' | 'retail';
+  branchId?: string;
+  branchName?: string;
   customerId?: string;
   customerName: string;
   customerShop?: string;

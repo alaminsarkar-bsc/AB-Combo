@@ -107,7 +107,7 @@ export function downloadWindowsLauncherBat(appUrl: string) {
   const safeUrl = appUrl.replace(/[^a-zA-Z0-9:/._-]/g, '');
   const bat = [
     '@echo off',
-    'title HishabDesk Desktop App - RahelITbd',
+    'title HishabDesk Desktop App - RaheeliTbd',
     `set "APP_URL=${safeUrl}"`,
     'if exist "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" (',
     '  start "" "%ProgramFiles(x86)%\\Microsoft\\Edge\\Application\\msedge.exe" --app=%APP_URL%',
@@ -241,7 +241,7 @@ const path = require('path');
 const APP_URL = '${safeUrl}';
 
 if (process.platform === 'win32') {
-  app.setAppUserModelId('com.rahelitbd.hishabdesk');
+  app.setAppUserModelId('com.raheelitbd.hishabdesk');
 }
 
 function resolveAppIcon() {
@@ -261,7 +261,7 @@ function createWindow() {
     height: 840,
     minWidth: 960,
     minHeight: 640,
-    title: 'HishabDesk — RahelITbd',
+    title: 'HishabDesk — RaheeliTbd',
     ...(iconPath ? { icon: iconPath } : {}),
     autoHideMenuBar: true,
     webPreferences: {
@@ -329,7 +329,7 @@ module.exports = async function afterPack(context) {
     {
       name: 'hishabdesk-desktop',
       version: '1.0.0',
-      description: 'HishabDesk Desktop App by RahelITbd (Al Amin Hardware Academy)',
+      description: 'HishabDesk Desktop App by RaheeliTbd (Al Amin Hardware Academy)',
       main: 'main.cjs',
       author: 'Al Amin Hardware Academy',
       scripts: {
@@ -342,9 +342,9 @@ module.exports = async function afterPack(context) {
         rcedit: '^3.1.0',
       },
       build: {
-        appId: 'com.rahelitbd.hishabdesk',
+        appId: 'com.raheelitbd.hishabdesk',
         productName: 'HishabDesk',
-        copyright: '© Al Amin Hardware Academy · Software by RahelITbd',
+        copyright: '© Al Amin Hardware Academy · Software by RaheeliTbd',
         directories: {
           output: 'output',
           buildResources: 'build',
@@ -391,7 +391,7 @@ module.exports = async function afterPack(context) {
     '@echo off',
     'echo ============================================',
     'echo   HishabDesk Windows Setup (.exe) Builder',
-    'echo   Software by RahelITbd',
+    'echo   Software by RaheeliTbd',
     'echo   Developer: Al Amin Hardware Academy',
     'echo ============================================',
     'echo.',
@@ -430,7 +430,7 @@ module.exports = async function afterPack(context) {
   const readmeTxt = [
     'HishabDesk — Node.js Windows Setup Installer (.exe) Guide',
     'Developer & Copyright: Al Amin Hardware Academy',
-    'Software Company: RahelITbd',
+    'Software Company: RaheeliTbd',
     '================================================',
     '',
     'Included Icons & Shortcut Patch:',

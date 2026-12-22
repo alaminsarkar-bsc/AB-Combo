@@ -95,6 +95,7 @@ interface InventoryPageProps {
   stockMovements?: StockMovement[];
   bundles?: ProductBundle[];
   suppliers?: Supplier[];
+  assignedBranchId?: string;
   onRefresh: () => Promise<void>;
 }
 
@@ -120,12 +121,14 @@ export function InventoryPage({
   stockMovements = [],
   bundles = [],
   suppliers = [],
+  assignedBranchId = '',
   onRefresh,
 }: InventoryPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
   const curSym = getActiveCurrencySymbol();
   const preset = businessPreset || getBusinessPreset('mobile_parts');
+  const isBranchLocked = Boolean(assignedBranchId);
   const [subTab, setSubTab] = useState<'catalog' | 'branches' | 'stocktake' | 'analytics' | 'bundles'>('catalog');
   const [stockCardProduct, setStockCardProduct] = useState<Product | null>(null);
   const [batchModalProduct, setBatchModalProduct] = useState<Product | null>(null);
@@ -349,7 +352,7 @@ export function InventoryPage({
     if (!restockTarget || restockQty === 0) return;
     setRestockBusy(true);
     try {
-      await quickAdjustProductStock(restockTarget, restockQty, 0);
+      await quickAdjustProductStock(restockTarget, restockQty, 0, defaultBranch?.id);
       setScanNotice(
         L(
           `সফলভাবে ${restockTarget.modelName} এর স্টক ${restockQty > 0 ? `+${restockQty}` : restockQty} আপডেট হয়েছে।`,
@@ -435,7 +438,9 @@ export function InventoryPage({
           supplierName,
           createdBy: editing ? editing.createdBy : uid,
         },
-        editing?.id
+        editing?.id,
+        editing || undefined,
+        defaultBranch?.id
       );
       setModalOpen(false);
       await onRefresh();
@@ -453,7 +458,7 @@ export function InventoryPage({
     if (!isAdminView) return;
     setAdjustBusyId(p.id);
     try {
-      await quickAdjustProductStock(p, delta, 0);
+      await quickAdjustProductStock(p, delta, 0, defaultBranch?.id);
       await onRefresh();
     } finally {
       setAdjustBusyId('');
@@ -694,10 +699,14 @@ export function InventoryPage({
   };
 
   const addTransferItem = (p: Product) => {
+    const srcId = fromBranchId || branches[0]?.id || '';
+    const avail = srcId ? getProductBranchQty(p, srcId) : 0;
+    if (avail <= 0) return;
     setTransferItems((prev) => {
       const existing = prev.find((x) => x.productId === p.id);
       if (existing) {
-        return prev.map((x) => (x.productId === p.id ? { ...x, qty: x.qty + 1 } : x));
+        const nextQty = Math.min(avail, existing.qty + 1);
+        return prev.map((x) => (x.productId === p.id ? { ...x, qty: nextQty } : x));
       }
       return [
         ...prev,
@@ -715,6 +724,7 @@ export function InventoryPage({
 
   const handleSubmitTransfer = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isBranchLocked) return;
     const resolvedFrom = fromBranchId || branches[0]?.id || '';
     const resolvedTo = toBranchId || branches[1]?.id || '';
     if (!resolvedFrom || !resolvedTo || resolvedFrom === resolvedTo || transferItems.length === 0) {
@@ -724,10 +734,31 @@ export function InventoryPage({
     const toB = branches.find((b) => b.id === resolvedTo);
     if (!fromB || !toB) return;
 
+    const validItems = transferItems
+      .map((it) => {
+        const p = products.find((x) => x.id === it.productId);
+        const avail = p ? getProductBranchQty(p, fromB.id) : 0;
+        const clamped = Math.min(Math.max(1, Math.round(it.qty)), avail);
+        return clamped > 0 ? { ...it, qty: clamped } : null;
+      })
+      .filter((x): x is StockTransferItem => Boolean(x));
+
+    if (validItems.length === 0) {
+      setTransferMsg(
+        L(
+          `${fromB.name}-এ নির্বাচিত পণ্যের পর্যাপ্ত স্টক নেই।`,
+          `Insufficient stock in ${fromB.name} for the selected items.`,
+          `${fromB.name} में चयनित उत्पादों का पर्याप्त स्टॉक नहीं है।`,
+          `${fromB.name} میں منتخب پروڈکٹس کا کافی اسٹاک موجود نہیں ہے۔`
+        )
+      );
+      return;
+    }
+
     setTransferBusy(true);
     setTransferMsg('');
     try {
-      const totalQty = transferItems.reduce((s, it) => s + Math.max(1, it.qty), 0);
+      const totalQty = validItems.reduce((s, it) => s + it.qty, 0);
       await createStockTransfer(
         orgId,
         {
@@ -736,7 +767,7 @@ export function InventoryPage({
           fromBranchName: fromB.name,
           toBranchId: toB.id,
           toBranchName: toB.name,
-          items: transferItems,
+          items: validItems,
           totalQty,
           notes: transferNotes,
           createdBy: uid,
@@ -749,13 +780,19 @@ export function InventoryPage({
       setTransferNotes('');
       setTransferMsg(
         L(
-          `${fromB.name} → ${toB.name} স্টক ট্রান্সফার সম্পন্ন হয়েছে!`,
-          `Transferred stock from ${fromB.name} to ${toB.name}!`,
-          `${fromB.name} → ${toB.name} स्टॉक ट्रांसफर पूरा हुआ!`,
-          `${fromB.name} → ${toB.name} اسٹاک ٹرانسفر مکمل ہو گیا!`
+          `${fromB.name} → ${toB.name} (${totalQty} pcs) স্টক ট্রান্সফার সম্পন্ন হয়েছে!`,
+          `Transferred ${totalQty} pcs from ${fromB.name} to ${toB.name}!`,
+          `${fromB.name} → ${toB.name} (${totalQty} pcs) स्टॉक ट्रांसफर पूरा हुआ!`,
+          `${fromB.name} → ${toB.name} (${totalQty} pcs) اسٹاک ٹرانسفر مکمل ہو گیا!`
         )
       );
       await onRefresh();
+    } catch (err) {
+      setTransferMsg(
+        err instanceof Error
+          ? err.message
+          : L('স্টক ট্রান্সফার ব্যর্থ হয়েছে।', 'Stock transfer failed.', 'स्टॉक ट्रांसफर विफल रहा।', 'اسٹاک ٹرانسفر ناکام ہو گیا۔')
+      );
     } finally {
       setTransferBusy(false);
     }
@@ -1266,6 +1303,7 @@ export function InventoryPage({
           userName={userName}
           products={products}
           stockAdjustments={stockAdjustments}
+          defaultBranchId={defaultBranch?.id}
           onRefresh={onRefresh}
         />
       )}
@@ -1386,10 +1424,24 @@ export function InventoryPage({
                             {b.isDefault ? ' · Primary' : ''}
                           </div>
                         </div>
-                        {isAdminView && !b.isDefault && (
+                        {isAdminView && !isBranchLocked && !b.isDefault && (
                           <button
                             type="button"
                             onClick={async () => {
+                              const heldCount = products.filter(
+                                (p) => getProductBranchQty(p, b.id) > 0
+                              ).length;
+                              if (heldCount > 0) {
+                                setTransferMsg(
+                                  L(
+                                    `"${b.name}" ডিলিট করা যাবে না — এখানে ${heldCount}টি পণ্যের স্টক আছে। আগে মেইন বা অন্য ব্রাঞ্চে ট্রান্সফার করুন।`,
+                                    `Cannot delete "${b.name}" while ${heldCount} SKU(s) still hold stock there. Transfer stock out first.`,
+                                    `"${b.name}" हटाई नहीं जा सकती — यहाँ ${heldCount} उत्पादों का स्टॉक है।`,
+                                    `"${b.name}" حذف نہیں کی جا سکتی — یہاں ${heldCount} پروڈکٹس کا اسٹاک موجود ہے۔`
+                                  )
+                                );
+                                return;
+                              }
                               await deleteBranch(b.id);
                               await onRefresh();
                             }}
@@ -1425,6 +1477,27 @@ export function InventoryPage({
           {/* Stock Transfer Builder + History */}
           {branches.length >= 2 && (
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
+              {isBranchLocked ? (
+                <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-blue-200 dark:border-blue-800 rounded-xl p-5 space-y-2 text-xs">
+                  <h3 className="text-sm font-semibold flex items-center gap-2 text-blue-800 dark:text-blue-200">
+                    <ArrowRightLeft className="w-4 h-4 text-blue-600" />
+                    {L(
+                      'ইন্টার-ব্রাঞ্চ স্টক ট্রান্সফার (শুধু মালিক)',
+                      'Inter-Branch Stock Transfer (Owner Only)',
+                      'अंतर-शाखा स्टॉक ट्रांसफर (केवल मालिक)',
+                      'انٹر برانچ اسٹاک ٹرانسفر (صرف مالک)'
+                    )}
+                  </h3>
+                  <p className="text-slate-600 dark:text-slate-300 leading-relaxed">
+                    {L(
+                      'আপনার অ্যাকাউন্টটি নির্দিষ্ট একটি ব্রাঞ্চে নির্ধারিত। আপনার ব্রাঞ্চে নতুন মাল আনতে দোকানের মূল মালিক বা অ্যাডমিনকে ট্রান্সফার ভাউচার তৈরি করতে বলুন।',
+                      'Your account is assigned to a specific branch. Please ask the main shop owner or unassigned admin to transfer stock into your branch.',
+                      'आपका खाता एक विशिष्ट शाखा से जुड़ा है। अपनी शाखा में स्टॉक मंगाने के लिए मुख्य मालिक से ट्रांसफर करने को कहें।',
+                      'آپ کا اکاؤنٹ ایک مخصوص برانچ کے لیے مختص ہے۔ اپنی برانچ میں اسٹاک منگوانے کے لیے مالک سے ٹرانسفر کی درخواست کریں۔'
+                    )}
+                  </p>
+                </div>
+              ) : (
               <form
                 onSubmit={handleSubmitTransfer}
                 className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4 text-xs"
@@ -1452,7 +1525,20 @@ export function InventoryPage({
                     </label>
                     <select
                       value={fromBranchId || branches[0]?.id || ''}
-                      onChange={(e) => setFromBranchId(e.target.value)}
+                      onChange={(e) => {
+                        const nextSrc = e.target.value;
+                        setFromBranchId(nextSrc);
+                        setTransferItems((prev) =>
+                          prev
+                            .map((it) => {
+                              const p = products.find((x) => x.id === it.productId);
+                              const avail = p ? getProductBranchQty(p, nextSrc) : 0;
+                              if (avail <= 0) return null;
+                              return { ...it, qty: Math.min(it.qty, avail) };
+                            })
+                            .filter((x): x is StockTransferItem => Boolean(x))
+                        );
+                      }}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     >
                       {branches.map((b) => (
@@ -1498,8 +1584,9 @@ export function InventoryPage({
                         <button
                           key={p.id}
                           type="button"
+                          disabled={avail <= 0}
                           onClick={() => addTransferItem(p)}
-                          className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/60"
+                          className="w-full px-3 py-2 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 disabled:opacity-40"
                         >
                           <div>
                             <div className="font-semibold text-slate-900 dark:text-white">
@@ -1509,8 +1596,8 @@ export function InventoryPage({
                               {p.sku} · {p.qualityGrade}
                             </div>
                           </div>
-                          <span className="font-mono font-semibold text-blue-600">
-                            {avail} pcs +
+                          <span className={`font-mono font-semibold ${avail > 0 ? 'text-blue-600' : 'text-slate-400'}`}>
+                            {avail} pcs {avail > 0 ? '+' : ''}
                           </span>
                         </button>
                       );
@@ -1523,45 +1610,55 @@ export function InventoryPage({
                     <div className="font-semibold">
                       Selected Items ({transferItems.reduce((s, it) => s + it.qty, 0)} pcs)
                     </div>
-                    {transferItems.map((it) => (
-                      <div
-                        key={it.productId}
-                        className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="font-medium truncate">
-                            {it.brand} {it.modelName}
-                          </div>
-                          <div className="text-[10px] font-mono text-slate-500">{it.sku}</div>
-                        </div>
-                        <input
-                          type="number"
-                          min={1}
-                          value={it.qty}
-                          onChange={(e) =>
-                            setTransferItems((prev) =>
-                              prev.map((x) =>
-                                x.productId === it.productId
-                                  ? { ...x, qty: Math.max(1, Number(e.target.value) || 1) }
-                                  : x
-                              )
-                            )
-                          }
-                          className="w-16 px-2 py-1 text-center font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
-                        />
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setTransferItems((prev) =>
-                              prev.filter((x) => x.productId !== it.productId)
-                            )
-                          }
-                          className="p-1 text-red-500"
+                    {transferItems.map((it) => {
+                      const srcId = fromBranchId || branches[0]?.id || '';
+                      const prod = products.find((p) => p.id === it.productId);
+                      const maxAvail = prod ? getProductBranchQty(prod, srcId) : it.qty;
+                      return (
+                        <div
+                          key={it.productId}
+                          className="flex items-center justify-between gap-2 p-2 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
+                          <div className="min-w-0 flex-1">
+                            <div className="font-medium truncate">
+                              {it.brand} {it.modelName}
+                            </div>
+                            <div className="text-[10px] font-mono text-slate-500">
+                              {it.sku} · Max {maxAvail} pcs
+                            </div>
+                          </div>
+                          <input
+                            type="number"
+                            min={1}
+                            max={Math.max(1, maxAvail)}
+                            value={it.qty}
+                            onChange={(e) => {
+                              const raw = Math.max(1, Number(e.target.value) || 1);
+                              const clamped = Math.min(Math.max(1, maxAvail), raw);
+                              setTransferItems((prev) =>
+                                prev.map((x) =>
+                                  x.productId === it.productId
+                                    ? { ...x, qty: clamped }
+                                    : x
+                                )
+                              );
+                            }}
+                            className="w-16 px-2 py-1 text-center font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                          />
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setTransferItems((prev) =>
+                                prev.filter((x) => x.productId !== it.productId)
+                              )
+                            }
+                            className="p-1 text-red-500"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
 
@@ -1590,6 +1687,7 @@ export function InventoryPage({
                     : L('স্টক ট্রান্সফার কনফার্ম করুন', 'Confirm Stock Transfer', 'स्टॉक ट्रांसफर पक्का करें', 'اسٹاک ٹرانسفر کنفرم کریں')}
                 </button>
               </form>
+              )}
 
               <div className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
                 <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">

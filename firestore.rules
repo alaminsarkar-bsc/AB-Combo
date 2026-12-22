@@ -104,12 +104,26 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/shops/$(orgId)).data.ownerUid == request.auth.uid;
     }
 
+    function isBranchLocked(orgId) {
+      return !isSuperAdmin()
+        && !isShopOwner(orgId)
+        && userExists()
+        && ('assignedBranchId' in userDoc())
+        && userDoc().assignedBranchId is string
+        && userDoc().assignedBranchId.size() > 0;
+    }
+
+    function isAllowedBranchSale(orgId, data) {
+      return !isBranchLocked(orgId)
+        || (('branchId' in data) && data.branchId == userDoc().assignedBranchId);
+    }
+
     // ---------------------------------------------------------
     // Validation Blueprints
     // ---------------------------------------------------------
     function isValidShopTenant(data) {
       return data.keys().hasAll(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'plan', 'status', 'annualFeeBdt', 'expiresAt', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'businessType', 'countryCode', 'currencyCode', 'currencySymbol', 'plan', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'referralCode', 'referredByCode', 'commissionEarnedBdt', 'commissionPaidBdt', 'referralCount', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['shopId', 'shopName', 'ownerUid', 'ownerName', 'ownerEmail', 'phone', 'district', 'address', 'businessType', 'countryCode', 'currencyCode', 'currencySymbol', 'plan', 'billingCycle', 'requestedPlan', 'requestedCycle', 'status', 'licenseKey', 'paymentMethod', 'paymentTrxId', 'annualFeeBdt', 'referralCode', 'referredByCode', 'commissionEarnedBdt', 'commissionPaidBdt', 'referralCount', 'activatedAt', 'expiresAt', 'createdAt', 'updatedAt'])
         && isValidId(data.shopId)
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
         && isValidId(data.ownerUid)
@@ -122,7 +136,10 @@ service cloud.firestore {
         && (!('countryCode' in data) || (data.countryCode in ['BD', 'IN', 'PK', 'OTHER']))
         && (!('currencyCode' in data) || (data.currencyCode is string && data.currencyCode.size() <= 8))
         && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 8))
-        && data.plan in ['owner_lifetime', 'yearly_pro', 'trial']
+        && data.plan in ['owner_lifetime', 'business_pro', 'yearly_pro', 'starter', 'trial']
+        && (!('billingCycle' in data) || (data.billingCycle in ['monthly', 'yearly']))
+        && (!('requestedPlan' in data) || (data.requestedPlan in ['starter', 'yearly_pro', 'business_pro']))
+        && (!('requestedCycle' in data) || (data.requestedCycle in ['monthly', 'yearly']))
         && data.status in ['pending', 'active', 'expired', 'suspended']
         && (!('licenseKey' in data) || (data.licenseKey is string && data.licenseKey.size() <= 64))
         && (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 40))
@@ -144,7 +161,7 @@ service cloud.firestore {
         && data.keys().hasOnly(['keyCode', 'durationDays', 'plan', 'status', 'priceBdt', 'issuedNote', 'redeemedByOrgId', 'redeemedByUid', 'createdBy', 'createdAt', 'redeemedAt'])
         && data.keyCode is string && data.keyCode.size() >= 6 && data.keyCode.size() <= 64
         && data.durationDays is int && data.durationDays >= 1 && data.durationDays <= 3660
-        && data.plan in ['yearly_pro', 'trial']
+        && data.plan in ['business_pro', 'yearly_pro', 'starter', 'trial']
         && data.status in ['unused', 'used', 'revoked']
         && data.priceBdt is number && data.priceBdt >= 0
         && (!('issuedNote' in data) || (data.issuedNote is string && data.issuedNote.size() <= 140))
@@ -157,12 +174,14 @@ service cloud.firestore {
 
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'orgId', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'designation', 'photoUrl', 'bio', 'phone', 'location', 'active', 'orgId', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'designation', 'assignedBranchId', 'assignedBranchName', 'photoUrl', 'bio', 'phone', 'location', 'active', 'orgId', 'createdAt', 'updatedAt'])
         && isValidId(data.uid)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
         && data.role in ['admin', 'staff']
         && (!('designation' in data) || (data.designation is string && data.designation.size() <= 80))
+        && (!('assignedBranchId' in data) || (data.assignedBranchId is string && data.assignedBranchId.size() <= 128))
+        && (!('assignedBranchName' in data) || (data.assignedBranchName is string && data.assignedBranchName.size() <= 100))
         && (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 35000))
         && (!('bio' in data) || (data.bio is string && data.bio.size() <= 300))
         && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
@@ -184,11 +203,13 @@ service cloud.firestore {
 
     function isValidInvite(data) {
       return data.keys().hasAll(['orgId', 'email', 'role', 'invitedBy', 'createdAt'])
-        && data.keys().hasOnly(['orgId', 'email', 'role', 'designation', 'invitedBy', 'createdAt'])
+        && data.keys().hasOnly(['orgId', 'email', 'role', 'designation', 'assignedBranchId', 'assignedBranchName', 'invitedBy', 'createdAt'])
         && isValidId(data.orgId)
         && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
         && data.role in ['admin', 'staff']
         && (!('designation' in data) || (data.designation is string && data.designation.size() <= 80))
+        && (!('assignedBranchId' in data) || (data.assignedBranchId is string && data.assignedBranchId.size() <= 128))
+        && (!('assignedBranchName' in data) || (data.assignedBranchName is string && data.assignedBranchName.size() <= 100))
         && isValidId(data.invitedBy)
         && data.createdAt is timestamp;
     }
@@ -293,10 +314,12 @@ service cloud.firestore {
 
     function isValidSaleMemo(data) {
       return data.keys().hasAll(['orgId', 'memoNo', 'saleType', 'customerName', 'items', 'subtotal', 'discount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'memoNo', 'saleType', 'customerId', 'customerName', 'customerShop', 'customerPhone', 'district', 'courierName', 'courierSlipNo', 'cartonCount', 'courierConditionAmount', 'items', 'subtotal', 'discount', 'vatPercent', 'vatAmount', 'loyaltyPointsEarned', 'loyaltyPointsRedeemed', 'loyaltyDiscountAmount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'memoNo', 'saleType', 'branchId', 'branchName', 'customerId', 'customerName', 'customerShop', 'customerPhone', 'district', 'courierName', 'courierSlipNo', 'cartonCount', 'courierConditionAmount', 'items', 'subtotal', 'discount', 'vatPercent', 'vatAmount', 'loyaltyPointsEarned', 'loyaltyPointsRedeemed', 'loyaltyDiscountAmount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.memoNo is string && data.memoNo.size() >= 3 && data.memoNo.size() <= 40
         && data.saleType in ['wholesale', 'retail']
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 128))
+        && (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 100))
         && (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128))
         && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
         && (!('customerShop' in data) || (data.customerShop is string && data.customerShop.size() <= 140))
@@ -664,14 +687,14 @@ service cloud.firestore {
           || (
             existing().ownerUid == request.auth.uid
             && existing().status != 'suspended'
-            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentMethod', 'paymentTrxId', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paymentMethod', 'paymentTrxId', 'requestedPlan', 'requestedCycle', 'updatedAt'])
           )
           || (
             existing().ownerUid == request.auth.uid
             && existing().status != 'suspended'
             && incoming().status == 'active'
             && isValidId(incoming().licenseKey)
-            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'plan', 'licenseKey', 'activatedAt', 'expiresAt', 'updatedAt'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'plan', 'billingCycle', 'licenseKey', 'activatedAt', 'expiresAt', 'updatedAt'])
             && incoming().activatedAt == request.time
             && get(/databases/$(database)/documents/license_keys/$(incoming().licenseKey)).data.status == 'unused'
             && incoming().plan == get(/databases/$(database)/documents/license_keys/$(incoming().licenseKey)).data.plan
@@ -763,6 +786,7 @@ service cloud.firestore {
             && hasValidInvite()
             && incoming().orgId == inviteDoc().orgId
             && incoming().role == inviteDoc().role
+            && ((!('assignedBranchId' in inviteDoc()) && (!('assignedBranchId' in incoming()) || incoming().assignedBranchId == '')) || (('assignedBranchId' in inviteDoc()) && ('assignedBranchId' in incoming()) && incoming().assignedBranchId == inviteDoc().assignedBranchId))
             && incoming().active == true
           )
           || (
@@ -799,6 +823,7 @@ service cloud.firestore {
             && hasValidInvite()
             && incoming().orgId == inviteDoc().orgId
             && incoming().role == inviteDoc().role
+            && ((!('assignedBranchId' in inviteDoc()) && (!('assignedBranchId' in incoming()) || incoming().assignedBranchId == '')) || (('assignedBranchId' in inviteDoc()) && ('assignedBranchId' in incoming()) && incoming().assignedBranchId == inviteDoc().assignedBranchId))
             && incoming().active == true
           )
           || (
@@ -959,6 +984,7 @@ service cloud.firestore {
       allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(saleId)
         && isOrgMember(incoming().orgId)
+        && isAllowedBranchSale(incoming().orgId, incoming())
         && isValidSaleMemo(incoming())
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time
@@ -1172,6 +1198,7 @@ service cloud.firestore {
       allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
       allow create: if isValidId(transferId)
         && isOrgMember(incoming().orgId)
+        && !isBranchLocked(incoming().orgId)
         && isValidStockTransfer(incoming())
         && incoming().createdBy == request.auth.uid
         && incoming().createdAt == request.time

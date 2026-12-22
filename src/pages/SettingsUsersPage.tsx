@@ -37,6 +37,7 @@ import {
 } from '../components/HishabDeskLogo';
 import { triggerApkDownload } from '../components/AppInstallCenter';
 import { DeleteAccountModal } from '../components/DeleteAccountModal';
+import { PricingPlansSelector } from '../components/PricingPlansSelector';
 import { UserAvatar } from '../components/UserAvatar';
 import {
   BUSINESS_PRESETS,
@@ -72,10 +73,19 @@ import {
   updateUserAccess,
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from '../services/erpService';
+import {
+  getCycleLabel,
+  getPlanPrice,
+  getPlanShortLabel,
+  isPaidPlan,
+} from '../config/subscriptionPlans';
 import type {
+  BillingCycle,
+  Branch,
   CountryCode,
   ImportOriginCode,
   LangCode,
+  PaidShopPlan,
   ShopTenant,
   StaffInvite,
   StoreSettings,
@@ -104,6 +114,7 @@ interface SettingsUsersPageProps {
   onToggleStaffPreview: () => void;
   settings: StoreSettings;
   shopTenant: ShopTenant | null;
+  branches?: Branch[];
   onRefresh: () => Promise<void>;
   onShopUpdated: (shop: ShopTenant) => void;
   onProfileUpdated: (updated: SanitizedUserProfileUpdate) => void;
@@ -130,6 +141,7 @@ export function SettingsUsersPage({
   onToggleStaffPreview,
   settings,
   shopTenant,
+  branches = [],
   onRefresh,
   onShopUpdated,
   onProfileUpdated,
@@ -232,6 +244,7 @@ export function SettingsUsersPage({
   const [invites, setInvites] = useState<StaffInvite[]>([]);
   const [inviteEmail, setInviteEmail] = useState('');
   const [inviteRole, setInviteRole] = useState<UserRole>('staff');
+  const [inviteBranchId, setInviteBranchId] = useState('');
   const [inviting, setInviting] = useState(false);
 
   const [copiedId, setCopiedId] = useState(false);
@@ -242,6 +255,12 @@ export function SettingsUsersPage({
   const [renewing, setRenewing] = useState(false);
   const [renewMsg, setRenewMsg] = useState('');
   const [showPaymentForm, setShowPaymentForm] = useState(false);
+  const [selectedPlan, setSelectedPlan] = useState<PaidShopPlan>(
+    shopTenant?.requestedPlan || (isPaidPlan(shopTenant?.plan) ? shopTenant.plan : 'yearly_pro')
+  );
+  const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(
+    shopTenant?.requestedCycle || shopTenant?.billingCycle || 'yearly'
+  );
   const [payMethod, setPayMethod] = useState('bKash');
   const [payTrxId, setPayTrxId] = useState('');
   const [submittingPay, setSubmittingPay] = useState(false);
@@ -448,9 +467,27 @@ export function SettingsUsersPage({
   const handleRoleChange = async (
     u: UserProfile,
     role: UserRole,
-    active: boolean
+    active: boolean,
+    nextBranchId?: string
   ) => {
-    await updateUserAccess(orgId, u.uid, u.email, role, active, u.designation);
+    const useBranch = typeof nextBranchId === 'string';
+    const branchObj = useBranch ? branches.find((b) => b.id === nextBranchId) : undefined;
+    await updateUserAccess(
+      orgId,
+      u.uid,
+      u.email,
+      role,
+      active,
+      useBranch
+        ? branchObj
+          ? `Branch Head · ${branchObj.name}`
+          : role === 'admin'
+          ? 'Manager / Admin'
+          : 'Sales Staff'
+        : u.designation,
+      useBranch ? branchObj?.id || '' : undefined,
+      useBranch ? branchObj?.name || '' : undefined
+    );
     await loadUsersAndInvites();
   };
 
@@ -459,13 +496,17 @@ export function SettingsUsersPage({
     if (!inviteEmail.trim()) return;
     setInviting(true);
     try {
+      const selectedBranch = branches.find((b) => b.id === inviteBranchId);
       await createStaffInvite({
         orgId,
         email: inviteEmail,
         role: inviteRole,
+        assignedBranchId: selectedBranch?.id || '',
+        assignedBranchName: selectedBranch?.name || '',
         invitedBy: uid,
       });
       setInviteEmail('');
+      setInviteBranchId('');
       await loadUsersAndInvites();
     } finally {
       setInviting(false);
@@ -512,16 +553,19 @@ export function SettingsUsersPage({
     setSubmittingPay(true);
     setPayMsg('');
     try {
-      await submitShopPaymentTrx(orgId, payMethod, payTrxId);
+      await submitShopPaymentTrx(orgId, payMethod, payTrxId, selectedPlan, selectedCycle);
       const updated = await fetchShopTenant(orgId);
       if (updated) onShopUpdated(updated);
       setPayTrxId('');
+      const planText = `${getPlanShortLabel(selectedPlan, lang)} · ${getCycleLabel(selectedCycle, lang)} (${formatBdt(
+        getPlanPrice(selectedPlan, selectedCycle)
+      )})`;
       setPayMsg(
         L(
-          'পেমেন্ট TrxID জমা হয়েছে! অ্যাডমিন এপ্রুভ করলে আপনার অটো লাইসেন্স কী এবং ৩৬৫ দিনের মেয়াদ চালু হয়ে যাবে।',
-          'Payment TrxID submitted! Once approved by Admin, your auto-generated license key and 365-day plan will activate.',
-          'भुगतान TrxID जमा हो गया! एडमिन स्वीकृति के बाद आपकी 365-दिन की लाइसेंस की सक्रिय हो जाएगी।',
-          'ادائیگی TrxID جمع ہو گئی! ایڈمن کی منظوری کے بعد آپ کی 365 دن کی لائسنس کی فعال ہو جائے گی۔'
+          `পেমেন্ট TrxID জমা হয়েছে (${planText})! অ্যাডমিন এপ্রুভ করলে আপনার অটো লাইসেন্স কী ও প্ল্যান চালু হয়ে যাবে।`,
+          `Payment TrxID submitted (${planText})! Once approved by Admin, your license key and selected plan will activate.`,
+          `भुगतान TrxID जमा हो गया (${planText})! एडमिन स्वीकृति के बाद आपका चुना प्लान सक्रिय हो जाएगा।`,
+          `ادائیگی TrxID جمع ہو گئی (${planText})! ایڈمن کی منظوری کے بعد آپ کا منتخب پلان فعال ہو جائے گا۔`
         )
       );
     } catch (err) {
@@ -622,8 +666,11 @@ export function SettingsUsersPage({
                 {isOwnerFlagship
                   ? 'OWNER_LIFETIME · ACTIVE'
                   : shopTenant?.plan === 'trial'
-                  ? `FREE TRIAL (15D) · ${summary.daysLeft} days left`
-                  : `${shopTenant?.plan?.toUpperCase() || 'YEARLY_PRO'} · ${summary.daysLeft} days left`}
+                  ? `${getPlanShortLabel('trial', lang)} · ${summary.daysLeft} days left`
+                  : `${getPlanShortLabel(shopTenant?.plan, lang)} (${getCycleLabel(
+                      shopTenant?.billingCycle || 'yearly',
+                      lang
+                    )}) · ${summary.daysLeft} days left`}
               </span>
             </div>
             <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500">
@@ -710,6 +757,32 @@ export function SettingsUsersPage({
           )}
         </div>
 
+        {!isOwnerFlagship && isActualAdmin && (
+          <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-3">
+            <div className="text-xs font-semibold text-slate-900 dark:text-white">
+              {L(
+                'প্ল্যান ও প্যাকেজ বেছে নিন (মাসিক বা বার্ষিক)',
+                'Choose Your Plan (Monthly or Yearly)',
+                'अपना प्लान चुनें (मासिक या वार्षिक)',
+                'اپنا پلان منتخب کریں (ماہانہ یا سالانہ)'
+              )}
+            </div>
+            <PricingPlansSelector
+              lang={lang}
+              selectedPlan={selectedPlan}
+              selectedCycle={selectedCycle}
+              onSelectPlan={(p) => {
+                setSelectedPlan(p);
+                setShowPaymentForm(true);
+              }}
+              onSelectCycle={(c) => {
+                setSelectedCycle(c);
+                setShowPaymentForm(true);
+              }}
+            />
+          </div>
+        )}
+
         {!isOwnerFlagship && isActualAdmin && (showPaymentForm || shopTenant?.plan === 'trial') && (
           <form
             onSubmit={handleSubmitTrialPayment}
@@ -720,25 +793,50 @@ export function SettingsUsersPage({
                 <CreditCard className="w-4 h-4 text-emerald-600" />
                 <span>
                   {L(
-                    `বার্ষিক সাবস্ক্রিপশন পেমেন্ট (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / বছর) · সাপোর্ট: ${SUPPORT_PHONE_RAW}`,
-                    `Yearly Plan Payment (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / year) · Support: ${SUPPORT_PHONE_RAW}`,
-                    `वार्षिक प्लान भुगतान (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / वर्ष) · सहायता: ${SUPPORT_PHONE_RAW}`,
-                    `سالانہ پلان ادائیگی (${formatBdt(shopTenant?.annualFeeBdt || YEARLY_SUBSCRIPTION_FEE_BDT)} / سال) · سپورٹ: ${SUPPORT_PHONE_RAW}`
+                    `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) — ${formatBdt(
+                      getPlanPrice(selectedPlan, selectedCycle)
+                    )} · সাপোর্ট: ${SUPPORT_PHONE_RAW}`,
+                    `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) — ${formatBdt(
+                      getPlanPrice(selectedPlan, selectedCycle)
+                    )} · Support: ${SUPPORT_PHONE_RAW}`,
+                    `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) — ${formatBdt(
+                      getPlanPrice(selectedPlan, selectedCycle)
+                    )} · सहायता: ${SUPPORT_PHONE_RAW}`,
+                    `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) — ${formatBdt(
+                      getPlanPrice(selectedPlan, selectedCycle)
+                    )} · سپورٹ: ${SUPPORT_PHONE_RAW}`
                   )}
                 </span>
               </div>
               {shopTenant?.paymentTrxId && (
                 <span className="font-mono text-[11px] text-amber-700 dark:text-amber-300">
                   Submitted: {shopTenant.paymentMethod || 'Pay'} · {shopTenant.paymentTrxId}
+                  {shopTenant.requestedPlan
+                    ? ` (${getPlanShortLabel(shopTenant.requestedPlan, lang)} · ${getCycleLabel(
+                        shopTenant.requestedCycle || 'yearly',
+                        lang
+                      )})`
+                    : ''}
                 </span>
               )}
             </div>
             <p className="text-slate-500">
               {L(
-                `১৫ দিনের ট্রায়াল চলাকালীন বা শেষে ${SUPPORT_PHONE_RAW} নম্বরে পেমেন্ট করে TrxID দিন। অ্যাডমিন এপ্রুভ করলেই আপনার অটো লাইসেন্স কী জেনারেট হয়ে ১ বছরের জন্য চালু হবে।`,
-                `Send payment to ${SUPPORT_PHONE_RAW} and submit your TrxID. Admin approval auto-generates your 1-year license key.`,
-                `${SUPPORT_PHONE_RAW} पर भुगतान भेजें और अपना TrxID दर्ज करें। एडमिन स्वीकृति के बाद 1-वर्षीय लाइसेंस की बन जाएगी।`,
-                `${SUPPORT_PHONE_RAW} پر ادائیگی بھیج کر اپنا TrxID جمع کریں۔ ایڈمن کی منظوری کے بعد 1 سال کی لائسنس کی بن جائے گی۔`
+                `উপরে পছন্দ করা প্ল্যানের নির্ধারিত টাকা (${formatBdt(
+                  getPlanPrice(selectedPlan, selectedCycle)
+                )}) ${SUPPORT_PHONE_RAW} নম্বরে পাঠিয়ে TrxID দিন। অ্যাডমিন এপ্রুভ করলেই আপনার লাইসেন্স চালু হবে।`,
+                `Send ${formatBdt(
+                  getPlanPrice(selectedPlan, selectedCycle)
+                )} for ${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(
+                  selectedCycle,
+                  lang
+                )}) to ${SUPPORT_PHONE_RAW} and submit your TrxID. Admin approval activates your key.`,
+                `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) के लिए ${formatBdt(
+                  getPlanPrice(selectedPlan, selectedCycle)
+                )} ${SUPPORT_PHONE_RAW} पर भेजें और अपना TrxID दर्ज करें।`,
+                `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) کے لیے ${formatBdt(
+                  getPlanPrice(selectedPlan, selectedCycle)
+                )} ${SUPPORT_PHONE_RAW} پر بھیج کر اپنا TrxID جمع کریں۔`
               )}
             </p>
             <div className="flex flex-wrap sm:flex-nowrap gap-2">
@@ -1780,19 +1878,19 @@ export function SettingsUsersPage({
                 <MailPlus className="w-4 h-4 text-blue-600" />
                 <span>
                   {L(
-                    'স্টাফ বা কো-অ্যাডমিন ইমেইল প্রি-অ্যাপ্রুভ করুন',
-                    'Pre-Approve Staff or Co-Admin by Gmail',
-                    'स्टाफ या को-एडमिन ईमेल पहले से स्वीकृत करें',
-                    'اسٹاف یا کو ایڈمن ای میل پہلے سے منظور کریں'
+                    'স্টাফ / ব্রাঞ্চ হেড ইমেইল প্রি-অ্যাপ্রুভ করুন',
+                    'Pre-Approve Branch Head, Staff or Co-Admin',
+                    'स्टाफ / ब्रांच हेड ईमेल पहले से स्वीकृत करें',
+                    'اسٹاف / برانچ ہیڈ ای میل پہلے سے منظور کریں'
                   )}
                 </span>
               </div>
               <p className="text-slate-500">
                 {L(
-                  'এখানে ইমেইল যোগ করে রাখলে ওই ইউজার Google দিয়ে লগইন করার সাথে সাথেই আপনার দোকানে অ্যাক্সেস পেয়ে যাবে।',
-                  'Pre-approved users automatically join your shop on their first Google sign-in without waiting for approval.',
-                  'पहले से स्वीकृत उपयोगकर्ता पहली बार Google लॉगिन करते ही आपकी दुकान में जुड़ जाएंगे।',
-                  'پہلے سے منظور شدہ صارفین پہلی بار Google سائن ان پر خودکار طور پر آپ کی دکان میں شامل ہو جائیں گے۔'
+                  'এখানে ইমেইল ও ব্রাঞ্চ সিলেক্ট করে রাখলে ওই ইউজার Google দিয়ে লগইন করার সাথে সাথেই ওই ব্রাঞ্চে অ্যাক্সেস পেয়ে যাবে (বাকি খাতা, টাকা আদায় ও POS সব সেবা একই দোকানের সাথে যুক্ত থাকবে)।',
+                  'Pre-approved users automatically join your shop on first Google sign-in. Assign a branch to lock their POS to that branch while keeping shared due khata & payment collection.',
+                  'पहले से स्वीकृत उपयोगकर्ता पहली बार Google लॉगिन करते ही जुड़ जाएंगे। किसी शाखा में लॉक करने पर POS उसी शाखा का स्टॉक काटेगा।',
+                  'پہلے سے منظور شدہ صارفین پہلی بار Google لاگ ان پر شامل ہو جائیں گے۔ برانچ منتخب کرنے پر ان کا POS اسی برانچ سے اسٹاک کاٹے گا۔'
                 )}
               </p>
               <div className="flex flex-wrap gap-2">
@@ -1801,7 +1899,7 @@ export function SettingsUsersPage({
                   required
                   value={inviteEmail}
                   onChange={(e) => setInviteEmail(e.target.value)}
-                  placeholder="staff@gmail.com"
+                  placeholder="branchhead@gmail.com"
                   className="flex-1 min-w-[180px] px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
                 <select
@@ -1812,6 +1910,23 @@ export function SettingsUsersPage({
                   <option value="staff">Staff / POS</option>
                   <option value="admin">Admin</option>
                 </select>
+                {branches.length > 0 && (
+                  <select
+                    value={inviteBranchId}
+                    onChange={(e) => setInviteBranchId(e.target.value)}
+                    aria-label={L('ব্রাঞ্চ নির্ধারণ করুন', 'Assign branch', 'शाखा चुनें', 'برانچ منتخب کریں')}
+                    className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 max-w-[200px]"
+                  >
+                    <option value="">
+                      {L('সব ব্রাঞ্চ / মেইন', 'All Branches', 'सभी शाखाएं', 'تمام برانچز')}
+                    </option>
+                    {branches.map((b) => (
+                      <option key={b.id} value={b.id}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
                 <button
                   type="submit"
                   disabled={inviting}
@@ -1828,9 +1943,14 @@ export function SettingsUsersPage({
                       key={inv.id}
                       className="py-2 flex items-center justify-between gap-2"
                     >
-                      <div>
+                      <div className="min-w-0">
                         <span className="font-mono font-medium">{inv.email}</span>
                         <span className="ms-2 text-slate-500 uppercase">· {inv.role}</span>
+                        {inv.assignedBranchName && (
+                          <span className="ms-2 text-blue-600 dark:text-blue-400 font-medium">
+                            · {inv.assignedBranchName}
+                          </span>
+                        )}
                       </div>
                       <button
                         type="button"
@@ -1880,6 +2000,7 @@ export function SettingsUsersPage({
                           <div className="text-[11px] font-mono text-slate-500 truncate">
                             {u.email}
                             {u.phone ? ` · ${u.phone}` : ''}
+                            {u.assignedBranchName ? ` · Branch: ${u.assignedBranchName}` : ''}
                           </div>
                           {(u.designation || u.bio) && (
                             <div className="text-[11px] text-slate-500 mt-0.5 truncate max-w-xs">
@@ -1891,7 +2012,26 @@ export function SettingsUsersPage({
                         </div>
                       </div>
 
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {branches.length > 0 && !isRoot && (
+                          <select
+                            value={u.assignedBranchId || ''}
+                            onChange={(e) =>
+                              handleRoleChange(u, u.role, u.active, e.target.value)
+                            }
+                            aria-label={L('ব্রাঞ্চ পরিবর্তন করুন', 'Assign branch', 'शाखा बदलें', 'برانچ تبدیل کریں')}
+                            className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 max-w-[160px]"
+                          >
+                            <option value="">
+                              {L('সব ব্রাঞ্চ', 'All Branches', 'सभी शाखाएं', 'تمام برانچز')}
+                            </option>
+                            {branches.map((b) => (
+                              <option key={b.id} value={b.id}>
+                                {b.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
                         <select
                           disabled={isRoot}
                           value={u.role}
@@ -2266,7 +2406,7 @@ export function SettingsUsersPage({
             </div>
             <div className="text-slate-500">
               Software Company:{' '}
-              <span className="font-semibold text-slate-700 dark:text-slate-300">RahelITbd</span>
+              <span className="font-semibold text-slate-700 dark:text-slate-300">RaheeliTbd</span>
             </div>
           </div>
         </div>

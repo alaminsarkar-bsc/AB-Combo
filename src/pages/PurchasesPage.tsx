@@ -53,6 +53,7 @@ interface PurchasesPageProps {
   purchases: LocalPurchase[];
   purchaseReturns: PurchaseReturn[];
   purchaseOrders?: PurchaseOrder[];
+  defaultBranchId?: string;
   onRefresh: () => Promise<void>;
 }
 
@@ -67,6 +68,7 @@ export function PurchasesPage({
   purchases,
   purchaseReturns,
   purchaseOrders = [],
+  defaultBranchId,
   onRefresh,
 }: PurchasesPageProps) {
   const t = useT(lang);
@@ -326,7 +328,8 @@ export function PurchasesPage({
           createdBy: uid,
           createdByName: userName,
         },
-        products
+        products,
+        defaultBranchId
       );
       setCart([]);
       setUnitModeMap({});
@@ -396,7 +399,8 @@ export function PurchasesPage({
           createdBy: uid,
           createdByName: userName,
         },
-        products
+        products,
+        defaultBranchId
       );
       setRetCart([]);
       setRetInvoiceRef('');
@@ -935,6 +939,7 @@ export function PurchasesPage({
           products={products}
           suppliers={suppliers}
           purchaseOrders={purchaseOrders}
+          defaultBranchId={defaultBranchId}
           onRefresh={onRefresh}
         />
       )}

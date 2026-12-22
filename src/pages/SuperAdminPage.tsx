@@ -12,10 +12,14 @@ import {
   MessageCircle,
   Plus,
   RefreshCw,
+  Save,
   Search,
+  Trash2,
+  Wallet,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HishabDeskLogo, SUPPORT_PHONE_RAW } from '../components/HishabDeskLogo';
+import { PaymentAccountsBox } from '../components/PaymentAccountsBox';
 import { BUSINESS_PRESETS, getBusinessPreset, getPresetShort } from '../config/businessPresets';
 import {
   getCycleDays,
@@ -31,25 +35,57 @@ import {
   adminMarkReferralCommissionPaid,
   adminSetShopStatus,
   DEFAULT_ORG_ID,
+  fetchPlatformPaymentConfig,
   generateLicenseKey,
   getShopStatusSummary,
   listAllShops,
   listLicenseKeys,
   revokeLicenseKey,
+  savePlatformPaymentConfig,
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from '../services/erpService';
-import type { BillingCycle, LangCode, LicenseKey, PaidShopPlan, ShopTenant } from '../types';
+import type {
+  BillingCycle,
+  LangCode,
+  LicenseKey,
+  PaidShopPlan,
+  PlatformPaymentAccount,
+  PlatformPaymentAccountType,
+  PlatformPaymentConfig,
+  ShopTenant,
+} from '../types';
 import { formatBdt, formatDateOnly, normalizePhoneForWa } from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 
 interface SuperAdminPageProps {
   lang: LangCode;
   uid: string;
+  onPaymentConfigUpdated?: (config: PlatformPaymentConfig) => void;
 }
 
-type AdminTab = 'overview' | 'shops' | 'keys' | 'referrals';
+type AdminTab = 'overview' | 'shops' | 'keys' | 'referrals' | 'payments';
 type KeyFilter = 'all' | 'unused' | 'used' | 'revoked';
 
-export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
+const PAYMENT_PROVIDERS = [
+  'bKash',
+  'Nagad',
+  'Rocket',
+  'Upay',
+  'Bank Transfer',
+  'UPI',
+  'JazzCash',
+  'Easypaisa',
+] as const;
+
+const PAYMENT_ACCOUNT_TYPES: PlatformPaymentAccountType[] = [
+  'Personal',
+  'Merchant',
+  'Agent',
+  'Bank',
+  'UPI / ID',
+];
+
+export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdminPageProps) {
   const L = makeL(lang);
   const [activeTab, setActiveTab] = useState<AdminTab>('overview');
   const [shops, setShops] = useState<ShopTenant[]>([]);
@@ -83,16 +119,35 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
     durationDays: number;
   } | null>(null);
 
+  // Payment Accounts Config State
+  const [payAccounts, setPayAccounts] = useState<PlatformPaymentAccount[]>([]);
+  const [payInstructions, setPayInstructions] = useState('');
+  const [savingPayConfig, setSavingPayConfig] = useState(false);
+  const [payConfigMsg, setPayConfigMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [hasSavedPayConfig, setHasSavedPayConfig] = useState(false);
+
   const loadSaaSData = useCallback(async () => {
     setLoading(true);
     try {
-      const [sRows, kRows] = await Promise.all([listAllShops(), listLicenseKeys()]);
+      const [sRows, kRows, pCfg] = await Promise.all([
+        listAllShops(),
+        listLicenseKeys(),
+        fetchPlatformPaymentConfig(),
+      ]);
       setShops(sRows);
       setKeys(kRows);
+      if (pCfg) {
+        setPayAccounts(pCfg.accounts);
+        setPayInstructions(pCfg.instructions || '');
+        setHasSavedPayConfig(true);
+        onPaymentConfigUpdated?.(pCfg);
+      } else {
+        setHasSavedPayConfig(false);
+      }
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [onPaymentConfigUpdated]);
 
   useEffect(() => {
     loadSaaSData();
@@ -281,6 +336,83 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
 
   const formatWaNumber = (rawPhone: string) => normalizePhoneForWa(rawPhone);
 
+  const enabledPayAccountsCount = useMemo(
+    () => payAccounts.filter((a) => a.enabled && a.accountNumber.trim()).length,
+    [payAccounts]
+  );
+
+  const handleAddPayAccount = (preset?: Partial<PlatformPaymentAccount>) => {
+    setPayConfigMsg(null);
+    setPayAccounts((prev) => {
+      if (prev.length >= 15) return prev;
+      return [
+        ...prev,
+        {
+          id: `acc_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          provider: preset?.provider || 'bKash',
+          accountType: preset?.accountType || 'Personal',
+          accountNumber: preset?.accountNumber || '',
+          accountName: preset?.accountName || '',
+          note: preset?.note || '',
+          enabled: true,
+        },
+      ];
+    });
+  };
+
+  const handleUpdatePayAccount = (id: string, patch: Partial<PlatformPaymentAccount>) => {
+    setPayConfigMsg(null);
+    setPayAccounts((prev) => prev.map((a) => (a.id === id ? { ...a, ...patch } : a)));
+  };
+
+  const handleRemovePayAccount = (id: string) => {
+    setPayConfigMsg(null);
+    setPayAccounts((prev) => prev.filter((a) => a.id !== id));
+  };
+
+  const handleSavePaymentConfig = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingPayConfig(true);
+    setPayConfigMsg(null);
+    try {
+      const saved = await savePlatformPaymentConfig({
+        accounts: payAccounts,
+        instructions: payInstructions,
+        adminUid: uid,
+      });
+      setPayAccounts(saved.accounts);
+      setPayInstructions(saved.instructions || '');
+      setHasSavedPayConfig(true);
+      onPaymentConfigUpdated?.(saved);
+      setPayConfigMsg({
+        type: 'ok',
+        text: L(
+          'পেমেন্ট অ্যাকাউন্ট সেভ হয়েছে! এখন গ্রাহকরা তাদের পেমেন্ট স্ক্রিনে এই নম্বরগুলো দেখতে পাবেন।',
+          'Payment accounts saved! Customers will now see these accounts on their payment screens.',
+          'भुगतान खाते सेव हो गए! अब ग्राहक अपनी भुगतान स्क्रीन पर ये नंबर देख पाएंगे।',
+          'ادائیگی کے اکاؤنٹس محفوظ ہو گئے! اب صارفین اپنی ادائیگی اسکرین پر یہ نمبر دیکھ سکیں گے۔'
+        ),
+      });
+    } catch (err) {
+      setPayConfigMsg({
+        type: 'err',
+        text: formatUserError(
+          err,
+          lang,
+          L('সেভ করা যায়নি।', 'Failed to save payment accounts.', 'सेव नहीं हो सका।', 'محفوظ نہیں ہو سکا۔')
+        ),
+      });
+    } finally {
+      setSavingPayConfig(false);
+    }
+  };
+
+  const previewPaymentConfig: PlatformPaymentConfig = {
+    accounts: payAccounts,
+    instructions: payInstructions.trim() || undefined,
+    updatedBy: uid,
+  };
+
   const tabs: Array<{ id: AdminTab; label: string; icon: typeof LayoutDashboard; count?: number }> = [
     {
       id: 'overview',
@@ -304,6 +436,12 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
       label: L('রেফারেল ও কমিশন', 'Referrals & Payouts', 'रेफरल व कमीशन', 'ریفرلز اور کمیشن'),
       icon: Gift,
       count: totalPendingCommission > 0 ? partnerShops.filter((s) => (s.commissionEarnedBdt || 0) > (s.commissionPaidBdt || 0)).length : undefined,
+    },
+    {
+      id: 'payments',
+      label: L('পেমেন্ট অ্যাকাউন্ট', 'Payment Accounts', 'भुगतान खाते', 'ادائیگی اکاؤنٹس'),
+      icon: Wallet,
+      count: enabledPayAccountsCount,
     },
   ];
 
@@ -1236,6 +1374,284 @@ export function SuperAdminPage({ lang, uid }: SuperAdminPageProps) {
                 </tbody>
               </table>
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* TAB 5: PAYMENT ACCOUNTS */}
+      {activeTab === 'payments' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+          <form
+            onSubmit={handleSavePaymentConfig}
+            className="xl:col-span-7 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-4"
+          >
+            <div className="flex flex-wrap items-start justify-between gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Wallet className="w-4 h-4 text-emerald-600" />
+                  <span>
+                    {L(
+                      'প্ল্যাটফর্ম পেমেন্ট অ্যাকাউন্ট সেটআপ',
+                      'Platform Payment Accounts Setup',
+                      'प्लेटफ़ॉर्म भुगतान खाते सेटअप',
+                      'پلیٹ فارم ادائیگی اکاؤنٹس سیٹ اپ'
+                    )}
+                  </span>
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                  {L(
+                    'এখানে যে bKash / Nagad / Rocket / Bank নম্বরগুলো সেট করবেন, গ্রাহকরা প্ল্যান কেনার সময় সেগুলো দেখে টাকা পাঠিয়ে TrxID জমা দিতে পারবেন।',
+                    'Customers see these active accounts when paying for a plan and submit their TrxID for your approval.',
+                    'ग्राहक प्लान खरीदते समय इन सक्रिय खातों को देखेंगे और भुगतान कर TrxID जमा करेंगे।',
+                    'صارفین پلان خریدتے وقت یہ فعال اکاؤنٹس دیکھیں گے اور ادائیگی کر کے TrxID جمع کریں گے۔'
+                  )}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => handleAddPayAccount()}
+                disabled={payAccounts.length >= 15}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg bg-slate-900 dark:bg-emerald-600 text-white hover:opacity-90 disabled:opacity-50 whitespace-nowrap"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>{L('অ্যাকাউন্ট যোগ করুন', 'Add Account', 'खाता जोड़ें', 'اکاؤنٹ شامل کریں')}</span>
+              </button>
+            </div>
+
+            {!hasSavedPayConfig && payAccounts.length === 0 && (
+              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
+                <span>
+                  {L(
+                    `এখনো আলাদা অ্যাকাউন্ট সেভ করা হয়নি — গ্রাহকদের কাছে ডিফল্ট নম্বর (${SUPPORT_PHONE_RAW}) দেখানো হচ্ছে।`,
+                    `No custom accounts saved yet — customers currently see default number (${SUPPORT_PHONE_RAW}).`,
+                    `अभी कोई कस्टम खाता सेव नहीं है — ग्राहकों को डिफ़ॉल्ट नंबर (${SUPPORT_PHONE_RAW}) दिख रहा है।`,
+                    `ابھی تک کوئی کسٹم اکاؤنٹ محفوظ نہیں — صارفین کو ڈیفالٹ نمبر (${SUPPORT_PHONE_RAW}) نظر آ رہا ہے۔`
+                  )}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleAddPayAccount({
+                      provider: 'bKash',
+                      accountType: 'Personal',
+                      accountNumber: SUPPORT_PHONE_RAW,
+                      note: 'Send Money',
+                    });
+                    handleAddPayAccount({
+                      provider: 'Nagad',
+                      accountType: 'Personal',
+                      accountNumber: SUPPORT_PHONE_RAW,
+                      note: 'Send Money',
+                    });
+                  }}
+                  className="px-2.5 py-1 rounded-md bg-white dark:bg-slate-900 border border-amber-300 dark:border-amber-700 font-semibold text-amber-800 dark:text-amber-200 whitespace-nowrap"
+                >
+                  {L('ডিফল্ট bKash/Nagad বসান', 'Quick Add bKash & Nagad', 'त्वरित bKash/Nagad जोड़ें', 'فوری bKash/Nagad شامل کریں')}
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-3">
+              {payAccounts.map((acc, index) => (
+                <div
+                  key={acc.id}
+                  className={`p-3.5 rounded-xl border space-y-2.5 ${
+                    acc.enabled
+                      ? 'bg-slate-50/70 dark:bg-slate-950/60 border-slate-200 dark:border-slate-800'
+                      : 'bg-slate-100/60 dark:bg-slate-950/30 border-slate-200/70 dark:border-slate-800/70 opacity-70'
+                  }`}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-semibold text-slate-500">
+                      #{index + 1} · {acc.provider} ({acc.accountType})
+                    </span>
+                    <div className="flex items-center gap-3">
+                      <label className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 dark:text-slate-300 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={acc.enabled}
+                          onChange={(e) =>
+                            handleUpdatePayAccount(acc.id, { enabled: e.target.checked })
+                          }
+                          className="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
+                        />
+                        <span>{acc.enabled ? L('সক্রিয়', 'Active', 'सक्रिय', 'فعال') : L('বন্ধ', 'Hidden', 'छिपा', 'چھپا')}</span>
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => handleRemovePayAccount(acc.id)}
+                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        title={L('মুছে ফেলুন', 'Remove', 'हटाएं', 'ہٹائیں')}
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        {L('মাধ্যম (Provider)', 'Provider', 'माध्यम', 'ذریعہ')}
+                      </label>
+                      <select
+                        value={
+                          (PAYMENT_PROVIDERS as readonly string[]).includes(acc.provider)
+                            ? acc.provider
+                            : 'bKash'
+                        }
+                        onChange={(e) =>
+                          handleUpdatePayAccount(acc.id, { provider: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      >
+                        {PAYMENT_PROVIDERS.map((p) => (
+                          <option key={p} value={p}>
+                            {p}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        {L('অ্যাকাউন্টের ধরন', 'Account Type', 'खाता प्रकार', 'اکاؤنٹ کی قسم')}
+                      </label>
+                      <select
+                        value={acc.accountType}
+                        onChange={(e) =>
+                          handleUpdatePayAccount(acc.id, {
+                            accountType: e.target.value as PlatformPaymentAccountType,
+                          })
+                        }
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      >
+                        {PAYMENT_ACCOUNT_TYPES.map((t) => (
+                          <option key={t} value={t}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="sm:col-span-2">
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        {L('নম্বর / অ্যাকাউন্ট নম্বর / UPI ID *', 'Number / Account No / UPI ID *', 'नंबर / खाता संख्या / UPI ID *', 'نمبر / اکاؤنٹ نمبر / UPI ID *')}
+                      </label>
+                      <input
+                        required
+                        value={acc.accountNumber}
+                        onChange={(e) =>
+                          handleUpdatePayAccount(acc.id, { accountNumber: e.target.value })
+                        }
+                        placeholder="017XXXXXXXX / A/C 1234567890 / id@upi"
+                        className="w-full px-3 py-2 font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        {L('অ্যাকাউন্টের নাম / ব্যাংক (ঐচ্ছিক)', 'Account Name / Bank (Optional)', 'खाता नाम / बैंक (वैकल्पिक)', 'اکاؤنٹ کا نام / بینک (اختیاری)')}
+                      </label>
+                      <input
+                        value={acc.accountName || ''}
+                        onChange={(e) =>
+                          handleUpdatePayAccount(acc.id, { accountName: e.target.value })
+                        }
+                        placeholder="e.g. RaheeliTbd / DBBL"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] text-slate-500 mb-1">
+                        {L('নোট (ঐচ্ছিক)', 'Short Note (Optional)', 'नोट (वैकल्पिक)', 'نوٹ (اختیاری)')}
+                      </label>
+                      <input
+                        value={acc.note || ''}
+                        onChange={(e) => handleUpdatePayAccount(acc.id, { note: e.target.value })}
+                        placeholder="e.g. Send Money only"
+                        className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+                      />
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="space-y-1.5 text-xs">
+              <label className="block font-medium text-slate-700 dark:text-slate-300">
+                {L(
+                  'গ্রাহকের জন্য পেমেন্ট নির্দেশনা (ঐচ্ছিক)',
+                  'Customer Payment Instructions (Optional)',
+                  'ग्राहकों के लिए भुगतान निर्देश (वैकल्पिक)',
+                  'صارفین کے لیے ادائیگی کی ہدایات (اختیاری)'
+                )}
+              </label>
+              <textarea
+                rows={2}
+                maxLength={400}
+                value={payInstructions}
+                onChange={(e) => {
+                  setPayConfigMsg(null);
+                  setPayInstructions(e.target.value);
+                }}
+                placeholder={L(
+                  'যেমন: Send Money করার সময় Reference-এ আপনার দোকানের নাম লিখুন এবং নিচে TrxID জমা দিন।',
+                  'e.g. Write your shop name in the reference and submit the TrxID below.',
+                  'उदा.: रेफरेंस में अपनी दुकान का नाम लिखें और नीचे TrxID जमा करें।',
+                  'مثلاً: ریفرنس میں اپنی دکان کا نام لکھیں اور نیچے TrxID جمع کریں۔'
+                )}
+                className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
+              />
+            </div>
+
+            {payConfigMsg && (
+              <div
+                className={`p-3 rounded-lg border text-xs ${
+                  payConfigMsg.type === 'ok'
+                    ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200'
+                    : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200'
+                }`}
+              >
+                {payConfigMsg.text}
+              </div>
+            )}
+
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
+              <button
+                type="submit"
+                disabled={savingPayConfig}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold disabled:opacity-60"
+              >
+                <Save className="w-4 h-4" />
+                <span>
+                  {savingPayConfig
+                    ? L('সেভ হচ্ছে...', 'Saving...', 'सेव हो रहा है...', 'محفوظ ہو رہا ہے...')
+                    : L('পেমেন্ট অ্যাকাউন্ট সেভ করুন', 'Save Payment Accounts', 'भुगतान खाते सेव करें', 'ادائیگی اکاؤنٹس محفوظ کریں')}
+                </span>
+              </button>
+            </div>
+          </form>
+
+          {/* Live Customer Preview */}
+          <div className="xl:col-span-5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-5 space-y-3">
+            <h4 className="text-sm font-bold text-slate-900 dark:text-white">
+              {L(
+                'গ্রাহকের স্ক্রিনে যেমন দেখাবে (Preview)',
+                'Customer Screen Preview',
+                'ग्राहक स्क्रीन पूर्वावलोकन',
+                'صارف اسکرین کا پیش نظارہ'
+              )}
+            </h4>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {L(
+                'পেমেন্ট গেট ও সেটিংস → সাবস্ক্রিপশন পেজে ঠিক এভাবে দেখাবে।',
+                'Shown identically inside the activation gate and Settings → Subscription.',
+                'एक्टिवेशन गेट और सेटिंग्स → सब्सक्रिप्शन में इसी तरह दिखेगा।',
+                'ایکٹیویشن گیٹ اور سیٹنگز → سبسکرپشن میں بالکل اسی طرح نظر آئے گا۔'
+              )}
+            </p>
+            <PaymentAccountsBox lang={lang} config={previewPaymentConfig} amountBdt={3000} />
           </div>
         </div>
       )}

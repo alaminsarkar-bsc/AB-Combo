@@ -47,6 +47,8 @@ import type {
   LocalPurchaseItem,
   PaidShopPlan,
   PaymentMethod,
+  PlatformPaymentAccount,
+  PlatformPaymentConfig,
   Product,
   ProductBatch,
   ProductBundle,
@@ -567,6 +569,74 @@ export async function submitShopPaymentTrx(
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `shops/${shopId}`);
+  }
+}
+
+export const PLATFORM_PAYMENT_CONFIG_DOC_ID = 'payment_accounts';
+
+export async function fetchPlatformPaymentConfig(): Promise<PlatformPaymentConfig | null> {
+  try {
+    const snap = await getDoc(doc(db, 'platform_config', PLATFORM_PAYMENT_CONFIG_DOC_ID));
+    if (!snap.exists()) return null;
+    const raw = snap.data() as PlatformPaymentConfig;
+    return {
+      accounts: Array.isArray(raw.accounts) ? raw.accounts : [],
+      instructions: typeof raw.instructions === 'string' ? raw.instructions : undefined,
+      updatedBy: raw.updatedBy || '',
+      updatedAt: raw.updatedAt,
+    };
+  } catch (err) {
+    console.warn('[HishabDesk] Payment accounts config unavailable, using default support phone:', err);
+    return null;
+  }
+}
+
+export async function savePlatformPaymentConfig(params: {
+  accounts: PlatformPaymentAccount[];
+  instructions?: string;
+  adminUid: string;
+}): Promise<PlatformPaymentConfig> {
+  const validTypes = new Set(['Personal', 'Merchant', 'Agent', 'Bank', 'UPI / ID']);
+  const sanitizedAccounts: PlatformPaymentAccount[] = params.accounts
+    .slice(0, 15)
+    .map((acc, idx) => {
+      const cleanNumber = acc.accountNumber.trim().slice(0, 80);
+      const cleanProvider = acc.provider.trim().slice(0, 40) || 'bKash';
+      const cleanType = validTypes.has(acc.accountType) ? acc.accountType : 'Personal';
+      const cleanName = (acc.accountName || '').trim().slice(0, 80);
+      const cleanNote = (acc.note || '').trim().slice(0, 120);
+      const base: PlatformPaymentAccount = {
+        id: (acc.id || `acc_${Date.now()}_${idx}`).trim().slice(0, 64),
+        provider: cleanProvider,
+        accountType: cleanType,
+        accountNumber: cleanNumber,
+        enabled: Boolean(acc.enabled),
+      };
+      if (cleanName) base.accountName = cleanName;
+      if (cleanNote) base.note = cleanNote;
+      return base;
+    })
+    .filter((acc) => acc.accountNumber.length > 0);
+
+  const cleanInstructions = (params.instructions || '').trim().slice(0, 400);
+  const payload: Record<string, unknown> = {
+    accounts: sanitizedAccounts,
+    updatedBy: params.adminUid,
+    updatedAt: serverTimestamp(),
+  };
+  if (cleanInstructions) {
+    payload.instructions = cleanInstructions;
+  }
+
+  try {
+    await setDoc(doc(db, 'platform_config', PLATFORM_PAYMENT_CONFIG_DOC_ID), payload);
+    return {
+      accounts: sanitizedAccounts,
+      ...(cleanInstructions ? { instructions: cleanInstructions } : {}),
+      updatedBy: params.adminUid,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `platform_config/${PLATFORM_PAYMENT_CONFIG_DOC_ID}`);
   }
 }
 

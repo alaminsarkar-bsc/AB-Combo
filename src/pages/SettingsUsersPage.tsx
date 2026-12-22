@@ -37,6 +37,10 @@ import {
 } from '../components/HishabDeskLogo';
 import { triggerApkDownload } from '../components/AppInstallCenter';
 import { DeleteAccountModal } from '../components/DeleteAccountModal';
+import {
+  getPaymentMethodOptions,
+  PaymentAccountsBox,
+} from '../components/PaymentAccountsBox';
 import { PricingPlansSelector } from '../components/PricingPlansSelector';
 import { UserAvatar } from '../components/UserAvatar';
 import {
@@ -86,6 +90,7 @@ import type {
   ImportOriginCode,
   LangCode,
   PaidShopPlan,
+  PlatformPaymentConfig,
   ShopTenant,
   StaffInvite,
   StoreSettings,
@@ -114,6 +119,7 @@ interface SettingsUsersPageProps {
   onToggleStaffPreview: () => void;
   settings: StoreSettings;
   shopTenant: ShopTenant | null;
+  paymentConfig?: PlatformPaymentConfig | null;
   branches?: Branch[];
   onRefresh: () => Promise<void>;
   onShopUpdated: (shop: ShopTenant) => void;
@@ -141,6 +147,7 @@ export function SettingsUsersPage({
   onToggleStaffPreview,
   settings,
   shopTenant,
+  paymentConfig = null,
   branches = [],
   onRefresh,
   onShopUpdated,
@@ -261,10 +268,18 @@ export function SettingsUsersPage({
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>(
     shopTenant?.requestedCycle || shopTenant?.billingCycle || 'yearly'
   );
-  const [payMethod, setPayMethod] = useState('bKash');
+  const paymentMethodOptions = getPaymentMethodOptions(paymentConfig);
+  const [payMethod, setPayMethod] = useState(paymentMethodOptions[0] || 'bKash');
   const [payTrxId, setPayTrxId] = useState('');
   const [submittingPay, setSubmittingPay] = useState(false);
   const [payMsg, setPayMsg] = useState('');
+
+  useEffect(() => {
+    const opts = getPaymentMethodOptions(paymentConfig);
+    if (!opts.includes(payMethod)) {
+      setPayMethod(opts[0] || 'bKash');
+    }
+  }, [paymentConfig, payMethod]);
   const [backingUp, setBackingUp] = useState(false);
   const [backupNotice, setBackupNotice] = useState('');
   const [confirmDemoDelete, setConfirmDemoDelete] = useState(false);
@@ -820,38 +835,24 @@ export function SettingsUsersPage({
                 </span>
               )}
             </div>
-            <p className="text-slate-500">
-              {L(
-                `উপরে পছন্দ করা প্ল্যানের নির্ধারিত টাকা (${formatBdt(
-                  getPlanPrice(selectedPlan, selectedCycle)
-                )}) ${SUPPORT_PHONE_RAW} নম্বরে পাঠিয়ে TrxID দিন। অ্যাডমিন এপ্রুভ করলেই আপনার লাইসেন্স চালু হবে।`,
-                `Send ${formatBdt(
-                  getPlanPrice(selectedPlan, selectedCycle)
-                )} for ${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(
-                  selectedCycle,
-                  lang
-                )}) to ${SUPPORT_PHONE_RAW} and submit your TrxID. Admin approval activates your key.`,
-                `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) के लिए ${formatBdt(
-                  getPlanPrice(selectedPlan, selectedCycle)
-                )} ${SUPPORT_PHONE_RAW} पर भेजें और अपना TrxID दर्ज करें।`,
-                `${getPlanShortLabel(selectedPlan, lang)} (${getCycleLabel(selectedCycle, lang)}) کے لیے ${formatBdt(
-                  getPlanPrice(selectedPlan, selectedCycle)
-                )} ${SUPPORT_PHONE_RAW} پر بھیج کر اپنا TrxID جمع کریں۔`
-              )}
-            </p>
+            <PaymentAccountsBox
+              lang={lang}
+              config={paymentConfig}
+              selectedMethod={payMethod}
+              onSelectMethod={setPayMethod}
+              amountBdt={getPlanPrice(selectedPlan, selectedCycle)}
+            />
             <div className="flex flex-wrap sm:flex-nowrap gap-2">
               <select
                 value={payMethod}
                 onChange={(e) => setPayMethod(e.target.value)}
                 className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
               >
-                <option value="bKash">bKash</option>
-                <option value="Nagad">Nagad</option>
-                <option value="Rocket">Rocket</option>
-                <option value="UPI">UPI</option>
-                <option value="JazzCash">JazzCash</option>
-                <option value="Easypaisa">Easypaisa</option>
-                <option value="Bank Transfer">Bank</option>
+                {paymentMethodOptions.map((method) => (
+                  <option key={method} value={method}>
+                    {method}
+                  </option>
+                ))}
               </select>
               <input
                 required

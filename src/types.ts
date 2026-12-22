@@ -60,6 +60,25 @@ export type BillingCycle = 'monthly' | 'yearly';
 export type ShopStatus = 'pending' | 'active' | 'expired' | 'suspended';
 export type LicenseStatus = 'unused' | 'used' | 'revoked';
 
+export type PlatformPaymentAccountType = 'Personal' | 'Merchant' | 'Agent' | 'Bank' | 'UPI / ID';
+
+export interface PlatformPaymentAccount {
+  id: string;
+  provider: string;
+  accountType: PlatformPaymentAccountType;
+  accountNumber: string;
+  accountName?: string;
+  note?: string;
+  enabled: boolean;
+}
+
+export interface PlatformPaymentConfig {
+  accounts: PlatformPaymentAccount[];
+  instructions?: string;
+  updatedBy: string;
+  updatedAt?: Timestamp;
+}
+
 export interface ShopTenant {
   shopId: string;
   shopName: string;

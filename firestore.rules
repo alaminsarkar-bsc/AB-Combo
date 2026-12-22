@@ -172,6 +172,15 @@ service cloud.firestore {
         && (!('redeemedAt' in data) || data.redeemedAt is timestamp);
     }
 
+    function isValidPlatformPaymentConfig(data) {
+      return data.keys().hasAll(['accounts', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['accounts', 'instructions', 'updatedBy', 'updatedAt'])
+        && data.accounts is list && data.accounts.size() <= 15
+        && (!('instructions' in data) || (data.instructions is string && data.instructions.size() <= 400))
+        && isValidId(data.updatedBy)
+        && data.updatedAt is timestamp;
+    }
+
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'orgId', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'designation', 'assignedBranchId', 'assignedBranchName', 'photoUrl', 'bio', 'phone', 'location', 'active', 'orgId', 'createdAt', 'updatedAt'])
@@ -1292,6 +1301,22 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(bundleId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /platform_config/{configId} {
+      allow get: if isValidId(configId) && isVerifiedEmail();
+      allow list: if isSuperAdmin();
+      allow create: if isValidId(configId)
+        && isSuperAdmin()
+        && isValidPlatformPaymentConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(configId)
+        && isSuperAdmin()
+        && isValidPlatformPaymentConfig(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(configId) && isSuperAdmin();
     }
   }
 }

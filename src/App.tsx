@@ -4,9 +4,7 @@ import {
   BarChart3,
   BookOpen,
   Building2,
-  Check,
   CloudUpload,
-  Copy,
   CreditCard,
   Download,
   Headphones,
@@ -49,6 +47,10 @@ import { HishabDeskLoader, TopSyncProgressBar } from './components/HishabDeskLoa
 import { PrintMemoModal, type PrintFormat } from './components/PrintCenter';
 import { DigitalMemoVerifyView } from './components/DigitalMemoVerifyView';
 import { LoginShowcase } from './components/LoginShowcase';
+import {
+  getPaymentMethodOptions,
+  PaymentAccountsBox,
+} from './components/PaymentAccountsBox';
 import { ProfileEditModal } from './components/ProfileEditModal';
 import { PricingPlansSelector } from './components/PricingPlansSelector';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
@@ -92,6 +94,7 @@ import {
   fetchLedgerEntries,
   fetchLocalPurchases,
   fetchPayrolls,
+  fetchPlatformPaymentConfig,
   fetchProducts,
   fetchProductBundles,
   fetchPurchaseOrders,
@@ -126,6 +129,7 @@ import type {
   LedgerTransaction,
   LocalPurchase,
   PaidShopPlan,
+  PlatformPaymentConfig,
   Product,
   ProductBundle,
   PurchaseOrder,
@@ -211,6 +215,7 @@ export default function App() {
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [shopTenant, setShopTenant] = useState<ShopTenant | null>(null);
+  const [paymentConfig, setPaymentConfig] = useState<PlatformPaymentConfig | null>(null);
   const [authError, setAuthError] = useState('');
   const [staffPreview, setStaffPreview] = useState(false);
 
@@ -218,11 +223,11 @@ export default function App() {
   const [licenseInput, setLicenseInput] = useState('');
   const [selectedPlan, setSelectedPlan] = useState<PaidShopPlan>('yearly_pro');
   const [selectedCycle, setSelectedCycle] = useState<BillingCycle>('yearly');
+  const gatePaymentMethodOptions = getPaymentMethodOptions(paymentConfig);
   const [payMethod, setPayMethod] = useState('bKash');
   const [payTrxId, setPayTrxId] = useState('');
   const [actBusy, setActBusy] = useState(false);
   const [actMsg, setActMsg] = useState('');
-  const [copiedSupport, setCopiedSupport] = useState(false);
   const [, setDemoHandledTick] = useState(0);
   const [verifiedMemo, setVerifiedMemo] = useState<DigitalMemoPayload | null>(() => {
     try {
@@ -232,6 +237,13 @@ export default function App() {
       return null;
     }
   });
+
+  useEffect(() => {
+    const opts = getPaymentMethodOptions(paymentConfig);
+    if (!opts.includes(payMethod)) {
+      setPayMethod(opts[0] || 'bKash');
+    }
+  }, [paymentConfig, payMethod]);
 
   useEffect(() => {
     try {
@@ -247,12 +259,6 @@ export default function App() {
       // ignore storage/URL errors
     }
   }, []);
-
-  const handleCopySupport = () => {
-    navigator.clipboard?.writeText(SUPPORT_PHONE_RAW).catch(() => {});
-    setCopiedSupport(true);
-    window.setTimeout(() => setCopiedSupport(false), 1800);
-  };
 
   // ERP Data state
   const [dataLoading, setDataLoading] = useState(false);
@@ -336,14 +342,18 @@ export default function App() {
     setAuthError('');
     setProfileLoading(true);
     try {
-      const { profile: userProf, shop } = await syncUserProfileOnLogin({
-        uid: user.uid,
-        email: user.email || '',
-        displayName: user.displayName || 'Store User',
-        photoUrl: user.photoURL || undefined,
-      });
+      const [{ profile: userProf, shop }, pCfg] = await Promise.all([
+        syncUserProfileOnLogin({
+          uid: user.uid,
+          email: user.email || '',
+          displayName: user.displayName || 'Store User',
+          photoUrl: user.photoURL || undefined,
+        }),
+        fetchPlatformPaymentConfig(),
+      ]);
       setProfile(userProf);
       setShopTenant(shop);
+      setPaymentConfig(pCfg);
     } catch (err) {
       setAuthError(formatUserError(err, lang));
     } finally {
@@ -367,6 +377,7 @@ export default function App() {
         if (!user) {
           setProfile(null);
           setShopTenant(null);
+          setPaymentConfig(null);
           setProfileLoading(false);
           return;
         }
@@ -1217,32 +1228,13 @@ export default function App() {
                   compact
                 />
 
-                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">
-                      {L(
-                        'পেমেন্ট ও হেল্প ডেস্ক নম্বর (bKash / Nagad / Rocket / WhatsApp):',
-                        'Payment & Support Number (WhatsApp / bKash / Nagad):',
-                        'भुगतान और सहायता नंबर (WhatsApp / UPI के लिए संपर्क करें):',
-                        'ادائیگی اور سپورٹ نمبر (WhatsApp / رابطہ):'
-                      )}
-                    </div>
-                    <div className="text-base font-bold font-mono tabular-nums text-emerald-700 dark:text-emerald-300">
-                      {SUPPORT_PHONE_RAW}{' '}
-                      <span className="text-[11px] font-sans font-normal text-slate-500">
-                        ({SUPPORT_PHONE_DISPLAY})
-                      </span>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={handleCopySupport}
-                    className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-emerald-300 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-semibold"
-                  >
-                    {copiedSupport ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                    <span>{copiedSupport ? 'Copied' : L('নম্বর কপি', 'Copy', 'कॉपी', 'کاپی')}</span>
-                  </button>
-                </div>
+                <PaymentAccountsBox
+                  lang={lang}
+                  config={paymentConfig}
+                  selectedMethod={payMethod}
+                  onSelectMethod={setPayMethod}
+                  amountBdt={getPlanPrice(selectedPlan, selectedCycle)}
+                />
 
                 {shopTenant?.paymentTrxId && (
                   <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 font-mono">
@@ -1263,13 +1255,11 @@ export default function App() {
                     onChange={(e) => setPayMethod(e.target.value)}
                     className="px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
                   >
-                    <option value="bKash">bKash</option>
-                    <option value="Nagad">Nagad</option>
-                    <option value="Rocket">Rocket</option>
-                    <option value="UPI">UPI</option>
-                    <option value="JazzCash">JazzCash</option>
-                    <option value="Easypaisa">Easypaisa</option>
-                    <option value="Bank Transfer">Bank</option>
+                    {gatePaymentMethodOptions.map((method) => (
+                      <option key={method} value={method}>
+                        {method}
+                      </option>
+                    ))}
                   </select>
                   <input
                     required
@@ -2136,6 +2126,7 @@ export default function App() {
               onToggleStaffPreview={() => setStaffPreview((v) => !v)}
               settings={settings}
               shopTenant={shopTenant}
+              paymentConfig={paymentConfig}
               branches={branches}
               onRefresh={refreshAllData}
               onShopUpdated={setShopTenant}
@@ -2157,7 +2148,11 @@ export default function App() {
           )}
 
           {activeTab === 'super_admin' && isSuperAdmin && (
-            <SuperAdminPage lang={lang} uid={firebaseUser.uid} />
+            <SuperAdminPage
+              lang={lang}
+              uid={firebaseUser.uid}
+              onPaymentConfigUpdated={setPaymentConfig}
+            />
           )}
         </main>
         </GuideHintsContext.Provider>

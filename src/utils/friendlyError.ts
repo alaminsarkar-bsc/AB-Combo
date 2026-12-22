@@ -59,11 +59,7 @@ export function formatUserError(
   const { text, code } = unwrapRawMessage(err);
   const combined = `${code} ${text}`.toLowerCase();
 
-  // Keep technical detail solely in browser console for diagnostics
-  if (err && TECHNICAL_TERM_REGEX.test(`${code} ${text}`)) {
-    console.error('[HishabDesk]', err);
-  }
-
+  // Benign user cancellation — never emit console.error
   if (
     combined.includes('popup-closed-by-user') ||
     combined.includes('cancelled-popup-request')
@@ -75,6 +71,11 @@ export function formatUserError(
       'सत्यापन विंडो पूरी होने से पहले बंद कर दी गई। कोई बदलाव नहीं किया गया।',
       'تصدیق ونڈو مکمل ہونے سے پہلے بند کر دی گئی۔ کوئی تبدیلی نہیں کی گئی۔'
     );
+  }
+
+  // Keep technical detail solely in browser console for diagnostics
+  if (err && TECHNICAL_TERM_REGEX.test(`${code} ${text}`)) {
+    console.error('[HishabDesk]', err);
   }
 
   if (combined.includes('popup-blocked')) {

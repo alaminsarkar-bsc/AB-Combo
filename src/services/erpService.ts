@@ -30,6 +30,7 @@ import { getPlanPrice, isPaidPlan } from '../config/subscriptionPlans';
 import { getActiveCurrencySymbol } from '../utils/format';
 import type {
   AuditLog,
+  AttendanceStatus,
   BillingCycle,
   Branch,
   BusinessType,
@@ -38,6 +39,7 @@ import type {
   CountryCode,
   Dealer,
   DealerTier,
+  ExpenseBudget,
   ImportOriginCode,
   LedgerEntryType,
   LedgerPaymentMethod,
@@ -56,6 +58,8 @@ import type {
   PurchaseOrderItem,
   PurchaseOrderStatus,
   PurchaseReturn,
+  Quotation,
+  QuotationStatus,
   RmaClaim,
   RmaResolution,
   SaleMemo,
@@ -63,8 +67,10 @@ import type {
   ShipmentStatus,
   ShippingMode,
   ShopTenant,
+  StaffAttendance,
   StaffInvite,
   StaffPayroll,
+  StaffTarget,
   StockAdjustment,
   StockAdjustmentReason,
   StockMovement,
@@ -1781,6 +1787,9 @@ export async function saveProductsBulk(
           purchaseUnit: (input.purchaseUnit || '').trim().slice(0, 24),
           unitConversionFactor: Math.min(100000, Math.max(1, Number(input.unitConversionFactor) || 1)),
           supplierName: (input.supplierName || '').slice(0, 100),
+          ...(input.branchStocks && Object.keys(input.branchStocks).length > 0
+            ? { branchStocks: input.branchStocks }
+            : {}),
           createdBy: uid,
           createdAt: serverTimestamp(),
           updatedAt: serverTimestamp(),
@@ -5005,3 +5014,270 @@ export async function deleteAccountAndAllData(
   return { deletedDocs, isOwnerDelete };
 }
 
+// =====================================================================
+// Quotations / Estimates
+// =====================================================================
+
+export async function fetchQuotations(orgId: string): Promise<Quotation[]> {
+  try {
+    const q = query(collection(db, 'quotations'), where('orgId', '==', orgId), limit(300));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<Quotation, 'id'>) }))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'quotations');
+  }
+}
+
+export async function createQuotation(
+  params: Omit<Quotation, 'id' | 'createdAt' | 'updatedAt'>
+): Promise<string> {
+  const id = makeId('qtn');
+  const payload: Record<string, unknown> = {
+    orgId: params.orgId,
+    quoteNo: params.quoteNo.trim().slice(0, 40),
+    saleType: params.saleType,
+    customerName: params.customerName.trim().slice(0, 120) || 'Walk-in Customer',
+    items: params.items.slice(0, 100),
+    subtotal: Math.max(0, Number(params.subtotal) || 0),
+    discount: Math.max(0, Number(params.discount) || 0),
+    courierCharge: Math.max(0, Number(params.courierCharge) || 0),
+    grandTotal: Math.max(0, Number(params.grandTotal) || 0),
+    status: params.status || 'draft',
+    createdBy: params.createdBy,
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (params.branchId) payload.branchId = params.branchId.slice(0, 128);
+  if (params.branchName) payload.branchName = params.branchName.slice(0, 100);
+  if (params.customerId) payload.customerId = params.customerId.slice(0, 128);
+  if (params.customerShop) payload.customerShop = params.customerShop.trim().slice(0, 140);
+  if (params.customerPhone) payload.customerPhone = params.customerPhone.trim().slice(0, 30);
+  if (params.district) payload.district = params.district.trim().slice(0, 60);
+  if (typeof params.vatPercent === 'number' && params.vatPercent >= 0) {
+    payload.vatPercent = Math.min(50, params.vatPercent);
+  }
+  if (typeof params.vatAmount === 'number' && params.vatAmount >= 0) {
+    payload.vatAmount = params.vatAmount;
+  }
+  if (params.validUntil) payload.validUntil = params.validUntil.trim().slice(0, 20);
+  if (params.notes) payload.notes = params.notes.trim().slice(0, 400);
+  if (params.createdByName) payload.createdByName = params.createdByName.trim().slice(0, 120);
+
+  try {
+    await setDoc(doc(db, 'quotations', id), payload);
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `quotations/${id}`);
+  }
+}
+
+export async function updateQuotationStatus(
+  quoteId: string,
+  status: QuotationStatus,
+  convertedMemoNo?: string
+): Promise<void> {
+  const patch: Record<string, unknown> = {
+    status,
+    updatedAt: serverTimestamp(),
+  };
+  if (convertedMemoNo) {
+    patch.convertedMemoNo = convertedMemoNo.trim().slice(0, 40);
+  }
+  try {
+    await updateDoc(doc(db, 'quotations', quoteId), patch);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `quotations/${quoteId}`);
+  }
+}
+
+export async function deleteQuotation(quoteId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'quotations', quoteId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `quotations/${quoteId}`);
+  }
+}
+
+// =====================================================================
+// Staff Attendance & Sales Targets / Commission
+// =====================================================================
+
+export async function fetchStaffAttendance(orgId: string): Promise<StaffAttendance[]> {
+  try {
+    const q = query(collection(db, 'staff_attendance'), where('orgId', '==', orgId), limit(500));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<StaffAttendance, 'id'>) }))
+      .sort((a, b) => b.date.localeCompare(a.date) || a.staffName.localeCompare(b.staffName));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'staff_attendance');
+  }
+}
+
+export async function upsertStaffAttendance(params: {
+  orgId: string;
+  staffUid: string;
+  staffName: string;
+  date: string; // YYYY-MM-DD
+  status: AttendanceStatus;
+  checkInTime?: string;
+  checkOutTime?: string;
+  note?: string;
+  actorUid: string;
+}): Promise<string> {
+  const safeDate = params.date.slice(0, 10);
+  const id = `${params.orgId}_${params.staffUid}_${safeDate}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const ref = doc(db, 'staff_attendance', id);
+  try {
+    const existingSnap = await getDoc(ref);
+    const payload: Record<string, unknown> = {
+      orgId: params.orgId,
+      staffUid: params.staffUid,
+      staffName: params.staffName.trim().slice(0, 120) || 'Staff',
+      date: safeDate,
+      status: params.status,
+      updatedAt: serverTimestamp(),
+    };
+    if (params.checkInTime) payload.checkInTime = params.checkInTime.trim().slice(0, 10);
+    if (params.checkOutTime) payload.checkOutTime = params.checkOutTime.trim().slice(0, 10);
+    if (params.note) payload.note = params.note.trim().slice(0, 200);
+
+    if (existingSnap.exists()) {
+      const prev = existingSnap.data() as StaffAttendance;
+      payload.createdBy = prev.createdBy;
+      payload.createdAt = prev.createdAt || serverTimestamp();
+      if (!payload.checkInTime && prev.checkInTime) payload.checkInTime = prev.checkInTime;
+      if (!payload.checkOutTime && prev.checkOutTime) payload.checkOutTime = prev.checkOutTime;
+      await updateDoc(ref, payload);
+    } else {
+      payload.createdBy = params.actorUid;
+      payload.createdAt = serverTimestamp();
+      await setDoc(ref, payload);
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `staff_attendance/${id}`);
+  }
+}
+
+export async function deleteStaffAttendance(attId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'staff_attendance', attId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `staff_attendance/${attId}`);
+  }
+}
+
+export async function fetchStaffTargets(orgId: string): Promise<StaffTarget[]> {
+  try {
+    const q = query(collection(db, 'staff_targets'), where('orgId', '==', orgId), limit(300));
+    const snap = await getDocs(q);
+    return snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<StaffTarget, 'id'>) }));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'staff_targets');
+  }
+}
+
+export async function upsertStaffTarget(params: {
+  orgId: string;
+  staffUid: string;
+  staffName: string;
+  month: string; // YYYY-MM
+  dailyTargetBdt: number;
+  monthlyTargetBdt: number;
+  commissionPct: number;
+  notes?: string;
+  updatedBy: string;
+}): Promise<string> {
+  const safeMonth = params.month.slice(0, 7);
+  const id = `${params.orgId}_${params.staffUid}_${safeMonth}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const ref = doc(db, 'staff_targets', id);
+  try {
+    const existingSnap = await getDoc(ref);
+    const payload: Record<string, unknown> = {
+      orgId: params.orgId,
+      staffUid: params.staffUid,
+      staffName: params.staffName.trim().slice(0, 120) || 'Staff',
+      month: safeMonth,
+      dailyTargetBdt: Math.max(0, Number(params.dailyTargetBdt) || 0),
+      monthlyTargetBdt: Math.max(0, Number(params.monthlyTargetBdt) || 0),
+      commissionPct: Math.min(50, Math.max(0, Number(params.commissionPct) || 0)),
+      updatedBy: params.updatedBy,
+      updatedAt: serverTimestamp(),
+    };
+    if (params.notes) payload.notes = params.notes.trim().slice(0, 200);
+    if (existingSnap.exists()) {
+      const prev = existingSnap.data() as StaffTarget;
+      payload.createdAt = prev.createdAt || serverTimestamp();
+      await updateDoc(ref, payload);
+    } else {
+      payload.createdAt = serverTimestamp();
+      await setDoc(ref, payload);
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `staff_targets/${id}`);
+  }
+}
+
+// =====================================================================
+// Monthly Expense Budgets
+// =====================================================================
+
+export async function fetchExpenseBudgets(orgId: string): Promise<ExpenseBudget[]> {
+  try {
+    const q = query(collection(db, 'expense_budgets'), where('orgId', '==', orgId), limit(60));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<ExpenseBudget, 'id'>) }))
+      .sort((a, b) => b.month.localeCompare(a.month));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'expense_budgets');
+  }
+}
+
+export async function upsertExpenseBudget(params: {
+  orgId: string;
+  month: string; // YYYY-MM
+  totalBudgetBdt: number;
+  categoryLimits: Record<string, number>;
+  notes?: string;
+  updatedBy: string;
+}): Promise<string> {
+  const safeMonth = params.month.slice(0, 7);
+  const id = `${params.orgId}_${safeMonth}`.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
+  const ref = doc(db, 'expense_budgets', id);
+  const cleanLimits: Record<string, number> = {};
+  Object.entries(params.categoryLimits || {})
+    .slice(0, 25)
+    .forEach(([k, v]) => {
+      const num = Math.max(0, Number(v) || 0);
+      if (k.trim() && num > 0) cleanLimits[k.trim().slice(0, 60)] = num;
+    });
+
+  try {
+    const existingSnap = await getDoc(ref);
+    const payload: Record<string, unknown> = {
+      orgId: params.orgId,
+      month: safeMonth,
+      totalBudgetBdt: Math.max(0, Number(params.totalBudgetBdt) || 0),
+      categoryLimits: cleanLimits,
+      updatedBy: params.updatedBy,
+      updatedAt: serverTimestamp(),
+    };
+    if (params.notes) payload.notes = params.notes.trim().slice(0, 300);
+    if (existingSnap.exists()) {
+      const prev = existingSnap.data() as ExpenseBudget;
+      payload.createdAt = prev.createdAt || serverTimestamp();
+      await updateDoc(ref, payload);
+    } else {
+      payload.createdAt = serverTimestamp();
+      await setDoc(ref, payload);
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `expense_budgets/${id}`);
+  }
+}

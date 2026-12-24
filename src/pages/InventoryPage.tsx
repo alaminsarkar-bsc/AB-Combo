@@ -23,7 +23,7 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BatchSerialModal,
   InventoryAnalyticsPanel,
@@ -32,6 +32,7 @@ import {
   StocktakePanel,
 } from '../components/AdvancedInventoryPanels';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
+import { CsvColumnMapperBox } from '../components/CsvColumnMapperBox';
 import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
 import { PurchaseMemoScannerModal } from '../components/PurchaseMemoScannerModal';
 import { ButtonHint } from '../components/UserManualCenter';
@@ -65,14 +66,27 @@ import type {
   Supplier,
 } from '../types';
 import {
+  detectCsvDelimiter,
   exportCsvFile,
   formatBdt,
   formatDateTime,
   formatRmb,
   generateBarcodeDigits,
   getActiveCurrencySymbol,
+  normalizeFlexibleDate,
   parseCsvRows,
+  parseFlexibleNumber,
+  type CsvDelimiter,
 } from '../utils/format';
+import {
+  applySavedCsvMappingPreset,
+  autoMapHeaders,
+  detectLikelyHeaderRow,
+  INVENTORY_CSV_FIELDS,
+  remapRowsToTemplate,
+  saveCsvMappingPreset,
+} from '../utils/csvSmartMapper';
+import { formatUserError } from '../utils/friendlyError';
 import { getDaysUntilExpiry, getExpiryStatus } from '../utils/digitalMemo';
 
 interface InventoryPageProps {
@@ -170,8 +184,17 @@ export function InventoryPage({
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [memoScanOpen, setMemoScanOpen] = useState(false);
   const [csvRawText, setCsvRawText] = useState('');
+  const [csvDelimiter, setCsvDelimiter] = useState<CsvDelimiter | 'auto'>('auto');
+  const [csvHeaderOverride, setCsvHeaderOverride] = useState<{ hasHeader: boolean; rowIndex: number } | null>(null);
+  const [csvMapping, setCsvMapping] = useState<Record<string, number>>({});
+  const [csvUsedPreset, setCsvUsedPreset] = useState(false);
+  const [csvDefaultBrand, setCsvDefaultBrand] = useState('');
+  const [csvDefaultCategory, setCsvDefaultCategory] = useState('');
+  const [csvDefaultVariant, setCsvDefaultVariant] = useState('');
+  const [csvTargetBranchId, setCsvTargetBranchId] = useState('');
   const [csvBusy, setCsvBusy] = useState(false);
   const [csvStatus, setCsvStatus] = useState('');
+  const [csvIsError, setCsvIsError] = useState(false);
 
   // Form states
   const [sku, setSku] = useState('');
@@ -519,103 +542,226 @@ export function InventoryPage({
     exportCsvFile('hishabdesk_inventory.csv', headers, rows);
   };
 
-  const parsedCsvProducts = useMemo(() => {
-    if (!csvRawText.trim()) return [];
-    const rows = parseCsvRows(csvRawText);
-    if (rows.length === 0) return [];
+  const csvDetectedDelimiter = useMemo(
+    () => (csvRawText.trim() ? detectCsvDelimiter(csvRawText) : ','),
+    [csvRawText]
+  );
 
-    const firstRowLower = rows[0].map((c) => c.toLowerCase());
-    const hasHeader =
-      firstRowLower.some((c) => c.includes('sku') || c.includes('model') || c.includes('brand'));
-    const dataRows = hasHeader ? rows.slice(1) : rows;
+  const csvRawRows = useMemo(() => {
+    if (!csvRawText.trim()) return [] as string[][];
+    return parseCsvRows(csvRawText, csvDelimiter === 'auto' ? undefined : csvDelimiter);
+  }, [csvRawText, csvDelimiter]);
 
-    const colIdx = (aliases: string[], fallbackIdx: number) => {
-      if (!hasHeader) return fallbackIdx;
-      const found = firstRowLower.findIndex((h) => aliases.some((a) => h.includes(a)));
-      return found >= 0 ? found : fallbackIdx;
-    };
+  const csvAutoHeaderInfo = useMemo(
+    () => detectLikelyHeaderRow(csvRawRows, INVENTORY_CSV_FIELDS),
+    [csvRawRows]
+  );
 
-    const iSku = colIdx(['sku'], 0);
-    const iBar = colIdx(['barcode', 'ean'], 1);
-    const iBrand = colIdx(['brand', 'company'], 2);
-    const iModel = colIdx(['model', 'product', 'name', 'item'], 3);
-    const iPart = colIdx(['part', 'category', 'type'], 4);
-    const iGrade = colIdx(['grade', 'quality', 'variant', 'size', 'pack'], 5);
-    const iRack = colIdx(['rack', 'bin', 'shelf'], 6);
-    const iRmb = colIdx(['rmb'], 7);
-    const iLanded = colIdx(['landed', 'cost', 'buy'], 8);
-    const iWhole = colIdx(['wholesale'], 9);
-    const iRetail = colIdx(['retail', 'mrp', 'sale'], 10);
-    const iStock = colIdx(['stock', 'qty'], 11);
-    const iWar = colIdx(['warranty'], 12);
-    const iBatch = colIdx(['batch', 'lot'], 13);
-    const iExp = colIdx(['expiry', 'expire', 'exp'], 14);
-    const iSerial = colIdx(['serial', 'imei'], 15);
+  const csvEffectiveHasHeader = csvHeaderOverride
+    ? csvHeaderOverride.hasHeader
+    : csvAutoHeaderInfo.hasHeader;
+  const csvEffectiveHeaderRowIndex = csvHeaderOverride
+    ? Math.min(csvHeaderOverride.rowIndex, Math.max(0, csvRawRows.length - 1))
+    : csvAutoHeaderInfo.headerRowIndex;
 
-    return dataRows
-      .map((r, idx): Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'> | null => {
-        const modelName = (r[iModel] || '').trim();
-        if (!modelName) return null;
-        const rawSku = (
-          r[iSku] || `${preset.defaultSkuPrefix}-${Date.now().toString().slice(-4)}${idx}`
-        ).trim();
-        const rawBarcode = (r[iBar] || generateBarcodeDigits()).trim();
-        const rawBrand = (r[iBrand] || preset.brands[0] || 'General').trim();
-        const rawPart = (r[iPart] || preset.categories[0] || 'General').trim();
-        const rawGrade = (r[iGrade] || preset.variants[0] || 'Standard').trim();
-        const rmb = Math.max(0, Number(r[iRmb]) || 0);
-        const rawLanded = Math.max(0, Number(r[iLanded]) || 0);
-        const landed =
-          rawLanded > 0 ? rawLanded : rmb > 0 ? Math.round(rmb * defaultRmbRate * 1.1 + 50) : 0;
-        const wholesale = Math.max(0, Number(r[iWhole]) || Math.round(landed * 1.2));
-        const retail = Math.max(0, Number(r[iRetail]) || Math.round(wholesale * 1.25));
-        const stockQty = Math.max(0, Math.round(Number(r[iStock]) || 0));
-        const warrantyDays = Math.min(
-          365,
-          Math.max(0, Math.round(Number(r[iWar]) || preset.defaultWarrantyDays))
-        );
-        const batchRaw = (r[iBatch] || '').trim().slice(0, 60);
-        const rawExpCandidate = (r[iExp] || '').trim();
-        const expRaw = /^\d{4}-\d{2}-\d{2}$/.test(rawExpCandidate) ? rawExpCandidate : '';
-        const serialRaw = (r[iSerial] || '').trim().toLowerCase();
+  useEffect(() => {
+    if (csvRawRows.length === 0) {
+      setCsvMapping({});
+      setCsvUsedPreset(false);
+      return;
+    }
+    const headers = csvEffectiveHasHeader
+      ? csvRawRows[csvEffectiveHeaderRowIndex] || []
+      : csvRawRows[0] || [];
+    const autoMap = autoMapHeaders(headers, INVENTORY_CSV_FIELDS, csvEffectiveHasHeader);
+    if (csvEffectiveHasHeader) {
+      const restored = applySavedCsvMappingPreset(
+        'inventory_products',
+        headers,
+        INVENTORY_CSV_FIELDS,
+        autoMap
+      );
+      if (restored) {
+        setCsvMapping(restored);
+        setCsvUsedPreset(true);
+        return;
+      }
+    }
+    setCsvMapping(autoMap);
+    setCsvUsedPreset(false);
+  }, [csvRawRows, csvEffectiveHasHeader, csvEffectiveHeaderRowIndex]);
 
-        return {
-          sku: rawSku,
-          barcode: rawBarcode,
-          brand: rawBrand,
-          modelName,
-          partType: rawPart.slice(0, 60) || 'General',
-          qualityGrade: rawGrade.slice(0, 60) || 'Standard',
-          colorVariant: 'Black',
-          rackLocation: (r[iRack] || 'A-01').trim(),
-          chinaPriceRmb: rmb,
-          landedCostBdt: landed,
-          wholesalePrice: wholesale,
-          dealerMinPrice: Math.round(wholesale * 0.95),
-          retailPrice: retail,
-          stockQty,
-          damagedQty: 0,
-          reorderLevel: 10,
-          warrantyDays,
-          batchNo: batchRaw,
-          expiryDate: expRaw,
-          trackSerial: serialRaw === 'yes' || serialRaw === 'true' || serialRaw === '1',
-          supplierName: 'CSV Bulk Import',
-          createdBy: uid,
-        };
-      })
-      .filter((x): x is Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'> => x !== null);
-  }, [csvRawText, defaultRmbRate, uid]);
+  const { parsedCsvProducts, csvSkippedCount } = useMemo(() => {
+    if (csvRawRows.length === 0) {
+      return {
+        parsedCsvProducts: [] as Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>[],
+        csvSkippedCount: 0,
+      };
+    }
+
+    const dataRows = csvEffectiveHasHeader
+      ? csvRawRows.slice(csvEffectiveHeaderRowIndex + 1)
+      : csvRawRows;
+
+    const remapped = remapRowsToTemplate(dataRows, csvMapping, INVENTORY_CSV_FIELDS);
+    const items: Omit<Product, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>[] = [];
+    let skipped = 0;
+
+    const activeBranchId =
+      csvTargetBranchId ||
+      (branches.length === 1 ? branches[0].id : '');
+
+    const fallbackBrand = csvDefaultBrand.trim() || preset.brands[0] || 'General';
+    const fallbackCategory = csvDefaultCategory.trim() || preset.categories[0] || 'General';
+    const fallbackVariant = csvDefaultVariant.trim() || preset.variants[0] || 'Standard';
+
+    remapped.forEach((cols, idx) => {
+      const [
+        rawSkuVal,
+        rawBarVal,
+        rawBrandVal,
+        rawModelVal,
+        rawPartVal,
+        rawGradeVal,
+        rawRackVal,
+        rawRmbVal,
+        rawLandedVal,
+        rawWholeVal,
+        rawRetailVal,
+        rawStockVal,
+        rawWarVal,
+        rawBatchVal,
+        rawExpVal,
+        rawSerialVal,
+      ] = cols;
+
+      const modelName = (rawModelVal || '').trim().slice(0, 140);
+      if (!modelName) {
+        skipped += 1;
+        return;
+      }
+
+      const rawSku = (
+        rawSkuVal || `${preset.defaultSkuPrefix}-${Date.now().toString().slice(-4)}${idx}`
+      )
+        .trim()
+        .slice(0, 64);
+      const rawBarcode = (rawBarVal || generateBarcodeDigits()).trim().slice(0, 64);
+      const rawBrand = (rawBrandVal || fallbackBrand).trim().slice(0, 60);
+      const rawPart = (rawPartVal || fallbackCategory).trim().slice(0, 60) || 'General';
+      const rawGrade = (rawGradeVal || fallbackVariant).trim().slice(0, 60) || 'Standard';
+
+      const rmb = Math.max(0, parseFlexibleNumber(rawRmbVal));
+      const rawLanded = Math.max(0, parseFlexibleNumber(rawLandedVal));
+      const rawWhole = Math.max(0, parseFlexibleNumber(rawWholeVal));
+      const rawRetail = Math.max(0, parseFlexibleNumber(rawRetailVal));
+
+      const landed =
+        rawLanded > 0
+          ? rawLanded
+          : rmb > 0
+            ? Math.round(rmb * defaultRmbRate * 1.1 + 50)
+            : 0;
+      const wholesale =
+        rawWhole > 0
+          ? rawWhole
+          : landed > 0
+            ? Math.round(landed * 1.2)
+            : rawRetail > 0
+              ? rawRetail
+              : 0;
+      const retail =
+        rawRetail > 0
+          ? rawRetail
+          : wholesale > 0
+            ? Math.round(wholesale * 1.25)
+            : 0;
+
+      const stockQty = Math.max(0, Math.round(parseFlexibleNumber(rawStockVal)));
+      const warrantyDays = Math.min(
+        365,
+        Math.max(0, Math.round(parseFlexibleNumber(rawWarVal) || preset.defaultWarrantyDays))
+      );
+      const batchRaw = (rawBatchVal || '').trim().slice(0, 60);
+      const expRaw = normalizeFlexibleDate(rawExpVal);
+      const serialRaw = (rawSerialVal || '').trim().toLowerCase();
+
+      items.push({
+        sku: rawSku,
+        barcode: rawBarcode,
+        brand: rawBrand,
+        modelName,
+        partType: rawPart,
+        qualityGrade: rawGrade,
+        colorVariant: 'Black',
+        rackLocation: (rawRackVal || 'A-01').trim().slice(0, 40),
+        chinaPriceRmb: rmb,
+        landedCostBdt: landed,
+        wholesalePrice: wholesale,
+        dealerMinPrice: Math.round(wholesale * 0.95),
+        retailPrice: retail,
+        stockQty,
+        damagedQty: 0,
+        reorderLevel: 10,
+        warrantyDays,
+        batchNo: batchRaw,
+        expiryDate: expRaw,
+        trackSerial:
+          serialRaw === 'yes' || serialRaw === 'true' || serialRaw === '1' || serialRaw === 'হ্যাঁ',
+        ...(activeBranchId ? { branchStocks: { [activeBranchId]: stockQty } } : {}),
+        supplierName: 'CSV Bulk Import',
+        createdBy: uid,
+      });
+    });
+
+    return { parsedCsvProducts: items, csvSkippedCount: skipped };
+  }, [
+    csvRawRows,
+    csvEffectiveHasHeader,
+    csvEffectiveHeaderRowIndex,
+    csvMapping,
+    csvDefaultBrand,
+    csvDefaultCategory,
+    csvDefaultVariant,
+    csvTargetBranchId,
+    branches,
+    preset.defaultSkuPrefix,
+    preset.brands,
+    preset.categories,
+    preset.variants,
+    preset.defaultWarrantyDays,
+    defaultRmbRate,
+    uid,
+  ]);
 
   const handleConfirmCsvImport = async () => {
     if (parsedCsvProducts.length === 0) return;
     setCsvBusy(true);
     setCsvStatus('');
+    setCsvIsError(false);
     try {
+      if (csvEffectiveHasHeader && csvRawRows[csvEffectiveHeaderRowIndex]) {
+        saveCsvMappingPreset(
+          'inventory_products',
+          csvRawRows[csvEffectiveHeaderRowIndex],
+          csvMapping
+        );
+      }
       const count = await saveProductsBulk(orgId, uid, parsedCsvProducts);
-      setCsvStatus(`Successfully imported ${count} SKUs into inventory.`);
+      setCsvStatus(
+        L(
+          `সফলভাবে ${count}টি পণ্য স্টকে যুক্ত হয়েছে!`,
+          `Successfully imported ${count} SKUs into inventory.`,
+          `सफलतापूर्वक ${count} उत्पाद स्टॉक में जुड़ गए।`,
+          `کامیابی سے ${count} پروڈکٹس اسٹاک میں شامل ہو گئیں۔`
+        )
+      );
       setCsvRawText('');
+      setCsvHeaderOverride(null);
       await onRefresh();
+    } catch (err) {
+      setCsvIsError(true);
+      setCsvStatus(formatUserError(err, lang));
     } finally {
       setCsvBusy(false);
     }
@@ -2417,41 +2563,56 @@ export function InventoryPage({
         </div>
       )}
 
-      {/* Bulk CSV Import Modal */}
+      {/* Bulk CSV Import Modal — Universal Smart Column Mapper */}
       {csvModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl overflow-hidden my-8">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-5xl overflow-hidden my-8 shadow-xl max-h-[92vh] flex flex-col">
+            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
               <div>
-                <h3 className="text-base font-semibold">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {L(
-                    'বাল্ক CSV / Excel প্রোডাক্ট ইমপোর্ট',
-                    'Bulk CSV / Excel Product Import',
-                    'बल्क CSV / Excel उत्पाद आयात',
-                    'بلک CSV / Excel پروڈکٹ امپورٹ'
+                    'স্মার্ট CSV / Excel স্টক ইমপোর্ট (যেকোনো সফটওয়্যার থেকে)',
+                    'Smart Bulk CSV / Excel Product Import',
+                    'स्मार्ट CSV / Excel उत्पाद आयात',
+                    'اسمارٹ CSV / Excel پروڈکٹ امپورٹ'
                   )}
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Import dozens or hundreds of mobile display &amp; touch SKUs at once.
+                  {L(
+                    'অন্য যেকোনো সফটওয়্যার বা Excel/Sheets-এর ফাইল আপলোড করে প্রতিটি কলাম সঠিক ঘরে মিলিয়ে ইমপোর্ট করুন।',
+                    'Migrate products from any other ERP, POS, Excel, or Google Sheets file with interactive column mapping.',
+                    'किसी भी अन्य ERP, POS या Excel फ़ाइल से कॉलम मैप करके उत्पाद आयात करें।',
+                    'کسی بھی دوسرے ERP، POS یا Excel فائل سے کالم میپ کر کے پروڈکٹس امپورٹ کریں۔'
+                  )}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setCsvModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs">
+            <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
               <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white">
-                    1. Download Excel/CSV Sample Template or Upload .csv File
+                    {L(
+                      '১. যেকোনো .CSV / .TSV ফাইল আপলোড করুন বা স্যাম্পল টেমপ্লেট দেখুন',
+                      '1. Upload Any .CSV / .TSV File (or Download Sample Template)',
+                      '1. कोई भी .CSV / .TSV फ़ाइल अपलोड करें या सैंपल डाउनलोड करें',
+                      '1. کوئی بھی .CSV / .TSV فائل اپ لوڈ کریں یا سیمپل ڈاؤن لوڈ کریں'
+                    )}
                   </div>
-                  <div className="text-[11px] text-slate-500">
-                    Columns: SKU, Barcode, Brand, Model, Part Type, Quality Grade, Rack, China RMB, Landed BDT, Wholesale BDT, Retail BDT, Stock Qty, Warranty Days
+                  <div className="text-[11px] text-slate-500 mt-0.5">
+                    {L(
+                      'বাংলা/ইংরেজি হেডার, ৳/কমা/বাংলা সংখ্যা এবং DD/MM/YYYY তারিখ অটো-শনাক্ত হয়।',
+                      'Auto-detects comma/semicolon/tab delimiters, currency symbols, Bangla/Hindi digits, and dates.',
+                      'कॉमा/सेमीकोलन/टैब, मुद्रा चिह्न और तारीखें स्वतः पहचानता है।',
+                      'کوما/سیمی کولن/ٹیب، کرنسی علامات اور تاریخیں خودکار پہچانتا ہے۔'
+                    )}
                   </div>
                 </div>
                 <button
@@ -2491,71 +2652,213 @@ export function InventoryPage({
                       ])
                     )
                   }
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-medium hover:bg-white dark:hover:bg-slate-900 whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg font-medium bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap shrink-0"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Sample Template
+                  {L('স্যাম্পল CSV', 'Sample Template', 'सैंपल टेम्पलेट', 'سیمپل ٹیمپلیٹ')}
                 </button>
               </div>
 
               <div className="space-y-2">
-                <label className="block font-medium">Upload .CSV File</label>
+                <label className="block font-medium text-slate-700 dark:text-slate-300">
+                  {L('২. .CSV / .TSV ফাইল নির্বাচন করুন', '2. Upload .CSV / .TSV File', '2. .CSV / .TSV फ़ाइल चुनें', '2. .CSV / .TSV فائل منتخب کریں')}
+                </label>
                 <input
                   type="file"
-                  accept=".csv,text/csv"
+                  accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
                   onChange={(e) => {
                     const file = e.target.files?.[0];
                     if (!file) return;
+                    setCsvStatus('');
+                    setCsvIsError(false);
+                    setCsvHeaderOverride(null);
+                    setCsvDelimiter('auto');
                     const reader = new FileReader();
                     reader.onload = () => {
                       setCsvRawText(String(reader.result || ''));
                     };
-                    reader.readAsText(file);
+                    reader.readAsText(file, 'utf-8');
+                    e.target.value = '';
                   }}
-                  className="block w-full text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 dark:file:border-slate-700 file:bg-slate-100 dark:file:bg-slate-800 file:text-xs file:font-semibold"
+                  className="block w-full text-xs text-slate-600 dark:text-slate-300 file:me-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 dark:file:border-slate-700 file:bg-slate-100 dark:file:bg-slate-800 file:text-xs file:font-semibold hover:file:bg-slate-200 dark:hover:file:bg-slate-700"
                 />
               </div>
 
               <div className="space-y-1">
-                <label className="block font-medium">Or Paste CSV Rows Directly</label>
+                <label className="block font-medium text-slate-700 dark:text-slate-300">
+                  {L(
+                    'অথবা Excel / Google Sheets থেকে সরাসরি কপি-পেস্ট করুন',
+                    'Or Paste Directly From Excel / Google Sheets / CSV',
+                    'या Excel / Google Sheets से सीधे पेस्ट करें',
+                    'یا Excel / Google Sheets سے براہ راست پیسٹ کریں'
+                  )}
+                </label>
                 <textarea
-                  rows={5}
+                  rows={4}
                   value={csvRawText}
-                  onChange={(e) => setCsvRawText(e.target.value)}
-                  placeholder="SKU,Barcode,Brand,Model,Part Type,Quality Grade,Rack,China RMB,Landed BDT,Wholesale BDT,Retail BDT,Stock Qty,Warranty Days"
-                  className="w-full p-2.5 font-mono text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  onChange={(e) => {
+                    setCsvRawText(e.target.value);
+                    setCsvHeaderOverride(null);
+                    setCsvStatus('');
+                    setCsvIsError(false);
+                  }}
+                  placeholder="SKU,Barcode,Brand,Model,Category,Variant,Rack,Cost,Wholesale,Retail,Stock Qty..."
+                  className="w-full p-2.5 text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
                 />
               </div>
 
+              {csvRawRows.length > 0 && (
+                <CsvColumnMapperBox
+                  lang={lang}
+                  rawRows={csvRawRows}
+                  fields={INVENTORY_CSV_FIELDS}
+                  delimiter={csvDelimiter}
+                  detectedDelimiter={csvDetectedDelimiter}
+                  onDelimiterChange={setCsvDelimiter}
+                  hasHeader={csvEffectiveHasHeader}
+                  headerRowIndex={csvEffectiveHeaderRowIndex}
+                  onHeaderModeChange={(h, rIdx) => setCsvHeaderOverride({ hasHeader: h, rowIndex: rIdx })}
+                  mapping={csvMapping}
+                  onMappingChange={(fieldKey, colIdx) => {
+                    setCsvUsedPreset(false);
+                    setCsvMapping((prev) => {
+                      const next = { ...prev, [fieldKey]: colIdx };
+                      if (csvEffectiveHasHeader && csvRawRows[csvEffectiveHeaderRowIndex]) {
+                        saveCsvMappingPreset(
+                          'inventory_products',
+                          csvRawRows[csvEffectiveHeaderRowIndex],
+                          next
+                        );
+                      }
+                      return next;
+                    });
+                  }}
+                  onResetAutoMap={() => {
+                    const headers = csvEffectiveHasHeader
+                      ? csvRawRows[csvEffectiveHeaderRowIndex] || []
+                      : csvRawRows[0] || [];
+                    setCsvMapping(autoMapHeaders(headers, INVENTORY_CSV_FIELDS, csvEffectiveHasHeader));
+                    setCsvUsedPreset(false);
+                    try {
+                      localStorage.removeItem('hishabdesk_csv_map_v1_inventory_products');
+                    } catch {
+                      // ignore
+                    }
+                  }}
+                  usedSavedPreset={csvUsedPreset}
+                >
+                  {/* Default fallback values for missing columns */}
+                  <div className="pt-2 border-t border-blue-200/70 dark:border-blue-900/60 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2 text-[11px]">
+                    <label className="block">
+                      <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                        {L('ডিফল্ট ব্র্যান্ড (ফাঁকা থাকলে)', 'Default Brand (if blank)', 'डिफ़ॉल्ट ब्रांड', 'ڈیفالٹ برانڈ')}
+                      </span>
+                      <input
+                        type="text"
+                        value={csvDefaultBrand}
+                        onChange={(e) => setCsvDefaultBrand(e.target.value)}
+                        placeholder={preset.brands[0] || 'General'}
+                        className="mt-0.5 w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                        {L('ডিফল্ট ক্যাটাগরি (ফাঁকা থাকলে)', 'Default Category (if blank)', 'डिफ़ॉल्ट श्रेणी', 'ڈیفالٹ کیٹیگری')}
+                      </span>
+                      <input
+                        type="text"
+                        value={csvDefaultCategory}
+                        onChange={(e) => setCsvDefaultCategory(e.target.value)}
+                        placeholder={preset.categories[0] || 'General'}
+                        className="mt-0.5 w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </label>
+                    <label className="block">
+                      <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                        {L('ডিফল্ট ভ্যারিয়েন্ট/গ্রেড', 'Default Variant / Grade', 'डिफ़ॉल्ट ग्रेड', 'ڈیفالٹ گریڈ')}
+                      </span>
+                      <input
+                        type="text"
+                        value={csvDefaultVariant}
+                        onChange={(e) => setCsvDefaultVariant(e.target.value)}
+                        placeholder={preset.variants[0] || 'Standard'}
+                        className="mt-0.5 w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                      />
+                    </label>
+                    {branches.length > 0 && (
+                      <label className="block">
+                        <span className="text-[10px] font-medium text-slate-600 dark:text-slate-400">
+                          {L('টার্গেট ব্রাঞ্চ / গোডাউন', 'Assign Stock to Branch', 'लक्ष्य शाखा', 'ہدف برانچ')}
+                        </span>
+                        <select
+                          value={csvTargetBranchId}
+                          onChange={(e) => setCsvTargetBranchId(e.target.value)}
+                          className="mt-0.5 w-full px-2 py-1 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white"
+                        >
+                          <option value="">
+                            {L('সব / গ্লোবাল স্টক', 'Global / Default Branch', 'ग्लोबल / डिफ़ॉल्ट', 'گلوبل / ڈیفالٹ')}
+                          </option>
+                          {branches.map((b) => (
+                            <option key={b.id} value={b.id}>
+                              {b.name}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    )}
+                  </div>
+                </CsvColumnMapperBox>
+              )}
+
               {parsedCsvProducts.length > 0 && (
                 <div className="border border-slate-200 dark:border-slate-800 rounded-lg overflow-hidden">
-                  <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950 font-semibold border-b border-slate-200 dark:border-slate-800 flex justify-between">
-                    <span>Preview Ready: {parsedCsvProducts.length} SKUs detected</span>
-                    <span className="text-slate-500">Showing first 6 rows</span>
+                  <div className="px-3 py-2 bg-slate-50 dark:bg-slate-950 font-semibold border-b border-slate-200 dark:border-slate-800 flex flex-wrap justify-between gap-2">
+                    <span>
+                      {L(
+                        `প্রিভিউ প্রস্তুত: ${parsedCsvProducts.length}টি পণ্য`,
+                        `Preview Ready: ${parsedCsvProducts.length} SKU(s) detected`,
+                        `प्रीव्यू तैयार: ${parsedCsvProducts.length} उत्पाद`,
+                        `پری ویو تیار: ${parsedCsvProducts.length} پروڈکٹس`
+                      )}
+                      {csvSkippedCount > 0 ? ` · ${csvSkippedCount} skipped` : ''}
+                    </span>
+                    <span className="text-slate-500 font-normal">
+                      {L('প্রথম ৮টি সারি দেখানো হচ্ছে', 'Showing first 8 rows', 'पहली 8 पंक्तियां', 'پہلی 8 قطاریں')}
+                    </span>
                   </div>
                   <div className="overflow-x-auto">
                     <table className="w-full text-[11px]">
                       <thead className="bg-slate-50/70 dark:bg-slate-900 text-slate-500">
                         <tr>
                           <th className="px-2.5 py-1.5 text-left">SKU</th>
-                          <th className="px-2.5 py-1.5 text-left">Brand &amp; Model</th>
+                          <th className="px-2.5 py-1.5 text-left">Brand &amp; Product</th>
+                          <th className="px-2.5 py-1.5 text-left">Category</th>
                           <th className="px-2.5 py-1.5 text-left">Grade</th>
+                          <th className="px-2.5 py-1.5 text-right">Cost</th>
                           <th className="px-2.5 py-1.5 text-right">Wholesale</th>
+                          <th className="px-2.5 py-1.5 text-right">Retail</th>
                           <th className="px-2.5 py-1.5 text-right">Stock</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-                        {parsedCsvProducts.slice(0, 6).map((item, idx) => (
+                        {parsedCsvProducts.slice(0, 8).map((item, idx) => (
                           <tr key={`${item.sku}_${idx}`}>
-                            <td className="px-2.5 py-1.5 font-mono">{item.sku}</td>
+                            <td className="px-2.5 py-1.5 tabular-nums whitespace-nowrap">{item.sku}</td>
                             <td className="px-2.5 py-1.5 font-medium">
-                              {item.brand} {item.modelName}
+                              {item.brand} · {item.modelName}
                             </td>
-                            <td className="px-2.5 py-1.5">{item.qualityGrade}</td>
-                            <td className="px-2.5 py-1.5 text-right font-mono">
+                            <td className="px-2.5 py-1.5 text-slate-600 dark:text-slate-400">{item.partType}</td>
+                            <td className="px-2.5 py-1.5 text-slate-600 dark:text-slate-400">{item.qualityGrade}</td>
+                            <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
+                              {formatBdt(item.landedCostBdt)}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
                               {formatBdt(item.wholesalePrice)}
                             </td>
-                            <td className="px-2.5 py-1.5 text-right font-mono">
+                            <td className="px-2.5 py-1.5 text-right tabular-nums whitespace-nowrap">
+                              {formatBdt(item.retailPrice)}
+                            </td>
+                            <td className="px-2.5 py-1.5 text-right tabular-nums font-semibold">
                               {item.stockQty}
                             </td>
                           </tr>
@@ -2566,18 +2869,35 @@ export function InventoryPage({
                 </div>
               )}
 
+              {csvRawText.trim().length > 0 && parsedCsvProducts.length === 0 && (
+                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-amber-800 dark:text-amber-300 font-medium">
+                  {L(
+                    'কোনো পণ্য পাওয়া যায়নি। উপরের ম্যাপিং বক্সে অবশ্যই "Product / Model Name *" কলামটি সিলেক্ট করুন।',
+                    'No valid products detected yet. Please map the required "Product / Model Name *" column above.',
+                    'कोई उत्पाद नहीं मिला। कृपया ऊपर "Product / Model Name *" कॉलम चुनें।',
+                    'کوئی پروڈکٹ نہیں ملی۔ براہ کرم اوپر "Product / Model Name *" کالم منتخب کریں۔'
+                  )}
+                </div>
+              )}
+
               {csvStatus && (
-                <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300 font-medium">
+                <div
+                  className={`p-3 rounded-lg border font-medium ${
+                    csvIsError
+                      ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-800 dark:text-red-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300'
+                  }`}
+                >
                   {csvStatus}
                 </div>
               )}
             </div>
 
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
               <button
                 type="button"
                 onClick={() => setCsvModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 {t.cancel}
               </button>
@@ -2590,7 +2910,12 @@ export function InventoryPage({
                 <Upload className="w-3.5 h-3.5" />
                 {csvBusy
                   ? t.loading
-                  : `Import ${parsedCsvProducts.length} SKUs`}
+                  : L(
+                      `${parsedCsvProducts.length}টি পণ্য ইমপোর্ট করুন`,
+                      `Import ${parsedCsvProducts.length} SKUs`,
+                      `${parsedCsvProducts.length} उत्पाद आयात करें`,
+                      `${parsedCsvProducts.length} پروڈکٹس امپورٹ کریں`
+                    )}
               </button>
             </div>
           </div>

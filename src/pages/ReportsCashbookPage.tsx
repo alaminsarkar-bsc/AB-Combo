@@ -5,15 +5,19 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Download,
+  PieChart,
   PlusCircle,
   Search,
   TrendingUp,
   Upload,
+  UserCheck,
   Users,
   Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { ProfitLossBudgetPanel } from '../components/ProfitLossBudgetPanel';
+import { StaffAttendancePanel } from '../components/StaffAttendancePanel';
 import { ButtonHint } from '../components/UserManualCenter';
 import { makeL, useT } from '../i18n';
 import {
@@ -27,14 +31,18 @@ import {
 import {
   EXPENSE_CATEGORIES,
   type AuditLog,
+  type Branch,
   type CashClosing,
   type CashShiftLabel,
+  type ExpenseBudget,
   type LangCode,
   type LedgerPaymentMethod,
   type LedgerTransaction,
   type PayrollPayoutType,
   type SaleMemo,
+  type StaffAttendance,
   type StaffPayroll,
+  type StaffTarget,
   type StockAdjustment,
   type UserProfile,
 } from '../types';
@@ -53,6 +61,10 @@ interface ReportsCashbookPageProps {
   cashClosings: CashClosing[];
   staffUsers: UserProfile[];
   stockAdjustments?: StockAdjustment[];
+  branches?: Branch[];
+  staffAttendances?: StaffAttendance[];
+  staffTargets?: StaffTarget[];
+  expenseBudgets?: ExpenseBudget[];
   onRefresh: () => Promise<void>;
 }
 
@@ -77,14 +89,18 @@ export function ReportsCashbookPage({
   cashClosings,
   staffUsers,
   stockAdjustments = [],
+  branches = [],
+  staffAttendances = [],
+  staffTargets = [],
+  expenseBudgets = [],
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
   const curSym = getActiveCurrencySymbol();
-  const [subTab, setSubTab] = useState<'cashbook' | 'cash_closing' | 'payroll' | 'audit'>(
-    'cashbook'
-  );
+  const [subTab, setSubTab] = useState<
+    'cashbook' | 'pnl' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
+  >('cashbook');
   const [period, setPeriod] = useState<PeriodFilter>('all');
   const [ledgerCsvOpen, setLedgerCsvOpen] = useState(false);
 
@@ -405,6 +421,20 @@ export function ReportsCashbookPage({
             <Wallet className="w-3.5 h-3.5" />
             {L('ওয়ালেট, ক্যাশবুক ও লাভ', 'Wallets, Cashbook & P&L', 'वॉलेट, कैशबुक व लाभ-हानि', 'والٹس، کیش بک اور منافع')}
           </button>
+          {isAdminView && (
+            <button
+              type="button"
+              onClick={() => setSubTab('pnl')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                subTab === 'pnl'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <PieChart className="w-3.5 h-3.5" />
+              {L('লাভ-ক্ষতি ও বাজেট', 'P&L & Budget', 'लाभ-हानि व बजट', 'نفع و نقصان اور بجٹ')}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSubTab('cash_closing')}
@@ -421,6 +451,18 @@ export function ReportsCashbookPage({
               `कैश क्लोज़िंग Z-Report (${cashClosings.length})`,
               `کیش کلوزنگ Z-Report (${cashClosings.length})`
             )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('attendance')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              subTab === 'attendance'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <UserCheck className="w-3.5 h-3.5" />
+            {L('হাজিরা ও কমিশন', 'Attendance & Targets', 'उपस्थिति व लक्ष्य', 'حاضری اور کمیشن')}
           </button>
           {isAdminView && (
             <>
@@ -1471,6 +1513,36 @@ export function ReportsCashbookPage({
             </div>
           </div>
         </div>
+      )}
+
+      {subTab === 'pnl' && isAdminView && (
+        <ProfitLossBudgetPanel
+          lang={lang}
+          orgId={orgId}
+          uid={uid}
+          sales={sales}
+          ledgerEntries={ledgerEntries}
+          payrolls={payrolls}
+          stockAdjustments={stockAdjustments}
+          branches={branches}
+          expenseBudgets={expenseBudgets}
+          onRefresh={onRefresh}
+        />
+      )}
+
+      {subTab === 'attendance' && (
+        <StaffAttendancePanel
+          lang={lang}
+          isAdminView={isAdminView}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          staffUsers={staffUsers}
+          sales={sales}
+          attendances={staffAttendances}
+          targets={staffTargets}
+          onRefresh={onRefresh}
+        />
       )}
 
       <CsvImportModal

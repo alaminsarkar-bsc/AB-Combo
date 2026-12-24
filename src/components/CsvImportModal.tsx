@@ -1,9 +1,24 @@
 import { AlertCircle, CheckCircle2, Download, Upload, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { makeL } from '../i18n';
 import type { LangCode } from '../types';
-import { exportCsvFile, parseCsvRows } from '../utils/format';
+import {
+  applySavedCsvMappingPreset,
+  autoMapHeaders,
+  detectLikelyHeaderRow,
+  inferFieldsFromTemplateHeaders,
+  remapRowsToTemplate,
+  saveCsvMappingPreset,
+  type CsvFieldDef,
+} from '../utils/csvSmartMapper';
+import {
+  detectCsvDelimiter,
+  exportCsvFile,
+  parseCsvRows,
+  type CsvDelimiter,
+} from '../utils/format';
 import { formatUserError } from '../utils/friendlyError';
+import { CsvColumnMapperBox } from './CsvColumnMapperBox';
 
 export interface CsvImportColumn {
   key: string;
@@ -22,6 +37,8 @@ interface CsvImportModalProps<T extends Record<string, unknown>> {
   templateSampleRows: (string | number)[][];
   placeholder?: string;
   previewColumns: CsvImportColumn[];
+  /** Optional custom field definitions overriding auto-inferred aliases */
+  fieldDefs?: CsvFieldDef[];
   parseRows: (rows: string[][]) => { items: T[]; skippedCount: number };
   onImport: (items: T[]) => Promise<number>;
   importButtonLabel?: (count: number) => string;
@@ -38,21 +55,80 @@ export function CsvImportModal<T extends Record<string, unknown>>({
   templateSampleRows,
   placeholder,
   previewColumns,
+  fieldDefs,
   parseRows,
   onImport,
   importButtonLabel,
 }: CsvImportModalProps<T>) {
   const L = makeL(lang);
   const [rawText, setRawText] = useState('');
+  const [delimiter, setDelimiter] = useState<CsvDelimiter | 'auto'>('auto');
+  const [headerOverride, setHeaderOverride] = useState<{ hasHeader: boolean; rowIndex: number } | null>(null);
+  const [mapping, setMapping] = useState<Record<string, number>>({});
+  const [usedSavedPreset, setUsedSavedPreset] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
+  const fields = useMemo(
+    () => fieldDefs || inferFieldsFromTemplateHeaders(templateHeaders),
+    [fieldDefs, templateHeaders]
+  );
+  const presetKey = useMemo(
+    () => templateFilename.replace(/[^a-z0-9_]/gi, '_').toLowerCase(),
+    [templateFilename]
+  );
+
+  const detectedDelimiter = useMemo(
+    () => (rawText.trim() ? detectCsvDelimiter(rawText) : ','),
+    [rawText]
+  );
+
+  const rawRows = useMemo(() => {
+    if (!rawText.trim()) return [] as string[][];
+    return parseCsvRows(rawText, delimiter === 'auto' ? undefined : delimiter);
+  }, [rawText, delimiter]);
+
+  const autoHeaderInfo = useMemo(
+    () => detectLikelyHeaderRow(rawRows, fields),
+    [rawRows, fields]
+  );
+
+  const effectiveHasHeader = headerOverride ? headerOverride.hasHeader : autoHeaderInfo.hasHeader;
+  const effectiveHeaderRowIndex = headerOverride
+    ? Math.min(headerOverride.rowIndex, Math.max(0, rawRows.length - 1))
+    : autoHeaderInfo.headerRowIndex;
+
+  // Auto-map columns whenever raw data, header row, or delimiter changes
+  useEffect(() => {
+    if (rawRows.length === 0) {
+      setMapping({});
+      setUsedSavedPreset(false);
+      return;
+    }
+    const headers = effectiveHasHeader ? rawRows[effectiveHeaderRowIndex] || [] : rawRows[0] || [];
+    const autoMap = autoMapHeaders(headers, fields, effectiveHasHeader);
+    if (effectiveHasHeader) {
+      const restored = applySavedCsvMappingPreset(presetKey, headers, fields, autoMap);
+      if (restored) {
+        setMapping(restored);
+        setUsedSavedPreset(true);
+        return;
+      }
+    }
+    setMapping(autoMap);
+    setUsedSavedPreset(false);
+  }, [rawRows, effectiveHasHeader, effectiveHeaderRowIndex, fields, presetKey]);
+
+  const dataRows = useMemo(() => {
+    if (rawRows.length === 0) return [] as string[][];
+    return effectiveHasHeader ? rawRows.slice(effectiveHeaderRowIndex + 1) : rawRows;
+  }, [rawRows, effectiveHasHeader, effectiveHeaderRowIndex]);
+
   const parsed = useMemo(() => {
-    if (!rawText.trim()) return { items: [] as T[], skippedCount: 0 };
-    const rows = parseCsvRows(rawText);
-    if (rows.length === 0) return { items: [] as T[], skippedCount: 0 };
-    return parseRows(rows);
-  }, [rawText, parseRows]);
+    if (dataRows.length === 0) return { items: [] as T[], skippedCount: 0 };
+    const remapped = remapRowsToTemplate(dataRows, mapping, fields);
+    return parseRows([templateHeaders, ...remapped]);
+  }, [dataRows, mapping, fields, templateHeaders, parseRows]);
 
   if (!open) return null;
 
@@ -65,6 +141,8 @@ export function CsvImportModal<T extends Record<string, unknown>>({
     const file = e.target.files?.[0];
     if (!file) return;
     setStatusMsg(null);
+    setHeaderOverride(null);
+    setDelimiter('auto');
     const reader = new FileReader();
     reader.onload = () => {
       setRawText(String(reader.result || ''));
@@ -73,11 +151,38 @@ export function CsvImportModal<T extends Record<string, unknown>>({
     e.target.value = '';
   };
 
+  const handleMappingChange = (fieldKey: string, colIdx: number) => {
+    setUsedSavedPreset(false);
+    setMapping((prev) => {
+      const next = { ...prev, [fieldKey]: colIdx };
+      if (effectiveHasHeader && rawRows[effectiveHeaderRowIndex]) {
+        saveCsvMappingPreset(presetKey, rawRows[effectiveHeaderRowIndex], next);
+      }
+      return next;
+    });
+  };
+
+  const handleResetAutoMap = () => {
+    if (rawRows.length === 0) return;
+    const headers = effectiveHasHeader ? rawRows[effectiveHeaderRowIndex] || [] : rawRows[0] || [];
+    const autoMap = autoMapHeaders(headers, fields, effectiveHasHeader);
+    setMapping(autoMap);
+    setUsedSavedPreset(false);
+    try {
+      localStorage.removeItem(`hishabdesk_csv_map_v1_${presetKey}`);
+    } catch {
+      // ignore
+    }
+  };
+
   const handleConfirm = async () => {
     if (parsed.items.length === 0) return;
     setBusy(true);
     setStatusMsg(null);
     try {
+      if (effectiveHasHeader && rawRows[effectiveHeaderRowIndex]) {
+        saveCsvMappingPreset(presetKey, rawRows[effectiveHeaderRowIndex], mapping);
+      }
       const count = await onImport(parsed.items);
       setStatusMsg({
         type: 'ok',
@@ -89,6 +194,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
         ),
       });
       setRawText('');
+      setHeaderOverride(null);
     } catch (err) {
       setStatusMsg({
         type: 'err',
@@ -110,8 +216,8 @@ export function CsvImportModal<T extends Record<string, unknown>>({
 
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto no-print">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl overflow-hidden my-8 shadow-xl">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-4xl overflow-hidden my-8 shadow-xl max-h-[92vh] flex flex-col">
+        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
           <div className="min-w-0">
             <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
               {title}
@@ -129,16 +235,16 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs">
+        <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
           {/* Step 1: Sample template download */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
             <div className="min-w-0 flex-1">
               <div className="font-semibold text-slate-900 dark:text-white">
                 {L(
-                  '১. স্যাম্পল CSV টেমপ্লেট ডাউনলোড করুন বা সরাসরি ফাইল আপলোড করুন',
-                  '1. Download Sample CSV Template or Upload .csv File',
-                  '1. सैंपल CSV टेम्पलेट डाउनलोड करें या .csv फ़ाइल अपलोड करें',
-                  '1. سیمپل CSV ٹیمپلیٹ ڈاؤن لوڈ کریں یا .csv فائل اپ لوڈ کریں'
+                  '১. যেকোনো সফটওয়্যারের CSV / TSV ফাইল আপলোড করুন (কলাম মিল না থাকলেও হবে)',
+                  '1. Upload Any Software CSV / TSV File (No Exact Header Match Needed)',
+                  '1. किसी भी सॉफ्टवेयर की CSV / TSV फ़ाइल अपलोड करें',
+                  '1. کسی بھی سافٹ ویئر کی CSV / TSV فائل اپ لوڈ کریں'
                 )}
               </div>
               <div className="text-[11px] text-slate-500 mt-0.5 break-words">
@@ -160,11 +266,11 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           {/* Step 2: File picker */}
           <div className="space-y-1.5">
             <label className="block font-medium text-slate-700 dark:text-slate-300">
-              {L('২. .CSV ফাইল নির্বাচন করুন (Excel → Save As CSV)', '2. Choose .CSV File', '2. .CSV फ़ाइल चुनें', '2. .CSV فائل منتخب کریں')}
+              {L('২. .CSV / .TSV ফাইল নির্বাচন করুন (Excel / Google Sheets / অন্য ERP থেকে এক্সপোর্ট)', '2. Choose .CSV / .TSV File (From Excel, Sheets, or Any ERP)', '2. .CSV / .TSV फ़ाइल चुनें', '2. .CSV / .TSV فائل منتخب کریں')}
             </label>
             <input
               type="file"
-              accept=".csv,text/csv"
+              accept=".csv,.tsv,.txt,text/csv,text/tab-separated-values"
               onChange={handleFileChange}
               className="block w-full text-xs text-slate-600 dark:text-slate-300 file:me-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 dark:file:border-slate-700 file:bg-slate-100 dark:file:bg-slate-800 file:text-xs file:font-semibold file:text-slate-800 dark:file:text-slate-200 hover:file:bg-slate-200 dark:hover:file:bg-slate-700"
             />
@@ -173,19 +279,39 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           {/* Step 3: Paste raw text */}
           <div className="space-y-1.5">
             <label className="block font-medium text-slate-700 dark:text-slate-300">
-              {L('অথবা সরাসরি CSV লাইন পেস্ট করুন', 'Or Paste CSV Rows Directly', 'या सीधे CSV पंक्तियां पेस्ट करें', 'یا براہ راست CSV سطریں پیسٹ کریں')}
+              {L('অথবা Excel / Google Sheets থেকে সরাসরি কপি-পেস্ট করুন', 'Or Paste Directly From Excel / Google Sheets / CSV', 'या Excel / Google Sheets से सीधे पेस्ट करें', 'یا Excel / Google Sheets سے براہ راست پیسٹ کریں')}
             </label>
             <textarea
-              rows={5}
+              rows={4}
               value={rawText}
               onChange={(e) => {
                 setRawText(e.target.value);
+                setHeaderOverride(null);
                 if (statusMsg) setStatusMsg(null);
               }}
               placeholder={placeholder || templateHeaders.join(',')}
-              className="w-full p-2.5 font-mono text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full p-2.5 text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 focus:outline-none focus:ring-2 focus:ring-blue-500 tabular-nums"
             />
           </div>
+
+          {/* Step 4: Smart Column Mapper */}
+          {rawRows.length > 0 && (
+            <CsvColumnMapperBox
+              lang={lang}
+              rawRows={rawRows}
+              fields={fields}
+              delimiter={delimiter}
+              detectedDelimiter={detectedDelimiter}
+              onDelimiterChange={setDelimiter}
+              hasHeader={effectiveHasHeader}
+              headerRowIndex={effectiveHeaderRowIndex}
+              onHeaderModeChange={(h, rIdx) => setHeaderOverride({ hasHeader: h, rowIndex: rIdx })}
+              mapping={mapping}
+              onMappingChange={handleMappingChange}
+              onResetAutoMap={handleResetAutoMap}
+              usedSavedPreset={usedSavedPreset}
+            />
+          )}
 
           {/* Preview Table */}
           {parsed.items.length > 0 && (
@@ -194,7 +320,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
                 <span className="text-slate-900 dark:text-white">
                   {L(
                     `প্রিভিউ প্রস্তুত: ${parsed.items.length}টি সারি শনাক্ত হয়েছে`,
-                    `Preview Ready: ${parsed.items.length} row(s) detected`,
+                    `Preview Ready: ${parsed.items.length} row(s) ready`,
                     `प्रीव्यू तैयार: ${parsed.items.length} पंक्तियां मिलीं`,
                     `پری ویو تیار: ${parsed.items.length} قطاریں ملیں`
                   )}
@@ -228,7 +354,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
                             key={col.key}
                             className={`px-2.5 py-1.5 ${
                               col.align === 'right'
-                                ? 'text-end font-mono tabular-nums'
+                                ? 'text-end tabular-nums'
                                 : 'text-start'
                             }`}
                           >
@@ -248,10 +374,10 @@ export function CsvImportModal<T extends Record<string, unknown>>({
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>
                 {L(
-                  'কোনো বৈধ সারি পাওয়া যায়নি। স্যাম্পল CSV ফরম্যাট মিলিয়ে দেখুন।',
-                  'No valid rows detected. Please match the sample CSV columns.',
-                  'कोई वैध पंक्ति नहीं मिली। कृपया सैंपल CSV कॉलम मिलाएं।',
-                  'کوئی درست قطار نہیں ملی۔ براہ کرم سیمپل CSV کالم ملائیں۔'
+                  'কোনো বৈধ সারি পাওয়া যায়নি। উপরের কলাম ম্যাপিং বক্সে প্রয়োজনীয় কলামগুলো ঠিকভাবে সিলেক্ট করুন।',
+                  'No valid rows yet. Please map the required columns in the Smart Column Mapping box above.',
+                  'कोई वैध पंक्ति नहीं मिली। कृपया ऊपर कॉलम मैपिंग बॉक्स में कॉलम सही से चुनें।',
+                  'کوئی درست قطار نہیں ملی۔ براہ کرم اوپر کالم میپنگ باکس میں کالم درست منتخب کریں۔'
                 )}
               </span>
             </div>
@@ -275,7 +401,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           )}
         </div>
 
-        <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2">
+        <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
           <button
             type="button"
             onClick={handleClose}
@@ -293,13 +419,13 @@ export function CsvImportModal<T extends Record<string, unknown>>({
             {busy
               ? L('ইমপোর্ট হচ্ছে...', 'Importing...', 'आयात हो रहा है...', 'امپورٹ ہو رہا ہے...')
               : importButtonLabel
-              ? importButtonLabel(parsed.items.length)
-              : L(
-                  `${parsed.items.length}টি রেকর্ড ইমপোর্ট করুন`,
-                  `Import ${parsed.items.length} Row(s)`,
-                  `${parsed.items.length} रिकॉर्ड आयात करें`,
-                  `${parsed.items.length} ریکارڈ امپورٹ کریں`
-                )}
+                ? importButtonLabel(parsed.items.length)
+                : L(
+                    `${parsed.items.length}টি রেকর্ড ইমপোর্ট করুন`,
+                    `Import ${parsed.items.length} Row(s)`,
+                    `${parsed.items.length} रिकॉर्ड आयात करें`,
+                    `${parsed.items.length} ریکارڈ امپورٹ کریں`
+                  )}
           </button>
         </div>
       </div>

@@ -181,6 +181,81 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidQuotation(data) {
+      return data.keys().hasAll(['orgId', 'quoteNo', 'saleType', 'customerName', 'items', 'subtotal', 'discount', 'courierCharge', 'grandTotal', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'quoteNo', 'saleType', 'branchId', 'branchName', 'customerId', 'customerName', 'customerShop', 'customerPhone', 'district', 'items', 'subtotal', 'discount', 'vatPercent', 'vatAmount', 'courierCharge', 'grandTotal', 'validUntil', 'status', 'convertedMemoNo', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.quoteNo is string && data.quoteNo.size() >= 2 && data.quoteNo.size() <= 40
+        && data.saleType in ['wholesale', 'retail']
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 128))
+        && (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 100))
+        && (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128))
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120
+        && (!('customerShop' in data) || (data.customerShop is string && data.customerShop.size() <= 140))
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30))
+        && (!('district' in data) || (data.district is string && data.district.size() <= 60))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && data.subtotal is number && data.subtotal >= 0
+        && data.discount is number && data.discount >= 0
+        && (!('vatPercent' in data) || (data.vatPercent is number && data.vatPercent >= 0 && data.vatPercent <= 50))
+        && (!('vatAmount' in data) || (data.vatAmount is number && data.vatAmount >= 0))
+        && data.courierCharge is number && data.courierCharge >= 0
+        && data.grandTotal is number && data.grandTotal >= 0
+        && (!('validUntil' in data) || (data.validUntil is string && data.validUntil.size() <= 20))
+        && data.status in ['draft', 'sent', 'accepted', 'converted', 'cancelled']
+        && (!('convertedMemoNo' in data) || (data.convertedMemoNo is string && data.convertedMemoNo.size() <= 40))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 400))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffAttendance(data) {
+      return data.keys().hasAll(['orgId', 'staffUid', 'staffName', 'date', 'status', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'staffUid', 'staffName', 'date', 'status', 'checkInTime', 'checkOutTime', 'note', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.staffUid)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.status in ['present', 'late', 'half_day', 'absent', 'leave']
+        && (!('checkInTime' in data) || (data.checkInTime is string && data.checkInTime.size() <= 10))
+        && (!('checkOutTime' in data) || (data.checkOutTime is string && data.checkOutTime.size() <= 10))
+        && (!('note' in data) || (data.note is string && data.note.size() <= 200))
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidStaffTarget(data) {
+      return data.keys().hasAll(['orgId', 'staffUid', 'staffName', 'month', 'dailyTargetBdt', 'monthlyTargetBdt', 'commissionPct', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'staffUid', 'staffName', 'month', 'dailyTargetBdt', 'monthlyTargetBdt', 'commissionPct', 'notes', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.staffUid)
+        && data.staffName is string && data.staffName.size() >= 1 && data.staffName.size() <= 120
+        && data.month is string && data.month.size() == 7 && data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.dailyTargetBdt is number && data.dailyTargetBdt >= 0 && data.dailyTargetBdt <= 100000000
+        && data.monthlyTargetBdt is number && data.monthlyTargetBdt >= 0 && data.monthlyTargetBdt <= 1000000000
+        && data.commissionPct is number && data.commissionPct >= 0 && data.commissionPct <= 50
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 200))
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidExpenseBudget(data) {
+      return data.keys().hasAll(['orgId', 'month', 'totalBudgetBdt', 'categoryLimits', 'updatedBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'month', 'totalBudgetBdt', 'categoryLimits', 'notes', 'updatedBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.month is string && data.month.size() == 7 && data.month.matches('^[0-9]{4}-[0-9]{2}$')
+        && data.totalBudgetBdt is number && data.totalBudgetBdt >= 0 && data.totalBudgetBdt <= 1000000000
+        && data.categoryLimits is map && data.categoryLimits.size() <= 25
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.updatedBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
     function isValidUserProfile(data) {
       return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'active', 'orgId', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'designation', 'assignedBranchId', 'assignedBranchName', 'photoUrl', 'bio', 'phone', 'location', 'active', 'orgId', 'createdAt', 'updatedAt'])
@@ -1317,6 +1392,87 @@ service cloud.firestore {
         && incoming().updatedBy == request.auth.uid
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(configId) && isSuperAdmin();
+    }
+
+    match /quotations/{quoteId} {
+      allow get: if isValidId(quoteId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(quoteId)
+        && isOrgMember(incoming().orgId)
+        && isValidQuotation(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(quoteId)
+        && isOrgMember(existing().orgId)
+        && isValidQuotation(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(quoteId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /staff_attendance/{attId} {
+      allow get: if isValidId(attId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(attId)
+        && isOrgMember(incoming().orgId)
+        && isValidStaffAttendance(incoming())
+        && (isOrgAdmin(incoming().orgId) || incoming().staffUid == request.auth.uid)
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(attId)
+        && isOrgMember(existing().orgId)
+        && isValidStaffAttendance(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().staffUid == existing().staffUid
+        && incoming().createdBy == existing().createdBy
+        && (isOrgAdmin(existing().orgId) || existing().staffUid == request.auth.uid)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(attId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /staff_targets/{targetId} {
+      allow get: if isValidId(targetId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(targetId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidStaffTarget(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(targetId)
+        && isOrgAdmin(existing().orgId)
+        && isValidStaffTarget(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().staffUid == existing().staffUid
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(targetId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /expense_budgets/{budgetId} {
+      allow get: if isValidId(budgetId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(budgetId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidExpenseBudget(incoming())
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(budgetId)
+        && isOrgAdmin(existing().orgId)
+        && isValidExpenseBudget(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().month == existing().month
+        && incoming().updatedBy == request.auth.uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(budgetId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
   }
 }

@@ -411,8 +411,145 @@ export function buildDueWhatsAppText(
   ].filter(Boolean).join('\n');
 }
 
-export function parseCsvRows(csvText: string): string[][] {
+const UNICODE_DIGIT_MAP: Record<string, string> = {
+  '০': '0', '১': '1', '২': '2', '৩': '3', '৪': '4',
+  '৫': '5', '৬': '6', '৭': '7', '৮': '8', '৯': '9',
+  '०': '0', '१': '1', '२': '2', '३': '3', '४': '4',
+  '५': '5', '६': '6', '७': '7', '८': '8', '९': '9',
+  '٠': '0', '١': '1', '٢': '2', '٣': '3', '٤': '4',
+  '٥': '5', '٦': '6', '٧': '7', '٨': '8', '٩': '9',
+};
+
+export function normalizeDigitsToAscii(input: string): string {
+  return String(input || '').replace(/[০-৯०-९٠-٩]/g, (ch) => UNICODE_DIGIT_MAP[ch] ?? ch);
+}
+
+/**
+ * Parses messy numeric values exported from any ERP/POS/Excel file:
+ * e.g. "৳ 1,250.50", "১,২০০/-", "BDT 450", "(300)", "25 pcs", "USD 12.5"
+ */
+export function parseFlexibleNumber(raw: unknown): number {
+  if (typeof raw === 'number') {
+    return Number.isFinite(raw) ? raw : 0;
+  }
+  const str0 = normalizeDigitsToAscii(String(raw ?? '')).trim();
+  if (!str0) return 0;
+
+  // Parentheses indicate negative accounting values, e.g. "(1,250)" -> -1250
+  const isParenNeg = /^\(.*\)$/.test(str0);
+  let cleaned = str0
+    .replace(/^\(|\)$/g, '')
+    .replace(/\/-+$/g, '')
+    .replace(/[,_\s\u00A0]+/g, '')
+    .replace(/[৳₹$€£¥฿₩₫]/g, '')
+    .replace(/(bdt|tk|taka|rs|inr|usd|eur|gbp|rmb|cny|aed|sar|pkr|pcs|pc|piece|pieces|unit|units|box|boxes|ctn|carton|dz|dozen|kg|gm|g|ltr|l|set|pair|pkt|pack|day|days|ডজন|পিস|কেজি|টাকা)/gi, '');
+
+  // Handle European decimal format like "1.250,50" vs standard "1,250.50"
+  if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(str0.trim())) {
+    cleaned = str0.trim().replace(/\./g, '').replace(',', '.');
+  } else {
+    cleaned = cleaned.replace(/[^0-9.\-+]/g, '');
+  }
+
+  // Keep only the first decimal dot if stray dots remain
+  const firstDot = cleaned.indexOf('.');
+  if (firstDot >= 0) {
+    cleaned = cleaned.slice(0, firstDot + 1) + cleaned.slice(firstDot + 1).replace(/\./g, '');
+  }
+  const num = Number(cleaned);
+  if (!Number.isFinite(num)) return 0;
+  return isParenNeg ? -Math.abs(num) : num;
+}
+
+/**
+ * Normalizes common exported date formats into YYYY-MM-DD (returns '' if invalid).
+ * Handles: 2026-12-25, 25/12/2026, 25-12-2026, 2026/12/25, 12/25/2026, 25.12.2026
+ */
+export function normalizeFlexibleDate(raw: unknown): string {
+  const s = normalizeDigitsToAscii(String(raw ?? '')).trim();
+  if (!s) return '';
+
+  // ISO or YYYY/MM/DD or YYYY-MM-DDTHH:mm...
+  const isoMatch = s.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (isoMatch) {
+    const y = isoMatch[1];
+    const m = isoMatch[2].padStart(2, '0');
+    const d = isoMatch[3].padStart(2, '0');
+    if (Number(m) >= 1 && Number(m) <= 12 && Number(d) >= 1 && Number(d) <= 31) {
+      return `${y}-${m}-${d}`;
+    }
+  }
+
+  // DD/MM/YYYY, DD-MM-YYYY, DD.MM.YYYY or MM/DD/YYYY (when middle > 12)
+  const dmyMatch = s.match(/^(\d{1,2})[-/.](\d{1,2})[-/.](\d{2,4})/);
+  if (dmyMatch) {
+    let a = Number(dmyMatch[1]);
+    let b = Number(dmyMatch[2]);
+    let yearStr = dmyMatch[3];
+    if (yearStr.length === 2) yearStr = `20${yearStr}`;
+    if (a <= 12 && b > 12) {
+      const tmp = a;
+      a = b;
+      b = tmp;
+    }
+    if (a >= 1 && a <= 31 && b >= 1 && b <= 12) {
+      return `${yearStr}-${String(b).padStart(2, '0')}-${String(a).padStart(2, '0')}`;
+    }
+  }
+
+  return '';
+}
+
+export type CsvDelimiter = ',' | ';' | '\t' | '|';
+
+export function detectCsvDelimiter(csvText: string): CsvDelimiter {
+  const sampleLines = csvText
+    .replace(/^\uFEFF/, '')
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0)
+    .slice(0, 8);
+  if (sampleLines.length === 0) return ',';
+
+  const candidates: CsvDelimiter[] = [',', ';', '\t', '|'];
+  let bestDelim: CsvDelimiter = ',';
+  let bestScore = -1;
+
+  for (const delim of candidates) {
+    const counts = sampleLines.map((line) => {
+      let inQ = false;
+      let count = 0;
+      for (let i = 0; i < line.length; i += 1) {
+        const ch = line[i];
+        if (ch === '"') {
+          if (inQ && line[i + 1] === '"') {
+            i += 1;
+          } else {
+            inQ = !inQ;
+          }
+        } else if (!inQ && ch === delim) {
+          count += 1;
+        }
+      }
+      return count;
+    });
+    const nonZero = counts.filter((c) => c > 0);
+    if (nonZero.length === 0) continue;
+    const avg = nonZero.reduce((s, c) => s + c, 0) / nonZero.length;
+    const consistent = nonZero.filter((c) => c === Math.round(avg)).length;
+    const score = avg * 10 + consistent * 15;
+    if (score > bestScore) {
+      bestScore = score;
+      bestDelim = delim;
+    }
+  }
+
+  return bestDelim;
+}
+
+export function parseCsvRows(csvText: string, delimiterOverride?: CsvDelimiter): string[][] {
   const clean = csvText.replace(/^\uFEFF/, '');
+  const delim = delimiterOverride || detectCsvDelimiter(clean);
   const rows: string[][] = [];
   let currentRow: string[] = [];
   let currentField = '';
@@ -436,7 +573,7 @@ export function parseCsvRows(csvText: string): string[][] {
 
     if (ch === '"') {
       inQuotes = true;
-    } else if (ch === ',') {
+    } else if (ch === delim) {
       currentRow.push(currentField.trim());
       currentField = '';
     } else if (ch === '\r' && next === '\n') {
@@ -462,4 +599,3 @@ export function parseCsvRows(csvText: string): string[][] {
 
   return rows;
 }
-

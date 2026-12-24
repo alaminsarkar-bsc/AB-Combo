@@ -1,7 +1,8 @@
 import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
-import { doc, onSnapshot } from 'firebase/firestore';
+import { collection, doc, onSnapshot } from 'firebase/firestore';
 import {
   BarChart3,
+  BellRing,
   BookOpen,
   Building2,
   CloudUpload,
@@ -91,6 +92,7 @@ import {
   fetchBranches,
   fetchCashClosings,
   fetchDealers,
+  fetchExpenseBudgets,
   fetchLedgerEntries,
   fetchLocalPurchases,
   fetchPayrolls,
@@ -99,10 +101,13 @@ import {
   fetchProductBundles,
   fetchPurchaseOrders,
   fetchPurchaseReturns,
+  fetchQuotations,
   fetchRmaClaims,
   fetchSales,
   fetchShipments,
   fetchShopTenant,
+  fetchStaffAttendance,
+  fetchStaffTargets,
   fetchStockAdjustments,
   fetchStockMovements,
   fetchStockTransfers,
@@ -125,6 +130,7 @@ import type {
   CashClosing,
   ChinaShipment,
   Dealer,
+  ExpenseBudget,
   LangCode,
   LedgerTransaction,
   LocalPurchase,
@@ -134,10 +140,13 @@ import type {
   ProductBundle,
   PurchaseOrder,
   PurchaseReturn,
+  Quotation,
   RmaClaim,
   SaleMemo,
   ShopTenant,
+  StaffAttendance,
   StaffPayroll,
+  StaffTarget,
   StockAdjustment,
   StockMovement,
   StockTransfer,
@@ -265,7 +274,7 @@ export default function App() {
   const [hasLoadedWorkspace, setHasLoadedWorkspace] = useState(false);
   const [syncProgress, setSyncProgress] = useState<{ done: number; total: number }>({
     done: 0,
-    total: 20,
+    total: 24,
   });
   const [failedCollections, setFailedCollections] = useState<string[]>([]);
   const [dataErrorDetail, setDataErrorDetail] = useState('');
@@ -293,6 +302,12 @@ export default function App() {
   const [stockMovements, setStockMovements] = useState<StockMovement[]>([]);
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [productBundles, setProductBundles] = useState<ProductBundle[]>([]);
+  const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [staffAttendances, setStaffAttendances] = useState<StaffAttendance[]>([]);
+  const [staffTargets, setStaffTargets] = useState<StaffTarget[]>([]);
+  const [expenseBudgets, setExpenseBudgets] = useState<ExpenseBudget[]>([]);
+  const [adminPendingTrxCount, setAdminPendingTrxCount] = useState(0);
+  const [adminExpiringCount, setAdminExpiringCount] = useState(0);
 
   // Print Modal state
   const [printSale, setPrintSale] = useState<SaleMemo | null>(null);
@@ -431,11 +446,44 @@ export default function App() {
     return () => unsub();
   }, [firebaseUser, profile?.active, profile?.orgId, isSuperAdmin, shopSummary.isActive]);
 
+  // Live payment TrxID & expiring-soon counter ONLY for Super Admin
+  useEffect(() => {
+    if (!firebaseUser || !isSuperAdmin) {
+      setAdminPendingTrxCount(0);
+      setAdminExpiringCount(0);
+      return;
+    }
+    const unsub = onSnapshot(
+      collection(db, 'shops'),
+      (snap) => {
+        let pending = 0;
+        let expiring = 0;
+        snap.docs.forEach((d) => {
+          const s = { ...(d.data() as ShopTenant), id: d.id };
+          if (s.id === DEFAULT_ORG_ID || s.plan === 'owner_lifetime') return;
+          const sum = getShopStatusSummary(s);
+          if (s.paymentTrxId && (s.plan === 'trial' || !sum.isActive)) {
+            pending += 1;
+          }
+          if (sum.isActive && sum.daysLeft >= 0 && sum.daysLeft <= 7) {
+            expiring += 1;
+          }
+        });
+        setAdminPendingTrxCount(pending);
+        setAdminExpiringCount(expiring);
+      },
+      () => {
+        // Silent listener error; Super Admin tab still refreshes manually
+      }
+    );
+    return () => unsub();
+  }, [firebaseUser, isSuperAdmin]);
+
   const refreshAllData = useCallback(async () => {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
     const orgId = profile.orgId;
     const isAdmin = profile.role === 'admin';
-    const totalTasks = isAdmin ? 20 : 17;
+    const totalTasks = isAdmin ? 24 : 20;
     let completedTasks = 0;
     setDataLoading(true);
     setSyncProgress({ done: 0, total: totalTasks });
@@ -477,6 +525,10 @@ export default function App() {
         stMov,
         pos,
         bndls,
+        qts,
+        atts,
+        tgts,
+        bdgs,
       ] = await Promise.all([
         readOrTrack<StoreSettings>(
           'settings',
@@ -502,6 +554,10 @@ export default function App() {
         readOrTrack('stock_movements', fetchStockMovements(orgId), []),
         readOrTrack('purchase_orders', fetchPurchaseOrders(orgId), []),
         readOrTrack('product_bundles', fetchProductBundles(orgId), []),
+        readOrTrack('quotations', fetchQuotations(orgId), []),
+        readOrTrack('staff_attendance', fetchStaffAttendance(orgId), []),
+        readOrTrack('staff_targets', fetchStaffTargets(orgId), []),
+        isAdmin ? readOrTrack('expense_budgets', fetchExpenseBudgets(orgId), []) : Promise.resolve([]),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -523,6 +579,10 @@ export default function App() {
       setStockMovements(stMov);
       setPurchaseOrders(pos);
       setProductBundles(bndls);
+      setQuotations(qts);
+      setStaffAttendances(atts);
+      setStaffTargets(tgts);
+      setExpenseBudgets(bdgs);
 
       if (failedLabels.length > 0) {
         setFailedCollections(failedLabels);
@@ -557,7 +617,7 @@ export default function App() {
     setFailedCollections([]);
     setDataErrorDetail('');
     setHasLoadedWorkspace(false);
-    setSyncProgress({ done: 0, total: 20 });
+    setSyncProgress({ done: 0, total: 24 });
     setActiveTab('dashboard');
     setProducts([]);
     setDealers([]);
@@ -578,6 +638,12 @@ export default function App() {
     setStockMovements([]);
     setPurchaseOrders([]);
     setProductBundles([]);
+    setQuotations([]);
+    setStaffAttendances([]);
+    setStaffTargets([]);
+    setExpenseBudgets([]);
+    setAdminPendingTrxCount(0);
+    setAdminExpiringCount(0);
     setLockedDeleteOpen(false);
   };
 
@@ -1477,7 +1543,12 @@ export default function App() {
                 }`}
               >
                 <Icon className={`w-4 h-4 shrink-0 ${active ? 'text-white' : 'text-slate-400'}`} />
-                <span className="truncate">{item.label}</span>
+                <span className="truncate flex-1 text-start">{item.label}</span>
+                {item.id === 'super_admin' && adminPendingTrxCount > 0 && (
+                  <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                    {adminPendingTrxCount}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1650,7 +1721,12 @@ export default function App() {
                     }`}
                   >
                     <Icon className="w-4 h-4 shrink-0" />
-                    <span className="truncate">{item.label}</span>
+                    <span className="truncate flex-1 text-start">{item.label}</span>
+                    {item.id === 'super_admin' && adminPendingTrxCount > 0 && (
+                      <span className="shrink-0 min-w-[20px] h-5 px-1.5 rounded-md bg-amber-500 text-slate-950 text-[10px] font-bold inline-flex items-center justify-center tabular-nums">
+                        {adminPendingTrxCount}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -1940,6 +2016,44 @@ export default function App() {
               </button>
             </div>
           )}
+          {isSuperAdmin &&
+            activeTab !== 'super_admin' &&
+            (adminPendingTrxCount > 0 || adminExpiringCount > 0) && (
+              <div className="no-print mb-4 p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 flex flex-wrap items-center justify-between gap-3 text-xs text-amber-950 dark:text-amber-100">
+                <div className="flex items-center gap-2 font-medium flex-1 min-w-[220px]">
+                  <BellRing className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>
+                    {adminPendingTrxCount > 0 && adminExpiringCount > 0
+                      ? L(
+                          `${adminPendingTrxCount}টি নতুন পেমেন্ট TrxID যাচাইয়ের অপেক্ষায় এবং ${adminExpiringCount}টি দোকানের মেয়াদ ৭ দিনের মধ্যে শেষ হচ্ছে।`,
+                          `${adminPendingTrxCount} new payment TrxID(s) pending review and ${adminExpiringCount} shop(s) expiring within 7 days.`,
+                          `${adminPendingTrxCount} नए भुगतान TrxID समीक्षा में हैं और ${adminExpiringCount} दुकानें 7 दिनों में समाप्त हो रही हैं।`,
+                          `${adminPendingTrxCount} نئے ادائیگی TrxID جائزے کے منتظر ہیں اور ${adminExpiringCount} دکانیں 7 دن میں ختم ہو رہی ہیں۔`
+                        )
+                      : adminPendingTrxCount > 0
+                        ? L(
+                            `${adminPendingTrxCount}টি নতুন পেমেন্ট TrxID যাচাইয়ের অপেক্ষায় আছে।`,
+                            `${adminPendingTrxCount} new payment TrxID(s) waiting for approval.`,
+                            `${adminPendingTrxCount} नए भुगतान TrxID स्वीकृति की प्रतीक्षा में हैं।`,
+                            `${adminPendingTrxCount} نئے ادائیگی TrxID منظوری کے منتظر ہیں۔`
+                          )
+                        : L(
+                            `${adminExpiringCount}টি দোকানের মেয়াদ আগামী ৭ দিনের মধ্যে শেষ হচ্ছে।`,
+                            `${adminExpiringCount} active shop(s) expiring within 7 days.`,
+                            `${adminExpiringCount} सक्रिय दुकानें 7 दिनों में समाप्त हो रही हैं।`,
+                            `${adminExpiringCount} فعال دکانیں 7 دن میں ختم ہو رہی ہیں۔`
+                          )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('super_admin')}
+                  className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 text-white font-semibold rounded-lg whitespace-nowrap shrink-0"
+                >
+                  {L('সুপার অ্যাডমিনে দেখুন', 'Open Super Admin', 'सुपर एडमिन खोलें', 'سپر ایڈمن کھولیں')}
+                </button>
+              </div>
+            )}
           <TabGuideBar
             tab={activeTab}
             lang={lang}
@@ -1995,6 +2109,7 @@ export default function App() {
               }
               dealers={dealers}
               sales={sales}
+              quotations={quotations}
               bundles={productBundles}
               onRefresh={refreshAllData}
               onPrintSale={openPrintModal}
@@ -2109,6 +2224,10 @@ export default function App() {
               cashClosings={cashClosings}
               staffUsers={staffUsers}
               stockAdjustments={stockAdjustments}
+              branches={branches}
+              staffAttendances={staffAttendances}
+              staffTargets={staffTargets}
+              expenseBudgets={expenseBudgets}
               onRefresh={refreshAllData}
             />
           )}

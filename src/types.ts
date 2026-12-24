@@ -686,6 +686,81 @@ export interface ProductBundle {
   updatedAt?: Timestamp;
 }
 
+export type QuotationStatus = 'draft' | 'sent' | 'accepted' | 'converted' | 'cancelled';
+
+export interface Quotation {
+  id: string;
+  orgId: string;
+  quoteNo: string;
+  saleType: 'wholesale' | 'retail';
+  branchId?: string;
+  branchName?: string;
+  customerId?: string;
+  customerName: string;
+  customerShop?: string;
+  customerPhone?: string;
+  district?: string;
+  items: SaleMemoItem[];
+  subtotal: number;
+  discount: number;
+  vatPercent?: number;
+  vatAmount?: number;
+  courierCharge: number;
+  grandTotal: number;
+  validUntil?: string;
+  status: QuotationStatus;
+  convertedMemoNo?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type AttendanceStatus = 'present' | 'late' | 'half_day' | 'absent' | 'leave';
+
+export interface StaffAttendance {
+  id: string;
+  orgId: string;
+  staffUid: string;
+  staffName: string;
+  date: string; // YYYY-MM-DD
+  status: AttendanceStatus;
+  checkInTime?: string; // HH:MM
+  checkOutTime?: string; // HH:MM
+  note?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface StaffTarget {
+  id: string;
+  orgId: string;
+  staffUid: string;
+  staffName: string;
+  month: string; // YYYY-MM
+  dailyTargetBdt: number;
+  monthlyTargetBdt: number;
+  commissionPct: number;
+  notes?: string;
+  updatedBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ExpenseBudget {
+  id: string;
+  orgId: string;
+  month: string; // YYYY-MM
+  totalBudgetBdt: number;
+  categoryLimits: Record<string, number>;
+  notes?: string;
+  updatedBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 export const BRANDS = [
   'Samsung',
   'Apple',

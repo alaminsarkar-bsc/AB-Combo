@@ -1,5 +1,6 @@
 import {
   Ban,
+  BellRing,
   Building2,
   CalendarPlus,
   Check,
@@ -95,7 +96,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
   // Shops filters
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<
-    'all' | 'payment_submitted' | 'pending' | 'active' | 'expired' | 'suspended'
+    'all' | 'payment_submitted' | 'pending' | 'expiring_7d' | 'active' | 'expired' | 'suspended'
   >('all');
   const [businessFilter, setBusinessFilter] = useState<string>('all');
 
@@ -170,12 +171,48 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
     [subscriberShops]
   );
 
+  const expiringSoonShops = useMemo(
+    () =>
+      subscriberShops
+        .map((shop) => ({ shop, sum: getShopStatusSummary(shop) }))
+        .filter(({ sum }) => sum.isActive && sum.daysLeft >= 0 && sum.daysLeft <= 7)
+        .sort((a, b) => a.sum.daysLeft - b.sum.daysLeft),
+    [subscriberShops]
+  );
+
+  const paymentSubmittedAlerts = useMemo(
+    () =>
+      subscriberShops.filter((s) => {
+        const sum = getShopStatusSummary(s);
+        return Boolean(s.paymentTrxId) && (s.plan === 'trial' || !sum.isActive);
+      }),
+    [subscriberShops]
+  );
+
+  const buildRenewalWhatsAppHref = (shop: ShopTenant, daysLeft: number, isExpired: boolean) => {
+    const wa = normalizePhoneForWa(shop.phone);
+    if (!wa) return '';
+    const activeAcc = payAccounts.find((a) => a.enabled && a.accountNumber.trim());
+    const payLine = activeAcc
+      ? `${activeAcc.provider} (${activeAcc.accountType}): ${activeAcc.accountNumber}`
+      : `bKash / Nagad / Rocket: ${SUPPORT_PHONE_RAW}`;
+    const expiryMsg = isExpired
+      ? `আপনার HishabDesk (${shop.shopName}) সাবস্ক্রিপশনের মেয়াদ শেষ হয়ে গেছে।`
+      : daysLeft <= 3
+      ? `জরুরি রিমাইন্ডার: আপনার HishabDesk (${shop.shopName}) সাবস্ক্রিপশনের মেয়াদ মাত্র ${daysLeft} দিন বাকি!`
+      : `রিমাইন্ডার: আপনার HishabDesk (${shop.shopName}) সাবস্ক্রিপশনের মেয়াদ আর ${daysLeft} দিন বাকি।`;
+    const msg = `আসসালামু আলাইকুম ${shop.ownerName},\n${expiryMsg}\nনিরবচ্ছিন্নভাবে ব্যবসা চালিয়ে যেতে রিনিউ করুন:\n${payLine}\nটাকা পাঠিয়ে অ্যাপে TrxID জমা দিন অথবা এই নম্বরে WhatsApp করুন। ধন্যবাদ — RaheeliTbd / HishabDesk`;
+    return `https://wa.me/${wa}?text=${encodeURIComponent(msg)}`;
+  };
+
   const filteredShops = useMemo(() => {
     const q = search.trim().toLowerCase();
     return subscriberShops.filter((s) => {
       const sum = getShopStatusSummary(s);
       if (statusFilter === 'payment_submitted') {
         if (!(Boolean(s.paymentTrxId) && (s.plan === 'trial' || !sum.isActive))) return false;
+      } else if (statusFilter === 'expiring_7d') {
+        if (!(sum.isActive && sum.daysLeft >= 0 && sum.daysLeft <= 7)) return false;
       } else if (statusFilter !== 'all' && sum.reason !== statusFilter) {
         return false;
       }
@@ -587,6 +624,19 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
             >
               15d Trial
             </button>
+            {((sum.isActive && sum.daysLeft <= 7) || sum.reason === 'expired') &&
+              buildRenewalWhatsAppHref(shop, sum.daysLeft, sum.reason === 'expired') && (
+                <a
+                  href={buildRenewalWhatsAppHref(shop, sum.daysLeft, sum.reason === 'expired')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 rounded-lg text-[11px] font-semibold hover:bg-emerald-100 whitespace-nowrap"
+                  title="Send WhatsApp Renewal Reminder"
+                >
+                  <MessageCircle className="w-3.5 h-3.5" />
+                  Remind
+                </a>
+              )}
             {sum.reason !== 'suspended' ? (
               <button
                 type="button"
@@ -705,6 +755,41 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
           </div>
         </button>
       </div>
+
+      {/* Live Payment TrxID Alert Banner */}
+      {paymentSubmittedAlerts.length > 0 && (
+        <div className="bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
+          <div className="flex items-start gap-2.5">
+            <BellRing className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div className="space-y-0.5">
+              <div className="font-bold text-amber-900 dark:text-amber-200">
+                {L(
+                  `নতুন পেমেন্ট অ্যালার্ট! ${paymentSubmittedAlerts.length} টি দোকান TrxID জমা দিয়েছে`,
+                  `New Payment Alert! ${paymentSubmittedAlerts.length} shop(s) submitted a TrxID`,
+                  `नया भुगतान अलर्ट! ${paymentSubmittedAlerts.length} दुकानों ने TrxID भेजा है`,
+                  `نئی ادائیگی الرٹ! ${paymentSubmittedAlerts.length} دکانوں نے TrxID جمع کرایا ہے`
+                )}
+              </div>
+              <div className="text-amber-800/90 dark:text-amber-300/90 font-mono">
+                {paymentSubmittedAlerts
+                  .slice(0, 3)
+                  .map((s) => `${s.shopName} (${s.paymentMethod || 'Pay'}: ${s.paymentTrxId})`)
+                  .join(' · ')}
+              </div>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setStatusFilter('payment_submitted');
+              setActiveTab('shops');
+            }}
+            className="px-3.5 py-2 rounded-lg bg-amber-600 hover:bg-amber-700 text-white font-semibold whitespace-nowrap"
+          >
+            {L('এখনই যাচাই করুন', 'Review & Approve', 'समीक्षा करें', 'ابھی تصدیق کریں')}
+          </button>
+        </div>
+      )}
 
       {/* Auto-Approved Confirmation Banner */}
       {lastApprovedBanner && (
@@ -836,6 +921,86 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                   )}
                 </tbody>
               </table>
+            </div>
+
+            {/* Expiring Soon Auto-Renewal Reminder Queue (<=7d / <=3d) */}
+            <div className="border-t border-slate-200 dark:border-slate-800">
+              <div className="px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/50 border-b border-slate-200 dark:border-slate-800">
+                <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
+                  <BellRing className="w-4 h-4 text-rose-600" />
+                  <span>
+                    {L(
+                      `মেয়াদ শেষ হচ্ছে — ৭ দিনের রিমাইন্ডার (${expiringSoonShops.length})`,
+                      `Expiring Soon — 7d / 3d Renewal Queue (${expiringSoonShops.length})`,
+                      `शीघ्र समाप्ति — 7 दिन रिमाइंडर (${expiringSoonShops.length})`,
+                      `جلد ختم ہونے والے — 7 دن ریمائنڈر (${expiringSoonShops.length})`
+                    )}
+                  </span>
+                </div>
+                {expiringSoonShops.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStatusFilter('expiring_7d');
+                      setActiveTab('shops');
+                    }}
+                    className="text-xs font-semibold text-blue-600 dark:text-blue-400 hover:underline whitespace-nowrap"
+                  >
+                    {L('সবগুলো দেখুন', 'View all', 'सभी देखें', 'سب دیکھیں')}
+                  </button>
+                )}
+              </div>
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                {expiringSoonShops.slice(0, 6).map(({ shop, sum }) => {
+                  const waHref = buildRenewalWhatsAppHref(shop, sum.daysLeft, false);
+                  const urgent = sum.daysLeft <= 3;
+                  return (
+                    <div
+                      key={`exp_${shop.shopId}`}
+                      className="px-5 py-3 flex flex-wrap items-center justify-between gap-3 text-xs"
+                    >
+                      <div className="min-w-0">
+                        <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                          <span>{shop.shopName}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
+                              urgent
+                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
+                            }`}
+                          >
+                            {sum.daysLeft}d left
+                          </span>
+                        </div>
+                        <div className="text-[11px] text-slate-500 mt-0.5">
+                          {shop.ownerName} · {shop.phone} · Expires {formatDateOnly(shop.expiresAt)}
+                        </div>
+                      </div>
+                      {waHref && (
+                        <a
+                          href={waHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-semibold whitespace-nowrap"
+                        >
+                          <MessageCircle className="w-3.5 h-3.5" />
+                          {L('WhatsApp রিমাইন্ডার', 'Send Reminder', 'रिमाइंडर भेजें', 'ریمائنڈر بھیجیں')}
+                        </a>
+                      )}
+                    </div>
+                  );
+                })}
+                {expiringSoonShops.length === 0 && (
+                  <div className="px-5 py-6 text-center text-xs text-slate-500">
+                    {L(
+                      'আগামী ৭ দিনের মধ্যে কোনো দোকানের মেয়াদ শেষ হচ্ছে না।',
+                      'No subscriber shops expiring in the next 7 days.',
+                      'अगले 7 दिनों में किसी दुकान की समय सीमा समाप्त नहीं हो रही।',
+                      'اگلے 7 دنوں میں کسی دکان کی مدت ختم نہیں ہو رہی۔'
+                    )}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
 
@@ -980,6 +1145,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                 <option value="all">All Status</option>
                 <option value="payment_submitted">Payment Submitted</option>
                 <option value="pending">Pending Approval</option>
+                <option value="expiring_7d">Expiring Soon (≤ 7d)</option>
                 <option value="active">Active</option>
                 <option value="expired">Expired</option>
                 <option value="suspended">Suspended</option>

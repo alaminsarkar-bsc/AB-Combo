@@ -4,6 +4,7 @@ import {
   Building2,
   Camera,
   CheckCircle2,
+  ClipboardList,
   Download,
   FileText,
   Gift,
@@ -15,20 +16,24 @@ import {
   Plus,
   Printer,
   RotateCcw,
+  Save,
   ScanLine,
   Search,
   ShoppingCart,
   Trash2,
+  Truck,
   Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { CsvImportModal } from '../components/CsvImportModal';
 import type { PrintFormat } from '../components/PrintCenter';
+import { QuotationsPanel } from '../components/QuotationsPanel';
 import { getCountryPreset } from '../config/countries';
 import { makeL, useT } from '../i18n';
 import {
   commitSaleMemo,
+  createQuotation,
   reverseSaleMemo,
   saveSalesBulk,
   updateSaleDispatchOrPayment,
@@ -41,6 +46,7 @@ import type {
   PaymentMethod,
   Product,
   ProductBundle,
+  Quotation,
   SaleMemo,
   SaleMemoItem,
   StoreSettings,
@@ -73,6 +79,7 @@ interface PosMemoPageProps {
   assignedBranchName?: string;
   dealers: Dealer[];
   sales: SaleMemo[];
+  quotations?: Quotation[];
   bundles?: ProductBundle[];
   onRefresh: () => Promise<void>;
   onPrintSale: (sale: SaleMemo, format?: PrintFormat, isQuotation?: boolean) => void;
@@ -91,6 +98,7 @@ export function PosMemoPage({
   assignedBranchName = '',
   dealers,
   sales,
+  quotations = [],
   bundles = [],
   onRefresh,
   onPrintSale,
@@ -100,7 +108,8 @@ export function PosMemoPage({
   const countryPreset = getCountryPreset(settings.countryCode || getActiveCountryCode());
   const curSym = getActiveCurrencySymbol();
   const availableCouriers = countryPreset.couriers;
-  const [subTab, setSubTab] = useState<'create' | 'history'>('create');
+  const [subTab, setSubTab] = useState<'create' | 'quotations' | 'history'>('create');
+  const [savingQuote, setSavingQuote] = useState(false);
   const [saleType, setSaleType] = useState<'wholesale' | 'retail'>('wholesale');
   const [search, setSearch] = useState('');
   const [scanToast, setScanToast] = useState('');
@@ -691,6 +700,57 @@ export function PosMemoPage({
     onPrintSale(quoteMemo, 'a4', true);
   };
 
+  const handleSaveQuotation = async () => {
+    if (cart.length === 0) return;
+    setSavingQuote(true);
+    try {
+      const quoteNo = `QTN-${String(Date.now()).slice(-5)}`;
+      const validUntil = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+      await createQuotation({
+        orgId,
+        quoteNo,
+        saleType,
+        ...(selectedBranch ? { branchId: selectedBranch.id, branchName: selectedBranch.name } : {}),
+        customerId: saleType === 'wholesale' ? selectedDealer?.id || '' : '',
+        customerName:
+          saleType === 'wholesale' && selectedDealer
+            ? selectedDealer.name
+            : retailCustomerName || 'Walk-in Customer',
+        customerShop:
+          saleType === 'wholesale' && selectedDealer ? selectedDealer.shopName : '',
+        customerPhone:
+          saleType === 'wholesale' && selectedDealer
+            ? selectedDealer.phone
+            : retailCustomerPhone,
+        district:
+          saleType === 'wholesale' && selectedDealer ? selectedDealer.district : 'Dhaka Counter',
+        items: cart,
+        subtotal,
+        discount,
+        courierCharge: saleType === 'wholesale' ? courierCharge : 0,
+        grandTotal: currentBillNet,
+        validUntil,
+        status: 'draft',
+        notes: notes || 'Price Quotation / Estimate',
+        createdBy: uid,
+        createdByName: userName,
+      });
+      await onRefresh();
+      setSubTab('quotations');
+      setScanToast(
+        L(
+          `কোটেশন ${quoteNo} সংরক্ষণ হয়েছে!`,
+          `Quotation ${quoteNo} saved!`,
+          `कोटेशन ${quoteNo} सहेजा गया!`,
+          `کوٹیشن ${quoteNo} محفوظ ہو گیا!`
+        )
+      );
+      window.setTimeout(() => setScanToast(''), 2500);
+    } finally {
+      setSavingQuote(false);
+    }
+  };
+
   const filteredHistory = useMemo(() => {
     const q = historySearch.trim().toLowerCase();
     return sales.filter((s) => {
@@ -736,6 +796,23 @@ export function PosMemoPage({
           >
             <ShoppingCart className="w-3.5 h-3.5" />
             {L('নতুন মেমো / POS বিলিং', 'New POS / Wholesale Memo', 'नया मेमो / POS बिलिंग', 'نیا میمو / POS بلنگ')}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('quotations')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+              subTab === 'quotations'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <ClipboardList className="w-3.5 h-3.5" />
+            {L(
+              `কোটেশন / চালান (${quotations.length})`,
+              `Quotations (${quotations.length})`,
+              `कोटेशन (${quotations.length})`,
+              `کوٹیشن (${quotations.length})`
+            )}
           </button>
           <button
             type="button"
@@ -1630,16 +1707,43 @@ export function PosMemoPage({
               </button>
               <button
                 type="button"
-                disabled={submitting || cart.length === 0}
+                disabled={submitting || savingQuote || cart.length === 0}
                 onClick={handleOpenQuotation}
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 border border-slate-300 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-lg"
               >
                 <FileText className="w-4 h-4 text-blue-600" />
-                {L('কোটেশন প্রিন্ট', 'Quotation', 'कोटेशन', 'کوٹیشن')}
+                {L('কোটেশন প্রিন্ট', 'Quote Print', 'कोटेशन प्रिंट', 'کوٹیشن پرنٹ')}
+              </button>
+              <button
+                type="button"
+                disabled={submitting || savingQuote || cart.length === 0}
+                onClick={handleSaveQuotation}
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 disabled:opacity-50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-lg"
+              >
+                <Save className="w-3.5 h-3.5" />
+                {savingQuote
+                  ? L('সংরক্ষণ হচ্ছে...', 'Saving...', 'सहेज रहा है...', 'محفوظ ہو رہا ہے...')
+                  : L('কোটেশন সেভ করুন (পরে মেমো বানান)', 'Save Quotation (Convert to Memo Later)', 'कोटेशन सहेजें', 'کوٹیشن محفوظ کریں')}
               </button>
             </div>
           </div>
         </div>
+      ) : subTab === 'quotations' ? (
+        <QuotationsPanel
+          lang={lang}
+          isAdminView={isAdminView}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          settings={settings}
+          quotations={quotations}
+          dealers={dealers}
+          products={products}
+          defaultBranchId={selectedBranch?.id || defaultBranch?.id}
+          defaultBranchName={selectedBranch?.name || defaultBranch?.name}
+          onRefresh={onRefresh}
+          onPrintSale={onPrintSale}
+        />
       ) : (
         /* Memo Archive */
         <div className="space-y-3">
@@ -1878,6 +1982,16 @@ export function PosMemoPage({
                             >
                               <Printer className="w-3.5 h-3.5" />
                               Print
+                            </button>
+
+                            <button
+                              type="button"
+                              onClick={() => onPrintSale(sale, 'challan')}
+                              className="inline-flex items-center gap-1 px-2 py-1 border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300 rounded hover:bg-amber-100 whitespace-nowrap"
+                              title="Print Price-Free Delivery Challan"
+                            >
+                              <Truck className="w-3.5 h-3.5" />
+                              Challan
                             </button>
 
                             {isAdminView && !isReturned && (

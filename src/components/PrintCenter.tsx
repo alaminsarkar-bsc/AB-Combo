@@ -15,7 +15,7 @@ import {
 import { BarcodeSvg } from './BarcodeTools';
 import { DigitalMemoVerifyView } from './DigitalMemoVerifyView';
 
-export type PrintFormat = 'a4' | 'a5' | 'thermal' | 'thermal58' | 'courier';
+export type PrintFormat = 'a4' | 'a5' | 'thermal' | 'thermal58' | 'courier' | 'challan';
 
 const PAGE_CSS_BY_FORMAT: Record<PrintFormat, string> = {
   a4: '@media print { @page { size: A4 portrait; margin: 8mm; } }',
@@ -23,6 +23,7 @@ const PAGE_CSS_BY_FORMAT: Record<PrintFormat, string> = {
   thermal: '@media print { @page { size: 80mm auto; margin: 2mm; } }',
   thermal58: '@media print { @page { size: 58mm auto; margin: 1.5mm; } }',
   courier: '@media print { @page { size: 100mm 150mm; margin: 3mm; } }',
+  challan: '@media print { @page { size: A4 portrait; margin: 8mm; } }',
 };
 
 interface PrintMemoModalProps {
@@ -144,6 +145,18 @@ export function PrintMemoModal({
           >
             <Truck className="w-3.5 h-3.5" />
             4×6 Courier
+          </button>
+          <button
+            type="button"
+            onClick={() => setFormat('challan')}
+            className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+              format === 'challan'
+                ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-300'
+            }`}
+          >
+            <Truck className="w-3.5 h-3.5" />
+            Delivery Challan
           </button>
         </div>
 
@@ -614,6 +627,150 @@ export function PrintMemoModal({
           <div className="text-xs text-slate-600 pt-2 border-t border-slate-300">
             <span className="font-bold text-slate-900">FROM:</span> {settings.shopName} ·{' '}
             {settings.address} · Tel: {settings.phone}
+          </div>
+        </div>
+      )}
+
+      {/* Printable Surface: Delivery Challan (Price-Free Dispatch Slip) */}
+      {format === 'challan' && (
+        <div className="print-sheet print-a4 max-w-[210mm] p-7 space-y-5 text-xs bg-white text-slate-900 mx-auto border border-slate-300 print:border-none rounded-lg print:rounded-none">
+          <div className="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-4">
+            <div className="space-y-1">
+              <h1 className="text-2xl font-bold tracking-tight text-slate-900">
+                {settings.shopName}
+              </h1>
+              {settings.shopNameBn && (
+                <p className="text-sm font-semibold text-slate-700">{settings.shopNameBn}</p>
+              )}
+              <p className="text-xs text-slate-700 max-w-md">{settings.address}</p>
+              <p className="text-xs font-mono text-slate-800">
+                Hotline: {settings.phone}
+              </p>
+            </div>
+            <div className="text-right space-y-1 shrink-0">
+              <div className="inline-block px-3 py-1 bg-slate-900 text-white font-bold uppercase tracking-wider text-xs">
+                DELIVERY CHALLAN
+              </div>
+              <p className="text-[11px] font-medium text-slate-500">
+                (Goods Dispatch Copy — No Price)
+              </p>
+              <p className="font-mono text-sm font-bold text-slate-900">
+                Challan / Ref: {sale.memoNo}
+              </p>
+              <p className="text-[11px] text-slate-600">{formatDateTime(sale.createdAt)}</p>
+              {sale.branchName && (
+                <p className="text-[11px] font-semibold text-slate-800">
+                  From Branch: {sale.branchName}
+                </p>
+              )}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-4">
+            <div className="border border-slate-300 rounded p-3 space-y-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Deliver To (Receiver)
+              </p>
+              <p className="text-sm font-bold text-slate-900">
+                {sale.customerShop || sale.customerName}
+              </p>
+              <p className="text-xs text-slate-700">{sale.customerName}</p>
+              <p className="text-xs font-mono text-slate-800">
+                Phone: {sale.customerPhone || '—'}
+              </p>
+              <p className="text-xs text-slate-700">
+                District / Area: {sale.district || '—'}
+              </p>
+            </div>
+            <div className="border border-slate-300 rounded p-3 space-y-1">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
+                Transport / Courier Info
+              </p>
+              <p className="text-xs font-semibold text-slate-900">
+                Carrier: {sale.courierName || 'Direct Pickup'}
+              </p>
+              <p className="text-xs font-mono text-slate-700">
+                CN / Slip No: {sale.courierSlipNo || '—'}
+              </p>
+              <p className="text-xs font-mono text-slate-700">
+                Total Cartons / Box: {sale.cartonCount || 1}
+              </p>
+              <p className="text-xs text-slate-700">
+                Dispatched By: {sale.createdByName || 'Store Staff'}
+              </p>
+            </div>
+          </div>
+
+          <table className="w-full border-collapse border border-slate-300 text-xs">
+            <thead>
+              <tr className="bg-slate-100 text-slate-900">
+                <th className="border border-slate-300 px-2.5 py-2 text-left w-10">SL</th>
+                <th className="border border-slate-300 px-2.5 py-2 text-left w-28">SKU</th>
+                <th className="border border-slate-300 px-2.5 py-2 text-left">Item Description</th>
+                <th className="border border-slate-300 px-2.5 py-2 text-left w-28">Brand / Grade</th>
+                <th className="border border-slate-300 px-2.5 py-2 text-center w-20">Qty</th>
+                <th className="border border-slate-300 px-2.5 py-2 text-center w-20">Check</th>
+              </tr>
+            </thead>
+            <tbody>
+              {sale.items.map((item, idx) => (
+                <tr key={`${item.productId}_${idx}`}>
+                  <td className="border border-slate-300 px-2.5 py-2 font-mono">{idx + 1}</td>
+                  <td className="border border-slate-300 px-2.5 py-2 font-mono text-[11px]">
+                    {item.sku}
+                  </td>
+                  <td className="border border-slate-300 px-2.5 py-2">
+                    <div className="font-semibold text-slate-900">{item.modelName}</div>
+                    <div className="text-[10px] text-slate-500">
+                      {item.partType}
+                      {item.serialNo ? ` · SN: ${item.serialNo}` : ''}
+                      {item.batchNo ? ` · Batch: ${item.batchNo}` : ''}
+                      {item.unitLabel ? ` · ${item.unitLabel}` : ''}
+                    </div>
+                  </td>
+                  <td className="border border-slate-300 px-2.5 py-2 text-[11px]">
+                    {item.brand} · {item.qualityGrade}
+                  </td>
+                  <td className="border border-slate-300 px-2.5 py-2 text-center font-mono font-bold text-sm">
+                    {item.qty}
+                  </td>
+                  <td className="border border-slate-300 px-2.5 py-2 text-center text-slate-400">
+                    ☐
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot>
+              <tr className="bg-slate-50 font-bold">
+                <td colSpan={4} className="border border-slate-300 px-2.5 py-2 text-right">
+                  Total ({sale.items.length} line items)
+                </td>
+                <td className="border border-slate-300 px-2.5 py-2 text-center font-mono text-sm">
+                  {sale.items.reduce((s, it) => s + (Number(it.qty) || 0), 0)}
+                </td>
+                <td className="border border-slate-300 px-2.5 py-2" />
+              </tr>
+            </tfoot>
+          </table>
+
+          {sale.notes && (
+            <div className="border border-slate-300 rounded p-2.5 bg-slate-50 text-xs">
+              <span className="font-semibold">Dispatch Note:</span> {sale.notes}
+            </div>
+          )}
+
+          <div className="text-[11px] text-slate-600 pt-1">
+            Received the above goods in good condition. Any shortage or physical damage must be reported within 24 hours of delivery.
+          </div>
+
+          <div className="print-avoid-break grid grid-cols-3 gap-6 pt-12 text-center text-xs font-semibold text-slate-800">
+            <div className="border-t border-slate-900 pt-1.5">
+              {settings.signLeftLabel || 'Prepared / Store Keeper'}
+            </div>
+            <div className="border-t border-slate-900 pt-1.5">Driver / Courier Signature</div>
+            <div className="border-t border-slate-900 pt-1.5">
+              {settings.signRightLabel || 'Receiver Signature & Date'}
+            </div>
           </div>
         </div>
       )}

@@ -2,8 +2,8 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Noto Serif Bengali", "Noto Sans Bengali", "Hind Siliguri", "Noto Sans Devanagari", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-sans: "Inter", "Noto Serif Bengali", "Noto Sans Bengali", "Hind Siliguri", "Noto Sans Devanagari", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Inter", ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -16,7 +16,7 @@
   }
 
   html[lang="bn"] {
-    font-family: "Noto Serif Bengali", "Noto Sans Bengali", "Plus Jakarta Sans", ui-serif, Georgia, serif;
+    font-family: "Inter", "Noto Serif Bengali", "Noto Sans Bengali", ui-serif, Georgia, serif;
     line-height: 1.58;
     text-rendering: optimizeLegibility;
     font-synthesis-weight: none;
@@ -31,12 +31,12 @@
   }
 
   html[lang="ur"] {
-    font-family: "Noto Sans Arabic", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    font-family: "Inter", "Noto Sans Arabic", ui-sans-serif, system-ui, sans-serif;
     line-height: 1.65;
   }
 
   html[lang="hi"] {
-    font-family: "Noto Sans Devanagari", "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
+    font-family: "Inter", "Noto Sans Devanagari", ui-sans-serif, system-ui, sans-serif;
   }
 
   body {
@@ -82,8 +82,19 @@
     scrollbar-color: rgb(71 85 105 / 0.65) transparent;
   }
 
+  .font-mono,
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--font-mono);
+    font-variant-numeric: tabular-nums;
+    font-feature-settings: "zero" 0;
+  }
+
   .tabular-nums {
     font-variant-numeric: tabular-nums;
+    font-feature-settings: "zero" 0;
   }
 
   .pb-safe {

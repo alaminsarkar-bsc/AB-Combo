@@ -2,6 +2,7 @@ import {
   Activity,
   Award,
   Calendar,
+  CalendarClock,
   CheckCircle2,
   ClipboardCheck,
   Download,
@@ -17,6 +18,7 @@ import {
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { ProfitLossBudgetPanel } from '../components/ProfitLossBudgetPanel';
+import { RecurringExpensesPanel } from '../components/RecurringExpensesPanel';
 import { StaffAttendancePanel } from '../components/StaffAttendancePanel';
 import { ButtonHint } from '../components/UserManualCenter';
 import { makeL, useT } from '../i18n';
@@ -39,14 +41,24 @@ import {
   type LedgerPaymentMethod,
   type LedgerTransaction,
   type PayrollPayoutType,
+  type RecurringExpense,
   type SaleMemo,
+  type SaleReturn,
   type StaffAttendance,
   type StaffPayroll,
   type StaffTarget,
   type StockAdjustment,
   type UserProfile,
 } from '../types';
-import { exportCsvFile, formatBdt, formatDateTime, getActiveCurrencySymbol } from '../utils/format';
+import {
+  exportCsvFile,
+  formatBdt,
+  formatDateTime,
+  getActiveCurrencySymbol,
+  getLocalDateStr,
+  getLocalYearMonth,
+} from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 
 interface ReportsCashbookPageProps {
   lang: LangCode;
@@ -55,6 +67,7 @@ interface ReportsCashbookPageProps {
   uid: string;
   userName: string;
   sales: SaleMemo[];
+  saleReturns?: SaleReturn[];
   ledgerEntries: LedgerTransaction[];
   payrolls: StaffPayroll[];
   auditLogs: AuditLog[];
@@ -65,6 +78,7 @@ interface ReportsCashbookPageProps {
   staffAttendances?: StaffAttendance[];
   staffTargets?: StaffTarget[];
   expenseBudgets?: ExpenseBudget[];
+  recurringExpenses?: RecurringExpense[];
   onRefresh: () => Promise<void>;
 }
 
@@ -83,6 +97,7 @@ export function ReportsCashbookPage({
   uid,
   userName,
   sales,
+  saleReturns = [],
   ledgerEntries,
   payrolls,
   auditLogs,
@@ -93,14 +108,26 @@ export function ReportsCashbookPage({
   staffAttendances = [],
   staffTargets = [],
   expenseBudgets = [],
+  recurringExpenses = [],
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
   const curSym = getActiveCurrencySymbol();
   const [subTab, setSubTab] = useState<
-    'cashbook' | 'pnl' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
+    'cashbook' | 'pnl' | 'recurring' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
   >('cashbook');
+  const dueRecurringCount = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return recurringExpenses.filter((e) => {
+      if (!e.active || !e.nextDueDate) return false;
+      const [y, m, d] = e.nextDueDate.split('-').map(Number);
+      if (!y || !m || !d) return false;
+      const diff = (new Date(y, m - 1, d).getTime() - today) / (1000 * 60 * 60 * 24);
+      return diff <= 7;
+    }).length;
+  }, [recurringExpenses]);
   const [period, setPeriod] = useState<PeriodFilter>('all');
   const [ledgerCsvOpen, setLedgerCsvOpen] = useState(false);
 
@@ -111,25 +138,28 @@ export function ReportsCashbookPage({
   const [method, setMethod] = useState<LedgerPaymentMethod>('Cash');
   const [notes, setNotes] = useState('');
   const [saving, setSaving] = useState(false);
+  const [entryError, setEntryError] = useState('');
 
   // Daily Cash Closing / Z-Report state
-  const [closingDate, setClosingDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [closingDate, setClosingDate] = useState(() => getLocalDateStr());
   const [shiftLabel, setShiftLabel] = useState<CashShiftLabel>('Full Day');
   const [openingCash, setOpeningCash] = useState<number>(() => cashClosings[0]?.countedCash || 0);
   const [countedCash, setCountedCash] = useState<number>(0);
   const [closingNotes, setClosingNotes] = useState('');
   const [closingSaving, setClosingSaving] = useState(false);
   const [closingFeedback, setClosingFeedback] = useState('');
+  const [closingIsError, setClosingIsError] = useState(false);
 
   // Staff Payroll form
   const [selectedStaffUid, setSelectedStaffUid] = useState('');
   const [staffNameInput, setStaffNameInput] = useState('');
   const [payoutType, setPayoutType] = useState<PayrollPayoutType>('Salary');
-  const [monthLabel, setMonthLabel] = useState(() => new Date().toISOString().slice(0, 7));
+  const [monthLabel, setMonthLabel] = useState(() => getLocalYearMonth());
   const [payrollAmount, setPayrollAmount] = useState(0);
   const [payrollMethod, setPayrollMethod] = useState<LedgerPaymentMethod>('Cash');
   const [payrollNotes, setPayrollNotes] = useState('');
   const [payrollSaving, setPayrollSaving] = useState(false);
+  const [payrollError, setPayrollError] = useState('');
 
   // Audit Search
   const [auditSearch, setAuditSearch] = useState('');
@@ -170,10 +200,20 @@ export function ReportsCashbookPage({
   );
 
   const activeSales = filteredSales.filter((s) => s.paymentStatus !== 'returned');
-  const grossSales = activeSales.reduce(
-    (s, m) => s + (m.subtotal - m.discount + m.courierCharge),
+  const filteredNonCashReturns = useMemo(() => {
+    const list =
+      period === 'all'
+        ? saleReturns
+        : saleReturns.filter((r) => tsMillis(r.createdAt) >= periodStartMs);
+    return list
+      .filter((r) => r.settlement !== 'cash_refund')
+      .reduce((s, r) => s + (r.totalAmount || 0), 0);
+  }, [saleReturns, period, periodStartMs]);
+  const rawGrossSales = activeSales.reduce(
+    (s, m) => s + (m.subtotal - m.discount - (m.loyaltyDiscountAmount || 0) + m.courierCharge),
     0
   );
+  const grossSales = Math.max(0, rawGrossSales - filteredNonCashReturns);
   const totalCashCollectedFromSales = activeSales.reduce((s, m) => s + m.paidAmount, 0);
   const totalDueCollections = filteredLedger
     .filter((l) => l.entryType === 'dealer_payment')
@@ -263,7 +303,7 @@ export function ReportsCashbookPage({
   }, [auditLogs, auditSearch]);
 
   const totalPayrollThisMonth = useMemo(() => {
-    const curMonth = new Date().toISOString().slice(0, 7);
+    const curMonth = getLocalYearMonth();
     return payrolls
       .filter((p) => p.monthLabel === curMonth)
       .reduce((s, p) => s + p.amount, 0);
@@ -319,6 +359,7 @@ export function ReportsCashbookPage({
     e.preventDefault();
     setClosingSaving(true);
     setClosingFeedback('');
+    setClosingIsError(false);
     try {
       await recordCashClosing(orgId, {
         closingDate,
@@ -335,6 +376,7 @@ export function ReportsCashbookPage({
         closedByName: userName,
       });
       setClosingNotes('');
+      setClosingIsError(false);
       setClosingFeedback(
         L(
           'ডেইলি ক্যাশ ক্লোজিং (Z-Report) সফলভাবে সংরক্ষিত হয়েছে!',
@@ -344,6 +386,9 @@ export function ReportsCashbookPage({
         )
       );
       await onRefresh();
+    } catch (err) {
+      setClosingIsError(true);
+      setClosingFeedback(formatUserError(err, lang));
     } finally {
       setClosingSaving(false);
     }
@@ -358,6 +403,7 @@ export function ReportsCashbookPage({
     e.preventDefault();
     if (amount <= 0) return;
     setSaving(true);
+    setEntryError('');
     try {
       await recordLedgerEntry(orgId, {
         entryType,
@@ -371,6 +417,8 @@ export function ReportsCashbookPage({
       setAmount(0);
       setNotes('');
       await onRefresh();
+    } catch (err) {
+      setEntryError(formatUserError(err, lang));
     } finally {
       setSaving(false);
     }
@@ -384,6 +432,7 @@ export function ReportsCashbookPage({
         : staffUsers.find((u) => u.uid === selectedStaffUid)?.displayName || staffNameInput.trim();
     if (!resolvedName || payrollAmount <= 0) return;
     setPayrollSaving(true);
+    setPayrollError('');
     try {
       await recordStaffPayroll(orgId, {
         staffUid: selectedStaffUid && selectedStaffUid !== '__custom__' ? selectedStaffUid : '',
@@ -399,6 +448,8 @@ export function ReportsCashbookPage({
       setPayrollAmount(0);
       setPayrollNotes('');
       await onRefresh();
+    } catch (err) {
+      setPayrollError(formatUserError(err, lang));
     } finally {
       setPayrollSaving(false);
     }
@@ -422,18 +473,37 @@ export function ReportsCashbookPage({
             {L('ওয়ালেট, ক্যাশবুক ও লাভ', 'Wallets, Cashbook & P&L', 'वॉलेट, कैशबुक व लाभ-हानि', 'والٹس، کیش بک اور منافع')}
           </button>
           {isAdminView && (
-            <button
-              type="button"
-              onClick={() => setSubTab('pnl')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                subTab === 'pnl'
-                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                  : 'text-slate-600 dark:text-slate-400'
-              }`}
-            >
-              <PieChart className="w-3.5 h-3.5" />
-              {L('লাভ-ক্ষতি ও বাজেট', 'P&L & Budget', 'लाभ-हानि व बजट', 'نفع و نقصان اور بجٹ')}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setSubTab('pnl')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                  subTab === 'pnl'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <PieChart className="w-3.5 h-3.5" />
+                {L('লাভ-ক্ষতি ও বাজেট', 'P&L & Budget', 'लाभ-हानि व बजट', 'نفع و نقصان اور بجٹ')}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubTab('recurring')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                  subTab === 'recurring'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <CalendarClock className="w-3.5 h-3.5" />
+                <span>{L('মাসিক খরচ', 'Recurring Bills', 'मासिक बिल', 'ماہانہ بل')}</span>
+                {dueRecurringCount > 0 && (
+                  <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold tabular-nums leading-none">
+                    {dueRecurringCount}
+                  </span>
+                )}
+              </button>
+            </>
           )}
           <button
             type="button"
@@ -747,6 +817,12 @@ export function ReportsCashbookPage({
                 </div>
               </div>
 
+              {entryError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                  {entryError}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-1 p-1 bg-slate-100 dark:bg-slate-950 rounded-lg">
                 <button
                   type="button"
@@ -966,6 +1042,11 @@ export function ReportsCashbookPage({
                 <span>{L('স্টাফ বেতন / অগ্রিম পেমেন্ট', 'Record Staff Payout', 'स्टाफ वेतन / अग्रिम भुगतान', 'اسٹاف تنخواہ / ایڈوانس ادائیگی')}</span>
               </div>
             </div>
+            {payrollError && (
+              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                {payrollError}
+              </div>
+            )}
             <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 flex justify-between font-mono">
               <span className="text-slate-500">{L('এই মাসের মোট:', 'This Month Total:', 'इस महीने कुल:', 'اس مہینے کل:')}</span>
               <span className="font-bold text-slate-900 dark:text-white">
@@ -1258,7 +1339,13 @@ export function ReportsCashbookPage({
             </div>
 
             {closingFeedback && (
-              <div className="p-3 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300 flex items-center gap-2 font-medium">
+              <div
+                className={`p-3 rounded-lg border flex items-center gap-2 font-medium ${
+                  closingIsError
+                    ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+                    : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
                 <CheckCircle2 className="w-4 h-4 shrink-0" />
                 <span>{closingFeedback}</span>
               </div>
@@ -1526,6 +1613,17 @@ export function ReportsCashbookPage({
           stockAdjustments={stockAdjustments}
           branches={branches}
           expenseBudgets={expenseBudgets}
+          onRefresh={onRefresh}
+        />
+      )}
+
+      {subTab === 'recurring' && isAdminView && (
+        <RecurringExpensesPanel
+          lang={lang}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          recurringExpenses={recurringExpenses}
           onRefresh={onRefresh}
         />
       )}

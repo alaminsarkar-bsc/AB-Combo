@@ -505,13 +505,14 @@ service cloud.firestore {
 
     function isValidSupplier(data) {
       return data.keys().hasAll(['orgId', 'name', 'shopName', 'phone', 'currentDue', 'totalPurchased', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'name', 'shopName', 'phone', 'address', 'notes', 'currentDue', 'totalPurchased', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'shopName', 'phone', 'address', 'notes', 'currentDue', 'totalPurchased', 'paymentDueDate', 'createdBy', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 140
         && data.phone is string && data.phone.size() >= 6 && data.phone.size() <= 30
         && (!('address' in data) || (data.address is string && data.address.size() <= 250))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && (!('paymentDueDate' in data) || (data.paymentDueDate is string && data.paymentDueDate.size() <= 20))
         && data.currentDue is number
         && data.totalPurchased is number && data.totalPurchased >= 0
         && isValidId(data.createdBy)
@@ -708,6 +709,48 @@ service cloud.firestore {
         && data.components is list && data.components.size() >= 1 && data.components.size() <= 30 && data.components[0] is map
         && data.active is bool
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 240))
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSaleReturn(data) {
+      return data.keys().hasAll(['orgId', 'creditNoteNo', 'saleId', 'memoNo', 'customerName', 'items', 'totalAmount', 'settlement', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'creditNoteNo', 'saleId', 'memoNo', 'branchId', 'branchName', 'customerId', 'customerName', 'customerPhone', 'items', 'totalAmount', 'settlement', 'refundMethod', 'reason', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.creditNoteNo is string && data.creditNoteNo.size() >= 2 && data.creditNoteNo.size() <= 40
+        && isValidId(data.saleId)
+        && data.memoNo is string && data.memoNo.size() >= 2 && data.memoNo.size() <= 40
+        && (!('branchId' in data) || (data.branchId is string && data.branchId.size() <= 128))
+        && (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 100))
+        && (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128))
+        && data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 140
+        && (!('customerPhone' in data) || (data.customerPhone is string && data.customerPhone.size() <= 30))
+        && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
+        && data.totalAmount is number && data.totalAmount > 0
+        && data.settlement in ['reduce_due', 'cash_refund', 'store_credit']
+        && (!('refundMethod' in data) || data.refundMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition'])
+        && (!('reason' in data) || (data.reason is string && data.reason.size() <= 120))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidRecurringExpense(data) {
+      return data.keys().hasAll(['orgId', 'title', 'category', 'amount', 'paymentMethod', 'frequency', 'nextDueDate', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'title', 'category', 'amount', 'paymentMethod', 'frequency', 'nextDueDate', 'lastPaidDate', 'active', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.amount is number && data.amount > 0
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
+        && data.frequency in ['monthly', 'weekly', 'yearly']
+        && data.nextDueDate is string && data.nextDueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('lastPaidDate' in data) || (data.lastPaidDate is string && (data.lastPaidDate == '' || data.lastPaidDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && data.active is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && isValidId(data.createdBy)
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
@@ -1087,6 +1130,7 @@ service cloud.firestore {
             && existing().paymentStatus in ['due', 'partial']
             && incoming().paymentStatus in ['paid', 'partial', 'due']
             && incoming().paidAmount >= existing().paidAmount
+            && incoming().dueAmount >= 0
             && incoming().dueAmount <= existing().dueAmount
             && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'dueAmount', 'paymentStatus', 'courierSlipNo', 'courierName', 'updatedAt'])
           )
@@ -1473,6 +1517,46 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(budgetId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /sale_returns/{retId} {
+      allow get: if isValidId(retId) && isOrgMember(resource.data.orgId);
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(retId)
+        && isOrgMember(incoming().orgId)
+        && isAllowedBranchSale(incoming().orgId, incoming())
+        && isValidSaleReturn(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(retId)
+        && isOrgAdmin(existing().orgId)
+        && isValidSaleReturn(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().saleId == existing().saleId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(retId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /recurring_expenses/{recId} {
+      allow get: if isValidId(recId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(recId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidRecurringExpense(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(recId)
+        && isOrgAdmin(existing().orgId)
+        && isValidRecurringExpense(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(recId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
   }
 }

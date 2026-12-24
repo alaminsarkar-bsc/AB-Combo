@@ -60,9 +60,14 @@ import type {
   PurchaseReturn,
   Quotation,
   QuotationStatus,
+  RecurringExpense,
+  RecurringFrequency,
   RmaClaim,
   RmaResolution,
   SaleMemo,
+  SaleReturn,
+  SaleReturnItem,
+  SaleReturnSettlement,
   ShipmentItem,
   ShipmentStatus,
   ShippingMode,
@@ -1880,6 +1885,13 @@ export async function commitSaleMemo(
     const cleanBranchId = (memoInput.branchId || '').trim().slice(0, 128);
     const cleanBranchName = (memoInput.branchName || '').trim().slice(0, 100);
 
+    const rawSubtotal = Math.max(0, Number(memoInput.subtotal) || 0);
+    const cleanDiscount = Math.min(rawSubtotal, Math.max(0, Number(memoInput.discount) || 0));
+    const cleanPrevDue = Number(memoInput.previousDue) || 0;
+    const cleanPaid = Math.max(0, Number(memoInput.paidAmount) || 0);
+    const cleanGrand = Number(memoInput.grandTotal) || 0;
+    const cleanDue = Math.max(0, Number(memoInput.dueAmount) || 0);
+
     batch.set(doc(db, 'sales', saleId), {
       orgId,
       memoNo: memoInput.memoNo.slice(0, 40),
@@ -1896,18 +1908,18 @@ export async function commitSaleMemo(
       cartonCount: Math.max(0, Math.round(Number(memoInput.cartonCount) || 0)),
       courierConditionAmount: Math.max(0, Number(memoInput.courierConditionAmount) || 0),
       items: memoInput.items.slice(0, 100),
-      subtotal: Number(memoInput.subtotal) || 0,
-      discount: Math.max(0, Number(memoInput.discount) || 0),
+      subtotal: rawSubtotal,
+      discount: cleanDiscount,
       vatPercent: Math.max(0, Number(memoInput.vatPercent) || 0),
       vatAmount,
       loyaltyPointsEarned: loyaltyEarned,
       loyaltyPointsRedeemed: loyaltyRedeemed,
       loyaltyDiscountAmount,
       courierCharge: Math.max(0, Number(memoInput.courierCharge) || 0),
-      previousDue: Number(memoInput.previousDue) || 0,
-      grandTotal: Number(memoInput.grandTotal) || 0,
-      paidAmount: Math.max(0, Number(memoInput.paidAmount) || 0),
-      dueAmount: Number(memoInput.dueAmount) || 0,
+      previousDue: cleanPrevDue,
+      grandTotal: cleanGrand,
+      paidAmount: cleanPaid,
+      dueAmount: cleanDue,
       totalLandedCost: Math.max(0, Number(memoInput.totalLandedCost) || 0),
       paymentMethod: memoInput.paymentMethod,
       paymentStatus: memoInput.paymentStatus,
@@ -2032,16 +2044,20 @@ export async function commitSaleMemo(
     }
 
     if (memoInput.customerId) {
-      const currentBillNet =
-        memoInput.subtotal -
-        memoInput.discount -
-        loyaltyDiscountAmount +
-        vatAmount +
-        memoInput.courierCharge;
+      const currentBillNet = Math.max(
+        0,
+        rawSubtotal -
+          cleanDiscount -
+          loyaltyDiscountAmount +
+          vatAmount +
+          Math.max(0, Number(memoInput.courierCharge) || 0)
+      );
       const netPtsDelta = loyaltyEarned - loyaltyRedeemed;
+      // Atomic delta avoids overwriting concurrent dealer payments made on another device
+      const dueDelta = Number((cleanDue - cleanPrevDue).toFixed(2));
       batch.update(doc(db, 'dealers', memoInput.customerId), {
-        currentDue: memoInput.dueAmount,
-        totalPurchased: increment(Math.max(0, currentBillNet)),
+        ...(dueDelta !== 0 ? { currentDue: increment(dueDelta) } : {}),
+        totalPurchased: increment(currentBillNet),
         ...(netPtsDelta !== 0 ? { loyaltyPoints: increment(netPtsDelta) } : {}),
         updatedAt: serverTimestamp(),
       });
@@ -2384,7 +2400,7 @@ export async function saveSupplier(
   existingId?: string
 ): Promise<string> {
   const id = existingId || makeId('sup');
-  const payload = {
+  const basePayload = {
     orgId,
     name: input.name.trim().slice(0, 120),
     shopName: input.shopName.trim().slice(0, 140),
@@ -2393,17 +2409,18 @@ export async function saveSupplier(
     notes: (input.notes || '').trim().slice(0, 300),
     currentDue: Number(input.currentDue) || 0,
     totalPurchased: Math.max(0, Number(input.totalPurchased) || 0),
-    createdBy: input.createdBy,
+    paymentDueDate: (input.paymentDueDate || '').trim().slice(0, 20),
   };
   try {
     if (existingId) {
       await updateDoc(doc(db, 'suppliers', existingId), {
-        ...payload,
+        ...basePayload,
         updatedAt: serverTimestamp(),
       });
     } else {
       await setDoc(doc(db, 'suppliers', id), {
-        ...payload,
+        ...basePayload,
+        createdBy: input.createdBy,
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
       });
@@ -2411,6 +2428,20 @@ export async function saveSupplier(
     return id;
   } catch (err) {
     handleFirestoreError(err, existingId ? OperationType.UPDATE : OperationType.CREATE, `suppliers/${id}`);
+  }
+}
+
+export async function updateSupplierDueDate(
+  supplierId: string,
+  paymentDueDate: string
+): Promise<void> {
+  try {
+    await updateDoc(doc(db, 'suppliers', supplierId), {
+      paymentDueDate: paymentDueDate.trim().slice(0, 20),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `suppliers/${supplierId}`);
   }
 }
 
@@ -2424,7 +2455,9 @@ export async function createLocalPurchase(
   const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
   try {
     const batch = writeBatch(db);
-    const grandTotal = Math.max(0, Number(input.grandTotal) || 0);
+    const rawSubtotal = Math.max(0, Number(input.subtotal) || 0);
+    const cleanDiscount = Math.min(rawSubtotal, Math.max(0, Number(input.discount) || 0));
+    const grandTotal = Math.max(0, rawSubtotal - cleanDiscount);
     const paidAmount = Math.max(0, Number(input.paidAmount) || 0);
     const dueAmount = Math.max(0, grandTotal - paidAmount);
 
@@ -2434,8 +2467,8 @@ export async function createLocalPurchase(
       supplierId: input.supplierId,
       supplierName: input.supplierName.trim().slice(0, 140),
       items: input.items.slice(0, 100),
-      subtotal: Math.max(0, Number(input.subtotal) || 0),
-      discount: Math.max(0, Number(input.discount) || 0),
+      subtotal: rawSubtotal,
+      discount: cleanDiscount,
       grandTotal,
       paidAmount,
       dueAmount,
@@ -2668,17 +2701,23 @@ export function computeWalletBalances(
     map.set(l.paymentMethod, cur);
   }
 
-  return methods
+  const allKeys = new Set<string>(methods);
+  for (const k of map.keys()) {
+    allKeys.add(k);
+  }
+  const coreSet = new Set<string>(['Cash', 'bKash', 'Nagad', 'Rocket', 'Bank Transfer', 'Courier Condition']);
+
+  return Array.from(allKeys)
     .map((method) => {
       const stats = map.get(method) || { inflows: 0, outflows: 0 };
       return {
-        method,
+        method: method as LedgerPaymentMethod | 'Card',
         inflows: stats.inflows,
         outflows: stats.outflows,
         balance: stats.inflows - stats.outflows,
       };
     })
-    .filter((w) => w.method !== 'Card' || w.inflows > 0 || w.outflows > 0);
+    .filter((w) => coreSet.has(w.method) || w.inflows > 0 || w.outflows > 0);
 }
 
 // ------------------------------------------------------------------
@@ -5281,3 +5320,329 @@ export async function upsertExpenseBudget(params: {
     handleFirestoreError(err, OperationType.WRITE, `expense_budgets/${id}`);
   }
 }
+
+// ------------------------------------------------------------------
+// Partial Sales Returns & Credit Notes
+// ------------------------------------------------------------------
+export async function fetchSaleReturns(orgId: string, maxRows = 200): Promise<SaleReturn[]> {
+  try {
+    const q = query(
+      collection(db, 'sale_returns'),
+      where('orgId', '==', orgId),
+      limit(maxRows)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<SaleReturn, 'id'>) }))
+      .sort((a, b) => (b.createdAt?.toMillis?.() || 0) - (a.createdAt?.toMillis?.() || 0));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'sale_returns');
+  }
+}
+
+export async function createSaleReturnAndCreditNote(params: {
+  orgId: string;
+  uid: string;
+  userName: string;
+  sale: SaleMemo;
+  items: SaleReturnItem[];
+  settlement: SaleReturnSettlement;
+  refundMethod?: LedgerPaymentMethod;
+  reason?: string;
+  notes?: string;
+  currentProducts: Product[];
+  dealer?: Dealer;
+}): Promise<SaleReturn> {
+  const { orgId, uid, userName, sale, items, settlement, refundMethod, reason, notes, currentProducts, dealer } = params;
+  const retId = makeId('cn');
+  const creditNoteNo = `CN-${Date.now().toString().slice(-6)}`;
+  if (!items || items.length === 0) {
+    throw new Error('Select at least 1 item to return.');
+  }
+  const totalAmount = Math.max(
+    0,
+    Math.round(items.reduce((sum, it) => sum + Math.max(0, Number(it.lineTotal) || 0), 0))
+  );
+  if (totalAmount <= 0) {
+    throw new Error('Return total must be greater than zero.');
+  }
+  const prodMap = new Map(currentProducts.map((p) => [p.id, p]));
+  const batch = writeBatch(db);
+
+  const payload: Record<string, unknown> = {
+    orgId,
+    creditNoteNo,
+    saleId: sale.id,
+    memoNo: sale.memoNo,
+    customerName: (sale.customerName || 'Walk-in Customer').trim().slice(0, 140),
+    items: items.slice(0, 100),
+    totalAmount,
+    settlement,
+    createdBy: uid,
+    createdByName: (userName || 'Staff').slice(0, 120),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (sale.branchId) payload.branchId = sale.branchId.slice(0, 128);
+  if (sale.branchName) payload.branchName = sale.branchName.slice(0, 100);
+  if (sale.customerId) payload.customerId = sale.customerId.slice(0, 128);
+  if (sale.customerPhone) payload.customerPhone = sale.customerPhone.slice(0, 30);
+  if (refundMethod) payload.refundMethod = refundMethod;
+  if (reason?.trim()) payload.reason = reason.trim().slice(0, 120);
+  if (notes?.trim()) payload.notes = notes.trim().slice(0, 300);
+
+  batch.set(doc(db, 'sale_returns', retId), payload);
+
+  // Aggregate by productId so duplicate lines never overwrite branchStocks or balanceAfter
+  const retAgg = new Map<string, { qty: number; sku: string; modelName: string }>();
+  for (const it of items) {
+    const qty = Math.max(0, Math.round(Number(it.qty) || 0));
+    if (qty <= 0 || !it.productId || it.productId.startsWith('bundle_')) continue;
+    const prev = retAgg.get(it.productId) || { qty: 0, sku: it.sku, modelName: it.modelName };
+    prev.qty += qty;
+    retAgg.set(it.productId, prev);
+  }
+
+  // Restore inventory stock & log stock_movements
+  for (const [productId, agg] of retAgg.entries()) {
+    const prod = prodMap.get(productId);
+    if (!prod) continue;
+    const nextStock = Math.max(0, (prod.stockQty || 0) + agg.qty);
+    const prodPatch: Record<string, unknown> = {
+      stockQty: increment(agg.qty),
+      updatedAt: serverTimestamp(),
+    };
+    if (sale.branchId) {
+      const nextBranchStocks: Record<string, number> = { ...(prod.branchStocks || {}) };
+      nextBranchStocks[sale.branchId] = Math.max(0, (Number(nextBranchStocks[sale.branchId]) || 0) + agg.qty);
+      prodPatch.branchStocks = nextBranchStocks;
+    }
+    batch.update(doc(db, 'products', prod.id), prodPatch);
+
+    const movId = makeId('mov');
+    batch.set(doc(db, 'stock_movements', movId), {
+      orgId,
+      productId: prod.id,
+      sku: (agg.sku || prod.sku).slice(0, 64),
+      modelName: (agg.modelName || prod.modelName).slice(0, 140),
+      movementType: 'sale_return',
+      qtyDelta: agg.qty,
+      balanceAfter: nextStock,
+      referenceNo: creditNoteNo.slice(0, 60),
+      note: `Return from ${sale.memoNo}${reason ? ` · ${reason}` : ''}`.slice(0, 240),
+      actorName: (userName || 'Staff').slice(0, 120),
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  // Financial settlement (atomic increment prevents overwriting concurrent dealer payments)
+  if (settlement === 'reduce_due' && dealer && totalAmount > 0) {
+    batch.update(doc(db, 'dealers', dealer.id), {
+      currentDue: increment(-totalAmount),
+      updatedAt: serverTimestamp(),
+    });
+  } else if (settlement === 'cash_refund' && totalAmount > 0) {
+    const ldgId = makeId('ldg');
+    const ldgPayload: Record<string, unknown> = {
+      orgId,
+      entryType: 'expense',
+      category: 'Sales Return Refund',
+      amount: totalAmount,
+      paymentMethod: refundMethod || 'Cash',
+      partyName: (sale.customerName || 'Customer').slice(0, 120),
+      referenceNo: creditNoteNo,
+      notes: `Credit Note ${creditNoteNo} for memo ${sale.memoNo}`.slice(0, 250),
+      createdBy: uid,
+      createdByName: (userName || 'Staff').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (dealer) {
+      ldgPayload.dealerId = dealer.id;
+      ldgPayload.dealerName = dealer.name.slice(0, 120);
+    }
+    batch.set(doc(db, 'ledger_entries', ldgId), ldgPayload);
+  }
+
+  try {
+    await batch.commit();
+    return {
+      id: retId,
+      orgId,
+      creditNoteNo,
+      saleId: sale.id,
+      memoNo: sale.memoNo,
+      branchId: sale.branchId,
+      branchName: sale.branchName,
+      customerId: sale.customerId,
+      customerName: sale.customerName,
+      customerPhone: sale.customerPhone,
+      items,
+      totalAmount,
+      settlement,
+      refundMethod,
+      reason,
+      notes,
+      createdBy: uid,
+      createdByName: userName,
+    };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `sale_returns/${retId}`);
+  }
+}
+
+export async function deleteSaleReturn(retId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'sale_returns', retId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `sale_returns/${retId}`);
+  }
+}
+
+// ------------------------------------------------------------------
+// Recurring Expenses & 1-Click Bill Recording
+// ------------------------------------------------------------------
+export function advanceRecurringDate(currentDateStr: string, freq: RecurringFrequency): string {
+  const parts = currentDateStr.split('-').map((n) => Number(n));
+  const valid = parts.length === 3 && parts.every((n) => Number.isFinite(n) && n > 0);
+  const now = new Date();
+  let year = valid ? parts[0] : now.getFullYear();
+  let monthIdx = valid ? parts[1] - 1 : now.getMonth();
+  const day = valid ? parts[2] : now.getDate();
+
+  if (freq === 'weekly') {
+    const dt = new Date(year, monthIdx, day + 7);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  }
+
+  if (freq === 'yearly') {
+    year += 1;
+  } else {
+    monthIdx += 1;
+    year += Math.floor(monthIdx / 12);
+    monthIdx = ((monthIdx % 12) + 12) % 12;
+  }
+  // Clamp day so Jan 31 + 1 month => Feb 28/29 instead of overflowing into March
+  const lastDayOfTargetMonth = new Date(year, monthIdx + 1, 0).getDate();
+  const clampedDay = Math.min(day, lastDayOfTargetMonth);
+  return `${year}-${String(monthIdx + 1).padStart(2, '0')}-${String(clampedDay).padStart(2, '0')}`;
+}
+
+export async function fetchRecurringExpenses(
+  orgId: string,
+  maxRows = 100
+): Promise<RecurringExpense[]> {
+  try {
+    const q = query(
+      collection(db, 'recurring_expenses'),
+      where('orgId', '==', orgId),
+      limit(maxRows)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<RecurringExpense, 'id'>) }))
+      .sort((a, b) => (a.nextDueDate || '').localeCompare(b.nextDueDate || ''));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'recurring_expenses');
+  }
+}
+
+export async function saveRecurringExpense(
+  orgId: string,
+  input: Omit<RecurringExpense, 'id' | 'orgId' | 'createdAt' | 'updatedAt'>,
+  existingId?: string
+): Promise<string> {
+  const id = existingId || makeId('rec');
+  const cleanAmount = Math.round((Number(input.amount) || 0) * 100) / 100;
+  if (cleanAmount <= 0) {
+    throw new Error('Recurring bill amount must be greater than zero.');
+  }
+  const basePayload: Record<string, unknown> = {
+    orgId,
+    title: input.title.trim().slice(0, 120),
+    category: input.category.trim().slice(0, 80),
+    amount: cleanAmount,
+    paymentMethod: input.paymentMethod,
+    frequency: input.frequency,
+    nextDueDate: input.nextDueDate.trim().slice(0, 10),
+    active: Boolean(input.active),
+    updatedAt: serverTimestamp(),
+  };
+  if (input.lastPaidDate) basePayload.lastPaidDate = input.lastPaidDate.trim().slice(0, 10);
+  if (input.notes?.trim()) basePayload.notes = input.notes.trim().slice(0, 300);
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'recurring_expenses', existingId), basePayload);
+    } else {
+      await setDoc(doc(db, 'recurring_expenses', id), {
+        ...basePayload,
+        createdBy: input.createdBy,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      existingId ? OperationType.UPDATE : OperationType.CREATE,
+      `recurring_expenses/${id}`
+    );
+  }
+}
+
+export async function deleteRecurringExpense(recId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'recurring_expenses', recId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `recurring_expenses/${recId}`);
+  }
+}
+
+export async function payRecurringExpenseNow(params: {
+  orgId: string;
+  uid: string;
+  userName: string;
+  expense: RecurringExpense;
+}): Promise<string> {
+  const { orgId, uid, userName, expense } = params;
+  const today = new Date();
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+  const cleanAmount = Math.round((Number(expense.amount) || 0) * 100) / 100;
+  if (cleanAmount <= 0) {
+    throw new Error('Recurring bill amount must be greater than zero.');
+  }
+  const nextDue = advanceRecurringDate(expense.nextDueDate || todayStr, expense.frequency);
+  const ldgId = makeId('ldg');
+  const batch = writeBatch(db);
+
+  batch.set(doc(db, 'ledger_entries', ldgId), {
+    orgId,
+    entryType: 'expense',
+    category: expense.category.slice(0, 80),
+    amount: cleanAmount,
+    paymentMethod: expense.paymentMethod,
+    partyName: expense.title.slice(0, 120),
+    referenceNo: `REC-${todayStr}`,
+    notes: `${expense.title} (${expense.frequency})${expense.notes ? ` · ${expense.notes}` : ''}`.slice(0, 250),
+    createdBy: uid,
+    createdByName: (userName || 'Admin').slice(0, 120),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+
+  batch.update(doc(db, 'recurring_expenses', expense.id), {
+    lastPaidDate: todayStr,
+    nextDueDate: nextDue,
+    updatedAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return nextDue;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `recurring_expenses/${expense.id}`);
+  }
+}
+

@@ -117,6 +117,16 @@ export function isSameDay(ts?: Timestamp | null, target: Date = new Date()): boo
   );
 }
 
+export function getLocalDateStr(dateOrMs: Date | number = new Date()): string {
+  const d = dateOrMs instanceof Date ? dateOrMs : new Date(dateOrMs);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+export function getLocalYearMonth(dateOrMs: Date | number = new Date()): string {
+  const d = dateOrMs instanceof Date ? dateOrMs : new Date(dateOrMs);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+}
+
 export function generateBarcodeDigits(prefix = '894'): string {
   const rand = Math.floor(100000000 + Math.random() * 899999999);
   return `${prefix}${rand}`;
@@ -324,7 +334,7 @@ export function getDealerDueStatus(dealer: Dealer): {
   if (dealer.currentDue <= 0 || !dealer.dueDate) {
     return { status: 'none', daysLeft: null };
   }
-  const todayStr = new Date().toISOString().slice(0, 10);
+  const todayStr = getLocalDateStr();
   const todayMs = new Date(`${todayStr}T00:00:00`).getTime();
   const targetMs = new Date(`${dealer.dueDate}T00:00:00`).getTime();
   if (Number.isNaN(targetMs)) {

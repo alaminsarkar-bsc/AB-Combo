@@ -21,7 +21,7 @@ import {
   type StaffPayroll,
   type StockAdjustment,
 } from '../types';
-import { exportCsvFile, formatBdt } from '../utils/format';
+import { exportCsvFile, formatBdt, getLocalYearMonth } from '../utils/format';
 import { formatUserError } from '../utils/friendlyError';
 
 interface ProfitLossBudgetPanelProps {
@@ -50,7 +50,7 @@ export function ProfitLossBudgetPanel({
   onRefresh,
 }: ProfitLossBudgetPanelProps) {
   const L = makeL(lang);
-  const [selectedMonth, setSelectedMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [selectedMonth, setSelectedMonth] = useState(() => getLocalYearMonth());
 
   const currentBudget = useMemo(
     () => expenseBudgets.find((b) => b.month === selectedMonth) || null,
@@ -75,7 +75,7 @@ export function ProfitLossBudgetPanel({
       sales.filter((s) => {
         if (s.paymentStatus === 'returned') return false;
         const ms = tsMillis(s.createdAt);
-        return ms > 0 && new Date(ms).toISOString().slice(0, 7) === selectedMonth;
+        return ms > 0 && getLocalYearMonth(ms) === selectedMonth;
       }),
     [sales, selectedMonth]
   );
@@ -85,7 +85,7 @@ export function ProfitLossBudgetPanel({
       ledgerEntries.filter((l) => {
         if (l.entryType !== 'expense') return false;
         const ms = tsMillis(l.createdAt);
-        return ms > 0 && new Date(ms).toISOString().slice(0, 7) === selectedMonth;
+        return ms > 0 && getLocalYearMonth(ms) === selectedMonth;
       }),
     [ledgerEntries, selectedMonth]
   );
@@ -95,7 +95,7 @@ export function ProfitLossBudgetPanel({
       payrolls.filter((p) => {
         if (p.monthLabel === selectedMonth) return true;
         const ms = tsMillis(p.createdAt);
-        return ms > 0 && new Date(ms).toISOString().slice(0, 7) === selectedMonth;
+        return ms > 0 && getLocalYearMonth(ms) === selectedMonth;
       }),
     [payrolls, selectedMonth]
   );
@@ -107,7 +107,7 @@ export function ProfitLossBudgetPanel({
           const ms = tsMillis(a.createdAt);
           return (
             ms > 0 &&
-            new Date(ms).toISOString().slice(0, 7) === selectedMonth &&
+            getLocalYearMonth(ms) === selectedMonth &&
             a.varianceValueBdt < 0
           );
         })

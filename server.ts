@@ -104,9 +104,14 @@ async function verifyFirebaseBearerToken(req: Request): Promise<{ ok: boolean; s
     if (!verifyRes.ok) {
       return { ok: false, status: 401, message: 'Session expired or unauthorized. Please sign in again.' };
     }
-    const data = (await verifyRes.json()) as { users?: Array<{ localId?: string }> };
+    const data = (await verifyRes.json()) as {
+      users?: Array<{ localId?: string; emailVerified?: boolean }>;
+    };
     if (!Array.isArray(data.users) || !data.users[0]?.localId) {
       return { ok: false, status: 401, message: 'Unable to verify user session.' };
+    }
+    if (data.users[0].emailVerified !== true) {
+      return { ok: false, status: 403, message: 'Please verify your email address before using this feature.' };
     }
     return { ok: true };
   } catch {

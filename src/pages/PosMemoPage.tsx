@@ -29,6 +29,7 @@ import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools'
 import { CsvImportModal } from '../components/CsvImportModal';
 import type { PrintFormat } from '../components/PrintCenter';
 import { QuotationsPanel } from '../components/QuotationsPanel';
+import { SaleReturnModal, SaleReturnsArchive } from '../components/SaleReturnPanel';
 import { getCountryPreset } from '../config/countries';
 import { makeL, useT } from '../i18n';
 import {
@@ -49,6 +50,7 @@ import type {
   Quotation,
   SaleMemo,
   SaleMemoItem,
+  SaleReturn,
   StoreSettings,
 } from '../types';
 import {
@@ -60,6 +62,7 @@ import {
   getActiveCountryCode,
   getActiveCurrencySymbol,
 } from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 import {
   computeBundleMaxQty,
   getTierUnitPrice,
@@ -80,6 +83,7 @@ interface PosMemoPageProps {
   dealers: Dealer[];
   sales: SaleMemo[];
   quotations?: Quotation[];
+  saleReturns?: SaleReturn[];
   bundles?: ProductBundle[];
   onRefresh: () => Promise<void>;
   onPrintSale: (sale: SaleMemo, format?: PrintFormat, isQuotation?: boolean) => void;
@@ -99,6 +103,7 @@ export function PosMemoPage({
   dealers,
   sales,
   quotations = [],
+  saleReturns = [],
   bundles = [],
   onRefresh,
   onPrintSale,
@@ -108,11 +113,13 @@ export function PosMemoPage({
   const countryPreset = getCountryPreset(settings.countryCode || getActiveCountryCode());
   const curSym = getActiveCurrencySymbol();
   const availableCouriers = countryPreset.couriers;
-  const [subTab, setSubTab] = useState<'create' | 'quotations' | 'history'>('create');
+  const [subTab, setSubTab] = useState<'create' | 'quotations' | 'returns' | 'history'>('create');
   const [savingQuote, setSavingQuote] = useState(false);
+  const [partialReturnSale, setPartialReturnSale] = useState<SaleMemo | null>(null);
   const [saleType, setSaleType] = useState<'wholesale' | 'retail'>('wholesale');
   const [search, setSearch] = useState('');
   const [scanToast, setScanToast] = useState('');
+  const [checkoutError, setCheckoutError] = useState('');
   const [showCamera, setShowCamera] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
 
@@ -467,27 +474,29 @@ export function PosMemoPage({
   }, [products, search]);
 
   const subtotal = cart.reduce((s, it) => s + it.lineTotal, 0);
+  const cleanDiscount = Math.min(subtotal, Math.max(0, discount));
   const spendPerPoint = Math.max(1, Number(settings.loyaltySpendPerPoint) || 100);
   const pointValueBdt = Math.max(0.1, Number(settings.loyaltyPointValueBdt) || 1);
   const loyaltyActive = Boolean(settings.loyaltyEnabled && saleType === 'wholesale' && selectedDealer);
   const availableLoyaltyPoints = loyaltyActive ? Math.max(0, Math.floor(selectedDealer?.loyaltyPoints || 0)) : 0;
-  const maxRedeemByBill = Math.floor(Math.max(0, subtotal - discount) / pointValueBdt);
+  const maxRedeemByBill = Math.floor(Math.max(0, subtotal - cleanDiscount) / pointValueBdt);
   const cleanRedeemPoints = loyaltyActive
     ? Math.min(availableLoyaltyPoints, maxRedeemByBill, Math.max(0, Math.floor(redeemPoints)))
     : 0;
   const loyaltyDiscountAmount = Math.round(cleanRedeemPoints * pointValueBdt);
-  const taxableBase = Math.max(0, subtotal - discount - loyaltyDiscountAmount);
+  const taxableBase = Math.max(0, subtotal - cleanDiscount - loyaltyDiscountAmount);
   const vatPercent =
     applyVat && settings.vatEnabled ? Math.max(0, Number(settings.vatPercent) || 0) : 0;
   const vatAmount = vatPercent > 0 ? Math.round((taxableBase * vatPercent) / 100) : 0;
   const loyaltyPointsEarned = loyaltyActive ? Math.floor(taxableBase / spendPerPoint) : 0;
   const currentBillNet = Math.max(
     0,
-    subtotal - discount - loyaltyDiscountAmount + vatAmount + (saleType === 'wholesale' ? courierCharge : 0)
+    subtotal - cleanDiscount - loyaltyDiscountAmount + vatAmount + (saleType === 'wholesale' ? courierCharge : 0)
   );
   const previousDue = saleType === 'wholesale' && selectedDealer ? selectedDealer.currentDue : 0;
   const grandTotal = currentBillNet + previousDue;
   const closingDue = Math.max(0, grandTotal - paidAmount);
+  const overpaymentAmount = Math.max(0, paidAmount - grandTotal);
   const totalLandedCost = cart.reduce((s, it) => s + it.landedCost * it.qty, 0);
 
   const memoPrefix = (settings.memoPrefix || 'DP').trim() || 'DP';
@@ -501,6 +510,7 @@ export function PosMemoPage({
   const handleCheckout = async (printFormat: PrintFormat) => {
     if (cart.length === 0) return;
     setSubmitting(true);
+    setCheckoutError('');
     try {
       const memoNo = nextMemoNo;
       const paymentStatus: SaleMemo['paymentStatus'] =
@@ -530,7 +540,7 @@ export function PosMemoPage({
           saleType === 'wholesale' ? courierConditionAmount : 0,
         items: cart,
         subtotal,
-        discount,
+        discount: cleanDiscount,
         ...(vatPercent > 0 ? { vatPercent, vatAmount } : {}),
         ...(loyaltyActive
           ? {
@@ -579,6 +589,8 @@ export function PosMemoPage({
         printFormat,
         false
       );
+    } catch (err) {
+      setCheckoutError(formatUserError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -829,6 +841,23 @@ export function PosMemoPage({
               `Memo Archive (${sales.length})`,
               `मेमो रिकॉर्ड (${sales.length})`,
               `میمو ریکارڈ (${sales.length})`
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setSubTab('returns')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+              subTab === 'returns'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <RotateCcw className="w-3.5 h-3.5" />
+            {L(
+              `রিটার্ন / ক্রেডিট নোট (${saleReturns.length})`,
+              `Returns / CN (${saleReturns.length})`,
+              `रिटर्न / CN (${saleReturns.length})`,
+              `ریٹرن / CN (${saleReturns.length})`
             )}
           </button>
         </div>
@@ -1555,11 +1584,34 @@ export function PosMemoPage({
                   type="number"
                   min={0}
                   value={paidAmount}
-                  onChange={(e) => setPaidAmount(Number(e.target.value) || 0)}
+                  onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
                   className="w-full px-2.5 py-1.5 font-mono font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
             </div>
+
+            {overpaymentAmount > 0 && grandTotal >= 0 && (cart.length > 0 || previousDue > 0) && (
+              <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200">
+                <div className="flex items-center gap-2 min-w-0">
+                  <AlertCircle className="w-4 h-4 shrink-0 text-amber-600" />
+                  <span>
+                    {L(
+                      `জমার পরিমাণ মোট বিলের চেয়ে ${formatBdt(overpaymentAmount)} বেশি! (ভুল করে বাড়তি ০ পড়েছে কি?)`,
+                      `Paid amount exceeds grand payable by ${formatBdt(overpaymentAmount)}.`,
+                      `जमा राशि कुल देय से ${formatBdt(overpaymentAmount)} अधिक है।`,
+                      `ادا شدہ رقم کل قابل ادائیگی سے ${formatBdt(overpaymentAmount)} زیادہ ہے۔`
+                    )}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setPaidAmount(grandTotal)}
+                  className="px-2.5 py-1 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[11px] font-semibold shrink-0"
+                >
+                  {L('সঠিক বিল বসান', 'Set Exact', 'सही बिल सेट करें', 'درست رقم سیٹ کریں')}
+                </button>
+              </div>
+            )}
 
             {creditLimitExceeded && selectedDealer && (
               <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-800 dark:text-amber-200">
@@ -1681,10 +1733,17 @@ export function PosMemoPage({
               {isAdminView && cart.length > 0 && (
                 <div className="flex justify-between text-[11px] text-emerald-600 pt-1">
                   <span>Est. Gross Profit (Admin):</span>
-                  <span>{formatBdt(subtotal - discount - loyaltyDiscountAmount - totalLandedCost)}</span>
+                  <span>{formatBdt(subtotal - cleanDiscount - loyaltyDiscountAmount - totalLandedCost)}</span>
                 </div>
               )}
             </div>
+
+            {checkoutError && (
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                <span>{checkoutError}</span>
+              </div>
+            )}
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <button
@@ -1743,6 +1802,14 @@ export function PosMemoPage({
           defaultBranchName={selectedBranch?.name || defaultBranch?.name}
           onRefresh={onRefresh}
           onPrintSale={onPrintSale}
+        />
+      ) : subTab === 'returns' ? (
+        <SaleReturnsArchive
+          lang={lang}
+          isAdminView={isAdminView}
+          settings={settings}
+          saleReturns={saleReturns}
+          onRefresh={onRefresh}
         />
       ) : (
         /* Memo Archive */
@@ -1994,6 +2061,18 @@ export function PosMemoPage({
                               Challan
                             </button>
 
+                            {!isReturned && (
+                              <button
+                                type="button"
+                                onClick={() => setPartialReturnSale(sale)}
+                                className="inline-flex items-center gap-1 px-2 py-1 border border-indigo-300 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 rounded hover:bg-indigo-100 whitespace-nowrap"
+                                title={L('আংশিক রিটার্ন / ক্রেডিট নোট', 'Partial Return / Credit Note', 'आंशिक रिटर्न', 'جزوی ریٹرن')}
+                              >
+                                <RotateCcw className="w-3 h-3" />
+                                {L('রিটার্ন', 'Return', 'रिटर्न', 'ریٹرن')}
+                              </button>
+                            )}
+
                             {isAdminView && !isReturned && (
                               confirmReturnId === sale.id ? (
                                 <button
@@ -2140,6 +2219,22 @@ export function PosMemoPage({
           );
           await onRefresh();
           return count;
+        }}
+      />
+      <SaleReturnModal
+        open={Boolean(partialReturnSale)}
+        onClose={() => setPartialReturnSale(null)}
+        lang={lang}
+        orgId={orgId}
+        uid={uid}
+        userName={userName}
+        sale={partialReturnSale}
+        products={products}
+        dealers={dealers}
+        existingReturns={saleReturns}
+        onCompleted={async () => {
+          setSubTab('returns');
+          await onRefresh();
         }}
       />
     </div>

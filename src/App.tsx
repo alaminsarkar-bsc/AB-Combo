@@ -102,7 +102,9 @@ import {
   fetchPurchaseOrders,
   fetchPurchaseReturns,
   fetchQuotations,
+  fetchRecurringExpenses,
   fetchRmaClaims,
+  fetchSaleReturns,
   fetchSales,
   fetchShipments,
   fetchShopTenant,
@@ -141,8 +143,10 @@ import type {
   PurchaseOrder,
   PurchaseReturn,
   Quotation,
+  RecurringExpense,
   RmaClaim,
   SaleMemo,
+  SaleReturn,
   ShopTenant,
   StaffAttendance,
   StaffPayroll,
@@ -274,7 +278,7 @@ export default function App() {
   const [hasLoadedWorkspace, setHasLoadedWorkspace] = useState(false);
   const [syncProgress, setSyncProgress] = useState<{ done: number; total: number }>({
     done: 0,
-    total: 24,
+    total: 26,
   });
   const [failedCollections, setFailedCollections] = useState<string[]>([]);
   const [dataErrorDetail, setDataErrorDetail] = useState('');
@@ -303,6 +307,8 @@ export default function App() {
   const [purchaseOrders, setPurchaseOrders] = useState<PurchaseOrder[]>([]);
   const [productBundles, setProductBundles] = useState<ProductBundle[]>([]);
   const [quotations, setQuotations] = useState<Quotation[]>([]);
+  const [saleReturns, setSaleReturns] = useState<SaleReturn[]>([]);
+  const [recurringExpenses, setRecurringExpenses] = useState<RecurringExpense[]>([]);
   const [staffAttendances, setStaffAttendances] = useState<StaffAttendance[]>([]);
   const [staffTargets, setStaffTargets] = useState<StaffTarget[]>([]);
   const [expenseBudgets, setExpenseBudgets] = useState<ExpenseBudget[]>([]);
@@ -483,7 +489,7 @@ export default function App() {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
     const orgId = profile.orgId;
     const isAdmin = profile.role === 'admin';
-    const totalTasks = isAdmin ? 24 : 20;
+    const totalTasks = isAdmin ? 26 : 21;
     let completedTasks = 0;
     setDataLoading(true);
     setSyncProgress({ done: 0, total: totalTasks });
@@ -529,6 +535,8 @@ export default function App() {
         atts,
         tgts,
         bdgs,
+        srets,
+        recexps,
       ] = await Promise.all([
         readOrTrack<StoreSettings>(
           'settings',
@@ -558,6 +566,8 @@ export default function App() {
         readOrTrack('staff_attendance', fetchStaffAttendance(orgId), []),
         readOrTrack('staff_targets', fetchStaffTargets(orgId), []),
         isAdmin ? readOrTrack('expense_budgets', fetchExpenseBudgets(orgId), []) : Promise.resolve([]),
+        readOrTrack('sale_returns', fetchSaleReturns(orgId), []),
+        isAdmin ? readOrTrack('recurring_expenses', fetchRecurringExpenses(orgId), []) : Promise.resolve([]),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -583,6 +593,8 @@ export default function App() {
       setStaffAttendances(atts);
       setStaffTargets(tgts);
       setExpenseBudgets(bdgs);
+      setSaleReturns(srets);
+      setRecurringExpenses(recexps);
 
       if (failedLabels.length > 0) {
         setFailedCollections(failedLabels);
@@ -617,7 +629,7 @@ export default function App() {
     setFailedCollections([]);
     setDataErrorDetail('');
     setHasLoadedWorkspace(false);
-    setSyncProgress({ done: 0, total: 24 });
+    setSyncProgress({ done: 0, total: 26 });
     setActiveTab('dashboard');
     setProducts([]);
     setDealers([]);
@@ -639,6 +651,8 @@ export default function App() {
     setPurchaseOrders([]);
     setProductBundles([]);
     setQuotations([]);
+    setSaleReturns([]);
+    setRecurringExpenses([]);
     setStaffAttendances([]);
     setStaffTargets([]);
     setExpenseBudgets([]);
@@ -2110,6 +2124,7 @@ export default function App() {
               dealers={dealers}
               sales={sales}
               quotations={quotations}
+              saleReturns={saleReturns}
               bundles={productBundles}
               onRefresh={refreshAllData}
               onPrintSale={openPrintModal}
@@ -2218,6 +2233,7 @@ export default function App() {
               uid={firebaseUser.uid}
               userName={profile.displayName}
               sales={sales}
+              saleReturns={saleReturns}
               ledgerEntries={ledgerEntries}
               payrolls={payrolls}
               auditLogs={auditLogs}
@@ -2228,6 +2244,7 @@ export default function App() {
               staffAttendances={staffAttendances}
               staffTargets={staffTargets}
               expenseBudgets={expenseBudgets}
+              recurringExpenses={recurringExpenses}
               onRefresh={refreshAllData}
             />
           )}

@@ -1,10 +1,13 @@
 import {
+  AlertTriangle,
   Banknote,
   Building2,
+  CalendarClock,
   ClipboardList,
   Download,
   Edit3,
   History,
+  MessageCircle,
   Minus,
   PackagePlus,
   Plus,
@@ -20,6 +23,7 @@ import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { PurchaseMemoScannerModal } from '../components/PurchaseMemoScannerModal';
 import { PurchaseOrdersPanel } from '../components/PurchaseOrdersPanel';
+import { SmartReorderPanel } from '../components/SmartReorderPanel';
 import { ButtonHint } from '../components/UserManualCenter';
 import { makeL, useT } from '../i18n';
 import {
@@ -40,7 +44,14 @@ import type {
   PurchaseReturn,
   Supplier,
 } from '../types';
-import { exportCsvFile, formatBdt, formatDateTime, getActiveCurrencySymbol } from '../utils/format';
+import {
+  buildWhatsAppUrl,
+  exportCsvFile,
+  formatBdt,
+  formatDateTime,
+  getActiveCurrencySymbol,
+} from '../utils/format';
+import { formatUserError } from '../utils/friendlyError';
 
 interface PurchasesPageProps {
   lang: LangCode;
@@ -74,7 +85,7 @@ export function PurchasesPage({
   const t = useT(lang);
   const L = makeL(lang);
   const curSym = getActiveCurrencySymbol();
-  const [subTab, setSubTab] = useState<'new_bill' | 'po' | 'suppliers' | 'history' | 'purchase_return'>('new_bill');
+  const [subTab, setSubTab] = useState<'new_bill' | 'reorder' | 'po' | 'suppliers' | 'history' | 'purchase_return'>('new_bill');
   const [supCsvOpen, setSupCsvOpen] = useState(false);
   const [purCsvOpen, setPurCsvOpen] = useState(false);
   const [memoScanOpen, setMemoScanOpen] = useState(false);
@@ -91,6 +102,10 @@ export function PurchasesPage({
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [feedbackMsg, setFeedbackMsg] = useState('');
+  const [feedbackIsError, setFeedbackIsError] = useState(false);
+  const [retIsError, setRetIsError] = useState(false);
+  const [supModalError, setSupModalError] = useState('');
+  const [payModalError, setPayModalError] = useState('');
 
   // Supplier Modal
   const [supModalOpen, setSupModalOpen] = useState(false);
@@ -100,7 +115,27 @@ export function PurchasesPage({
   const [supPhone, setSupPhone] = useState('');
   const [supAddress, setSupAddress] = useState('');
   const [supDue, setSupDue] = useState(0);
+  const [supDueDate, setSupDueDate] = useState('');
   const [supSearch, setSupSearch] = useState('');
+
+  const lowStockCount = useMemo(
+    () => products.filter((p) => (p.stockQty || 0) <= Math.max(1, p.reorderLevel || 5)).length,
+    [products]
+  );
+
+  const supplierDeadlineAlerts = useMemo(() => {
+    const now = new Date();
+    const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    return suppliers
+      .filter((s) => s.currentDue > 0 && Boolean(s.paymentDueDate))
+      .map((s) => {
+        const [y, m, d] = (s.paymentDueDate || '').split('-').map(Number);
+        const daysLeft = y && m && d ? Math.round((new Date(y, m - 1, d).getTime() - today) / 86400000) : 999;
+        return { supplier: s, daysLeft };
+      })
+      .filter((x) => x.daysLeft <= 7)
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+  }, [suppliers]);
 
   // Pay Supplier Due Modal
   const [paySupplier, setPaySupplier] = useState<Supplier | null>(null);
@@ -165,7 +200,8 @@ export function PurchasesPage({
   const totalPurchasedVolume = purchases.reduce((s, p) => s + p.grandTotal, 0);
 
   const subtotal = cart.reduce((s, it) => s + it.lineTotal, 0);
-  const grandTotal = Math.max(0, subtotal - discount);
+  const cleanDiscount = Math.min(subtotal, Math.max(0, discount));
+  const grandTotal = Math.max(0, subtotal - cleanDiscount);
   const billDue = Math.max(0, grandTotal - paidAmount);
 
   const retFilteredProducts = useMemo(() => {
@@ -248,6 +284,8 @@ export function PurchasesPage({
     setSupPhone('');
     setSupAddress('');
     setSupDue(0);
+    setSupDueDate('');
+    setSupModalError('');
     setSupModalOpen(true);
   };
 
@@ -258,12 +296,15 @@ export function PurchasesPage({
     setSupPhone(s.phone);
     setSupAddress(s.address || '');
     setSupDue(s.currentDue);
+    setSupDueDate(s.paymentDueDate || '');
+    setSupModalError('');
     setSupModalOpen(true);
   };
 
   const handleSaveSupplier = async (e: React.FormEvent) => {
     e.preventDefault();
     setSubmitting(true);
+    setSupModalError('');
     try {
       const savedId = await saveSupplier(
         orgId,
@@ -273,6 +314,7 @@ export function PurchasesPage({
           phone: supPhone,
           address: supAddress,
           currentDue: supDue,
+          paymentDueDate: supDueDate,
           totalPurchased: editingSup?.totalPurchased ?? 0,
           createdBy: editingSup?.createdBy ?? uid,
         },
@@ -281,6 +323,8 @@ export function PurchasesPage({
       setSupModalOpen(false);
       if (!editingSup) setSupplierId(savedId);
       await onRefresh();
+    } catch (err) {
+      setSupModalError(formatUserError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -293,6 +337,7 @@ export function PurchasesPage({
     if (!sup) return;
     setSubmitting(true);
     setFeedbackMsg('');
+    setFeedbackIsError(false);
     try {
       const normalizedItems: LocalPurchaseItem[] = cart.map((item) => {
         const prod = products.find((p) => p.id === item.productId);
@@ -319,7 +364,7 @@ export function PurchasesPage({
           supplierName: sup.shopName,
           items: normalizedItems,
           subtotal,
-          discount,
+          discount: cleanDiscount,
           grandTotal,
           paidAmount,
           dueAmount: billDue,
@@ -337,6 +382,7 @@ export function PurchasesPage({
       setPaidAmount(0);
       setNotes('');
       setInvoiceNo(`LP-${new Date().getFullYear()}-${String(purchases.length + 102)}`);
+      setFeedbackIsError(false);
       setFeedbackMsg(
         L(
           'লোকাল ক্রয় বিল সংরক্ষিত হয়েছে ও স্টক আপডেট হয়েছে!',
@@ -346,6 +392,9 @@ export function PurchasesPage({
         )
       );
       await onRefresh();
+    } catch (err) {
+      setFeedbackIsError(true);
+      setFeedbackMsg(formatUserError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -355,6 +404,7 @@ export function PurchasesPage({
     e.preventDefault();
     if (!paySupplier || payAmount <= 0) return;
     setSubmitting(true);
+    setPayModalError('');
     try {
       await recordSupplierDuePayment({
         orgId,
@@ -371,6 +421,8 @@ export function PurchasesPage({
       setPayRef('');
       setPayNotes('');
       await onRefresh();
+    } catch (err) {
+      setPayModalError(formatUserError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -383,6 +435,7 @@ export function PurchasesPage({
     if (!sup) return;
     setSubmitting(true);
     setRetFeedback('');
+    setRetIsError(false);
     try {
       await createPurchaseReturn(
         orgId,
@@ -406,6 +459,7 @@ export function PurchasesPage({
       setRetInvoiceRef('');
       setRetNotes('');
       setRetNo(`PR-${new Date().getFullYear()}-${String(purchaseReturns.length + 102)}`);
+      setRetIsError(false);
       setRetFeedback(
         L(
           'পারচেজ রিটার্ন সম্পন্ন হয়েছে, স্টক বাদ দেওয়া হয়েছে ও সাপ্লায়ার হিসাব সমন্বয় হয়েছে!',
@@ -415,6 +469,9 @@ export function PurchasesPage({
         )
       );
       await onRefresh();
+    } catch (err) {
+      setRetIsError(true);
+      setRetFeedback(formatUserError(err, lang));
     } finally {
       setSubmitting(false);
     }
@@ -503,6 +560,23 @@ export function PurchasesPage({
         </button>
         <button
           type="button"
+          onClick={() => setSubTab('reorder')}
+          className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+            subTab === 'reorder'
+              ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+              : 'text-slate-600 dark:text-slate-400'
+          }`}
+        >
+          <ShoppingBag className="w-3.5 h-3.5 shrink-0" />
+          <span>{L('লো-স্টক → PO', 'Smart Reorder', 'लो-स्टॉक PO', 'لو اسٹاک PO')}</span>
+          {lowStockCount > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-amber-500 text-slate-950 text-[10px] font-bold tabular-nums leading-none">
+              {lowStockCount}
+            </span>
+          )}
+        </button>
+        <button
+          type="button"
           onClick={() => setSubTab('po')}
           className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
             subTab === 'po'
@@ -523,7 +597,12 @@ export function PurchasesPage({
           }`}
         >
           <Building2 className="w-3.5 h-3.5 shrink-0" />
-          {L(`সাপ্লায়ার খাতা (${suppliers.length})`, `Suppliers (${suppliers.length})`, `सप्लायर (${suppliers.length})`, `سپلائرز (${suppliers.length})`)}
+          <span>{L(`সাপ্লায়ার খাতা (${suppliers.length})`, `Suppliers (${suppliers.length})`, `सप्लायर (${suppliers.length})`, `سپلائرز (${suppliers.length})`)}</span>
+          {supplierDeadlineAlerts.length > 0 && (
+            <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold tabular-nums leading-none">
+              {supplierDeadlineAlerts.length}
+            </span>
+          )}
         </button>
         <button
           type="button"
@@ -634,7 +713,13 @@ export function PurchasesPage({
             </div>
 
             {feedbackMsg && (
-              <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-medium">
+              <div
+                className={`p-2.5 rounded-lg border font-medium ${
+                  feedbackIsError
+                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                    : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                }`}
+              >
                 {feedbackMsg}
               </div>
             )}
@@ -944,9 +1029,61 @@ export function PurchasesPage({
         />
       )}
 
+      {subTab === 'reorder' && (
+        <SmartReorderPanel
+          lang={lang}
+          isAdminView={isAdminView}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          products={products}
+          suppliers={suppliers}
+          onRefresh={onRefresh}
+        />
+      )}
+
       {/* Tab 2: Suppliers Directory */}
       {subTab === 'suppliers' && (
         <div className="space-y-3">
+          {supplierDeadlineAlerts.length > 0 && (
+            <div className="p-3.5 rounded-xl bg-amber-50 dark:bg-amber-950/35 border border-amber-300 dark:border-amber-800 space-y-2 text-xs">
+              <div className="flex items-center gap-2 font-semibold text-amber-950 dark:text-amber-200">
+                <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
+                <span>
+                  {L(
+                    `সাপ্লায়ার পেমেন্ট ডেডলাইন অ্যালার্ট (${supplierDeadlineAlerts.length}টি)`,
+                    `Supplier Payment Deadline Alerts (${supplierDeadlineAlerts.length})`,
+                    `सप्लायर भुगतान अलर्ट (${supplierDeadlineAlerts.length})`,
+                    `سپلائر ادائیگی الرٹ (${supplierDeadlineAlerts.length})`
+                  )}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {supplierDeadlineAlerts.map(({ supplier, daysLeft }) => (
+                  <button
+                    key={supplier.id}
+                    type="button"
+                    onClick={() => {
+                      setPaySupplier(supplier);
+                      setPayAmount(supplier.currentDue);
+                    }}
+                    className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium text-[11px] ${
+                      daysLeft < 0
+                        ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                        : 'bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
+                    }`}
+                  >
+                    <CalendarClock className="w-3 h-3 shrink-0" />
+                    <span>{supplier.shopName}</span>
+                    <span className="font-bold tabular-nums">{formatBdt(supplier.currentDue)}</span>
+                    <span className="opacity-80">
+                      ({daysLeft < 0 ? `${Math.abs(daysLeft)}d overdue` : daysLeft === 0 ? 'Today' : `${daysLeft}d`})
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
             <div className="relative flex-1 min-w-[220px]">
               <Search className="w-4 h-4 text-slate-400 absolute start-3 top-1/2 -translate-y-1/2" />
@@ -1035,11 +1172,22 @@ export function PurchasesPage({
                         {formatBdt(s.totalPurchased)}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-mono tabular-nums font-bold ${
+                        className={`px-4 py-3 text-right tabular-nums font-bold ${
                           s.currentDue > 0 ? 'text-amber-600' : 'text-emerald-600'
                         }`}
                       >
-                        {formatBdt(s.currentDue)}
+                        <div>{formatBdt(s.currentDue)}</div>
+                        {s.currentDue > 0 && s.paymentDueDate && (() => {
+                          const [y, m, d] = s.paymentDueDate.split('-').map(Number);
+                          const now = new Date();
+                          const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+                          const diff = y && m && d ? Math.round((new Date(y, m - 1, d).getTime() - today) / 86400000) : 999;
+                          return (
+                            <div className={`text-[10px] font-semibold mt-0.5 ${diff < 0 ? 'text-rose-600' : diff <= 7 ? 'text-amber-600' : 'text-slate-400'}`}>
+                              {diff < 0 ? `Overdue ${Math.abs(diff)}d` : diff === 0 ? 'Due Today' : `Due: ${s.paymentDueDate}`}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-1.5">
@@ -1056,13 +1204,29 @@ export function PurchasesPage({
                               Pay Due
                             </button>
                           )}
-                          <button
-                            type="button"
-                            onClick={() => openEditSupplier(s)}
-                            className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
-                          >
-                            <Edit3 className="w-3.5 h-3.5" />
-                          </button>
+                          {s.currentDue > 0 && s.phone && (
+                            <a
+                              href={buildWhatsAppUrl(
+                                s.phone,
+                                `Assalamu Alaikum ${s.name} (${s.shopName}), regarding our payable balance of ${formatBdt(s.currentDue)}${s.paymentDueDate ? ` (scheduled due date: ${s.paymentDueDate})` : ''}. We will confirm payment shortly. Thank you!`
+                              )}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="p-1.5 rounded border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40"
+                              title="Message Supplier on WhatsApp"
+                            >
+                              <MessageCircle className="w-3.5 h-3.5" />
+                            </a>
+                          )}
+                          {isAdminView && (
+                            <button
+                              type="button"
+                              onClick={() => openEditSupplier(s)}
+                              className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800"
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
+                          )}
                         </div>
                       </td>
                     </tr>
@@ -1274,7 +1438,13 @@ export function PurchasesPage({
               </div>
 
               {retFeedback && (
-                <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 font-medium">
+                <div
+                  className={`p-2.5 rounded-lg border font-medium ${
+                    retIsError
+                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                      : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
+                  }`}
+                >
                   {retFeedback}
                 </div>
               )}
@@ -1650,6 +1820,11 @@ export function PurchasesPage({
                 <X className="w-4 h-4" />
               </button>
             </div>
+            {supModalError && (
+              <div className="mx-5 mt-4 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                {supModalError}
+              </div>
+            )}
             <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>
                 <label className="block font-medium mb-1">Shop / Company Name *</label>
@@ -1689,7 +1864,7 @@ export function PurchasesPage({
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="block font-medium mb-1">
                   {L('মার্কেট ঠিকানা', 'Market Address', 'मार्केट पता', 'مارکیٹ کا پتہ')}
                 </label>
@@ -1697,6 +1872,17 @@ export function PurchasesPage({
                   value={supAddress}
                   onChange={(e) => setSupAddress(e.target.value)}
                   placeholder={L('মার্কেট / রোড / শহর...', 'Market / Street / City...', 'मार्केट / सड़क / शहर...', 'مارکیٹ / سڑک / شہر...')}
+                  className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {L('পেমেন্ট ডেডলাইন (ঐচ্ছিক)', 'Payment Due Date (Alert)', 'भुगतान अंतिम तिथि', 'ادائیگی کی آخری تاریخ')}
+                </label>
+                <input
+                  type="date"
+                  value={supDueDate}
+                  onChange={(e) => setSupDueDate(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
@@ -1744,6 +1930,11 @@ export function PurchasesPage({
               </button>
             </div>
             <div className="p-5 space-y-3">
+              {payModalError && (
+                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                  {payModalError}
+                </div>
+              )}
               <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 text-amber-700 dark:text-amber-300 font-mono font-bold flex justify-between">
                 <span>{L('বর্তমান বাকি:', 'Current Payable:', 'वर्तमान बकाया:', 'موجودہ بقایا:')}</span>
                 <span>{formatBdt(paySupplier.currentDue)}</span>

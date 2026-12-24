@@ -412,6 +412,7 @@ export interface Supplier {
   notes?: string;
   currentDue: number;
   totalPurchased: number;
+  paymentDueDate?: string; // YYYY-MM-DD
   createdBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
@@ -757,6 +758,61 @@ export interface ExpenseBudget {
   categoryLimits: Record<string, number>;
   notes?: string;
   updatedBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type SaleReturnSettlement = 'reduce_due' | 'cash_refund' | 'store_credit';
+
+export interface SaleReturnItem {
+  productId: string;
+  sku: string;
+  modelName: string;
+  brand: string;
+  qualityGrade: QualityGrade;
+  qty: number;
+  unitPrice: number;
+  lineTotal: number;
+}
+
+export interface SaleReturn {
+  id: string;
+  orgId: string;
+  creditNoteNo: string;
+  saleId: string;
+  memoNo: string;
+  branchId?: string;
+  branchName?: string;
+  customerId?: string;
+  customerName: string;
+  customerPhone?: string;
+  items: SaleReturnItem[];
+  totalAmount: number;
+  settlement: SaleReturnSettlement;
+  refundMethod?: LedgerPaymentMethod;
+  reason?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type RecurringFrequency = 'monthly' | 'weekly' | 'yearly';
+
+export interface RecurringExpense {
+  id: string;
+  orgId: string;
+  title: string;
+  category: string;
+  amount: number;
+  paymentMethod: LedgerPaymentMethod;
+  frequency: RecurringFrequency;
+  nextDueDate: string; // YYYY-MM-DD
+  lastPaidDate?: string; // YYYY-MM-DD
+  active: boolean;
+  notes?: string;
+  createdBy: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }

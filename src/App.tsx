@@ -77,6 +77,7 @@ import {
   clearOfflineSessionSnapshot,
   flushPendingOfflineWrites,
   isLikelyOfflineError,
+  loadAnyOfflineSessionSnapshot,
   loadOfflineSessionSnapshot,
   requestPersistentDeviceStorage,
   saveOfflineSessionSnapshot,
@@ -470,7 +471,12 @@ export default function App() {
       setProfile(userProf);
       setShopTenant(shop);
       if (pCfg) setPaymentConfig(pCfg);
-      saveOfflineSessionSnapshot(user.uid, userProf, shop);
+      saveOfflineSessionSnapshot(user.uid, userProf, shop, {
+        uid: user.uid,
+        email: user.email || '',
+        displayName: user.displayName || userProf?.displayName || 'Store User',
+        photoURL: user.photoURL || userProf?.photoUrl || null,
+      });
     } catch (err) {
       if (cachedSession && isLikelyOfflineError(err)) {
         setProfile(cachedSession.profile);
@@ -485,32 +491,79 @@ export default function App() {
 
   useEffect(() => {
     let settled = false;
+    const offlineSnapAtBoot =
+      typeof navigator !== 'undefined' && !navigator.onLine
+        ? loadAnyOfflineSessionSnapshot()
+        : null;
+
+    // When launching the closed app completely offline with a saved session,
+    // immediately open the workspace in <100ms instead of showing the login screen.
+    if (offlineSnapAtBoot) {
+      settled = true;
+      setFirebaseUser(offlineSnapAtBoot.authUser as unknown as User);
+      setProfile(offlineSnapAtBoot.profile);
+      setShopTenant(offlineSnapAtBoot.shop);
+      setProfileLoading(false);
+      setAuthReady(true);
+    }
+
     const fallbackTimer = setTimeout(() => {
-      if (!settled) setAuthReady(true);
-    }, 3500);
+      if (!settled) {
+        const savedSnap = loadAnyOfflineSessionSnapshot();
+        if (savedSnap) {
+          setFirebaseUser(savedSnap.authUser as unknown as User);
+          setProfile(savedSnap.profile);
+          setShopTenant(savedSnap.shop);
+          setProfileLoading(false);
+        }
+        setAuthReady(true);
+      }
+    }, 2200);
 
     const unsub = onAuthStateChanged(
       auth,
       async (user) => {
         settled = true;
         clearTimeout(fallbackTimer);
-        setFirebaseUser(user);
-        setAuthReady(true);
         if (!user) {
+          const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+          const savedSnap = isOfflineNow ? loadAnyOfflineSessionSnapshot() : null;
+          if (savedSnap) {
+            // Stay inside the saved offline session instead of kicking user to login screen
+            setFirebaseUser(savedSnap.authUser as unknown as User);
+            setProfile(savedSnap.profile);
+            setShopTenant(savedSnap.shop);
+            setProfileLoading(false);
+            setAuthReady(true);
+            return;
+          }
+          clearOfflineSessionSnapshot();
+          setFirebaseUser(null);
           setProfile(null);
           setShopTenant(null);
           setPaymentConfig(null);
           setProfileLoading(false);
+          setAuthReady(true);
           return;
         }
+        setFirebaseUser(user);
+        setAuthReady(true);
         await syncCurrentUserProfile(user);
       },
       (err) => {
         settled = true;
         clearTimeout(fallbackTimer);
-        setAuthError(formatUserError(err, lang));
+        const savedSnap = loadAnyOfflineSessionSnapshot();
+        if (savedSnap && isLikelyOfflineError(err)) {
+          setFirebaseUser(savedSnap.authUser as unknown as User);
+          setProfile(savedSnap.profile);
+          setShopTenant(savedSnap.shop);
+          setProfileLoading(false);
+        } else {
+          setAuthError(formatUserError(err, lang));
+          setProfileLoading(false);
+        }
         setAuthReady(true);
-        setProfileLoading(false);
       }
     );
     return () => {
@@ -596,6 +649,11 @@ export default function App() {
     setSyncProgress({ done: 0, total: totalTasks });
     setFailedCollections([]);
     setDataErrorDetail('');
+    // Never trap the user on the full-screen buffering loader offline or on dead Wi-Fi
+    const offlineBootReleaseTimer = window.setTimeout(() => {
+      setHasLoadedWorkspace(true);
+      setDataLoading(false);
+    }, typeof navigator !== 'undefined' && !navigator.onLine ? 1200 : 4500);
     try {
       const failedLabels: string[] = [];
       const readOrTrack = async <T,>(label: string, promise: Promise<T>, fallback: T): Promise<T> => {
@@ -730,6 +788,7 @@ export default function App() {
     } catch (err) {
       setDataErrorDetail(formatUserError(err, lang));
     } finally {
+      window.clearTimeout(offlineBootReleaseTimer);
       setDataLoading(false);
       setHasLoadedWorkspace(true);
     }

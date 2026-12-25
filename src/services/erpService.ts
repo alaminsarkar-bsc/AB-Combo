@@ -28,7 +28,11 @@ import { normalizeReferralCode, REFERRAL_COMMISSION_RATE } from '../utils/digita
 import { getCategoryDemoDataset } from '../config/categoryDemoData';
 import { getPlanPrice, isPaidPlan } from '../config/subscriptionPlans';
 import { getActiveCurrencySymbol } from '../utils/format';
-import { commitBatchOfflineSafe } from '../utils/offlineSync';
+import {
+  commitBatchOfflineSafe,
+  getDocOfflineFirst,
+  getDocsOfflineFirst,
+} from '../utils/offlineSync';
 import type {
   AccountingPeriodLock,
   AuditLog,
@@ -165,9 +169,9 @@ export async function syncUserProfileOnLogin(params: {
 
   try {
     const [userSnap, inviteSnap] = await Promise.all([
-      getDoc(doc(db, 'users', uid)),
+      getDocOfflineFirst(doc(db, 'users', uid)),
       normalizedEmail
-        ? getDoc(doc(db, 'invites', emailToInviteId(normalizedEmail))).catch(() => null)
+        ? getDocOfflineFirst(doc(db, 'invites', emailToInviteId(normalizedEmail))).catch(() => null)
         : Promise.resolve(null),
     ]);
 
@@ -1165,7 +1169,7 @@ export async function loadOrInitSettings(
 ): Promise<StoreSettings> {
   try {
     const ref = doc(db, 'settings', orgId);
-    const snap = await getDoc(ref);
+    const snap = await getDocOfflineFirst(ref);
     if (snap.exists()) {
       return snap.data() as StoreSettings;
     }
@@ -1176,7 +1180,8 @@ export async function loadOrInitSettings(
       shopNameBn: orgId === DEFAULT_ORG_ID ? DEFAULT_SETTINGS.shopNameBn : '',
       updatedBy: uid,
     };
-    if (isAdmin) {
+    const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+    if (isAdmin && isOnline) {
       await setDoc(ref, {
         ...payload,
         updatedAt: serverTimestamp(),
@@ -1321,7 +1326,7 @@ export async function saveMarginGuardSettings(
 export async function fetchProducts(orgId: string, maxRows = 400): Promise<Product[]> {
   try {
     const q = query(collection(db, 'products'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as Product))
       .sort((a, b) => tsMillis(b.updatedAt) - tsMillis(a.updatedAt));
@@ -1333,7 +1338,7 @@ export async function fetchProducts(orgId: string, maxRows = 400): Promise<Produ
 export async function fetchDealers(orgId: string, maxRows = 300): Promise<Dealer[]> {
   try {
     const q = query(collection(db, 'dealers'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as Dealer))
       .sort((a, b) => a.name.localeCompare(b.name));
@@ -1354,7 +1359,7 @@ export async function fetchSales(
       ...extraConstraints,
       limit(maxRows)
     );
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as SaleMemo))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1366,7 +1371,7 @@ export async function fetchSales(
 export async function fetchShipments(orgId: string, maxRows = 120): Promise<ChinaShipment[]> {
   try {
     const q = query(collection(db, 'shipments'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as ChinaShipment))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1378,7 +1383,7 @@ export async function fetchShipments(orgId: string, maxRows = 120): Promise<Chin
 export async function fetchRmaClaims(orgId: string, maxRows = 150): Promise<RmaClaim[]> {
   try {
     const q = query(collection(db, 'rma_claims'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as RmaClaim))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1394,7 +1399,7 @@ export async function fetchLedgerEntries(orgId: string, maxRows = 250): Promise<
       where('orgId', '==', orgId),
       limit(maxRows)
     );
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as LedgerTransaction))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1406,7 +1411,7 @@ export async function fetchLedgerEntries(orgId: string, maxRows = 250): Promise<
 export async function fetchSuppliers(orgId: string, maxRows = 200): Promise<Supplier[]> {
   try {
     const q = query(collection(db, 'suppliers'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as Supplier))
       .sort((a, b) => a.shopName.localeCompare(b.shopName));
@@ -1418,7 +1423,7 @@ export async function fetchSuppliers(orgId: string, maxRows = 200): Promise<Supp
 export async function fetchLocalPurchases(orgId: string, maxRows = 200): Promise<LocalPurchase[]> {
   try {
     const q = query(collection(db, 'purchases'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as LocalPurchase))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1430,7 +1435,7 @@ export async function fetchLocalPurchases(orgId: string, maxRows = 200): Promise
 export async function fetchPayrolls(orgId: string, maxRows = 200): Promise<StaffPayroll[]> {
   try {
     const q = query(collection(db, 'payrolls'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as StaffPayroll))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1442,7 +1447,7 @@ export async function fetchPayrolls(orgId: string, maxRows = 200): Promise<Staff
 export async function fetchAuditLogs(orgId: string, maxRows = 120): Promise<AuditLog[]> {
   try {
     const q = query(collection(db, 'audit_logs'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as AuditLog))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1454,7 +1459,7 @@ export async function fetchAuditLogs(orgId: string, maxRows = 120): Promise<Audi
 export async function fetchCashClosings(orgId: string, maxRows = 120): Promise<CashClosing[]> {
   try {
     const q = query(collection(db, 'cash_closings'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as CashClosing))
       .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
@@ -1466,7 +1471,7 @@ export async function fetchCashClosings(orgId: string, maxRows = 120): Promise<C
 export async function fetchBranches(orgId: string, maxRows = 30): Promise<Branch[]> {
   try {
     const q = query(collection(db, 'branches'), where('orgId', '==', orgId), limit(maxRows));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as Branch))
       .sort((a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name));
@@ -6662,7 +6667,7 @@ export async function reverseCourierSettlement(params: {
 export async function fetchPeriodLocks(orgId: string): Promise<AccountingPeriodLock[]> {
   try {
     const q = query(collection(db, 'period_locks'), where('orgId', '==', orgId), limit(120));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as AccountingPeriodLock))
       .sort((a, b) => b.monthLabel.localeCompare(a.monthLabel));
@@ -7188,7 +7193,7 @@ export async function deleteFxContract(orgId: string, fxId: string, contractNo: 
 export async function fetchCommissionSlabs(orgId: string): Promise<CommissionSlab[]> {
   try {
     const q = query(collection(db, 'commission_slabs'), where('orgId', '==', orgId), limit(100));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as CommissionSlab))
       .sort((a, b) => a.metric.localeCompare(b.metric) || a.minAmount - b.minAmount);
@@ -7244,7 +7249,7 @@ export async function deleteCommissionSlab(slabId: string): Promise<void> {
 export async function fetchPriceRules(orgId: string): Promise<PriceBookRule[]> {
   try {
     const q = query(collection(db, 'price_rules'), where('orgId', '==', orgId), limit(250));
-    const snap = await getDocs(q);
+    const snap = await getDocsOfflineFirst(q);
     return snap.docs
       .map((d) => ({ id: d.id, ...d.data() } as PriceBookRule))
       .sort((a, b) => b.minQty - a.minQty);

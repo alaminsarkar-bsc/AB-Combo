@@ -1,4 +1,16 @@
-import { waitForPendingWrites, type WriteBatch } from 'firebase/firestore';
+import {
+  getDoc,
+  getDocFromCache,
+  getDocs,
+  getDocsFromCache,
+  waitForPendingWrites,
+  type DocumentData,
+  type DocumentReference,
+  type DocumentSnapshot,
+  type Query,
+  type QuerySnapshot,
+  type WriteBatch,
+} from 'firebase/firestore';
 import { db } from '../firebase';
 import type { ShopTenant, UserProfile } from '../types';
 
@@ -12,8 +24,16 @@ export interface PendingOfflineItem {
   createdAt: number;
 }
 
+export interface OfflineAuthUser {
+  uid: string;
+  email: string;
+  displayName: string;
+  photoURL: string | null;
+}
+
 interface OfflineSessionSnapshot {
   uid: string;
+  authUser?: OfflineAuthUser;
   profile: UserProfile;
   shop: ShopTenant | null;
   savedAt: number;
@@ -84,18 +104,26 @@ export function subscribePendingOffline(listener: Listener): () => void {
 }
 
 /**
- * Saves non-sensitive user profile & shop status locally so the installed
- * desktop/mobile app can boot directly into POS with zero internet connection.
+ * Saves non-sensitive user profile, auth display identity & shop status locally
+ * so closing and reopening the installed desktop/mobile app offline enters POS
+ * instantly without waiting on network login checks.
  */
 export function saveOfflineSessionSnapshot(
   uid: string,
   profile: UserProfile | null,
-  shop: ShopTenant | null
+  shop: ShopTenant | null,
+  authUser?: Partial<OfflineAuthUser>
 ): void {
   if (typeof window === 'undefined' || !profile) return;
   try {
     const payload: OfflineSessionSnapshot = {
       uid,
+      authUser: {
+        uid,
+        email: authUser?.email ?? profile.email ?? '',
+        displayName: authUser?.displayName ?? profile.displayName ?? 'Store User',
+        photoURL: authUser?.photoURL ?? profile.photoUrl ?? null,
+      },
       profile: {
         uid: profile.uid,
         email: profile.email,
@@ -120,14 +148,52 @@ export function saveOfflineSessionSnapshot(
 
 export function loadOfflineSessionSnapshot(
   uid: string
-): { profile: UserProfile; shop: ShopTenant | null } | null {
+): { profile: UserProfile; shop: ShopTenant | null; authUser: OfflineAuthUser } | null {
   if (typeof window === 'undefined') return null;
   try {
     const raw = window.localStorage.getItem(SESSION_SNAPSHOT_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as OfflineSessionSnapshot;
     if (!parsed || parsed.uid !== uid || !parsed.profile?.orgId) return null;
-    return { profile: parsed.profile, shop: parsed.shop || null };
+    return {
+      profile: parsed.profile,
+      shop: parsed.shop || null,
+      authUser: parsed.authUser || {
+        uid: parsed.uid,
+        email: parsed.profile.email || '',
+        displayName: parsed.profile.displayName || 'Store User',
+        photoURL: parsed.profile.photoUrl || null,
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Loads the last signed-in session snapshot on this device (cleared on explicit sign-out).
+ * Used when booting offline before Firebase Auth finishes restoring IndexedDB state.
+ */
+export function loadAnyOfflineSessionSnapshot():
+  | { uid: string; profile: UserProfile; shop: ShopTenant | null; authUser: OfflineAuthUser }
+  | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_SNAPSHOT_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as OfflineSessionSnapshot;
+    if (!parsed || !parsed.uid || !parsed.profile?.orgId || !parsed.profile.active) return null;
+    return {
+      uid: parsed.uid,
+      profile: parsed.profile,
+      shop: parsed.shop || null,
+      authUser: parsed.authUser || {
+        uid: parsed.uid,
+        email: parsed.profile.email || '',
+        displayName: parsed.profile.displayName || 'Store User',
+        photoURL: parsed.profile.photoUrl || null,
+      },
+    };
   } catch {
     return null;
   }
@@ -140,6 +206,119 @@ export function clearOfflineSessionSnapshot(): void {
   } catch {
     // ignore
   }
+}
+
+/**
+ * Instant cache-first document reader:
+ * - When offline: reads straight from IndexedDB cache in milliseconds (never waits for server timeout).
+ * - When online: races server read against timeoutMs (default 4s), falling back to IndexedDB cache on flaky Wi-Fi.
+ */
+export async function getDocOfflineFirst<T = DocumentData>(
+  ref: DocumentReference<T>,
+  timeoutMs = 4000
+): Promise<DocumentSnapshot<T>> {
+  const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+  if (isOffline) {
+    try {
+      return await getDocFromCache(ref);
+    } catch {
+      // Cache miss while offline; fall through to standard getDoc (which throws fast when offline)
+      return await getDoc(ref);
+    }
+  }
+
+  return new Promise<DocumentSnapshot<T>>((resolve, reject) => {
+    let done = false;
+    const timer = window.setTimeout(async () => {
+      if (done) return;
+      try {
+        const cached = await getDocFromCache(ref);
+        if (!done) {
+          done = true;
+          resolve(cached);
+        }
+      } catch {
+        // No cache entry; keep waiting for server result
+      }
+    }, timeoutMs);
+
+    getDoc(ref)
+      .then((snap) => {
+        window.clearTimeout(timer);
+        if (!done) {
+          done = true;
+          resolve(snap);
+        }
+      })
+      .catch(async (err) => {
+        window.clearTimeout(timer);
+        if (done) return;
+        try {
+          const cached = await getDocFromCache(ref);
+          done = true;
+          resolve(cached);
+        } catch {
+          done = true;
+          reject(err);
+        }
+      });
+  });
+}
+
+/**
+ * Instant cache-first query reader:
+ * - When offline: reads straight from IndexedDB cache in milliseconds (never hangs on buffering).
+ * - When online: races server query against timeoutMs (default 4s), falling back to cached rows on dead Wi-Fi.
+ */
+export async function getDocsOfflineFirst<T = DocumentData>(
+  q: Query<T>,
+  timeoutMs = 4000
+): Promise<QuerySnapshot<T>> {
+  const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+  if (isOffline) {
+    try {
+      return await getDocsFromCache(q);
+    } catch {
+      return await getDocs(q);
+    }
+  }
+
+  return new Promise<QuerySnapshot<T>>((resolve, reject) => {
+    let done = false;
+    const timer = window.setTimeout(async () => {
+      if (done) return;
+      try {
+        const cached = await getDocsFromCache(q);
+        if (!done) {
+          done = true;
+          resolve(cached);
+        }
+      } catch {
+        // No cache entry; keep waiting
+      }
+    }, timeoutMs);
+
+    getDocs(q)
+      .then((snap) => {
+        window.clearTimeout(timer);
+        if (!done) {
+          done = true;
+          resolve(snap);
+        }
+      })
+      .catch(async (err) => {
+        window.clearTimeout(timer);
+        if (done) return;
+        try {
+          const cached = await getDocsFromCache(q);
+          done = true;
+          resolve(cached);
+        } catch {
+          done = true;
+          reject(err);
+        }
+      });
+  });
 }
 
 /**

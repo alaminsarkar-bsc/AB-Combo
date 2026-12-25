@@ -28,6 +28,7 @@ import { normalizeReferralCode, REFERRAL_COMMISSION_RATE } from '../utils/digita
 import { getCategoryDemoDataset } from '../config/categoryDemoData';
 import { getPlanPrice, isPaidPlan } from '../config/subscriptionPlans';
 import { getActiveCurrencySymbol } from '../utils/format';
+import { commitBatchOfflineSafe } from '../utils/offlineSync';
 import type {
   AccountingPeriodLock,
   AuditLog,
@@ -2130,7 +2131,10 @@ export async function commitSaleMemo(
       details: `${memoInput.saleType.toUpperCase()} · Bill ${getActiveCurrencySymbol()}${Math.round(memoInput.grandTotal)} · Paid ${getActiveCurrencySymbol()}${Math.round(memoInput.paidAmount)} (${memoInput.paymentMethod})`,
     });
 
-    await batch.commit();
+    await commitBatchOfflineSafe(batch, {
+      kind: 'sale',
+      label: `Memo ${memoInput.memoNo}`,
+    });
     return saleId;
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `sales/${saleId}`);
@@ -2165,7 +2169,10 @@ export async function updateSaleDispatchOrPayment(
       });
     }
 
-    await batch.commit();
+    await commitBatchOfflineSafe(batch, {
+      kind: 'payment',
+      label: `Sale ${sale.memoNo}`,
+    });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `sales/${sale.id}`);
   }
@@ -2436,7 +2443,10 @@ export async function recordLedgerEntry(
       details: `${input.paymentMethod} · ${getActiveCurrencySymbol()}${Math.round(Number(input.amount) || 0)}${input.notes ? ` · ${input.notes}` : ''}`,
     });
 
-    await batch.commit();
+    await commitBatchOfflineSafe(batch, {
+      kind: 'ledger',
+      label: `${input.category} (${input.paymentMethod})`,
+    });
     return id;
   } catch (err) {
     handleFirestoreError(err, OperationType.CREATE, `ledger_entries/${id}`);

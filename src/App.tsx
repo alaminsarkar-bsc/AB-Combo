@@ -73,6 +73,14 @@ import {
 import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
 import { useBackHandler, useRootMobileBack } from './hooks/useMobileBack';
 import { formatUserError } from './utils/friendlyError';
+import {
+  clearOfflineSessionSnapshot,
+  flushPendingOfflineWrites,
+  isLikelyOfflineError,
+  loadOfflineSessionSnapshot,
+  requestPersistentDeviceStorage,
+  saveOfflineSessionSnapshot,
+} from './utils/offlineSync';
 import { getLangDir, LANG_OPTIONS, makeL, useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
@@ -423,9 +431,32 @@ export default function App() {
     shopTenant?.currencySymbol,
   ]);
 
+  useEffect(() => {
+    void requestPersistentDeviceStorage();
+  }, []);
+
   const syncCurrentUserProfile = useCallback(async (user: User) => {
     setAuthError('');
-    setProfileLoading(true);
+    const cachedSession = loadOfflineSessionSnapshot(user.uid);
+    const isOfflineNow = typeof navigator !== 'undefined' && !navigator.onLine;
+
+    // Instant native-like startup when device is offline
+    if (isOfflineNow && cachedSession) {
+      setProfile(cachedSession.profile);
+      setShopTenant(cachedSession.shop);
+      setProfileLoading(false);
+      return;
+    }
+
+    // Hydrate immediately from device cache so there is no blank wait screen
+    if (cachedSession) {
+      setProfile((prev) => prev || cachedSession.profile);
+      setShopTenant((prev) => prev || cachedSession.shop);
+      setProfileLoading(false);
+    } else {
+      setProfileLoading(true);
+    }
+
     try {
       const [{ profile: userProf, shop }, pCfg] = await Promise.all([
         syncUserProfileOnLogin({
@@ -434,13 +465,19 @@ export default function App() {
           displayName: user.displayName || 'Store User',
           photoUrl: user.photoURL || undefined,
         }),
-        fetchPlatformPaymentConfig(),
+        fetchPlatformPaymentConfig().catch(() => null),
       ]);
       setProfile(userProf);
       setShopTenant(shop);
-      setPaymentConfig(pCfg);
+      if (pCfg) setPaymentConfig(pCfg);
+      saveOfflineSessionSnapshot(user.uid, userProf, shop);
     } catch (err) {
-      setAuthError(formatUserError(err, lang));
+      if (cachedSession && isLikelyOfflineError(err)) {
+        setProfile(cachedSession.profile);
+        setShopTenant(cachedSession.shop);
+      } else {
+        setAuthError(formatUserError(err, lang));
+      }
     } finally {
       setProfileLoading(false);
     }
@@ -713,6 +750,18 @@ export default function App() {
     }
   };
 
+  useEffect(() => {
+    const handleBackOnline = async () => {
+      if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
+      const flushed = await flushPendingOfflineWrites();
+      if (flushed) {
+        await refreshAllData();
+      }
+    };
+    window.addEventListener('online', handleBackOnline);
+    return () => window.removeEventListener('online', handleBackOnline);
+  }, [firebaseUser, profile?.active, canAccessWorkspace, refreshAllData]);
+
   const resetClientWorkspaceState = () => {
     setProfile(null);
     setShopTenant(null);
@@ -763,12 +812,14 @@ export default function App() {
 
   const handleSignOut = async () => {
     clearGoogleAccessToken();
+    clearOfflineSessionSnapshot();
     await signOut(auth);
     resetClientWorkspaceState();
   };
 
   const handleAfterAccountDeleted = () => {
     clearGoogleAccessToken();
+    clearOfflineSessionSnapshot();
     resetClientWorkspaceState();
   };
 
@@ -2600,7 +2651,7 @@ export default function App() {
         }
       />
 
-      <OfflineIndicator lang={lang} />
+      <OfflineIndicator lang={lang} onSyncRefresh={refreshAllData} />
       {backExitToast}
     </div>
   );

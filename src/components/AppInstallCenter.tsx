@@ -6,12 +6,13 @@ import {
   FileArchive,
   Laptop,
   MonitorDown,
+  RefreshCw,
   Smartphone,
   Terminal,
   WifiOff,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useOnlineStatus, usePWAInstall } from '../hooks/usePWAInstall';
 import { makeL } from '../i18n';
 import type { LangCode } from '../types';
@@ -19,6 +20,11 @@ import {
   downloadNodeDesktopExeKit,
   downloadWindowsLauncherBat,
 } from '../utils/desktopKitDownload';
+import {
+  flushPendingOfflineWrites,
+  subscribePendingOffline,
+  type PendingOfflineItem,
+} from '../utils/offlineSync';
 import { HishabDeskLogo } from './HishabDeskLogo';
 
 const LIVE_APP_URL = 'https://alaminsarkar-bsc.github.io/AB-Combo/';
@@ -81,24 +87,131 @@ export async function triggerApkDownload(onUnavailable?: () => void): Promise<bo
   return true;
 }
 
-export function OfflineIndicator({ lang = 'bn' }: { lang?: LangCode }) {
+export function OfflineIndicator({
+  lang = 'bn',
+  onSyncRefresh,
+}: {
+  lang?: LangCode;
+  onSyncRefresh?: () => Promise<void>;
+}) {
   const isOnline = useOnlineStatus();
   const L = makeL(lang);
-  if (isOnline) return null;
+  const [pendingItems, setPendingItems] = useState<PendingOfflineItem[]>([]);
+  const [syncing, setSyncing] = useState(false);
+  const [justSyncedCount, setJustSyncedCount] = useState(0);
+  const wasOfflineRef = useRef(!isOnline);
 
-  return (
-    <div className="no-print fixed bottom-20 lg:bottom-4 start-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
-      <WifiOff className="w-3.5 h-3.5 shrink-0" />
-      <span>
-        {L(
-          'অফলাইন মোড — সেভ করা অ্যাপ চলছে',
-          'Offline Mode — Cached app active',
-          'ऑफ़लाइन मोड — कैश ऐप चालू है',
-          'آف لائن موڈ — محفوظ ایپ چل رہی ہے'
-        )}
-      </span>
-    </div>
-  );
+  useEffect(() => {
+    return subscribePendingOffline((items) => {
+      setPendingItems(items);
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!isOnline) {
+      wasOfflineRef.current = true;
+      return;
+    }
+    if (wasOfflineRef.current && pendingItems.length > 0) {
+      wasOfflineRef.current = false;
+      const count = pendingItems.length;
+      setSyncing(true);
+      flushPendingOfflineWrites()
+        .then(async (ok) => {
+          if (ok) {
+            setJustSyncedCount(count);
+            if (onSyncRefresh) await onSyncRefresh();
+            window.setTimeout(() => setJustSyncedCount(0), 4500);
+          }
+        })
+        .finally(() => setSyncing(false));
+    } else if (wasOfflineRef.current) {
+      wasOfflineRef.current = false;
+    }
+  }, [isOnline, pendingItems.length, onSyncRefresh]);
+
+  const handleManualSync = async () => {
+    if (!isOnline || syncing) return;
+    const count = pendingItems.length;
+    setSyncing(true);
+    try {
+      const ok = await flushPendingOfflineWrites();
+      if (ok && onSyncRefresh) {
+        await onSyncRefresh();
+      }
+      if (ok && count > 0) {
+        setJustSyncedCount(count);
+        window.setTimeout(() => setJustSyncedCount(0), 4500);
+      }
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  if (!isOnline) {
+    return (
+      <div className="no-print fixed bottom-20 lg:bottom-4 start-4 z-50 flex items-center gap-2 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
+        <WifiOff className="w-3.5 h-3.5 shrink-0" />
+        <span>
+          {pendingItems.length > 0
+            ? L(
+                `অফলাইন POS চালু — ${pendingItems.length}টি ডাটা ডিভাইসে সেভ আছে, নেট এলে অটো সিংক হবে`,
+                `Offline POS active — ${pendingItems.length} pending write(s) saved locally`,
+                `ऑफ़लाइन POS चालू — ${pendingItems.length} डेटा डिवाइस पर सेव है`,
+                `آف لائن POS فعال — ${pendingItems.length} ڈیٹا محفوظ ہے`
+              )
+            : L(
+                'অফলাইন মোড — POS চালু আছে, সব বিল ডিভাইসে সেভ হবে',
+                'Offline Mode — POS ready, bills save locally & auto-sync',
+                'ऑफ़लाइन मोड — POS चालू है, बिल डिवाइस पर सेव होंगे',
+                'آف لائن موڈ — POS تیار ہے، بل ڈیوائس پر محفوظ ہوں گے'
+              )}
+        </span>
+      </div>
+    );
+  }
+
+  if (syncing || pendingItems.length > 0) {
+    return (
+      <div className="no-print fixed bottom-20 lg:bottom-4 start-4 z-50 flex items-center gap-2 rounded-xl bg-indigo-700 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
+        <RefreshCw className={`w-3.5 h-3.5 shrink-0 ${syncing ? 'animate-spin' : ''}`} />
+        <span>
+          {L(
+            `অটো সিংক হচ্ছে (${pendingItems.length}টি পেন্ডিং)...`,
+            `Auto-syncing ${pendingItems.length} pending item(s)...`,
+            `ऑटो सिंक हो रहा है (${pendingItems.length})...`,
+            `آٹو سنک ہو رہا ہے (${pendingItems.length})...`
+          )}
+        </span>
+        <button
+          type="button"
+          onClick={handleManualSync}
+          disabled={syncing}
+          className="ms-1 rounded-md bg-white/20 px-2 py-0.5 text-[11px] font-bold hover:bg-white/30"
+        >
+          {L('এখনই', 'Sync')}
+        </button>
+      </div>
+    );
+  }
+
+  if (justSyncedCount > 0) {
+    return (
+      <div className="no-print fixed bottom-20 lg:bottom-4 start-4 z-50 flex items-center gap-2 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white shadow-lg">
+        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+        <span>
+          {L(
+            `ইন্টারনেট ফিরেছে — ${justSyncedCount}টি অফলাইন বিল অটো সিংক হয়েছে!`,
+            `Back online — ${justSyncedCount} offline item(s) synced!`,
+            `इंटरनेट वापस आया — ${justSyncedCount} ऑफ़लाइन बिल सिंक हो गए!`,
+            `انٹرنیٹ بحال — ${justSyncedCount} آف لائن بل سنک ہو گئے!`
+          )}
+        </span>
+      </div>
+    );
+  }
+
+  return null;
 }
 
 interface AppInstallModalProps {

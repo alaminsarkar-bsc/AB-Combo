@@ -651,6 +651,7 @@ export function PosMemoPage({
         defaultBranch?.id
       );
 
+      const wasOffline = typeof navigator !== 'undefined' && !navigator.onLine;
       setCart([]);
       setDiscount(0);
       setRedeemPoints(0);
@@ -659,7 +660,16 @@ export function PosMemoPage({
       setCourierSlipNo('');
       setCourierConditionAmount(0);
       setNotes('');
-      await onRefresh();
+      if (wasOffline) {
+        setScanToast(
+          L(
+            `অফলাইন মেমো সেভ হয়েছে (${memoNo}) — নেট এলে অটো সিংক হবে`,
+            `Saved offline (${memoNo}) — will auto-sync when online`
+          )
+        );
+        setTimeout(() => setScanToast(''), 4000);
+      }
+      await onRefresh().catch(() => {});
 
       onPrintSale(
         {

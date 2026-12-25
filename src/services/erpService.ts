@@ -36,7 +36,10 @@ import type {
   BusinessType,
   CashClosing,
   ChinaShipment,
+  CodStatus,
   CountryCode,
+  CourierDealerAdjustment,
+  CourierSettlement,
   Dealer,
   DealerTier,
   ExpenseBudget,
@@ -3731,6 +3734,7 @@ const STORE_RESET_COLLECTIONS = [
   'recurring_expenses',
   'partners',
   'partner_transactions',
+  'courier_settlements',
 ] as const;
 
 export async function deleteAllStoreBusinessData(
@@ -6140,4 +6144,386 @@ export async function deletePartnerTransaction(params: {
   }
 }
 
+// ------------------------------------------------------------------
+// Courier Condition (COD) Reconciliation & Settlement
+// ------------------------------------------------------------------
+
+const roundMoney = (n: number) => Math.round((Number(n) || 0) * 100) / 100;
+
+export async function fetchCourierSettlements(orgId: string): Promise<CourierSettlement[]> {
+  try {
+    const q = query(
+      collection(db, 'courier_settlements'),
+      where('orgId', '==', orgId),
+      limit(250)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as CourierSettlement))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'courier_settlements');
+  }
+}
+
+export async function updateSaleCodStatus(params: {
+  sale: SaleMemo;
+  codStatus: Exclude<CodStatus, 'received' | 'partial_received'>;
+  courierName?: string;
+  courierSlipNo?: string;
+  codNotes?: string;
+}): Promise<void> {
+  const { sale, codStatus, courierName, courierSlipNo, codNotes } = params;
+  const payload: Record<string, unknown> = {
+    codStatus,
+    codNotes: (codNotes ?? sale.codNotes ?? '').slice(0, 250),
+    updatedAt: serverTimestamp(),
+  };
+  if (courierName !== undefined) {
+    payload.courierName = courierName.trim().slice(0, 80);
+  }
+  if (courierSlipNo !== undefined) {
+    payload.courierSlipNo = courierSlipNo.trim().slice(0, 80);
+  }
+  try {
+    await updateDoc(doc(db, 'sales', sale.id), payload);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `sales/${sale.id}`);
+  }
+}
+
+export async function bulkUpdateSaleCodStatus(params: {
+  updates: Array<{
+    saleId: string;
+    codStatus: Exclude<CodStatus, 'received' | 'partial_received'>;
+    courierSlipNo?: string;
+    codNotes?: string;
+  }>;
+}): Promise<number> {
+  const valid = params.updates.slice(0, 400);
+  if (valid.length === 0) return 0;
+  try {
+    const batch = writeBatch(db);
+    for (const u of valid) {
+      const payload: Record<string, unknown> = {
+        codStatus: u.codStatus,
+        updatedAt: serverTimestamp(),
+      };
+      if (u.courierSlipNo !== undefined && u.courierSlipNo.trim()) {
+        payload.courierSlipNo = u.courierSlipNo.trim().slice(0, 80);
+      }
+      if (u.codNotes !== undefined) {
+        payload.codNotes = u.codNotes.trim().slice(0, 250);
+      }
+      batch.update(doc(db, 'sales', u.saleId), payload);
+    }
+    await batch.commit();
+    return valid.length;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, 'sales/bulk_cod_status');
+  }
+}
+
+export interface CourierSettlementLineInput {
+  sale: SaleMemo;
+  grossReceived: number;
+  deliveryCharge: number;
+  codFee: number;
+  returnCharge: number;
+  otherCharge: number;
+  targetStatus: 'received' | 'partial_received' | 'returned';
+  codNotes?: string;
+}
+
+export async function settleCourierCodBatch(params: {
+  orgId: string;
+  uid: string;
+  userName: string;
+  courierName: string;
+  settlementDate: string;
+  referenceNo?: string;
+  paymentMethod: LedgerPaymentMethod;
+  syncCashbook: boolean;
+  reduceDealerDue: boolean;
+  notes?: string;
+  lines: CourierSettlementLineInput[];
+}): Promise<{ settlementId: string; batchNo: string; netReceived: number; totalFees: number }> {
+  const {
+    orgId,
+    uid,
+    userName,
+    courierName,
+    settlementDate,
+    referenceNo,
+    paymentMethod,
+    syncCashbook,
+    reduceDealerDue,
+    notes,
+    lines,
+  } = params;
+
+  const trimmedLines = lines.slice(0, 100);
+  if (trimmedLines.length === 0) {
+    throw new Error('Select at least one parcel to settle.');
+  }
+  const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(settlementDate)
+    ? settlementDate
+    : new Date().toISOString().slice(0, 10);
+  const cleanCourier = (courierName || 'Courier').trim().slice(0, 80);
+  const settlementId = makeId('cods');
+  const batchNo = `COD-${cleanDate.replace(/-/g, '')}-${settlementId.slice(-4).toUpperCase()}`.slice(0, 50);
+
+  let totalGross = 0;
+  let totalDelivery = 0;
+  let totalCodFee = 0;
+  let totalReturn = 0;
+  let totalOther = 0;
+  let dealerDueReduced = 0;
+  let walkinInflow = 0;
+
+  const dealerMap = new Map<string, { dealerName: string; amount: number }>();
+  const batch = writeBatch(db);
+  const saleIds: string[] = [];
+
+  for (const line of trimmedLines) {
+    const gross = Math.max(0, roundMoney(line.grossReceived));
+    const delivery = Math.max(0, roundMoney(line.deliveryCharge));
+    const codFee = Math.max(0, roundMoney(line.codFee));
+    const retFee = Math.max(0, roundMoney(line.returnCharge));
+    const other = Math.max(0, roundMoney(line.otherCharge));
+    const lineFees = delivery + codFee + retFee + other;
+    const lineNet = Math.max(0, roundMoney(gross - lineFees));
+
+    totalGross += gross;
+    totalDelivery += delivery;
+    totalCodFee += codFee;
+    totalReturn += retFee;
+    totalOther += other;
+    saleIds.push(line.sale.id);
+
+    batch.update(doc(db, 'sales', line.sale.id), {
+      codStatus: line.targetStatus,
+      codGrossReceived: gross,
+      codDeliveryCharge: delivery,
+      codFeeCharge: codFee,
+      codReturnCharge: retFee,
+      codOtherCharge: other,
+      codNetReceived: lineNet,
+      codSettlementId: settlementId,
+      codSettledAt: cleanDate,
+      codNotes: (line.codNotes ?? line.sale.codNotes ?? '').slice(0, 250),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (reduceDealerDue && gross > 0 && line.sale.dueAmount > 0) {
+      const applied = roundMoney(Math.min(gross, line.sale.dueAmount));
+      if (applied > 0) {
+        if (line.sale.customerId) {
+          const prev = dealerMap.get(line.sale.customerId) || {
+            dealerName: (line.sale.customerShop || line.sale.customerName || 'Dealer').slice(0, 120),
+            amount: 0,
+          };
+          prev.amount = roundMoney(prev.amount + applied);
+          dealerMap.set(line.sale.customerId, prev);
+          dealerDueReduced = roundMoney(dealerDueReduced + applied);
+        } else {
+          walkinInflow = roundMoney(walkinInflow + applied);
+        }
+      }
+    }
+  }
+
+  totalGross = roundMoney(totalGross);
+  totalDelivery = roundMoney(totalDelivery);
+  totalCodFee = roundMoney(totalCodFee);
+  totalReturn = roundMoney(totalReturn);
+  totalOther = roundMoney(totalOther);
+  const totalFees = roundMoney(totalDelivery + totalCodFee + totalReturn + totalOther);
+  const netReceived = Math.max(0, roundMoney(totalGross - totalFees));
+
+  const dealerAdjustments: CourierDealerAdjustment[] = [];
+  const ledgerEntryIds: string[] = [];
+
+  for (const [dealerId, info] of dealerMap.entries()) {
+    if (info.amount <= 0) continue;
+    dealerAdjustments.push({
+      dealerId,
+      dealerName: info.dealerName,
+      amount: info.amount,
+    });
+    batch.update(doc(db, 'dealers', dealerId), {
+      currentDue: increment(-info.amount),
+      updatedAt: serverTimestamp(),
+    });
+    if (syncCashbook) {
+      const ldgId = makeId('ldg');
+      ledgerEntryIds.push(ldgId);
+      batch.set(doc(db, 'ledger_entries', ldgId), {
+        orgId,
+        entryType: 'dealer_payment',
+        dealerId,
+        dealerName: info.dealerName,
+        category: 'Courier COD Settlement',
+        amount: info.amount,
+        paymentMethod,
+        referenceNo: (referenceNo || batchNo).slice(0, 80),
+        notes: `${cleanCourier} COD [${batchNo}]${notes ? ` · ${notes}` : ''}`.slice(0, 250),
+        createdBy: uid,
+        createdByName: (userName || 'Admin').slice(0, 120),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  if (syncCashbook && walkinInflow > 0) {
+    const ldgId = makeId('ldg');
+    ledgerEntryIds.push(ldgId);
+    batch.set(doc(db, 'ledger_entries', ldgId), {
+      orgId,
+      entryType: 'dealer_payment',
+      partyName: cleanCourier,
+      category: 'Courier COD Settlement',
+      amount: walkinInflow,
+      paymentMethod,
+      referenceNo: (referenceNo || batchNo).slice(0, 80),
+      notes: `${cleanCourier} walk-in COD [${batchNo}]`.slice(0, 250),
+      createdBy: uid,
+      createdByName: (userName || 'Admin').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  if (syncCashbook && totalFees > 0) {
+    const feeId = makeId('ldg');
+    ledgerEntryIds.push(feeId);
+    const feeParts: string[] = [];
+    if (totalDelivery > 0) feeParts.push(`Del:${totalDelivery}`);
+    if (totalCodFee > 0) feeParts.push(`COD:${totalCodFee}`);
+    if (totalReturn > 0) feeParts.push(`Ret:${totalReturn}`);
+    if (totalOther > 0) feeParts.push(`Oth:${totalOther}`);
+    batch.set(doc(db, 'ledger_entries', feeId), {
+      orgId,
+      entryType: 'expense',
+      partyName: cleanCourier,
+      category: 'Courier & Delivery Charges',
+      amount: totalFees,
+      paymentMethod,
+      referenceNo: (referenceNo || batchNo).slice(0, 80),
+      notes: `${cleanCourier} fees (${feeParts.join(', ')}) [${batchNo}]`.slice(0, 250),
+      createdBy: uid,
+      createdByName: (userName || 'Admin').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  const settlementDoc: Record<string, unknown> = {
+    orgId,
+    batchNo,
+    courierName: cleanCourier,
+    settlementDate: cleanDate,
+    saleIds,
+    parcelCount: saleIds.length,
+    grossCodAmount: totalGross,
+    deliveryChargeDeducted: totalDelivery,
+    codChargeDeducted: totalCodFee,
+    returnChargeDeducted: totalReturn,
+    otherDeduction: totalOther,
+    netReceivedAmount: netReceived,
+    dealerDueReduced,
+    dealerAdjustments: dealerAdjustments.slice(0, 100),
+    paymentMethod,
+    syncCashbook,
+    ledgerEntryIds: ledgerEntryIds.slice(0, 100),
+    createdBy: uid,
+    createdByName: (userName || 'Admin').slice(0, 120),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (referenceNo && referenceNo.trim()) {
+    settlementDoc.referenceNo = referenceNo.trim().slice(0, 80);
+  }
+  if (notes && notes.trim()) {
+    settlementDoc.notes = notes.trim().slice(0, 250);
+  }
+
+  batch.set(doc(db, 'courier_settlements', settlementId), settlementDoc);
+
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'COURIER_COD_SETTLEMENT',
+    targetName: `${cleanCourier} [${batchNo}]`.slice(0, 120),
+    details: `Settled ${saleIds.length} parcel(s): Gross ${getActiveCurrencySymbol()}${totalGross.toLocaleString()}, Fees ${getActiveCurrencySymbol()}${totalFees.toLocaleString()}, Net ${getActiveCurrencySymbol()}${netReceived.toLocaleString()}${syncCashbook ? ' (synced Cashbook)' : ''}`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return { settlementId, batchNo, netReceived, totalFees };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `courier_settlements/${settlementId}`);
+  }
+}
+
+export async function reverseCourierSettlement(params: {
+  orgId: string;
+  settlement: CourierSettlement;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, settlement, uid, userName } = params;
+  const batch = writeBatch(db);
+
+  batch.delete(doc(db, 'courier_settlements', settlement.id));
+
+  for (const saleId of settlement.saleIds) {
+    batch.update(doc(db, 'sales', saleId), {
+      codStatus: 'delivered',
+      codGrossReceived: 0,
+      codDeliveryCharge: 0,
+      codFeeCharge: 0,
+      codReturnCharge: 0,
+      codOtherCharge: 0,
+      codNetReceived: 0,
+      codSettlementId: '',
+      codSettledAt: '',
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  for (const adj of settlement.dealerAdjustments || []) {
+    if (adj.dealerId && adj.amount > 0) {
+      batch.update(doc(db, 'dealers', adj.dealerId), {
+        currentDue: increment(adj.amount),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  for (const ldgId of settlement.ledgerEntryIds || []) {
+    if (ldgId) {
+      batch.delete(doc(db, 'ledger_entries', ldgId));
+    }
+  }
+
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'REVERSE_COURIER_SETTLEMENT',
+    targetName: `${settlement.courierName} [${settlement.batchNo}]`.slice(0, 120),
+    details: `Reversed settlement of ${settlement.parcelCount} parcel(s), net ${getActiveCurrencySymbol()}${settlement.netReceivedAmount.toLocaleString()} (restored dealer dues & deleted linked Cashbook entries)`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `courier_settlements/${settlement.id}`);
+  }
+}
 

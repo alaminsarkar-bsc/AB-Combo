@@ -4,6 +4,9 @@ import { registerSW } from 'virtual:pwa-register';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
+import { installSmartNumberInputs } from './utils/numberInputFix.ts';
+
+installSmartNumberInputs();
 
 if ('serviceWorker' in navigator) {
   const hadController = Boolean(navigator.serviceWorker.controller);

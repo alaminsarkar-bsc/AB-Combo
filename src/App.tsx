@@ -92,6 +92,7 @@ import {
   fetchAuditLogs,
   fetchBranches,
   fetchCashClosings,
+  fetchCourierSettlements,
   fetchDealers,
   fetchExpenseBudgets,
   fetchLedgerEntries,
@@ -134,6 +135,7 @@ import type {
   Branch,
   CashClosing,
   ChinaShipment,
+  CourierSettlement,
   Dealer,
   ExpenseBudget,
   LangCode,
@@ -316,6 +318,7 @@ export default function App() {
   const [recurringExpenses, setRecurringExpenses] = useState<RecurringExpense[]>([]);
   const [partners, setPartners] = useState<Partner[]>([]);
   const [partnerTransactions, setPartnerTransactions] = useState<PartnerTransaction[]>([]);
+  const [courierSettlements, setCourierSettlements] = useState<CourierSettlement[]>([]);
   const [staffAttendances, setStaffAttendances] = useState<StaffAttendance[]>([]);
   const [staffTargets, setStaffTargets] = useState<StaffTarget[]>([]);
   const [expenseBudgets, setExpenseBudgets] = useState<ExpenseBudget[]>([]);
@@ -532,7 +535,7 @@ export default function App() {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
     const orgId = profile.orgId;
     const isAdmin = profile.role === 'admin';
-    const totalTasks = isAdmin ? 28 : 21;
+    const totalTasks = isAdmin ? 29 : 21;
     let completedTasks = 0;
     setDataLoading(true);
     setSyncProgress({ done: 0, total: totalTasks });
@@ -582,6 +585,7 @@ export default function App() {
         recexps,
         prts,
         ptxs,
+        csetts,
       ] = await Promise.all([
         readOrTrack<StoreSettings>(
           'settings',
@@ -615,6 +619,7 @@ export default function App() {
         isAdmin ? readOrTrack('recurring_expenses', fetchRecurringExpenses(orgId), []) : Promise.resolve([]),
         isAdmin ? readOrTrack('partners', fetchPartners(orgId), []) : Promise.resolve([]),
         isAdmin ? readOrTrack('partner_transactions', fetchPartnerTransactions(orgId), []) : Promise.resolve([]),
+        isAdmin ? readOrTrack('courier_settlements', fetchCourierSettlements(orgId), []) : Promise.resolve([]),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -644,6 +649,7 @@ export default function App() {
       setRecurringExpenses(recexps);
       setPartners(prts);
       setPartnerTransactions(ptxs);
+      setCourierSettlements(csetts);
 
       if (failedLabels.length > 0) {
         setFailedCollections(failedLabels);
@@ -678,7 +684,7 @@ export default function App() {
     setFailedCollections([]);
     setDataErrorDetail('');
     setHasLoadedWorkspace(false);
-    setSyncProgress({ done: 0, total: 28 });
+    setSyncProgress({ done: 0, total: 29 });
     setActiveTab('dashboard');
     setProducts([]);
     setDealers([]);
@@ -704,6 +710,7 @@ export default function App() {
     setRecurringExpenses([]);
     setPartners([]);
     setPartnerTransactions([]);
+    setCourierSettlements([]);
     setStaffAttendances([]);
     setStaffTargets([]);
     setExpenseBudgets([]);
@@ -2300,6 +2307,7 @@ export default function App() {
               recurringExpenses={recurringExpenses}
               partners={partners}
               partnerTransactions={partnerTransactions}
+              courierSettlements={courierSettlements}
               onRefresh={refreshAllData}
             />
           )}

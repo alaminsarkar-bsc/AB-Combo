@@ -11,12 +11,14 @@ import {
   PlusCircle,
   Search,
   TrendingUp,
+  Truck,
   Upload,
   UserCheck,
   Users,
   Wallet,
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { CourierCodPanel } from '../components/CourierCodPanel';
 import { CsvImportModal } from '../components/CsvImportModal';
 import { PartnersEquityPanel } from '../components/PartnersEquityPanel';
 import { ProfitLossBudgetPanel } from '../components/ProfitLossBudgetPanel';
@@ -38,6 +40,7 @@ import {
   type Branch,
   type CashClosing,
   type CashShiftLabel,
+  type CourierSettlement,
   type ExpenseBudget,
   type LangCode,
   type LedgerPaymentMethod,
@@ -85,6 +88,7 @@ interface ReportsCashbookPageProps {
   recurringExpenses?: RecurringExpense[];
   partners?: Partner[];
   partnerTransactions?: PartnerTransaction[];
+  courierSettlements?: CourierSettlement[];
   onRefresh: () => Promise<void>;
 }
 
@@ -117,13 +121,14 @@ export function ReportsCashbookPage({
   recurringExpenses = [],
   partners = [],
   partnerTransactions = [],
+  courierSettlements = [],
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
   const curSym = getActiveCurrencySymbol();
   const [subTab, setSubTab] = useState<
-    'cashbook' | 'pnl' | 'recurring' | 'partners' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
+    'cashbook' | 'pnl' | 'recurring' | 'partners' | 'courier_cod' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
   >('cashbook');
   const dueRecurringCount = useMemo(() => {
     const now = new Date();
@@ -136,6 +141,17 @@ export function ReportsCashbookPage({
       return diff <= 7;
     }).length;
   }, [recurringExpenses]);
+  const pendingCodCount = useMemo(() => {
+    return sales.filter((s) => {
+      const hasCourier = Boolean(s.courierName && s.courierName.trim() && s.courierName !== 'Shop Pickup');
+      const hasSlip = Boolean(s.courierSlipNo && s.courierSlipNo.trim());
+      const hasCod = (s.courierConditionAmount || 0) > 0;
+      if (!hasCourier && !hasSlip && !hasCod) return false;
+      if (s.paymentStatus === 'returned') return false;
+      const st = s.codStatus || 'pending';
+      return st === 'pending' || st === 'in_transit' || st === 'delivered';
+    }).length;
+  }, [sales]);
   const [period, setPeriod] = useState<PeriodFilter>('all');
   const [ledgerCsvOpen, setLedgerCsvOpen] = useState(false);
 
@@ -543,6 +559,23 @@ export function ReportsCashbookPage({
               </button>
             </>
           )}
+          <button
+            type="button"
+            onClick={() => setSubTab('courier_cod')}
+            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              subTab === 'courier_cod'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                : 'text-slate-600 dark:text-slate-400'
+            }`}
+          >
+            <Truck className="w-3.5 h-3.5" />
+            <span>{L('কুরিয়ার COD', 'Courier COD', 'कूरियर COD', 'کوریئر COD')}</span>
+            {pendingCodCount > 0 && (
+              <span className="px-1.5 py-0.5 rounded bg-amber-500 text-white text-[10px] font-bold tabular-nums leading-none">
+                {pendingCodCount}
+              </span>
+            )}
+          </button>
           <button
             type="button"
             onClick={() => setSubTab('cash_closing')}
@@ -1682,6 +1715,19 @@ export function ReportsCashbookPage({
           saleReturns={saleReturns}
           ledgerEntries={ledgerEntries}
           stockAdjustments={stockAdjustments}
+          onRefresh={onRefresh}
+        />
+      )}
+
+      {subTab === 'courier_cod' && (
+        <CourierCodPanel
+          lang={lang}
+          isAdminView={isAdminView}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          sales={sales}
+          courierSettlements={courierSettlements}
           onRefresh={onRefresh}
         />
       )}

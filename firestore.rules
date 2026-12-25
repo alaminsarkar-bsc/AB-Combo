@@ -398,7 +398,7 @@ service cloud.firestore {
 
     function isValidSaleMemo(data) {
       return data.keys().hasAll(['orgId', 'memoNo', 'saleType', 'customerName', 'items', 'subtotal', 'discount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'memoNo', 'saleType', 'branchId', 'branchName', 'customerId', 'customerName', 'customerShop', 'customerPhone', 'district', 'courierName', 'courierSlipNo', 'cartonCount', 'courierConditionAmount', 'items', 'subtotal', 'discount', 'vatPercent', 'vatAmount', 'loyaltyPointsEarned', 'loyaltyPointsRedeemed', 'loyaltyDiscountAmount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'memoNo', 'saleType', 'branchId', 'branchName', 'customerId', 'customerName', 'customerShop', 'customerPhone', 'district', 'courierName', 'courierSlipNo', 'cartonCount', 'courierConditionAmount', 'codStatus', 'codGrossReceived', 'codDeliveryCharge', 'codFeeCharge', 'codReturnCharge', 'codOtherCharge', 'codNetReceived', 'codSettlementId', 'codSettledAt', 'codNotes', 'items', 'subtotal', 'discount', 'vatPercent', 'vatAmount', 'loyaltyPointsEarned', 'loyaltyPointsRedeemed', 'loyaltyDiscountAmount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.memoNo is string && data.memoNo.size() >= 3 && data.memoNo.size() <= 40
         && data.saleType in ['wholesale', 'retail']
@@ -413,6 +413,16 @@ service cloud.firestore {
         && (!('courierSlipNo' in data) || (data.courierSlipNo is string && data.courierSlipNo.size() <= 80))
         && (!('cartonCount' in data) || (data.cartonCount is int && data.cartonCount >= 0))
         && (!('courierConditionAmount' in data) || (data.courierConditionAmount is number && data.courierConditionAmount >= 0))
+        && (!('codStatus' in data) || data.codStatus in ['pending', 'in_transit', 'delivered', 'received', 'partial_received', 'returned', 'cancelled'])
+        && (!('codGrossReceived' in data) || (data.codGrossReceived is number && data.codGrossReceived >= 0))
+        && (!('codDeliveryCharge' in data) || (data.codDeliveryCharge is number && data.codDeliveryCharge >= 0))
+        && (!('codFeeCharge' in data) || (data.codFeeCharge is number && data.codFeeCharge >= 0))
+        && (!('codReturnCharge' in data) || (data.codReturnCharge is number && data.codReturnCharge >= 0))
+        && (!('codOtherCharge' in data) || (data.codOtherCharge is number && data.codOtherCharge >= 0))
+        && (!('codNetReceived' in data) || (data.codNetReceived is number && data.codNetReceived >= 0))
+        && (!('codSettlementId' in data) || (data.codSettlementId is string && data.codSettlementId.size() <= 128))
+        && (!('codSettledAt' in data) || (data.codSettledAt is string && (data.codSettledAt.size() == 0 || data.codSettledAt.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && (!('codNotes' in data) || (data.codNotes is string && data.codNotes.size() <= 250))
         && data.items is list && data.items.size() >= 1 && data.items.size() <= 100 && data.items[0] is map
         && data.subtotal is number && data.subtotal >= 0
         && data.discount is number && data.discount >= 0
@@ -1175,7 +1185,8 @@ service cloud.firestore {
             && incoming().paidAmount >= existing().paidAmount
             && incoming().dueAmount >= 0
             && incoming().dueAmount <= existing().dueAmount
-            && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'dueAmount', 'paymentStatus', 'courierSlipNo', 'courierName', 'updatedAt'])
+            && (!('codStatus' in incoming()) || incoming().codStatus in ['pending', 'in_transit', 'delivered', 'returned', 'cancelled'])
+            && incoming().diff(existing()).affectedKeys().hasOnly(['paidAmount', 'dueAmount', 'paymentStatus', 'courierSlipNo', 'courierName', 'codStatus', 'codNotes', 'updatedAt'])
           )
         );
       allow delete: if isValidId(saleId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
@@ -1638,6 +1649,53 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(txId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    function isValidCourierSettlement(data) {
+      return data.keys().hasAll(['orgId', 'batchNo', 'courierName', 'settlementDate', 'saleIds', 'parcelCount', 'grossCodAmount', 'deliveryChargeDeducted', 'codChargeDeducted', 'returnChargeDeducted', 'otherDeduction', 'netReceivedAmount', 'dealerDueReduced', 'paymentMethod', 'syncCashbook', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'batchNo', 'courierName', 'settlementDate', 'referenceNo', 'saleIds', 'parcelCount', 'grossCodAmount', 'deliveryChargeDeducted', 'codChargeDeducted', 'returnChargeDeducted', 'otherDeduction', 'netReceivedAmount', 'dealerDueReduced', 'dealerAdjustments', 'paymentMethod', 'syncCashbook', 'ledgerEntryIds', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.batchNo is string && data.batchNo.size() >= 3 && data.batchNo.size() <= 50
+        && data.courierName is string && data.courierName.size() >= 1 && data.courierName.size() <= 80
+        && data.settlementDate is string && data.settlementDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 80))
+        && data.saleIds is list && data.saleIds.size() >= 1 && data.saleIds.size() <= 150 && data.saleIds[0] is string
+        && data.parcelCount is int && data.parcelCount >= 1 && data.parcelCount <= 150
+        && data.grossCodAmount is number && data.grossCodAmount >= 0
+        && data.deliveryChargeDeducted is number && data.deliveryChargeDeducted >= 0
+        && data.codChargeDeducted is number && data.codChargeDeducted >= 0
+        && data.returnChargeDeducted is number && data.returnChargeDeducted >= 0
+        && data.otherDeduction is number && data.otherDeduction >= 0
+        && data.netReceivedAmount is number && data.netReceivedAmount >= 0
+        && data.dealerDueReduced is number && data.dealerDueReduced >= 0
+        && (!('dealerAdjustments' in data) || (data.dealerAdjustments is list && data.dealerAdjustments.size() <= 100 && (data.dealerAdjustments.size() == 0 || data.dealerAdjustments[0] is map)))
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
+        && data.syncCashbook is bool
+        && (!('ledgerEntryIds' in data) || (data.ledgerEntryIds is list && data.ledgerEntryIds.size() <= 100 && (data.ledgerEntryIds.size() == 0 || data.ledgerEntryIds[0] is string)))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /courier_settlements/{settlementId} {
+      allow get: if isValidId(settlementId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(settlementId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidCourierSettlement(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(settlementId)
+        && isOrgAdmin(existing().orgId)
+        && isValidCourierSettlement(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(settlementId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
   }
 }

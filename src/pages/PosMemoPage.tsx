@@ -775,7 +775,9 @@ export function PosMemoPage({
         historyFilter === 'cod' &&
         (s.paymentStatus === 'returned' ||
           (s.courierConditionAmount || 0) <= 0 ||
-          s.dueAmount <= 0)
+          s.dueAmount <= 0 ||
+          s.codStatus === 'received' ||
+          s.codStatus === 'partial_received')
       ) {
         return false;
       }
@@ -1915,8 +1917,12 @@ export function PosMemoPage({
                 <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                   {filteredHistory.map((sale) => {
                     const isReturned = sale.paymentStatus === 'returned';
+                    const isCodSettled =
+                      sale.codStatus === 'received' ||
+                      sale.codStatus === 'partial_received';
                     const hasPendingCod =
                       !isReturned &&
+                      !isCodSettled &&
                       (sale.courierConditionAmount || 0) > 0 &&
                       sale.dueAmount > 0;
                     const codSettleAmount = Math.min(
@@ -1956,6 +1962,16 @@ export function PosMemoPage({
                               ? ` · COD ${formatBdt(sale.courierConditionAmount || 0)}`
                               : ''}
                           </div>
+                          {isCodSettled && (
+                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 text-[10px] font-semibold">
+                              {sale.codStatus === 'partial_received' ? 'COD Partial' : 'COD Settled'}
+                            </span>
+                          )}
+                          {sale.codStatus === 'returned' && !isReturned && (
+                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
+                              Parcel Returned
+                            </span>
+                          )}
                         </td>
                         <td className="px-4 py-2.5 text-right font-mono tabular-nums font-semibold">
                           {formatBdt(sale.grandTotal)}

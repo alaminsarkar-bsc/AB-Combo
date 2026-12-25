@@ -296,6 +296,16 @@ export interface SaleMemo {
   courierSlipNo?: string;
   cartonCount?: number;
   courierConditionAmount?: number;
+  codStatus?: CodStatus;
+  codGrossReceived?: number;
+  codDeliveryCharge?: number;
+  codFeeCharge?: number;
+  codReturnCharge?: number;
+  codOtherCharge?: number;
+  codNetReceived?: number;
+  codSettlementId?: string;
+  codSettledAt?: string;
+  codNotes?: string;
   items: SaleMemoItem[];
   subtotal: number;
   discount: number;
@@ -933,6 +943,48 @@ export interface PartnerTransaction {
   distributionBatchId?: string;
   syncCashbook: boolean;
   ledgerEntryId?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type CodStatus =
+  | 'pending'
+  | 'in_transit'
+  | 'delivered'
+  | 'received'
+  | 'partial_received'
+  | 'returned'
+  | 'cancelled';
+
+export interface CourierDealerAdjustment {
+  dealerId: string;
+  dealerName: string;
+  amount: number;
+}
+
+export interface CourierSettlement {
+  id: string;
+  orgId: string;
+  batchNo: string;
+  courierName: string;
+  settlementDate: string;
+  referenceNo?: string;
+  saleIds: string[];
+  parcelCount: number;
+  grossCodAmount: number;
+  deliveryChargeDeducted: number;
+  codChargeDeducted: number;
+  returnChargeDeducted: number;
+  otherDeduction: number;
+  netReceivedAmount: number;
+  dealerDueReduced: number;
+  dealerAdjustments?: CourierDealerAdjustment[];
+  paymentMethod: LedgerPaymentMethod;
+  syncCashbook: boolean;
+  ledgerEntryIds?: string[];
   notes?: string;
   createdBy: string;
   createdByName?: string;

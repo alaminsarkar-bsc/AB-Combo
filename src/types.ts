@@ -381,7 +381,9 @@ export type LedgerEntryType =
   | 'expense'
   | 'cash_adjustment'
   | 'supplier_payment'
-  | 'salary_payout';
+  | 'salary_payout'
+  | 'partner_withdrawal'
+  | 'profit_distribution';
 
 export interface LedgerTransaction {
   id: string;
@@ -890,3 +892,51 @@ export const EXPENSE_CATEGORIES = [
   'China Freight Advance',
   'Other Expense',
 ] as const;
+
+export type PartnerTransactionType =
+  | 'investment'
+  | 'drawing'
+  | 'profit_payout'
+  | 'profit_reinvest';
+
+export interface Partner {
+  id: string;
+  orgId: string;
+  name: string;
+  phone?: string;
+  nidOrRef?: string;
+  roleTitle?: string;
+  sharePercent: number;
+  openingCapital: number;
+  totalInvested: number;
+  totalWithdrawn: number;
+  totalProfitPaid: number;
+  totalProfitReinvested: number;
+  joinedDate?: string;
+  active: boolean;
+  notes?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface PartnerTransaction {
+  id: string;
+  orgId: string;
+  partnerId: string;
+  partnerName: string;
+  txType: PartnerTransactionType;
+  amount: number;
+  paymentMethod: LedgerPaymentMethod;
+  monthLabel?: string;
+  referenceNo?: string;
+  distributionBatchId?: string;
+  syncCashbook: boolean;
+  ledgerEntryId?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+

@@ -96,6 +96,8 @@ import {
   fetchExpenseBudgets,
   fetchLedgerEntries,
   fetchLocalPurchases,
+  fetchPartners,
+  fetchPartnerTransactions,
   fetchPayrolls,
   fetchPlatformPaymentConfig,
   fetchProducts,
@@ -138,6 +140,8 @@ import type {
   LedgerTransaction,
   LocalPurchase,
   PaidShopPlan,
+  Partner,
+  PartnerTransaction,
   PlatformPaymentConfig,
   Product,
   ProductBundle,
@@ -310,6 +314,8 @@ export default function App() {
   const [quotations, setQuotations] = useState<Quotation[]>([]);
   const [saleReturns, setSaleReturns] = useState<SaleReturn[]>([]);
   const [recurringExpenses, setRecurringExpenses] = useState<RecurringExpense[]>([]);
+  const [partners, setPartners] = useState<Partner[]>([]);
+  const [partnerTransactions, setPartnerTransactions] = useState<PartnerTransaction[]>([]);
   const [staffAttendances, setStaffAttendances] = useState<StaffAttendance[]>([]);
   const [staffTargets, setStaffTargets] = useState<StaffTarget[]>([]);
   const [expenseBudgets, setExpenseBudgets] = useState<ExpenseBudget[]>([]);
@@ -526,7 +532,7 @@ export default function App() {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
     const orgId = profile.orgId;
     const isAdmin = profile.role === 'admin';
-    const totalTasks = isAdmin ? 26 : 21;
+    const totalTasks = isAdmin ? 28 : 21;
     let completedTasks = 0;
     setDataLoading(true);
     setSyncProgress({ done: 0, total: totalTasks });
@@ -574,6 +580,8 @@ export default function App() {
         bdgs,
         srets,
         recexps,
+        prts,
+        ptxs,
       ] = await Promise.all([
         readOrTrack<StoreSettings>(
           'settings',
@@ -605,6 +613,8 @@ export default function App() {
         isAdmin ? readOrTrack('expense_budgets', fetchExpenseBudgets(orgId), []) : Promise.resolve([]),
         readOrTrack('sale_returns', fetchSaleReturns(orgId), []),
         isAdmin ? readOrTrack('recurring_expenses', fetchRecurringExpenses(orgId), []) : Promise.resolve([]),
+        isAdmin ? readOrTrack('partners', fetchPartners(orgId), []) : Promise.resolve([]),
+        isAdmin ? readOrTrack('partner_transactions', fetchPartnerTransactions(orgId), []) : Promise.resolve([]),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -632,6 +642,8 @@ export default function App() {
       setExpenseBudgets(bdgs);
       setSaleReturns(srets);
       setRecurringExpenses(recexps);
+      setPartners(prts);
+      setPartnerTransactions(ptxs);
 
       if (failedLabels.length > 0) {
         setFailedCollections(failedLabels);
@@ -666,7 +678,7 @@ export default function App() {
     setFailedCollections([]);
     setDataErrorDetail('');
     setHasLoadedWorkspace(false);
-    setSyncProgress({ done: 0, total: 26 });
+    setSyncProgress({ done: 0, total: 28 });
     setActiveTab('dashboard');
     setProducts([]);
     setDealers([]);
@@ -690,6 +702,8 @@ export default function App() {
     setQuotations([]);
     setSaleReturns([]);
     setRecurringExpenses([]);
+    setPartners([]);
+    setPartnerTransactions([]);
     setStaffAttendances([]);
     setStaffTargets([]);
     setExpenseBudgets([]);
@@ -2284,6 +2298,8 @@ export default function App() {
               staffTargets={staffTargets}
               expenseBudgets={expenseBudgets}
               recurringExpenses={recurringExpenses}
+              partners={partners}
+              partnerTransactions={partnerTransactions}
               onRefresh={refreshAllData}
             />
           )}

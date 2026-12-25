@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   ClipboardCheck,
   Download,
+  Landmark,
   PieChart,
   PlusCircle,
   Search,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { PartnersEquityPanel } from '../components/PartnersEquityPanel';
 import { ProfitLossBudgetPanel } from '../components/ProfitLossBudgetPanel';
 import { RecurringExpensesPanel } from '../components/RecurringExpensesPanel';
 import { StaffAttendancePanel } from '../components/StaffAttendancePanel';
@@ -40,6 +42,8 @@ import {
   type LangCode,
   type LedgerPaymentMethod,
   type LedgerTransaction,
+  type Partner,
+  type PartnerTransaction,
   type PayrollPayoutType,
   type RecurringExpense,
   type SaleMemo,
@@ -79,6 +83,8 @@ interface ReportsCashbookPageProps {
   staffTargets?: StaffTarget[];
   expenseBudgets?: ExpenseBudget[];
   recurringExpenses?: RecurringExpense[];
+  partners?: Partner[];
+  partnerTransactions?: PartnerTransaction[];
   onRefresh: () => Promise<void>;
 }
 
@@ -109,13 +115,15 @@ export function ReportsCashbookPage({
   staffTargets = [],
   expenseBudgets = [],
   recurringExpenses = [],
+  partners = [],
+  partnerTransactions = [],
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
   const curSym = getActiveCurrencySymbol();
   const [subTab, setSubTab] = useState<
-    'cashbook' | 'pnl' | 'recurring' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
+    'cashbook' | 'pnl' | 'recurring' | 'partners' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
   >('cashbook');
   const dueRecurringCount = useMemo(() => {
     const now = new Date();
@@ -220,6 +228,11 @@ export function ReportsCashbookPage({
     .reduce((s, l) => s + l.amount, 0);
   const totalAdjustments = filteredLedger
     .filter((l) => l.entryType === 'cash_adjustment')
+    .reduce((s, l) => s + (l.category === 'Owner Withdrawal' ? -l.amount : l.amount), 0);
+  const totalEquityOutflows = filteredLedger
+    .filter(
+      (l) => l.entryType === 'partner_withdrawal' || l.entryType === 'profit_distribution'
+    )
     .reduce((s, l) => s + l.amount, 0);
   const totalExpensesAndSalary = filteredLedger
     .filter((l) => l.entryType === 'expense' || l.entryType === 'salary_payout')
@@ -247,7 +260,8 @@ export function ReportsCashbookPage({
     totalDueCollections +
     totalAdjustments -
     totalExpensesAndSalary -
-    totalSupplierPayments;
+    totalSupplierPayments -
+    totalEquityOutflows;
 
   const paymentMethodTotals = useMemo(() => {
     const map = new Map<string, number>();
@@ -335,11 +349,16 @@ export function ReportsCashbookPage({
 
     for (const l of ledgerEntries) {
       if (!matchesDay(l.createdAt)) continue;
-      const isInflow = l.entryType === 'dealer_payment' || l.entryType === 'cash_adjustment';
+      const isInflow =
+        l.entryType === 'dealer_payment' ||
+        (l.entryType === 'cash_adjustment' && l.category !== 'Owner Withdrawal');
       const isOutflow =
         l.entryType === 'expense' ||
         l.entryType === 'supplier_payment' ||
-        l.entryType === 'salary_payout';
+        l.entryType === 'salary_payout' ||
+        l.entryType === 'partner_withdrawal' ||
+        l.entryType === 'profit_distribution' ||
+        (l.entryType === 'cash_adjustment' && l.category === 'Owner Withdrawal');
       if (l.paymentMethod === 'Cash') {
         if (isInflow) cashInflows += l.amount;
         if (isOutflow) cashOutflows += l.amount;
@@ -502,6 +521,25 @@ export function ReportsCashbookPage({
                     {dueRecurringCount}
                   </span>
                 )}
+              </button>
+              <button
+                type="button"
+                onClick={() => setSubTab('partners')}
+                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                  subTab === 'partners'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                    : 'text-slate-600 dark:text-slate-400'
+                }`}
+              >
+                <Landmark className="w-3.5 h-3.5" />
+                <span>
+                  {L(
+                    partners.length > 0 ? `পার্টনার ও মূলধন (${partners.length})` : 'পার্টনার ও মূলধন',
+                    partners.length > 0 ? `Partners & Equity (${partners.length})` : 'Partners & Equity',
+                    partners.length > 0 ? `पार्टनर व पूँजी (${partners.length})` : 'पार्टनर व पूँजी',
+                    partners.length > 0 ? `پارٹنرز اور سرمایہ (${partners.length})` : 'پارٹنرز اور سرمایہ'
+                  )}
+                </span>
               </button>
             </>
           )}
@@ -984,7 +1022,11 @@ export function ReportsCashbookPage({
                       const isOutflow =
                         entry.entryType === 'expense' ||
                         entry.entryType === 'supplier_payment' ||
-                        entry.entryType === 'salary_payout';
+                        entry.entryType === 'salary_payout' ||
+                        entry.entryType === 'partner_withdrawal' ||
+                        entry.entryType === 'profit_distribution' ||
+                        (entry.entryType === 'cash_adjustment' &&
+                          entry.category === 'Owner Withdrawal');
                       const partyDisplay = entry.dealerName || entry.partyName;
                       return (
                         <tr key={entry.id}>
@@ -1624,6 +1666,22 @@ export function ReportsCashbookPage({
           uid={uid}
           userName={userName}
           recurringExpenses={recurringExpenses}
+          onRefresh={onRefresh}
+        />
+      )}
+
+      {subTab === 'partners' && isAdminView && (
+        <PartnersEquityPanel
+          lang={lang}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          partners={partners}
+          partnerTransactions={partnerTransactions}
+          sales={sales}
+          saleReturns={saleReturns}
+          ledgerEntries={ledgerEntries}
+          stockAdjustments={stockAdjustments}
           onRefresh={onRefresh}
         />
       )}

@@ -487,7 +487,7 @@ service cloud.firestore {
       return data.keys().hasAll(['orgId', 'entryType', 'category', 'amount', 'paymentMethod', 'createdBy', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['orgId', 'entryType', 'dealerId', 'dealerName', 'partyId', 'partyName', 'category', 'amount', 'paymentMethod', 'referenceNo', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
-        && data.entryType in ['dealer_payment', 'expense', 'cash_adjustment', 'supplier_payment', 'salary_payout']
+        && data.entryType in ['dealer_payment', 'expense', 'cash_adjustment', 'supplier_payment', 'salary_payout', 'partner_withdrawal', 'profit_distribution']
         && (!('dealerId' in data) || (data.dealerId is string && data.dealerId.size() <= 128))
         && (!('dealerName' in data) || (data.dealerName is string && data.dealerName.size() <= 120))
         && (!('partyId' in data) || (data.partyId is string && data.partyId.size() <= 128))
@@ -752,6 +752,49 @@ service cloud.firestore {
         && data.active is bool
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartner(data) {
+      return data.keys().hasAll(['orgId', 'name', 'sharePercent', 'openingCapital', 'totalInvested', 'totalWithdrawn', 'totalProfitPaid', 'totalProfitReinvested', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'phone', 'nidOrRef', 'roleTitle', 'sharePercent', 'openingCapital', 'totalInvested', 'totalWithdrawn', 'totalProfitPaid', 'totalProfitReinvested', 'joinedDate', 'active', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('phone' in data) || (data.phone is string && data.phone.size() <= 30))
+        && (!('nidOrRef' in data) || (data.nidOrRef is string && data.nidOrRef.size() <= 60))
+        && (!('roleTitle' in data) || (data.roleTitle is string && data.roleTitle.size() <= 80))
+        && data.sharePercent is number && data.sharePercent >= 0 && data.sharePercent <= 100
+        && data.openingCapital is number && data.openingCapital >= 0
+        && data.totalInvested is number && data.totalInvested >= 0
+        && data.totalWithdrawn is number && data.totalWithdrawn >= 0
+        && data.totalProfitPaid is number && data.totalProfitPaid >= 0
+        && data.totalProfitReinvested is number && data.totalProfitReinvested >= 0
+        && (!('joinedDate' in data) || (data.joinedDate is string && (data.joinedDate == '' || data.joinedDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && data.active is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPartnerTransaction(data) {
+      return data.keys().hasAll(['orgId', 'partnerId', 'partnerName', 'txType', 'amount', 'paymentMethod', 'syncCashbook', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'partnerId', 'partnerName', 'txType', 'amount', 'paymentMethod', 'monthLabel', 'referenceNo', 'distributionBatchId', 'syncCashbook', 'ledgerEntryId', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && isValidId(data.partnerId)
+        && data.partnerName is string && data.partnerName.size() >= 1 && data.partnerName.size() <= 120
+        && data.txType in ['investment', 'drawing', 'profit_payout', 'profit_reinvest']
+        && data.amount is number && data.amount > 0
+        && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
+        && (!('monthLabel' in data) || (data.monthLabel is string && (data.monthLabel == '' || data.monthLabel.matches('^\\d{4}-\\d{2}$'))))
+        && (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 80))
+        && (!('distributionBatchId' in data) || (data.distributionBatchId is string && data.distributionBatchId.size() <= 80))
+        && data.syncCashbook is bool
+        && (!('ledgerEntryId' in data) || (data.ledgerEntryId is string && data.ledgerEntryId.size() <= 128))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -1557,6 +1600,44 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(recId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /partners/{partnerId} {
+      allow get: if isValidId(partnerId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(partnerId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidPartner(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(partnerId)
+        && isOrgAdmin(existing().orgId)
+        && isValidPartner(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(partnerId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    match /partner_transactions/{txId} {
+      allow get: if isValidId(txId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(txId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidPartnerTransaction(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(txId)
+        && isOrgAdmin(existing().orgId)
+        && isValidPartnerTransaction(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(txId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
   }
 }

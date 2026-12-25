@@ -48,6 +48,9 @@ import type {
   LocalPurchase,
   LocalPurchaseItem,
   PaidShopPlan,
+  Partner,
+  PartnerTransaction,
+  PartnerTransactionType,
   PaymentMethod,
   PlatformPaymentAccount,
   PlatformPaymentConfig,
@@ -2689,12 +2692,20 @@ export function computeWalletBalances(
 
   for (const l of ledgerEntries) {
     const cur = map.get(l.paymentMethod) || { inflows: 0, outflows: 0 };
-    if (l.entryType === 'dealer_payment' || l.entryType === 'cash_adjustment') {
+    if (l.entryType === 'dealer_payment') {
       cur.inflows += l.amount;
+    } else if (l.entryType === 'cash_adjustment') {
+      if (l.category === 'Owner Withdrawal') {
+        cur.outflows += l.amount;
+      } else {
+        cur.inflows += l.amount;
+      }
     } else if (
       l.entryType === 'expense' ||
       l.entryType === 'supplier_payment' ||
-      l.entryType === 'salary_payout'
+      l.entryType === 'salary_payout' ||
+      l.entryType === 'partner_withdrawal' ||
+      l.entryType === 'profit_distribution'
     ) {
       cur.outflows += l.amount;
     }
@@ -3717,6 +3728,9 @@ const STORE_RESET_COLLECTIONS = [
   'stock_movements',
   'purchase_orders',
   'product_bundles',
+  'recurring_expenses',
+  'partners',
+  'partner_transactions',
 ] as const;
 
 export async function deleteAllStoreBusinessData(
@@ -5645,4 +5659,485 @@ export async function payRecurringExpenseNow(params: {
     handleFirestoreError(err, OperationType.WRITE, `recurring_expenses/${expense.id}`);
   }
 }
+
+// ------------------------------------------------------------------
+// Partner Capital / Equity & Profit Distribution Ledger (Admin-only)
+// ------------------------------------------------------------------
+export async function fetchPartners(orgId: string, maxRows = 100): Promise<Partner[]> {
+  try {
+    const q = query(collection(db, 'partners'), where('orgId', '==', orgId), limit(maxRows));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<Partner, 'id'>) }))
+      .sort((a, b) => {
+        if (a.active !== b.active) return a.active ? -1 : 1;
+        if ((b.sharePercent || 0) !== (a.sharePercent || 0)) {
+          return (b.sharePercent || 0) - (a.sharePercent || 0);
+        }
+        return (a.name || '').localeCompare(b.name || '');
+      });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'partners');
+  }
+}
+
+export async function fetchPartnerTransactions(
+  orgId: string,
+  maxRows = 400
+): Promise<PartnerTransaction[]> {
+  try {
+    const q = query(
+      collection(db, 'partner_transactions'),
+      where('orgId', '==', orgId),
+      limit(maxRows)
+    );
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...(d.data() as Omit<PartnerTransaction, 'id'>) }))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'partner_transactions');
+  }
+}
+
+export async function savePartner(params: {
+  orgId: string;
+  uid: string;
+  userName: string;
+  existingId?: string;
+  name: string;
+  phone?: string;
+  nidOrRef?: string;
+  roleTitle?: string;
+  sharePercent: number;
+  openingCapital: number;
+  joinedDate?: string;
+  active: boolean;
+  notes?: string;
+}): Promise<string> {
+  const {
+    orgId,
+    uid,
+    userName,
+    existingId,
+    name,
+    phone,
+    nidOrRef,
+    roleTitle,
+    sharePercent,
+    openingCapital,
+    joinedDate,
+    active,
+    notes,
+  } = params;
+  const cleanName = name.trim().slice(0, 120);
+  if (!cleanName) throw new Error('Partner name is required.');
+  const cleanShare = Math.min(100, Math.max(0, Math.round((Number(sharePercent) || 0) * 100) / 100));
+  const cleanOpening = Math.max(0, Math.round((Number(openingCapital) || 0) * 100) / 100);
+  const cleanDate = (joinedDate || '').trim().slice(0, 10);
+  if (cleanDate && !/^\d{4}-\d{2}-\d{2}$/.test(cleanDate)) {
+    throw new Error('Joined date must be in YYYY-MM-DD format.');
+  }
+
+  const id = existingId || makeId('prt');
+  const commonPayload: Record<string, unknown> = {
+    name: cleanName,
+    sharePercent: cleanShare,
+    openingCapital: cleanOpening,
+    active: Boolean(active),
+    updatedAt: serverTimestamp(),
+  };
+  if (phone?.trim()) commonPayload.phone = phone.trim().slice(0, 30);
+  if (nidOrRef?.trim()) commonPayload.nidOrRef = nidOrRef.trim().slice(0, 60);
+  if (roleTitle?.trim()) commonPayload.roleTitle = roleTitle.trim().slice(0, 80);
+  if (cleanDate) commonPayload.joinedDate = cleanDate;
+  if (notes?.trim()) commonPayload.notes = notes.trim().slice(0, 300);
+
+  const batch = writeBatch(db);
+  if (existingId) {
+    // Omit createdBy & running atomic totals so concurrent investments/drawings are never clobbered
+    batch.update(doc(db, 'partners', existingId), commonPayload);
+  } else {
+    batch.set(doc(db, 'partners', id), {
+      orgId,
+      ...commonPayload,
+      totalInvested: 0,
+      totalWithdrawn: 0,
+      totalProfitPaid: 0,
+      totalProfitReinvested: 0,
+      createdBy: uid,
+      createdAt: serverTimestamp(),
+    });
+  }
+
+  const auditId = makeId('aud');
+  batch.set(doc(db, 'audit_logs', auditId), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: existingId ? 'UPDATE_PARTNER' : 'CREATE_PARTNER',
+    targetName: cleanName,
+    details: `${existingId ? 'Updated' : 'Added'} partner (${cleanShare}% share, opening capital ${getActiveCurrencySymbol()}${cleanOpening.toLocaleString()})`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return id;
+  } catch (err) {
+    handleFirestoreError(
+      err,
+      existingId ? OperationType.UPDATE : OperationType.CREATE,
+      `partners/${id}`
+    );
+  }
+}
+
+export async function togglePartnerActive(params: {
+  orgId: string;
+  partnerId: string;
+  partnerName: string;
+  active: boolean;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, partnerId, partnerName, active, uid, userName } = params;
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'partners', partnerId), {
+    active,
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: active ? 'ACTIVATE_PARTNER' : 'DEACTIVATE_PARTNER',
+    targetName: partnerName.slice(0, 120),
+    details: `Marked partner as ${active ? 'Active' : 'Inactive'}.`,
+    createdAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `partners/${partnerId}`);
+  }
+}
+
+export async function deletePartner(params: {
+  orgId: string;
+  partnerId: string;
+  partnerName: string;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, partnerId, partnerName, uid, userName } = params;
+  const txSnap = await getDocs(
+    query(
+      collection(db, 'partner_transactions'),
+      where('orgId', '==', orgId),
+      where('partnerId', '==', partnerId),
+      limit(1)
+    )
+  );
+  if (!txSnap.empty) {
+    throw new Error(
+      'Cannot delete a partner with existing capital/profit transactions. Mark them Inactive instead to preserve the accounting trail.'
+    );
+  }
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'partners', partnerId));
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'DELETE_PARTNER',
+    targetName: partnerName.slice(0, 120),
+    details: 'Removed partner profile with zero transaction history.',
+    createdAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `partners/${partnerId}`);
+  }
+}
+
+function partnerDeltaField(txType: PartnerTransactionType): string {
+  switch (txType) {
+    case 'investment':
+      return 'totalInvested';
+    case 'drawing':
+      return 'totalWithdrawn';
+    case 'profit_payout':
+      return 'totalProfitPaid';
+    case 'profit_reinvest':
+      return 'totalProfitReinvested';
+  }
+}
+
+function partnerLedgerMeta(txType: PartnerTransactionType): {
+  entryType: LedgerEntryType;
+  category: string;
+} | null {
+  switch (txType) {
+    case 'investment':
+      return { entryType: 'cash_adjustment', category: 'Partner Capital Investment' };
+    case 'drawing':
+      return { entryType: 'partner_withdrawal', category: 'Partner Drawing' };
+    case 'profit_payout':
+      return { entryType: 'profit_distribution', category: 'Partner Profit Payout' };
+    case 'profit_reinvest':
+      return null;
+  }
+}
+
+export async function recordPartnerTransaction(params: {
+  orgId: string;
+  partner: Partner;
+  txType: PartnerTransactionType;
+  amount: number;
+  paymentMethod: LedgerPaymentMethod;
+  monthLabel?: string;
+  referenceNo?: string;
+  notes?: string;
+  syncCashbook: boolean;
+  uid: string;
+  userName: string;
+}): Promise<string> {
+  const {
+    orgId,
+    partner,
+    txType,
+    amount,
+    paymentMethod,
+    monthLabel,
+    referenceNo,
+    notes,
+    syncCashbook,
+    uid,
+    userName,
+  } = params;
+  const cleanAmount = Math.round((Number(amount) || 0) * 100) / 100;
+  if (cleanAmount <= 0) {
+    throw new Error('Transaction amount must be greater than zero.');
+  }
+  const cleanMonth = (monthLabel || '').trim().slice(0, 7);
+  if (cleanMonth && !/^\d{4}-\d{2}$/.test(cleanMonth)) {
+    throw new Error('Month must be in YYYY-MM format.');
+  }
+
+  const txId = makeId('ptx');
+  const shouldSyncCashbook = Boolean(syncCashbook && txType !== 'profit_reinvest');
+  const ledgerMeta = shouldSyncCashbook ? partnerLedgerMeta(txType) : null;
+  const ldgId = ledgerMeta ? makeId('ldg') : '';
+
+  const batch = writeBatch(db);
+  const txPayload: Record<string, unknown> = {
+    orgId,
+    partnerId: partner.id,
+    partnerName: partner.name.slice(0, 120),
+    txType,
+    amount: cleanAmount,
+    paymentMethod,
+    syncCashbook: Boolean(ledgerMeta),
+    createdBy: uid,
+    createdByName: (userName || 'Admin').slice(0, 120),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (cleanMonth) txPayload.monthLabel = cleanMonth;
+  if (referenceNo?.trim()) txPayload.referenceNo = referenceNo.trim().slice(0, 80);
+  if (notes?.trim()) txPayload.notes = notes.trim().slice(0, 300);
+  if (ldgId) txPayload.ledgerEntryId = ldgId;
+
+  batch.set(doc(db, 'partner_transactions', txId), txPayload);
+
+  const deltaField = partnerDeltaField(txType);
+  batch.update(doc(db, 'partners', partner.id), {
+    [deltaField]: increment(cleanAmount),
+    updatedAt: serverTimestamp(),
+  });
+
+  if (ledgerMeta && ldgId) {
+    const ldgPayload: Record<string, unknown> = {
+      orgId,
+      entryType: ledgerMeta.entryType,
+      partyId: partner.id,
+      partyName: partner.name.slice(0, 120),
+      category: ledgerMeta.category,
+      amount: cleanAmount,
+      paymentMethod,
+      notes: `${ledgerMeta.category}${cleanMonth ? ` (${cleanMonth})` : ''}${notes?.trim() ? ` · ${notes.trim()}` : ''}`.slice(
+        0,
+        250
+      ),
+      createdBy: uid,
+      createdByName: (userName || 'Admin').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (referenceNo?.trim()) ldgPayload.referenceNo = referenceNo.trim().slice(0, 80);
+    batch.set(doc(db, 'ledger_entries', ldgId), ldgPayload);
+  }
+
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: `PARTNER_${txType.toUpperCase()}`,
+    targetName: partner.name.slice(0, 120),
+    details: `${txType.replace('_', ' ')} ${getActiveCurrencySymbol()}${cleanAmount.toLocaleString()} via ${paymentMethod}${cleanMonth ? ` [${cleanMonth}]` : ''}${ledgerMeta ? ' (Cashbook synced)' : ''}`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return txId;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `partner_transactions/${txId}`);
+  }
+}
+
+export async function distributeMonthlyProfit(params: {
+  orgId: string;
+  monthLabel: string;
+  allocations: {
+    partner: Partner;
+    amount: number;
+    mode: 'profit_payout' | 'profit_reinvest';
+    paymentMethod: LedgerPaymentMethod;
+  }[];
+  syncCashbook: boolean;
+  notes?: string;
+  uid: string;
+  userName: string;
+}): Promise<{ batchId: string; totalDistributed: number; count: number }> {
+  const { orgId, monthLabel, allocations, syncCashbook, notes, uid, userName } = params;
+  const cleanMonth = monthLabel.trim().slice(0, 7);
+  if (!/^\d{4}-\d{2}$/.test(cleanMonth)) {
+    throw new Error('Distribution month must be in YYYY-MM format.');
+  }
+  const validAllocations = allocations
+    .map((a) => ({
+      ...a,
+      amount: Math.round((Number(a.amount) || 0) * 100) / 100,
+    }))
+    .filter((a) => a.amount > 0);
+
+  if (validAllocations.length === 0) {
+    throw new Error('At least one partner must have a positive profit allocation.');
+  }
+
+  const batchId = makeId('pdiv');
+  const batch = writeBatch(db);
+  let totalDistributed = 0;
+
+  for (const alloc of validAllocations) {
+    totalDistributed += alloc.amount;
+    const txId = makeId('ptx');
+    const shouldSync = Boolean(syncCashbook && alloc.mode === 'profit_payout');
+    const ldgId = shouldSync ? makeId('ldg') : '';
+
+    const txPayload: Record<string, unknown> = {
+      orgId,
+      partnerId: alloc.partner.id,
+      partnerName: alloc.partner.name.slice(0, 120),
+      txType: alloc.mode,
+      amount: alloc.amount,
+      paymentMethod: alloc.mode === 'profit_reinvest' ? 'Cash' : alloc.paymentMethod,
+      monthLabel: cleanMonth,
+      distributionBatchId: batchId,
+      syncCashbook: shouldSync,
+      createdBy: uid,
+      createdByName: (userName || 'Admin').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+    if (notes?.trim()) txPayload.notes = notes.trim().slice(0, 300);
+    if (ldgId) txPayload.ledgerEntryId = ldgId;
+
+    batch.set(doc(db, 'partner_transactions', txId), txPayload);
+
+    const deltaField = partnerDeltaField(alloc.mode);
+    batch.update(doc(db, 'partners', alloc.partner.id), {
+      [deltaField]: increment(alloc.amount),
+      updatedAt: serverTimestamp(),
+    });
+
+    if (shouldSync && ldgId) {
+      batch.set(doc(db, 'ledger_entries', ldgId), {
+        orgId,
+        entryType: 'profit_distribution',
+        partyId: alloc.partner.id,
+        partyName: alloc.partner.name.slice(0, 120),
+        category: 'Partner Profit Payout',
+        amount: alloc.amount,
+        paymentMethod: alloc.paymentMethod,
+        referenceNo: batchId,
+        notes: `Profit distribution (${cleanMonth}, ${alloc.partner.sharePercent}%)${notes?.trim() ? ` · ${notes.trim()}` : ''}`.slice(
+          0,
+          250
+        ),
+        createdBy: uid,
+        createdByName: (userName || 'Admin').slice(0, 120),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+  }
+
+  const roundedTotal = Math.round(totalDistributed * 100) / 100;
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'DISTRIBUTE_MONTHLY_PROFIT',
+    targetName: `Profit Pool ${cleanMonth}`,
+    details: `Distributed ${getActiveCurrencySymbol()}${roundedTotal.toLocaleString()} across ${validAllocations.length} partner(s) [Batch ${batchId}]`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return { batchId, totalDistributed: roundedTotal, count: validAllocations.length };
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `partner_transactions/${batchId}`);
+  }
+}
+
+export async function deletePartnerTransaction(params: {
+  orgId: string;
+  tx: PartnerTransaction;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, tx, uid, userName } = params;
+  const batch = writeBatch(db);
+  const deltaField = partnerDeltaField(tx.txType);
+
+  batch.delete(doc(db, 'partner_transactions', tx.id));
+  batch.update(doc(db, 'partners', tx.partnerId), {
+    [deltaField]: increment(-tx.amount),
+    updatedAt: serverTimestamp(),
+  });
+  if (tx.ledgerEntryId) {
+    batch.delete(doc(db, 'ledger_entries', tx.ledgerEntryId));
+  }
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'DELETE_PARTNER_TX',
+    targetName: tx.partnerName.slice(0, 120),
+    details: `Reversed ${tx.txType.replace('_', ' ')} ${getActiveCurrencySymbol()}${tx.amount.toLocaleString()}${tx.ledgerEntryId ? ' (linked Cashbook entry removed)' : ''}`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `partner_transactions/${tx.id}`);
+  }
+}
+
 

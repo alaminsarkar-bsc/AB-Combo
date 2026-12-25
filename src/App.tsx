@@ -71,6 +71,7 @@ import {
   isPaidPlan,
 } from './config/subscriptionPlans';
 import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
+import { useBackHandler, useRootMobileBack } from './hooks/useMobileBack';
 import { formatUserError } from './utils/friendlyError';
 import { getLangDir, LANG_OPTIONS, makeL, useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
@@ -319,6 +320,42 @@ export default function App() {
   const [printSale, setPrintSale] = useState<SaleMemo | null>(null);
   const [printFormat, setPrintFormat] = useState<PrintFormat>('a4');
   const [printIsQuotation, setPrintIsQuotation] = useState(false);
+
+  // Native-feel mobile/PWA Back button & gesture navigation
+  const hasMainTabs = Boolean(firebaseUser && profile && profile.active);
+  const { showExitToast } = useRootMobileBack({
+    activeTab,
+    hasTabNavigation: hasMainTabs,
+    onNavigateTab: (tab) => setActiveTab(tab),
+  });
+
+  // Register drawer first (lowest priority), then modals (LIFO: last opened closes first)
+  useBackHandler(mobileMenuOpen, () => setMobileMenuOpen(false));
+  useBackHandler(installModalOpen, () => setInstallModalOpen(false));
+  useBackHandler(driveModalOpen, () => setDriveModalOpen(false));
+  useBackHandler(profileModalOpen, () => setProfileModalOpen(false));
+  useBackHandler(manualModalOpen, () => setManualModalOpen(false));
+  useBackHandler(publicInfoOpen, () => setPublicInfoOpen(false));
+  useBackHandler(lockedDeleteOpen, () => setLockedDeleteOpen(false));
+  useBackHandler(Boolean(printSale), () => {
+    setPrintSale(null);
+    setPrintIsQuotation(false);
+  });
+
+  const backExitToast = showExitToast ? (
+    <div
+      role="status"
+      aria-live="polite"
+      className="no-print fixed bottom-[80px] sm:bottom-6 left-1/2 -translate-x-1/2 z-[100] px-4 py-2 rounded-xl bg-slate-900/95 dark:bg-slate-800/95 text-white text-xs font-medium shadow-lg border border-slate-700/60 whitespace-nowrap pointer-events-none hd-slide-in"
+    >
+      {L(
+        'অ্যাপ থেকে বের হতে আবার ব্যাক চাপুন',
+        'Press back again to exit',
+        'ऐप से बाहर निकलने के लिए फिर से बैक दबाएँ',
+        'ایپ سے باہر نکلنے کے لیے دوبارہ بیک دبائیں'
+      )}
+    </div>
+  ) : null;
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
@@ -1062,6 +1099,7 @@ export default function App() {
         />
 
         <OfflineIndicator lang={lang} />
+        {backExitToast}
       </div>
     );
   }
@@ -1193,6 +1231,7 @@ export default function App() {
             onDeleted={handleAfterAccountDeleted}
           />
         )}
+        {backExitToast}
       </div>
     );
   }
@@ -2482,6 +2521,7 @@ export default function App() {
       />
 
       <OfflineIndicator lang={lang} />
+      {backExitToast}
     </div>
   );
 }

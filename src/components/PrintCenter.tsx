@@ -12,6 +12,7 @@ import {
   formatDateTime,
   getActiveCurrencySymbol,
 } from '../utils/format';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { BarcodeSvg } from './BarcodeTools';
 import { DigitalMemoVerifyView } from './DigitalMemoVerifyView';
 
@@ -47,6 +48,8 @@ export function PrintMemoModal({
   useEffect(() => {
     setFormat(initialFormat);
   }, [initialFormat, sale?.id]);
+
+  useBackHandler(previewQrOpen, () => setPreviewQrOpen(false));
 
   const verifyUrl = useMemo(
     () => (sale ? encodeDigitalMemoUrl(sale, settings) : ''),
@@ -792,6 +795,7 @@ export function PrintBarcodeLabelsModal({
   onClose,
 }: PrintBarcodeLabelsModalProps) {
   const [copiesPerItem, setCopiesPerItem] = useState(2);
+  useBackHandler(open, onClose);
 
   if (!open) return null;
 

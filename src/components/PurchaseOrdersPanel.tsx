@@ -15,6 +15,7 @@ import {
   updatePurchaseOrderStatus,
 } from '../services/erpService';
 import { makeL } from '../i18n';
+import { useBackHandler } from '../hooks/useMobileBack';
 import type {
   LangCode,
   Product,
@@ -98,6 +99,9 @@ export function PurchaseOrdersPanel({
   const [receiveQtyMap, setReceiveQtyMap] = useState<Record<string, number>>({});
   const [addSupplierDue, setAddSupplierDue] = useState(true);
   const [receiving, setReceiving] = useState(false);
+
+  useBackHandler(createOpen, () => setCreateOpen(false));
+  useBackHandler(Boolean(grnPo), () => setGrnPo(null));
 
   const filteredPos = useMemo(() => {
     const q = search.trim().toLowerCase();

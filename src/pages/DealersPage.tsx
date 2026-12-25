@@ -17,6 +17,7 @@ import { CsvImportModal } from '../components/CsvImportModal';
 import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { getCountryPreset } from '../config/countries';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { makeL, useT } from '../i18n';
 import {
   markDealerReminded,
@@ -108,6 +109,9 @@ export function DealersPage({
   const [collectMethod, setCollectMethod] = useState<LedgerPaymentMethod>('Cash');
   const [collectRef, setCollectRef] = useState('');
   const [collectNote, setCollectNote] = useState('');
+
+  useBackHandler(modalOpen, () => setModalOpen(false));
+  useBackHandler(Boolean(activeDealer), () => setActiveDealer(null));
 
   const attentionCount = useMemo(
     () =>

@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { makeL } from '../i18n';
+import { useBackHandler } from '../hooks/useMobileBack';
 import {
   commitSaleMemo,
   deleteQuotation,
@@ -119,6 +120,7 @@ export function QuotationsPanel({
 
   // Convert-to-Sale modal state
   const [convertTarget, setConvertTarget] = useState<Quotation | null>(null);
+  useBackHandler(Boolean(convertTarget), () => setConvertTarget(null));
   const [convPayMethod, setConvPayMethod] = useState<PaymentMethod>('Cash');
   const [convPaid, setConvPaid] = useState(0);
   const [converting, setConverting] = useState(false);

@@ -17,6 +17,7 @@ import {
   parseCsvRows,
   type CsvDelimiter,
 } from '../utils/format';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { formatUserError } from '../utils/friendlyError';
 import { CsvColumnMapperBox } from './CsvColumnMapperBox';
 
@@ -68,6 +69,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
   const [usedSavedPreset, setUsedSavedPreset] = useState(false);
   const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  useBackHandler(open, onClose);
 
   const fields = useMemo(
     () => fieldDefs || inferFieldsFromTemplateHeaders(templateHeaders),

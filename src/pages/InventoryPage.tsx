@@ -37,6 +37,7 @@ import { PrintBarcodeLabelsModal } from '../components/PrintCenter';
 import { PurchaseMemoScannerModal } from '../components/PurchaseMemoScannerModal';
 import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, getPresetLabel, type BusinessPreset } from '../config/businessPresets';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { makeL, useT } from '../i18n';
 import {
   createStockTransfer,
@@ -183,6 +184,11 @@ export function InventoryPage({
   // Bulk CSV Import & Memo Photo Scanner state
   const [csvModalOpen, setCsvModalOpen] = useState(false);
   const [memoScanOpen, setMemoScanOpen] = useState(false);
+
+  useBackHandler(modalOpen, () => setModalOpen(false));
+  useBackHandler(reorderOpen, () => setReorderOpen(false));
+  useBackHandler(branchModalOpen, () => setBranchModalOpen(false));
+  useBackHandler(csvModalOpen, () => setCsvModalOpen(false));
   const [csvRawText, setCsvRawText] = useState('');
   const [csvDelimiter, setCsvDelimiter] = useState<CsvDelimiter | 'auto'>('auto');
   const [csvHeaderOverride, setCsvHeaderOverride] = useState<{ hasHeader: boolean; rowIndex: number } | null>(null);

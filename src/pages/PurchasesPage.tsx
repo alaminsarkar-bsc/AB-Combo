@@ -25,6 +25,7 @@ import { PurchaseMemoScannerModal } from '../components/PurchaseMemoScannerModal
 import { PurchaseOrdersPanel } from '../components/PurchaseOrdersPanel';
 import { SmartReorderPanel } from '../components/SmartReorderPanel';
 import { ButtonHint } from '../components/UserManualCenter';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { makeL, useT } from '../i18n';
 import {
   createLocalPurchase,
@@ -143,6 +144,9 @@ export function PurchasesPage({
   const [payMethod, setPayMethod] = useState<LedgerPaymentMethod>('Cash');
   const [payRef, setPayRef] = useState('');
   const [payNotes, setPayNotes] = useState('');
+
+  useBackHandler(supModalOpen, () => setSupModalOpen(false));
+  useBackHandler(Boolean(paySupplier), () => setPaySupplier(null));
 
   // History Search
   const [historySearch, setHistorySearch] = useState('');

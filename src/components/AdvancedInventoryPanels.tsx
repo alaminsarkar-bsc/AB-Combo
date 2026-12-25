@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { makeL } from '../i18n';
+import { useBackHandler } from '../hooks/useMobileBack';
 import {
   applyStocktakeAdjustments,
   deleteProductBundle,
@@ -1176,6 +1177,8 @@ export function StockCardModal({
     });
   }, [product, movements, sales, purchases, purchaseReturns, shipments, stockTransfers]);
 
+  useBackHandler(Boolean(product), onClose);
+
   if (!product) return null;
 
   return (
@@ -1303,6 +1306,7 @@ export function BatchSerialModal({
   const [qty, setQty] = useState(1);
   const [serialText, setSerialText] = useState((product?.availableSerials || []).join('\n'));
   const [busy, setBusy] = useState(false);
+  useBackHandler(Boolean(product), onClose);
 
   if (!product) return null;
 

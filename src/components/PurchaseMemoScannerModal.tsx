@@ -19,6 +19,7 @@ import { applyMemoScanStockIn, saveSupplier } from '../services/erpService';
 import { makeL } from '../i18n';
 import type { LangCode, LedgerPaymentMethod, Product, Supplier } from '../types';
 import { exportCsvFile, formatBdt, getActiveCurrencySymbol } from '../utils/format';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { formatUserError } from '../utils/friendlyError';
 import { scanPurchaseMemoInBrowser } from '../utils/clientMemoOcr';
 
@@ -241,6 +242,8 @@ export function PurchaseMemoScannerModal({
     }
     setLiveCameraOn(false);
   };
+
+  useBackHandler(open, onClose);
 
   useEffect(() => {
     if (!open) {

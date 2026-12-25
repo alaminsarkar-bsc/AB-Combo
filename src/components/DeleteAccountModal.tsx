@@ -7,6 +7,7 @@ import {
   type AccountDeletionStep,
 } from '../services/erpService';
 import type { LangCode, StoreSettings } from '../types';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { formatUserError } from '../utils/friendlyError';
 
 interface DeleteAccountModalProps {
@@ -40,6 +41,8 @@ export function DeleteAccountModal({
   const [step, setStep] = useState<AccountDeletionStep | null>(null);
   const [error, setError] = useState('');
   const [backingUp, setBackingUp] = useState(false);
+
+  useBackHandler(open && !deleting, onClose);
 
   if (!open) return null;
 

@@ -30,6 +30,7 @@ import {
   formatBdt,
   formatDateTime,
 } from '../utils/format';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { formatUserError } from '../utils/friendlyError';
 
 const REFUND_METHODS: LedgerPaymentMethod[] = [
@@ -98,6 +99,8 @@ export function SaleReturnModal({
     setErrMsg('');
     setSettlement(dealer ? 'reduce_due' : 'cash_refund');
   }, [sale?.id, dealer]);
+
+  useBackHandler(open, onClose);
 
   const alreadyReturnedMap = useMemo(() => {
     const map: Record<string, number> = {};
@@ -420,6 +423,7 @@ export function SaleReturnsArchive({
   const [printNote, setPrintNote] = useState<SaleReturn | null>(null);
   const [busyId, setBusyId] = useState('');
   const [feedback, setFeedback] = useState('');
+  useBackHandler(Boolean(printNote), () => setPrintNote(null));
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();

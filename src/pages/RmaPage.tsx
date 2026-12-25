@@ -4,6 +4,7 @@ import { CsvImportModal } from '../components/CsvImportModal';
 import { ButtonHint } from '../components/UserManualCenter';
 import { getBusinessPreset, type BusinessPreset } from '../config/businessPresets';
 import { makeL, useT } from '../i18n';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { createRmaClaim, resolveRmaClaim, saveRmaClaimsBulk } from '../services/erpService';
 import type {
   Dealer,
@@ -46,6 +47,8 @@ export function RmaPage({
   const [csvImportOpen, setCsvImportOpen] = useState(false);
   const [filter, setFilter] = useState<'all' | 'pending' | 'resolved'>('all');
   const [saving, setSaving] = useState(false);
+
+  useBackHandler(modalOpen, () => setModalOpen(false));
 
   const [memoNo, setMemoNo] = useState('');
   const [dealerId, setDealerId] = useState('');

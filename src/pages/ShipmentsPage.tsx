@@ -10,6 +10,7 @@ import {
   IMPORT_ORIGINS,
 } from '../config/countries';
 import { makeL, useT } from '../i18n';
+import { useBackHandler } from '../hooks/useMobileBack';
 import {
   advanceShipmentStatus,
   createChinaShipment,
@@ -70,6 +71,9 @@ export function ShipmentsPage({
   const [receiving, setReceiving] = useState<ChinaShipment | null>(null);
   const [receiveLines, setReceiveLines] = useState<ShipmentItem[]>([]);
   const [saving, setSaving] = useState(false);
+
+  useBackHandler(createOpen, () => setCreateOpen(false));
+  useBackHandler(Boolean(receiving), () => setReceiving(null));
 
   // Create shipment state
   const [originCountry, setOriginCountry] = useState<ImportOriginCode>(defaultImportCountry);

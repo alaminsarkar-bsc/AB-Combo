@@ -2,6 +2,7 @@ import { Html5Qrcode } from 'html5-qrcode';
 import JsBarcode from 'jsbarcode';
 import { Camera, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { formatUserError } from '../utils/friendlyError';
 
 interface BarcodeSvgProps {
@@ -112,6 +113,7 @@ export function CameraScannerModal({
   onDetectedRef.current = onDetected;
   onCloseRef.current = onClose;
   const regionId = 'displaypro-qr-reader';
+  useBackHandler(open, onClose);
 
   useEffect(() => {
     if (!open) return;

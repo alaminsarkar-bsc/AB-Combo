@@ -70,6 +70,60 @@ document.addEventListener('keydown', (e) => {
   }
 });
 
+// App-style zoom lock: prevent pinch, gesture, and Ctrl/Cmd zoom when live/installed
+const isStandaloneApp =
+  window.matchMedia('(display-mode: standalone)').matches ||
+  window.matchMedia('(display-mode: fullscreen)').matches ||
+  (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+
+if (isStandaloneApp) {
+  document.documentElement.dataset.standalone = 'true';
+}
+
+document.addEventListener(
+  'touchstart',
+  (e) => {
+    if (e.touches.length > 1) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    if (e.touches.length > 1) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
+for (const gestureEvt of ['gesturestart', 'gesturechange', 'gestureend'] as const) {
+  document.addEventListener(
+    gestureEvt,
+    (e) => {
+      e.preventDefault();
+    },
+    { passive: false }
+  );
+}
+if (isStandaloneApp) {
+  document.addEventListener(
+    'wheel',
+    (e) => {
+      if (e.ctrlKey || e.metaKey) {
+        e.preventDefault();
+      }
+    },
+    { passive: false }
+  );
+  document.addEventListener('keydown', (e) => {
+    if ((e.ctrlKey || e.metaKey) && ['+', '-', '=', '0'].includes(e.key)) {
+      e.preventDefault();
+    }
+  });
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>

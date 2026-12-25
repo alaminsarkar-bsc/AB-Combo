@@ -92,15 +92,21 @@ import {
   fetchAuditLogs,
   fetchBranches,
   fetchCashClosings,
+  fetchCommissionSlabs,
+  fetchContraEntries,
   fetchCourierSettlements,
   fetchDealers,
   fetchExpenseBudgets,
+  fetchFxContracts,
   fetchLedgerEntries,
   fetchLocalPurchases,
   fetchPartners,
   fetchPartnerTransactions,
   fetchPayrolls,
+  fetchPdcCheques,
+  fetchPeriodLocks,
   fetchPlatformPaymentConfig,
+  fetchPriceRules,
   fetchProducts,
   fetchProductBundles,
   fetchPurchaseOrders,
@@ -130,21 +136,27 @@ import {
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from './services/erpService';
 import type {
+  AccountingPeriodLock,
   AuditLog,
   BillingCycle,
   Branch,
   CashClosing,
   ChinaShipment,
+  CommissionSlab,
+  ContraEntry,
   CourierSettlement,
   Dealer,
   ExpenseBudget,
+  FxContract,
   LangCode,
   LedgerTransaction,
   LocalPurchase,
   PaidShopPlan,
   Partner,
   PartnerTransaction,
+  PdcCheque,
   PlatformPaymentConfig,
+  PriceBookRule,
   Product,
   ProductBundle,
   PurchaseOrder,
@@ -319,6 +331,12 @@ export default function App() {
   const [partners, setPartners] = useState<Partner[]>([]);
   const [partnerTransactions, setPartnerTransactions] = useState<PartnerTransaction[]>([]);
   const [courierSettlements, setCourierSettlements] = useState<CourierSettlement[]>([]);
+  const [periodLocks, setPeriodLocks] = useState<AccountingPeriodLock[]>([]);
+  const [pdcCheques, setPdcCheques] = useState<PdcCheque[]>([]);
+  const [contraEntries, setContraEntries] = useState<ContraEntry[]>([]);
+  const [fxContracts, setFxContracts] = useState<FxContract[]>([]);
+  const [commissionSlabs, setCommissionSlabs] = useState<CommissionSlab[]>([]);
+  const [priceRules, setPriceRules] = useState<PriceBookRule[]>([]);
   const [staffAttendances, setStaffAttendances] = useState<StaffAttendance[]>([]);
   const [staffTargets, setStaffTargets] = useState<StaffTarget[]>([]);
   const [expenseBudgets, setExpenseBudgets] = useState<ExpenseBudget[]>([]);
@@ -535,7 +553,7 @@ export default function App() {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
     const orgId = profile.orgId;
     const isAdmin = profile.role === 'admin';
-    const totalTasks = isAdmin ? 29 : 21;
+    const totalTasks = isAdmin ? 35 : 24;
     let completedTasks = 0;
     setDataLoading(true);
     setSyncProgress({ done: 0, total: totalTasks });
@@ -586,6 +604,12 @@ export default function App() {
         prts,
         ptxs,
         csetts,
+        plocks,
+        pdcs,
+        contras,
+        fxs,
+        cslabs,
+        prules,
       ] = await Promise.all([
         readOrTrack<StoreSettings>(
           'settings',
@@ -620,6 +644,12 @@ export default function App() {
         isAdmin ? readOrTrack('partners', fetchPartners(orgId), []) : Promise.resolve([]),
         isAdmin ? readOrTrack('partner_transactions', fetchPartnerTransactions(orgId), []) : Promise.resolve([]),
         isAdmin ? readOrTrack('courier_settlements', fetchCourierSettlements(orgId), []) : Promise.resolve([]),
+        readOrTrack('period_locks', fetchPeriodLocks(orgId), []),
+        isAdmin ? readOrTrack('pdc_cheques', fetchPdcCheques(orgId), []) : Promise.resolve([]),
+        isAdmin ? readOrTrack('contra_entries', fetchContraEntries(orgId), []) : Promise.resolve([]),
+        isAdmin ? readOrTrack('fx_contracts', fetchFxContracts(orgId), []) : Promise.resolve([]),
+        readOrTrack('commission_slabs', fetchCommissionSlabs(orgId), []),
+        readOrTrack('price_rules', fetchPriceRules(orgId), []),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -650,6 +680,12 @@ export default function App() {
       setPartners(prts);
       setPartnerTransactions(ptxs);
       setCourierSettlements(csetts);
+      setPeriodLocks(plocks);
+      setPdcCheques(pdcs);
+      setContraEntries(contras);
+      setFxContracts(fxs);
+      setCommissionSlabs(cslabs);
+      setPriceRules(prules);
 
       if (failedLabels.length > 0) {
         setFailedCollections(failedLabels);
@@ -684,7 +720,7 @@ export default function App() {
     setFailedCollections([]);
     setDataErrorDetail('');
     setHasLoadedWorkspace(false);
-    setSyncProgress({ done: 0, total: 29 });
+    setSyncProgress({ done: 0, total: 35 });
     setActiveTab('dashboard');
     setProducts([]);
     setDealers([]);
@@ -711,6 +747,12 @@ export default function App() {
     setPartners([]);
     setPartnerTransactions([]);
     setCourierSettlements([]);
+    setPeriodLocks([]);
+    setPdcCheques([]);
+    setContraEntries([]);
+    setFxContracts([]);
+    setCommissionSlabs([]);
+    setPriceRules([]);
     setStaffAttendances([]);
     setStaffTargets([]);
     setExpenseBudgets([]);
@@ -2186,6 +2228,8 @@ export default function App() {
               quotations={quotations}
               saleReturns={saleReturns}
               bundles={productBundles}
+              periodLocks={periodLocks}
+              priceRules={priceRules}
               onRefresh={refreshAllData}
               onPrintSale={openPrintModal}
             />
@@ -2308,6 +2352,18 @@ export default function App() {
               partners={partners}
               partnerTransactions={partnerTransactions}
               courierSettlements={courierSettlements}
+              products={products}
+              dealers={dealers}
+              suppliers={suppliers}
+              purchases={purchases}
+              shipments={shipments}
+              settings={settings}
+              periodLocks={periodLocks}
+              pdcCheques={pdcCheques}
+              contraEntries={contraEntries}
+              fxContracts={fxContracts}
+              commissionSlabs={commissionSlabs}
+              priceRules={priceRules}
               onRefresh={refreshAllData}
             />
           )}

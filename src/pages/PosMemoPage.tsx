@@ -31,6 +31,7 @@ import type { PrintFormat } from '../components/PrintCenter';
 import { QuotationsPanel } from '../components/QuotationsPanel';
 import { SaleReturnModal, SaleReturnsArchive } from '../components/SaleReturnPanel';
 import { getCountryPreset } from '../config/countries';
+import { useBackHandler } from '../hooks/useMobileBack';
 import { makeL, useT } from '../i18n';
 import {
   commitSaleMemo,
@@ -40,11 +41,13 @@ import {
   updateSaleDispatchOrPayment,
 } from '../services/erpService';
 import type {
+  AccountingPeriodLock,
   Branch,
   Dealer,
   HeldPosBill,
   LangCode,
   PaymentMethod,
+  PriceBookRule,
   Product,
   ProductBundle,
   Quotation,
@@ -54,6 +57,11 @@ import type {
   StoreSettings,
 } from '../types';
 import {
+  hashOverridePin,
+  isMonthLocked,
+  matchBestPriceRule,
+} from '../utils/enterpriseAnalytics';
+import {
   buildMemoWhatsAppText,
   buildWhatsAppUrl,
   exportCsvFile,
@@ -61,6 +69,7 @@ import {
   formatDateTime,
   getActiveCountryCode,
   getActiveCurrencySymbol,
+  getLocalDateStr,
 } from '../utils/format';
 import { formatUserError } from '../utils/friendlyError';
 import {
@@ -85,6 +94,8 @@ interface PosMemoPageProps {
   quotations?: Quotation[];
   saleReturns?: SaleReturn[];
   bundles?: ProductBundle[];
+  periodLocks?: AccountingPeriodLock[];
+  priceRules?: PriceBookRule[];
   onRefresh: () => Promise<void>;
   onPrintSale: (sale: SaleMemo, format?: PrintFormat, isQuotation?: boolean) => void;
 }
@@ -105,6 +116,8 @@ export function PosMemoPage({
   quotations = [],
   saleReturns = [],
   bundles = [],
+  periodLocks = [],
+  priceRules = [],
   onRefresh,
   onPrintSale,
 }: PosMemoPageProps) {
@@ -122,6 +135,14 @@ export function PosMemoPage({
   const [checkoutError, setCheckoutError] = useState('');
   const [showCamera, setShowCamera] = useState(false);
   const [csvImportOpen, setCsvImportOpen] = useState(false);
+  const [pinModalFormat, setPinModalFormat] = useState<PrintFormat | null>(null);
+  const [pinInput, setPinInput] = useState('');
+  const [pinError, setPinError] = useState('');
+  useBackHandler(Boolean(pinModalFormat), () => setPinModalFormat(null));
+  const activePeriodLock = useMemo(
+    () => isMonthLocked(periodLocks, getLocalDateStr()),
+    [periodLocks]
+  );
 
   // Multi-Branch POS selection (locked when user is assigned to a specific branch)
   const isBranchLocked = Boolean(assignedBranchId);
@@ -282,16 +303,32 @@ export function PosMemoPage({
         );
         return;
       }
-      const price = getTierUnitPrice(product, saleType, selectedDealer?.tier, settings);
+      const basePrice = getTierUnitPrice(product, saleType, selectedDealer?.tier, settings);
+      const activeTier = saleType === 'wholesale' ? selectedDealer?.tier || 'District Wholesale' : 'Retail';
+      const initialMatch = matchBestPriceRule({
+        rules: priceRules,
+        productId: product.id,
+        baseUnitPrice: basePrice,
+        qty: 1,
+        customerTier: activeTier,
+      });
       const autoBatch = pickFefoBatch(product);
 
       setCart((prev) => {
         const existing = prev.find((it) => it.productId === product.id);
         if (existing) {
           const nextQty = Math.min(availQty, existing.qty + 1);
+          const qtyMatch = matchBestPriceRule({
+            rules: priceRules,
+            productId: product.id,
+            baseUnitPrice: basePrice,
+            qty: nextQty,
+            customerTier: activeTier,
+          });
+          const nextUnit = qtyMatch.appliedRule ? qtyMatch.finalUnitPrice : existing.unitPrice;
           return prev.map((it) =>
             it.productId === product.id
-              ? { ...it, qty: nextQty, lineTotal: nextQty * it.unitPrice }
+              ? { ...it, qty: nextQty, unitPrice: nextUnit, lineTotal: nextQty * nextUnit }
               : it
           );
         }
@@ -306,9 +343,9 @@ export function PosMemoPage({
             qualityGrade: product.qualityGrade,
             partType: product.partType,
             qty: 1,
-            unitPrice: price,
+            unitPrice: initialMatch.finalUnitPrice,
             landedCost: product.landedCostBdt,
-            lineTotal: price,
+            lineTotal: initialMatch.finalUnitPrice,
             warrantyDays: product.warrantyDays,
             ...(autoBatch ? { batchId: autoBatch.id, batchNo: autoBatch.batchNo } : {}),
             ...(product.baseUnit ? { unitLabel: product.baseUnit, unitFactor: 1 } : {}),
@@ -316,11 +353,13 @@ export function PosMemoPage({
         ];
       });
       setScanToast(
-        `Added: ${product.brand} ${product.modelName}${autoBatch ? ` (Batch ${autoBatch.batchNo})` : ''}`
+        `Added: ${product.brand} ${product.modelName}${
+          initialMatch.appliedRule ? ` · Rule: ${initialMatch.appliedRule.name}` : ''
+        }${autoBatch ? ` (Batch ${autoBatch.batchNo})` : ''}`
       );
       setTimeout(() => setScanToast(''), 2500);
     },
-    [saleType, selectedDealer?.tier, settings, getAvailableQty, selectedBranch, L]
+    [saleType, selectedDealer?.tier, settings, priceRules, getAvailableQty, selectedBranch, L]
   );
 
   const addBundleToCart = useCallback(
@@ -507,8 +546,50 @@ export function PosMemoPage({
     (selectedDealer?.creditLimit || 0) > 0 &&
     closingDue > (selectedDealer?.creditLimit || 0);
 
-  const handleCheckout = async (printFormat: PrintFormat) => {
+  const handleCheckout = async (printFormat: PrintFormat, overrideApproved = false) => {
     if (cart.length === 0) return;
+    // Period Close Lock guard
+    if (activePeriodLock) {
+      setCheckoutError(
+        L(
+          `${activePeriodLock.monthLabel} মাসটি অ্যাকাউন্টিং লক করা আছে। নতুন বিল করতে Admin থেকে মাসটি রি-ওপেন করুন।`,
+          `Period ${activePeriodLock.monthLabel} is locked. Ask an Admin to reopen it in Enterprise ERP → Period Lock before posting new memos.`
+        )
+      );
+      return;
+    }
+    // Margin Guard checks
+    const netSaleVal = Math.max(0, subtotal - cleanDiscount - loyaltyDiscountAmount);
+    const marginPct = netSaleVal > 0 ? ((netSaleVal - totalLandedCost) / netSaleVal) * 100 : 0;
+    const isBelowCost = totalLandedCost > 0 && netSaleVal < totalLandedCost;
+    const isBelowMinMargin =
+      totalLandedCost > 0 &&
+      (settings.minMarginPercent || 0) > 0 &&
+      marginPct < (settings.minMarginPercent || 0);
+
+    if (!overrideApproved && !isAdminView) {
+      if (isBelowCost && settings.blockBelowCostSale) {
+        if (settings.requireAdminPinForLowMargin && settings.adminOverridePinHash) {
+          setPinInput('');
+          setPinError('');
+          setPinModalFormat(printFormat);
+          return;
+        }
+        setCheckoutError(
+          L(
+            'কেনা দামের নিচে বিক্রয় ব্লক করা আছে (Margin Guard)। Admin অনুমোদন ছাড়া বিল করা যাবে না।',
+            'Sale blocked below landed cost by Margin Guard. Admin override required.'
+          )
+        );
+        return;
+      }
+      if (isBelowMinMargin && settings.requireAdminPinForLowMargin && settings.adminOverridePinHash) {
+        setPinInput('');
+        setPinError('');
+        setPinModalFormat(printFormat);
+        return;
+      }
+    }
     setSubmitting(true);
     setCheckoutError('');
     try {
@@ -1740,10 +1821,72 @@ export function PosMemoPage({
               )}
             </div>
 
+            {activePeriodLock && (
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold">
+                <Lock className="w-4 h-4 shrink-0 text-amber-700" />
+                <span>
+                  {L(
+                    `${activePeriodLock.monthLabel} মাস লক করা আছে — নতুন মেমো ব্লক থাকবে।`,
+                    `Period ${activePeriodLock.monthLabel} is locked — new checkouts are blocked.`
+                  )}
+                </span>
+              </div>
+            )}
+
             {checkoutError && (
               <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{checkoutError}</span>
+              </div>
+            )}
+
+            {pinModalFormat && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
+                <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
+                  <h3 className="text-sm font-bold text-slate-900">
+                    {L('অ্যাডমিন ওভাররাইড পিন (Margin Guard)', 'Admin Override PIN (Margin Guard)')}
+                  </h3>
+                  <p className="mt-1 text-xs text-slate-600">
+                    {L(
+                      'এই বিলে লাভ নির্ধারিত মিনিমাম মার্জিনের নিচে। এগোতে অ্যাডমিন পিন দিন।',
+                      'This memo is below the configured minimum margin. Enter the Admin Override PIN to proceed.'
+                    )}
+                  </p>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    value={pinInput}
+                    onChange={(e) => setPinInput(e.target.value)}
+                    placeholder="••••"
+                    className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold tracking-widest"
+                  />
+                  {pinError && <p className="mt-1.5 text-xs font-semibold text-rose-600">{pinError}</p>}
+                  <div className="mt-4 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setPinModalFormat(null)}
+                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700"
+                    >
+                      {L('বাতিল', 'Cancel')}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const enteredHash = await hashOverridePin(orgId, pinInput);
+                        if (enteredHash === settings.adminOverridePinHash) {
+                          const fmt = pinModalFormat;
+                          setPinModalFormat(null);
+                          await handleCheckout(fmt, true);
+                        } else {
+                          setPinError(L('পিন সঠিক নয়', 'Incorrect override PIN'));
+                        }
+                      }}
+                      className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                    >
+                      {L('অনুমোদন ও বিল করুন', 'Approve & Checkout')}
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
 

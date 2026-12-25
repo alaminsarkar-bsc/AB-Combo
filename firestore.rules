@@ -300,7 +300,7 @@ service cloud.firestore {
 
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['orgId', 'shopName', 'address', 'phone', 'defaultRmbRate', 'nextMemoSeq', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'businessType', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'vatEnabled', 'vatPercent', 'vatLabel', 'subDealerDiscountPct', 'technicianDiscountPct', 'loyaltyEnabled', 'loyaltySpendPerPoint', 'loyaltyPointValueBdt', 'countryCode', 'currencyCode', 'currencySymbol', 'phoneDialCode', 'defaultImportCountry', 'defaultImportCurrency', 'defaultImportRate', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'businessType', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'vatEnabled', 'vatPercent', 'vatLabel', 'subDealerDiscountPct', 'technicianDiscountPct', 'loyaltyEnabled', 'loyaltySpendPerPoint', 'loyaltyPointValueBdt', 'countryCode', 'currencyCode', 'currencySymbol', 'phoneDialCode', 'defaultImportCountry', 'defaultImportCurrency', 'defaultImportRate', 'minMarginPercent', 'blockBelowCostSale', 'requireAdminPinForLowMargin', 'adminOverridePinHash', 'updatedBy', 'updatedAt'])
         && isValidId(data.orgId)
         && (!('businessType' in data) || (data.businessType is string && data.businessType.size() <= 40))
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
@@ -334,6 +334,10 @@ service cloud.firestore {
         && (!('defaultImportCountry' in data) || (data.defaultImportCountry in ['CN', 'IN', 'BD', 'PK', 'AE', 'TH', 'LOCAL', 'OTHER']))
         && (!('defaultImportCurrency' in data) || (data.defaultImportCurrency is string && data.defaultImportCurrency.size() <= 8))
         && (!('defaultImportRate' in data) || (data.defaultImportRate is number && data.defaultImportRate > 0 && data.defaultImportRate <= 10000))
+        && (!('minMarginPercent' in data) || (data.minMarginPercent is number && data.minMarginPercent >= 0 && data.minMarginPercent <= 90))
+        && (!('blockBelowCostSale' in data) || data.blockBelowCostSale is bool)
+        && (!('requireAdminPinForLowMargin' in data) || data.requireAdminPinForLowMargin is bool)
+        && (!('adminOverridePinHash' in data) || (data.adminOverridePinHash is string && data.adminOverridePinHash.size() <= 128))
         && data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128
         && data.updatedAt is timestamp;
     }
@@ -1696,6 +1700,256 @@ service cloud.firestore {
         && incoming().createdAt == existing().createdAt
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(settlementId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    // ---------------------------------------------------------
+    // Enterprise ERP Collections
+    // ---------------------------------------------------------
+    function isValidPeriodLock(data) {
+      return data.keys().hasAll(['orgId', 'monthLabel', 'status', 'snapshotRevenue', 'snapshotExpense', 'snapshotNetProfit', 'snapshotClosingCash', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'monthLabel', 'status', 'snapshotRevenue', 'snapshotExpense', 'snapshotNetProfit', 'snapshotClosingCash', 'reopenReason', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.monthLabel is string && data.monthLabel.matches('^\\d{4}-\\d{2}$')
+        && data.status in ['locked', 'reopened']
+        && data.snapshotRevenue is number
+        && data.snapshotExpense is number
+        && data.snapshotNetProfit is number
+        && data.snapshotClosingCash is number
+        && (!('reopenReason' in data) || (data.reopenReason is string && data.reopenReason.size() <= 250))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /period_locks/{lockId} {
+      allow get: if isValidId(lockId) && (isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(lockId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidPeriodLock(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(lockId)
+        && isOrgAdmin(existing().orgId)
+        && isValidPeriodLock(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().monthLabel == existing().monthLabel
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(lockId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    function isValidPdcCheque(data) {
+      return data.keys().hasAll(['orgId', 'direction', 'partyType', 'partyName', 'chequeNo', 'bankName', 'amount', 'issueDate', 'maturityDate', 'status', 'depositMethod', 'syncCashbook', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'direction', 'partyType', 'partyId', 'partyName', 'chequeNo', 'bankName', 'branchName', 'accountNo', 'amount', 'issueDate', 'maturityDate', 'status', 'depositMethod', 'syncCashbook', 'ledgerEntryId', 'clearedDate', 'bounceReason', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.direction in ['receivable', 'payable']
+        && data.partyType in ['dealer', 'supplier', 'other']
+        && (!('partyId' in data) || (data.partyId is string && data.partyId.size() <= 128))
+        && data.partyName is string && data.partyName.size() >= 1 && data.partyName.size() <= 120
+        && data.chequeNo is string && data.chequeNo.size() >= 1 && data.chequeNo.size() <= 60
+        && data.bankName is string && data.bankName.size() >= 1 && data.bankName.size() <= 100
+        && (!('branchName' in data) || (data.branchName is string && data.branchName.size() <= 100))
+        && (!('accountNo' in data) || (data.accountNo is string && data.accountNo.size() <= 60))
+        && data.amount is number && data.amount > 0
+        && data.issueDate is string && data.issueDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.maturityDate is string && data.maturityDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && data.status in ['pending', 'deposited', 'cleared', 'bounced', 'cancelled']
+        && data.depositMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Courier Condition']
+        && data.syncCashbook is bool
+        && (!('ledgerEntryId' in data) || (data.ledgerEntryId is string && data.ledgerEntryId.size() <= 128))
+        && (!('clearedDate' in data) || (data.clearedDate is string && (data.clearedDate.size() == 0 || data.clearedDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && (!('bounceReason' in data) || (data.bounceReason is string && data.bounceReason.size() <= 200))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /pdc_cheques/{chequeId} {
+      allow get: if isValidId(chequeId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(chequeId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidPdcCheque(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(chequeId)
+        && isOrgAdmin(existing().orgId)
+        && isValidPdcCheque(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(chequeId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    function isValidContraEntry(data) {
+      return data.keys().hasAll(['orgId', 'entryNo', 'date', 'dealerId', 'dealerName', 'supplierId', 'supplierName', 'amount', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'entryNo', 'date', 'dealerId', 'dealerName', 'supplierId', 'supplierName', 'amount', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.entryNo is string && data.entryNo.size() >= 3 && data.entryNo.size() <= 50
+        && data.date is string && data.date.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && isValidId(data.dealerId)
+        && data.dealerName is string && data.dealerName.size() >= 1 && data.dealerName.size() <= 120
+        && isValidId(data.supplierId)
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120
+        && data.amount is number && data.amount > 0
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /contra_entries/{contraId} {
+      allow get: if isValidId(contraId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(contraId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidContraEntry(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(contraId)
+        && isOrgAdmin(existing().orgId)
+        && isValidContraEntry(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(contraId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    function isValidFxContract(data) {
+      return data.keys().hasAll(['orgId', 'contractNo', 'contractType', 'supplierName', 'currencyCode', 'foreignAmount', 'bookingRate', 'settlementRate', 'bookedLocalAmount', 'settledLocalAmount', 'fxGainLoss', 'lcMarginAmount', 'bankCharges', 'customsDuty', 'cnfPortCharges', 'totalLandedLocal', 'status', 'contractDate', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'contractNo', 'contractType', 'supplierId', 'supplierName', 'currencyCode', 'foreignAmount', 'bookingRate', 'settlementRate', 'bookedLocalAmount', 'settledLocalAmount', 'fxGainLoss', 'lcMarginAmount', 'bankCharges', 'customsDuty', 'cnfPortCharges', 'totalLandedLocal', 'status', 'contractDate', 'settlementDate', 'referenceNo', 'shipmentId', 'shipmentNo', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.contractNo is string && data.contractNo.size() >= 3 && data.contractNo.size() <= 50
+        && data.contractType in ['LC', 'TT', 'Wire', 'Cash FX', 'Hundi / Agent']
+        && (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128))
+        && data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 120
+        && data.currencyCode is string && data.currencyCode.size() >= 2 && data.currencyCode.size() <= 8
+        && data.foreignAmount is number && data.foreignAmount > 0
+        && data.bookingRate is number && data.bookingRate > 0 && data.bookingRate <= 10000
+        && data.settlementRate is number && data.settlementRate > 0 && data.settlementRate <= 10000
+        && data.bookedLocalAmount is number && data.bookedLocalAmount >= 0
+        && data.settledLocalAmount is number && data.settledLocalAmount >= 0
+        && data.fxGainLoss is number
+        && data.lcMarginAmount is number && data.lcMarginAmount >= 0
+        && data.bankCharges is number && data.bankCharges >= 0
+        && data.customsDuty is number && data.customsDuty >= 0
+        && data.cnfPortCharges is number && data.cnfPortCharges >= 0
+        && data.totalLandedLocal is number && data.totalLandedLocal >= 0
+        && data.status in ['open', 'settled', 'cancelled']
+        && data.contractDate is string && data.contractDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+        && (!('settlementDate' in data) || (data.settlementDate is string && (data.settlementDate.size() == 0 || data.settlementDate.matches('^\\d{4}-\\d{2}-\\d{2}$'))))
+        && (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 80))
+        && (!('shipmentId' in data) || (data.shipmentId is string && data.shipmentId.size() <= 128))
+        && (!('shipmentNo' in data) || (data.shipmentNo is string && data.shipmentNo.size() <= 60))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
+        && isValidId(data.createdBy)
+        && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /fx_contracts/{fxId} {
+      allow get: if isValidId(fxId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(fxId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidFxContract(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(fxId)
+        && isOrgAdmin(existing().orgId)
+        && isValidFxContract(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(fxId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    function isValidCommissionSlab(data) {
+      return data.keys().hasAll(['orgId', 'name', 'metric', 'minAmount', 'maxAmount', 'ratePercent', 'bonusAmount', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'metric', 'minAmount', 'maxAmount', 'ratePercent', 'bonusAmount', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.metric in ['sales', 'collection']
+        && data.minAmount is number && data.minAmount >= 0
+        && data.maxAmount is number && data.maxAmount >= 0
+        && data.ratePercent is number && data.ratePercent >= 0 && data.ratePercent <= 50
+        && data.bonusAmount is number && data.bonusAmount >= 0
+        && data.active is bool
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /commission_slabs/{slabId} {
+      allow get: if isValidId(slabId) && (isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(slabId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidCommissionSlab(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(slabId)
+        && isOrgAdmin(existing().orgId)
+        && isValidCommissionSlab(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(slabId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
+    }
+
+    function isValidPriceBookRule(data) {
+      return data.keys().hasAll(['orgId', 'name', 'ruleType', 'dealerTier', 'minQty', 'discountMode', 'value', 'active', 'createdBy', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'name', 'ruleType', 'dealerTier', 'productId', 'productName', 'minQty', 'discountMode', 'value', 'active', 'notes', 'createdBy', 'createdAt', 'updatedAt'])
+        && isValidId(data.orgId)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && data.ruleType in ['volume_qty', 'dealer_tier', 'product_special']
+        && data.dealerTier in ['All', 'District Wholesale', 'Sub-Dealer', 'Technician', 'Retail', 'VIP']
+        && (!('productId' in data) || (data.productId is string && data.productId.size() <= 128))
+        && (!('productName' in data) || (data.productName is string && data.productName.size() <= 140))
+        && data.minQty is int && data.minQty >= 1 && data.minQty <= 100000
+        && data.discountMode in ['percent', 'fixed_off', 'fixed_price']
+        && data.value is number && data.value >= 0
+        && data.active is bool
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 250))
+        && isValidId(data.createdBy)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    match /price_rules/{ruleId} {
+      allow get: if isValidId(ruleId) && (isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId));
+      allow list: if isOrgMember(resource.data.orgId) || isShopOwner(resource.data.orgId);
+      allow create: if isValidId(ruleId)
+        && isOrgAdmin(incoming().orgId)
+        && isValidPriceBookRule(incoming())
+        && incoming().createdBy == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(ruleId)
+        && isOrgAdmin(existing().orgId)
+        && isValidPriceBookRule(incoming())
+        && incoming().orgId == existing().orgId
+        && incoming().createdBy == existing().createdBy
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(ruleId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
   }
 }

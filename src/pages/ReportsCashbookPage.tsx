@@ -10,6 +10,7 @@ import {
   PieChart,
   PlusCircle,
   Search,
+  ShieldCheck,
   TrendingUp,
   Truck,
   Upload,
@@ -20,6 +21,7 @@ import {
 import { useMemo, useState } from 'react';
 import { CourierCodPanel } from '../components/CourierCodPanel';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { EnterpriseErpHub } from '../components/EnterpriseErpHub';
 import { PartnersEquityPanel } from '../components/PartnersEquityPanel';
 import { ProfitLossBudgetPanel } from '../components/ProfitLossBudgetPanel';
 import { RecurringExpensesPanel } from '../components/RecurringExpensesPanel';
@@ -36,18 +38,28 @@ import {
 } from '../services/erpService';
 import {
   EXPENSE_CATEGORIES,
+  type AccountingPeriodLock,
   type AuditLog,
   type Branch,
   type CashClosing,
   type CashShiftLabel,
+  type ChinaShipment,
+  type CommissionSlab,
+  type ContraEntry,
   type CourierSettlement,
+  type Dealer,
   type ExpenseBudget,
+  type FxContract,
   type LangCode,
   type LedgerPaymentMethod,
   type LedgerTransaction,
+  type LocalPurchase,
   type Partner,
   type PartnerTransaction,
   type PayrollPayoutType,
+  type PdcCheque,
+  type PriceBookRule,
+  type Product,
   type RecurringExpense,
   type SaleMemo,
   type SaleReturn,
@@ -55,6 +67,8 @@ import {
   type StaffPayroll,
   type StaffTarget,
   type StockAdjustment,
+  type StoreSettings,
+  type Supplier,
   type UserProfile,
 } from '../types';
 import {
@@ -89,6 +103,18 @@ interface ReportsCashbookPageProps {
   partners?: Partner[];
   partnerTransactions?: PartnerTransaction[];
   courierSettlements?: CourierSettlement[];
+  products?: Product[];
+  dealers?: Dealer[];
+  suppliers?: Supplier[];
+  purchases?: LocalPurchase[];
+  shipments?: ChinaShipment[];
+  settings?: StoreSettings | null;
+  periodLocks?: AccountingPeriodLock[];
+  pdcCheques?: PdcCheque[];
+  contraEntries?: ContraEntry[];
+  fxContracts?: FxContract[];
+  commissionSlabs?: CommissionSlab[];
+  priceRules?: PriceBookRule[];
   onRefresh: () => Promise<void>;
 }
 
@@ -122,13 +148,25 @@ export function ReportsCashbookPage({
   partners = [],
   partnerTransactions = [],
   courierSettlements = [],
+  products = [],
+  dealers = [],
+  suppliers = [],
+  purchases = [],
+  shipments = [],
+  settings = null,
+  periodLocks = [],
+  pdcCheques = [],
+  contraEntries = [],
+  fxContracts = [],
+  commissionSlabs = [],
+  priceRules = [],
   onRefresh,
 }: ReportsCashbookPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
   const curSym = getActiveCurrencySymbol();
   const [subTab, setSubTab] = useState<
-    'cashbook' | 'pnl' | 'recurring' | 'partners' | 'courier_cod' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
+    'cashbook' | 'pnl' | 'recurring' | 'partners' | 'courier_cod' | 'enterprise' | 'cash_closing' | 'attendance' | 'payroll' | 'audit'
   >('cashbook');
   const dueRecurringCount = useMemo(() => {
     const now = new Date();
@@ -576,6 +614,20 @@ export function ReportsCashbookPage({
               </span>
             )}
           </button>
+          {isAdminView && (
+            <button
+              type="button"
+              onClick={() => setSubTab('enterprise')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                subTab === 'enterprise'
+                  ? 'bg-slate-900 text-white shadow-xs'
+                  : 'text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/30 hover:bg-indigo-100'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{L('এন্টারপ্রাইজ ERP (৮)', 'Enterprise ERP (8)', 'एंटरप्राइज़ ERP (8)', 'انٹرپرائز ERP (8)')}</span>
+            </button>
+          )}
           <button
             type="button"
             onClick={() => setSubTab('cash_closing')}
@@ -1728,6 +1780,30 @@ export function ReportsCashbookPage({
           userName={userName}
           sales={sales}
           courierSettlements={courierSettlements}
+          onRefresh={onRefresh}
+        />
+      )}
+
+      {isAdminView && subTab === 'enterprise' && (
+        <EnterpriseErpHub
+          lang={lang}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          products={products}
+          dealers={dealers}
+          suppliers={suppliers}
+          purchases={purchases}
+          shipments={shipments}
+          sales={sales}
+          ledgerEntries={ledgerEntries}
+          settings={settings}
+          periodLocks={periodLocks}
+          pdcCheques={pdcCheques}
+          contraEntries={contraEntries}
+          fxContracts={fxContracts}
+          commissionSlabs={commissionSlabs}
+          priceRules={priceRules}
           onRefresh={onRefresh}
         />
       )}

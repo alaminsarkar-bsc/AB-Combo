@@ -29,6 +29,7 @@ import { getCategoryDemoDataset } from '../config/categoryDemoData';
 import { getPlanPrice, isPaidPlan } from '../config/subscriptionPlans';
 import { getActiveCurrencySymbol } from '../utils/format';
 import type {
+  AccountingPeriodLock,
   AuditLog,
   AttendanceStatus,
   BillingCycle,
@@ -37,12 +38,15 @@ import type {
   CashClosing,
   ChinaShipment,
   CodStatus,
+  CommissionSlab,
+  ContraEntry,
   CountryCode,
   CourierDealerAdjustment,
   CourierSettlement,
   Dealer,
   DealerTier,
   ExpenseBudget,
+  FxContract,
   ImportOriginCode,
   LedgerEntryType,
   LedgerPaymentMethod,
@@ -55,8 +59,10 @@ import type {
   PartnerTransaction,
   PartnerTransactionType,
   PaymentMethod,
+  PdcCheque,
   PlatformPaymentAccount,
   PlatformPaymentConfig,
+  PriceBookRule,
   Product,
   ProductBatch,
   ProductBundle,
@@ -1258,11 +1264,51 @@ export async function saveSettings(
         ...(typeof settings.defaultImportRate === 'number' && settings.defaultImportRate > 0
           ? { defaultImportRate: Math.min(10000, settings.defaultImportRate) }
           : {}),
+        ...(typeof settings.minMarginPercent === 'number'
+          ? { minMarginPercent: Math.min(90, Math.max(0, settings.minMarginPercent)) }
+          : {}),
+        ...(typeof settings.blockBelowCostSale === 'boolean'
+          ? { blockBelowCostSale: settings.blockBelowCostSale }
+          : {}),
+        ...(typeof settings.requireAdminPinForLowMargin === 'boolean'
+          ? { requireAdminPinForLowMargin: settings.requireAdminPinForLowMargin }
+          : {}),
+        ...(typeof settings.adminOverridePinHash === 'string'
+          ? { adminOverridePinHash: settings.adminOverridePinHash.slice(0, 128) }
+          : {}),
         updatedBy: settings.updatedBy,
         updatedAt: serverTimestamp(),
       },
       { merge: true }
     );
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `settings/${orgId}`);
+  }
+}
+
+export async function saveMarginGuardSettings(
+  orgId: string,
+  patch: {
+    minMarginPercent: number;
+    blockBelowCostSale: boolean;
+    requireAdminPinForLowMargin: boolean;
+    adminOverridePinHash?: string;
+    updatedBy: string;
+  }
+): Promise<void> {
+  const payload: Record<string, unknown> = {
+    orgId,
+    minMarginPercent: Math.min(90, Math.max(0, Number(patch.minMarginPercent) || 0)),
+    blockBelowCostSale: Boolean(patch.blockBelowCostSale),
+    requireAdminPinForLowMargin: Boolean(patch.requireAdminPinForLowMargin),
+    updatedBy: patch.updatedBy,
+    updatedAt: serverTimestamp(),
+  };
+  if (typeof patch.adminOverridePinHash === 'string') {
+    payload.adminOverridePinHash = patch.adminOverridePinHash.slice(0, 128);
+  }
+  try {
+    await setDoc(doc(db, 'settings', orgId), payload, { merge: true });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `settings/${orgId}`);
   }
@@ -3731,10 +3777,21 @@ const STORE_RESET_COLLECTIONS = [
   'stock_movements',
   'purchase_orders',
   'product_bundles',
+  'quotations',
+  'sale_returns',
+  'staff_attendance',
+  'staff_targets',
+  'expense_budgets',
   'recurring_expenses',
   'partners',
   'partner_transactions',
   'courier_settlements',
+  'period_locks',
+  'pdc_cheques',
+  'contra_entries',
+  'fx_contracts',
+  'commission_slabs',
+  'price_rules',
 ] as const;
 
 export async function deleteAllStoreBusinessData(
@@ -3818,6 +3875,18 @@ export interface BackupFallbackSnapshot {
   stockMovements?: StockMovement[];
   purchaseOrders?: PurchaseOrder[];
   productBundles?: ProductBundle[];
+  quotations?: Quotation[];
+  saleReturns?: SaleReturn[];
+  recurringExpenses?: RecurringExpense[];
+  partners?: Partner[];
+  partnerTransactions?: PartnerTransaction[];
+  courierSettlements?: CourierSettlement[];
+  periodLocks?: AccountingPeriodLock[];
+  pdcCheques?: PdcCheque[];
+  contraEntries?: ContraEntry[];
+  fxContracts?: FxContract[];
+  commissionSlabs?: CommissionSlab[];
+  priceRules?: PriceBookRule[];
 }
 
 export async function buildFullShopBackupPayload(
@@ -3843,6 +3912,18 @@ export async function buildFullShopBackupPayload(
     stockMovements,
     purchaseOrders,
     productBundles,
+    quotations,
+    saleReturns,
+    recurringExpenses,
+    partners,
+    partnerTransactions,
+    courierSettlements,
+    periodLocks,
+    pdcCheques,
+    contraEntries,
+    fxContracts,
+    commissionSlabs,
+    priceRules,
   ] = await Promise.all([
     fetchProducts(orgId, 1000).catch(() => fallback?.products || []),
     fetchDealers(orgId, 1000).catch(() => fallback?.dealers || []),
@@ -3861,6 +3942,18 @@ export async function buildFullShopBackupPayload(
     fetchStockMovements(orgId, 2000).catch(() => fallback?.stockMovements || []),
     fetchPurchaseOrders(orgId, 500).catch(() => fallback?.purchaseOrders || []),
     fetchProductBundles(orgId, 500).catch(() => fallback?.productBundles || []),
+    fetchQuotations(orgId).catch(() => fallback?.quotations || []),
+    fetchSaleReturns(orgId).catch(() => fallback?.saleReturns || []),
+    fetchRecurringExpenses(orgId).catch(() => fallback?.recurringExpenses || []),
+    fetchPartners(orgId).catch(() => fallback?.partners || []),
+    fetchPartnerTransactions(orgId).catch(() => fallback?.partnerTransactions || []),
+    fetchCourierSettlements(orgId).catch(() => fallback?.courierSettlements || []),
+    fetchPeriodLocks(orgId).catch(() => fallback?.periodLocks || []),
+    fetchPdcCheques(orgId).catch(() => fallback?.pdcCheques || []),
+    fetchContraEntries(orgId).catch(() => fallback?.contraEntries || []),
+    fetchFxContracts(orgId).catch(() => fallback?.fxContracts || []),
+    fetchCommissionSlabs(orgId).catch(() => fallback?.commissionSlabs || []),
+    fetchPriceRules(orgId).catch(() => fallback?.priceRules || []),
   ]);
 
   const exportedAt = new Date().toISOString();
@@ -3882,13 +3975,25 @@ export async function buildFullShopBackupPayload(
     stockMovements: stockMovements.length,
     purchaseOrders: purchaseOrders.length,
     productBundles: productBundles.length,
+    quotations: quotations.length,
+    saleReturns: saleReturns.length,
+    recurringExpenses: recurringExpenses.length,
+    partners: partners.length,
+    partnerTransactions: partnerTransactions.length,
+    courierSettlements: courierSettlements.length,
+    periodLocks: periodLocks.length,
+    pdcCheques: pdcCheques.length,
+    contraEntries: contraEntries.length,
+    fxContracts: fxContracts.length,
+    commissionSlabs: commissionSlabs.length,
+    priceRules: priceRules.length,
   };
 
   const backup = {
     exportedAt,
     orgId,
     shopName: settings.shopName,
-    settings,
+    settings: { ...settings, adminOverridePinHash: '' },
     counts,
     products,
     dealers,
@@ -3907,6 +4012,18 @@ export async function buildFullShopBackupPayload(
     stockMovements,
     purchaseOrders,
     productBundles,
+    quotations,
+    saleReturns,
+    recurringExpenses,
+    partners,
+    partnerTransactions,
+    courierSettlements,
+    periodLocks,
+    pdcCheques,
+    contraEntries,
+    fxContracts,
+    commissionSlabs,
+    priceRules,
   };
 
   const safeName = settings.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || orgId;
@@ -6526,4 +6643,650 @@ export async function reverseCourierSettlement(params: {
     handleFirestoreError(err, OperationType.DELETE, `courier_settlements/${settlement.id}`);
   }
 }
+
+// ------------------------------------------------------------------
+// Enterprise ERP Services: Period Lock, PDC, Contra, FX, Slabs, Price Books
+// ------------------------------------------------------------------
+
+// 1. Accounting Period Lock
+export async function fetchPeriodLocks(orgId: string): Promise<AccountingPeriodLock[]> {
+  try {
+    const q = query(collection(db, 'period_locks'), where('orgId', '==', orgId), limit(120));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as AccountingPeriodLock))
+      .sort((a, b) => b.monthLabel.localeCompare(a.monthLabel));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'period_locks');
+  }
+}
+
+export async function lockAccountingPeriod(params: {
+  orgId: string;
+  monthLabel: string;
+  snapshotRevenue: number;
+  snapshotExpense: number;
+  snapshotNetProfit: number;
+  snapshotClosingCash: number;
+  notes?: string;
+  existingId?: string;
+  uid: string;
+  userName: string;
+}): Promise<string> {
+  const { orgId, monthLabel, existingId, uid, userName } = params;
+  if (!/^\d{4}-\d{2}$/.test(monthLabel)) throw new Error('Invalid month format (YYYY-MM).');
+  const id = existingId || sanitizeDocId(`${orgId}_lock_${monthLabel}`);
+  const batch = writeBatch(db);
+  if (existingId) {
+    batch.update(doc(db, 'period_locks', id), {
+      status: 'locked',
+      snapshotRevenue: roundMoney(params.snapshotRevenue),
+      snapshotExpense: roundMoney(params.snapshotExpense),
+      snapshotNetProfit: roundMoney(params.snapshotNetProfit),
+      snapshotClosingCash: roundMoney(params.snapshotClosingCash),
+      notes: (params.notes || '').slice(0, 250),
+      updatedAt: serverTimestamp(),
+    });
+  } else {
+    batch.set(doc(db, 'period_locks', id), {
+      orgId,
+      monthLabel,
+      status: 'locked',
+      snapshotRevenue: roundMoney(params.snapshotRevenue),
+      snapshotExpense: roundMoney(params.snapshotExpense),
+      snapshotNetProfit: roundMoney(params.snapshotNetProfit),
+      snapshotClosingCash: roundMoney(params.snapshotClosingCash),
+      notes: (params.notes || '').slice(0, 250),
+      createdBy: uid,
+      createdByName: (userName || 'Admin').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'PERIOD_LOCKED',
+    targetName: `Period ${monthLabel}`,
+    details: `Locked month ${monthLabel} · Rev ${getActiveCurrencySymbol()}${roundMoney(params.snapshotRevenue).toLocaleString()}, Net Profit ${getActiveCurrencySymbol()}${roundMoney(params.snapshotNetProfit).toLocaleString()}`,
+    createdAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `period_locks/${id}`);
+  }
+}
+
+export async function reopenAccountingPeriod(params: {
+  orgId: string;
+  lock: AccountingPeriodLock;
+  reason: string;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, lock, reason, uid, userName } = params;
+  const batch = writeBatch(db);
+  batch.update(doc(db, 'period_locks', lock.id), {
+    status: 'reopened',
+    reopenReason: (reason || 'Admin review').slice(0, 250),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'PERIOD_REOPENED',
+    targetName: `Period ${lock.monthLabel}`,
+    details: `Reopened month ${lock.monthLabel} · Reason: ${(reason || 'Admin review').slice(0, 180)}`,
+    createdAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `period_locks/${lock.id}`);
+  }
+}
+
+// Helper for deterministic safe doc IDs
+function sanitizeDocId(raw: string): string {
+  return raw.replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 120);
+}
+
+// 2. Post-Dated Cheques (PDC) & Bank Reconciliation
+export async function fetchPdcCheques(orgId: string): Promise<PdcCheque[]> {
+  try {
+    const q = query(collection(db, 'pdc_cheques'), where('orgId', '==', orgId), limit(400));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as PdcCheque))
+      .sort((a, b) => a.maturityDate.localeCompare(b.maturityDate));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'pdc_cheques');
+  }
+}
+
+export async function savePdcCheque(params: {
+  orgId: string;
+  cheque: Omit<PdcCheque, 'id' | 'orgId' | 'createdBy' | 'createdByName' | 'createdAt' | 'updatedAt'>;
+  uid: string;
+  userName: string;
+}): Promise<string> {
+  const id = makeId('pdc');
+  const { cheque, orgId, uid, userName } = params;
+  const payload: Record<string, unknown> = {
+    orgId,
+    direction: cheque.direction,
+    partyType: cheque.partyType,
+    partyName: cheque.partyName.trim().slice(0, 120),
+    chequeNo: cheque.chequeNo.trim().slice(0, 60),
+    bankName: cheque.bankName.trim().slice(0, 100),
+    amount: Math.max(0.01, roundMoney(cheque.amount)),
+    issueDate: cheque.issueDate,
+    maturityDate: cheque.maturityDate,
+    status: cheque.status === 'cleared' || cheque.status === 'bounced' ? 'pending' : cheque.status,
+    depositMethod: cheque.depositMethod,
+    syncCashbook: Boolean(cheque.syncCashbook),
+    createdBy: uid,
+    createdByName: (userName || 'Admin').slice(0, 120),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  if (cheque.partyId) payload.partyId = cheque.partyId;
+  if (cheque.branchName) payload.branchName = cheque.branchName.trim().slice(0, 100);
+  if (cheque.accountNo) payload.accountNo = cheque.accountNo.trim().slice(0, 60);
+  if (cheque.notes) payload.notes = cheque.notes.trim().slice(0, 250);
+  try {
+    await setDoc(doc(db, 'pdc_cheques', id), payload);
+    await writeAuditLogBestEffort({
+      orgId,
+      actorUid: uid,
+      actorName: userName,
+      action: 'ADD_PDC_CHEQUE',
+      targetName: `${cheque.bankName} #${cheque.chequeNo}`.slice(0, 120),
+      details: `${cheque.direction} PDC ${getActiveCurrencySymbol()}${roundMoney(cheque.amount).toLocaleString()} (${cheque.partyName}, due ${cheque.maturityDate})`,
+    });
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `pdc_cheques/${id}`);
+  }
+}
+
+export async function transitionPdcStatus(params: {
+  orgId: string;
+  cheque: PdcCheque;
+  nextStatus: PdcCheque['status'];
+  clearedDate?: string;
+  bounceReason?: string;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, cheque, nextStatus, clearedDate, bounceReason, uid, userName } = params;
+  const wasCleared = cheque.status === 'cleared';
+  const batch = writeBatch(db);
+  const updateFields: Record<string, unknown> = {
+    status: nextStatus,
+    updatedAt: serverTimestamp(),
+  };
+  if (nextStatus === 'cleared') {
+    const cDate = clearedDate && /^\d{4}-\d{2}-\d{2}$/.test(clearedDate)
+      ? clearedDate
+      : new Date().toISOString().slice(0, 10);
+    updateFields.clearedDate = cDate;
+    if (!wasCleared) {
+      if (cheque.partyType === 'dealer' && cheque.partyId && cheque.direction === 'receivable') {
+        batch.update(doc(db, 'dealers', cheque.partyId), {
+          currentDue: increment(-cheque.amount),
+          updatedAt: serverTimestamp(),
+        });
+      } else if (cheque.partyType === 'supplier' && cheque.partyId && cheque.direction === 'payable') {
+        batch.update(doc(db, 'suppliers', cheque.partyId), {
+          currentDue: increment(-cheque.amount),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (cheque.syncCashbook && !cheque.ledgerEntryId) {
+        const ldgId = makeId('ldg');
+        updateFields.ledgerEntryId = ldgId;
+        const entryType: LedgerEntryType =
+          cheque.direction === 'receivable'
+            ? cheque.partyType === 'dealer'
+              ? 'dealer_payment'
+              : 'cash_adjustment'
+            : cheque.partyType === 'supplier'
+            ? 'supplier_payment'
+            : 'expense';
+        const ldgPayload: Record<string, unknown> = {
+          orgId,
+          entryType,
+          category: cheque.direction === 'receivable' ? 'PDC Cheque Cleared' : 'PDC Cheque Payment',
+          amount: roundMoney(cheque.amount),
+          paymentMethod: cheque.depositMethod,
+          referenceNo: cheque.chequeNo.slice(0, 80),
+          notes: `${cheque.bankName} #${cheque.chequeNo} cleared (${cheque.partyName})`.slice(0, 250),
+          createdBy: uid,
+          createdByName: (userName || 'Admin').slice(0, 120),
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        };
+        if (cheque.partyType === 'dealer' && cheque.partyId) {
+          ldgPayload.dealerId = cheque.partyId;
+          ldgPayload.dealerName = cheque.partyName.slice(0, 120);
+        } else {
+          ldgPayload.partyName = cheque.partyName.slice(0, 120);
+          if (cheque.partyId) ldgPayload.partyId = cheque.partyId;
+        }
+        batch.set(doc(db, 'ledger_entries', ldgId), ldgPayload);
+      }
+    }
+  } else if (nextStatus === 'bounced' || nextStatus === 'cancelled' || nextStatus === 'pending') {
+    if (nextStatus === 'bounced') {
+      updateFields.bounceReason = (bounceReason || 'Dishonored / Insufficient funds').slice(0, 200);
+    }
+    // If reverting from cleared → bounced/cancelled/pending, restore party due & delete linked ledger entry
+    if (wasCleared) {
+      if (cheque.partyType === 'dealer' && cheque.partyId && cheque.direction === 'receivable') {
+        batch.update(doc(db, 'dealers', cheque.partyId), {
+          currentDue: increment(cheque.amount),
+          updatedAt: serverTimestamp(),
+        });
+      } else if (cheque.partyType === 'supplier' && cheque.partyId && cheque.direction === 'payable') {
+        batch.update(doc(db, 'suppliers', cheque.partyId), {
+          currentDue: increment(cheque.amount),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      if (cheque.ledgerEntryId) {
+        batch.delete(doc(db, 'ledger_entries', cheque.ledgerEntryId));
+        updateFields.ledgerEntryId = '';
+      }
+      updateFields.clearedDate = '';
+    }
+  }
+
+  batch.update(doc(db, 'pdc_cheques', cheque.id), updateFields);
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: `PDC_${nextStatus.toUpperCase()}`,
+    targetName: `${cheque.bankName} #${cheque.chequeNo}`.slice(0, 120),
+    details: `${cheque.partyName} · ${getActiveCurrencySymbol()}${cheque.amount.toLocaleString()} (${cheque.status} → ${nextStatus})${bounceReason ? ` · ${bounceReason}` : ''}`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.UPDATE, `pdc_cheques/${cheque.id}`);
+  }
+}
+
+export async function deletePdcCheque(params: {
+  orgId: string;
+  cheque: PdcCheque;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, cheque, uid, userName } = params;
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'pdc_cheques', cheque.id));
+  if (cheque.status === 'cleared') {
+    if (cheque.partyType === 'dealer' && cheque.partyId && cheque.direction === 'receivable') {
+      batch.update(doc(db, 'dealers', cheque.partyId), {
+        currentDue: increment(cheque.amount),
+        updatedAt: serverTimestamp(),
+      });
+    } else if (cheque.partyType === 'supplier' && cheque.partyId && cheque.direction === 'payable') {
+      batch.update(doc(db, 'suppliers', cheque.partyId), {
+        currentDue: increment(cheque.amount),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    if (cheque.ledgerEntryId) {
+      batch.delete(doc(db, 'ledger_entries', cheque.ledgerEntryId));
+    }
+  }
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'DELETE_PDC_CHEQUE',
+    targetName: `${cheque.bankName} #${cheque.chequeNo}`.slice(0, 120),
+    details: `Deleted PDC ${getActiveCurrencySymbol()}${cheque.amount.toLocaleString()} (${cheque.partyName})`,
+    createdAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `pdc_cheques/${cheque.id}`);
+  }
+}
+
+// 3. Dual-Party Contra / Mutual Offset Netting
+export async function fetchContraEntries(orgId: string): Promise<ContraEntry[]> {
+  try {
+    const q = query(collection(db, 'contra_entries'), where('orgId', '==', orgId), limit(300));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as ContraEntry))
+      .sort((a, b) => tsMillis(b.createdAt) - tsMillis(a.createdAt));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'contra_entries');
+  }
+}
+
+export async function recordContraEntry(params: {
+  orgId: string;
+  dealer: Dealer;
+  supplier: Supplier;
+  amount: number;
+  date: string;
+  notes?: string;
+  uid: string;
+  userName: string;
+}): Promise<string> {
+  const { orgId, dealer, supplier, date, notes, uid, userName } = params;
+  const amount = roundMoney(params.amount);
+  if (amount <= 0) throw new Error('Offset amount must be positive.');
+  const id = makeId('cnt');
+  const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : new Date().toISOString().slice(0, 10);
+  const entryNo = `CN-${cleanDate.replace(/-/g, '')}-${id.slice(-4).toUpperCase()}`;
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, 'contra_entries', id), {
+    orgId,
+    entryNo,
+    date: cleanDate,
+    dealerId: dealer.id,
+    dealerName: (dealer.shopName || dealer.name).slice(0, 120),
+    supplierId: supplier.id,
+    supplierName: (supplier.shopName || supplier.name).slice(0, 120),
+    amount,
+    notes: (notes || '').slice(0, 250),
+    createdBy: uid,
+    createdByName: (userName || 'Admin').slice(0, 120),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'dealers', dealer.id), {
+    currentDue: increment(-amount),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'suppliers', supplier.id), {
+    currentDue: increment(-amount),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'CONTRA_NETTING',
+    targetName: `${entryNo}`.slice(0, 120),
+    details: `Offset ${getActiveCurrencySymbol()}${amount.toLocaleString()} between Dealer (${dealer.shopName || dealer.name}) & Supplier (${supplier.shopName || supplier.name})`,
+    createdAt: serverTimestamp(),
+  });
+
+  try {
+    await batch.commit();
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.CREATE, `contra_entries/${id}`);
+  }
+}
+
+export async function reverseContraEntry(params: {
+  orgId: string;
+  entry: ContraEntry;
+  uid: string;
+  userName: string;
+}): Promise<void> {
+  const { orgId, entry, uid, userName } = params;
+  const batch = writeBatch(db);
+  batch.delete(doc(db, 'contra_entries', entry.id));
+  batch.update(doc(db, 'dealers', entry.dealerId), {
+    currentDue: increment(entry.amount),
+    updatedAt: serverTimestamp(),
+  });
+  batch.update(doc(db, 'suppliers', entry.supplierId), {
+    currentDue: increment(entry.amount),
+    updatedAt: serverTimestamp(),
+  });
+  batch.set(doc(db, 'audit_logs', makeId('aud')), {
+    orgId,
+    actorUid: uid,
+    actorName: (userName || 'Admin').slice(0, 120),
+    action: 'REVERSE_CONTRA_NETTING',
+    targetName: entry.entryNo,
+    details: `Reversed offset ${getActiveCurrencySymbol()}${entry.amount.toLocaleString()} (${entry.dealerName} ↔ ${entry.supplierName})`,
+    createdAt: serverTimestamp(),
+  });
+  try {
+    await batch.commit();
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `contra_entries/${entry.id}`);
+  }
+}
+
+// 4. FX Gain/Loss & Import LC/TT Ledger
+export async function fetchFxContracts(orgId: string): Promise<FxContract[]> {
+  try {
+    const q = query(collection(db, 'fx_contracts'), where('orgId', '==', orgId), limit(300));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as FxContract))
+      .sort((a, b) => b.contractDate.localeCompare(a.contractDate));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'fx_contracts');
+  }
+}
+
+export async function saveFxContract(params: {
+  orgId: string;
+  existingId?: string;
+  contract: Omit<FxContract, 'id' | 'orgId' | 'createdBy' | 'createdByName' | 'createdAt' | 'updatedAt' | 'bookedLocalAmount' | 'settledLocalAmount' | 'fxGainLoss' | 'totalLandedLocal'>;
+  uid: string;
+  userName: string;
+}): Promise<string> {
+  const { orgId, existingId, contract, uid, userName } = params;
+  const id = existingId || makeId('fx');
+  const foreignAmount = Math.max(0.01, roundMoney(contract.foreignAmount));
+  const bookingRate = Math.max(0.0001, Number(contract.bookingRate) || 1);
+  const settlementRate = Math.max(0.0001, Number(contract.settlementRate) || bookingRate);
+  const bookedLocalAmount = roundMoney(foreignAmount * bookingRate);
+  const settledLocalAmount = roundMoney(foreignAmount * settlementRate);
+  // Buying FX: if settlement rate is LOWER than booking rate, we saved money (FX Gain > 0)
+  const fxGainLoss = roundMoney(bookedLocalAmount - settledLocalAmount);
+  const lcMarginAmount = Math.max(0, roundMoney(contract.lcMarginAmount));
+  const bankCharges = Math.max(0, roundMoney(contract.bankCharges));
+  const customsDuty = Math.max(0, roundMoney(contract.customsDuty));
+  const cnfPortCharges = Math.max(0, roundMoney(contract.cnfPortCharges));
+  const totalLandedLocal = roundMoney(settledLocalAmount + bankCharges + customsDuty + cnfPortCharges);
+
+  const payload: Record<string, unknown> = {
+    contractNo: contract.contractNo.trim().slice(0, 50),
+    contractType: contract.contractType,
+    supplierName: contract.supplierName.trim().slice(0, 120),
+    currencyCode: contract.currencyCode.trim().toUpperCase().slice(0, 8),
+    foreignAmount,
+    bookingRate,
+    settlementRate,
+    bookedLocalAmount,
+    settledLocalAmount,
+    fxGainLoss,
+    lcMarginAmount,
+    bankCharges,
+    customsDuty,
+    cnfPortCharges,
+    totalLandedLocal,
+    status: contract.status,
+    contractDate: contract.contractDate,
+    updatedAt: serverTimestamp(),
+  };
+  if (contract.supplierId) payload.supplierId = contract.supplierId;
+  if (contract.settlementDate) payload.settlementDate = contract.settlementDate;
+  if (contract.referenceNo) payload.referenceNo = contract.referenceNo.trim().slice(0, 80);
+  if (contract.shipmentId) payload.shipmentId = contract.shipmentId;
+  if (contract.shipmentNo) payload.shipmentNo = contract.shipmentNo.trim().slice(0, 60);
+  if (contract.notes) payload.notes = contract.notes.trim().slice(0, 250);
+
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'fx_contracts', id), payload);
+    } else {
+      await setDoc(doc(db, 'fx_contracts', id), {
+        ...payload,
+        orgId,
+        createdBy: uid,
+        createdByName: (userName || 'Admin').slice(0, 120),
+        createdAt: serverTimestamp(),
+      });
+    }
+    await writeAuditLogBestEffort({
+      orgId,
+      actorUid: uid,
+      actorName: userName,
+      action: existingId ? 'UPDATE_FX_CONTRACT' : 'CREATE_FX_CONTRACT',
+      targetName: `${contract.contractType} ${contract.contractNo}`.slice(0, 120),
+      details: `${foreignAmount} ${contract.currencyCode} · FX ${fxGainLoss >= 0 ? 'Gain' : 'Loss'} ${getActiveCurrencySymbol()}${Math.abs(fxGainLoss).toLocaleString()} · Landed ${getActiveCurrencySymbol()}${totalLandedLocal.toLocaleString()}`,
+    });
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `fx_contracts/${id}`);
+  }
+}
+
+export async function deleteFxContract(orgId: string, fxId: string, contractNo: string, uid: string, userName: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'fx_contracts', fxId));
+    await writeAuditLogBestEffort({
+      orgId,
+      actorUid: uid,
+      actorName: userName,
+      action: 'DELETE_FX_CONTRACT',
+      targetName: contractNo.slice(0, 120),
+      details: `Deleted FX/LC contract ${contractNo}`,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `fx_contracts/${fxId}`);
+  }
+}
+
+// 5. Tiered Commission Slabs
+export async function fetchCommissionSlabs(orgId: string): Promise<CommissionSlab[]> {
+  try {
+    const q = query(collection(db, 'commission_slabs'), where('orgId', '==', orgId), limit(100));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as CommissionSlab))
+      .sort((a, b) => a.metric.localeCompare(b.metric) || a.minAmount - b.minAmount);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'commission_slabs');
+  }
+}
+
+export async function saveCommissionSlab(params: {
+  orgId: string;
+  existingId?: string;
+  slab: Omit<CommissionSlab, 'id' | 'orgId' | 'createdBy' | 'createdAt' | 'updatedAt'>;
+  uid: string;
+}): Promise<string> {
+  const { orgId, existingId, slab, uid } = params;
+  const id = existingId || makeId('cslb');
+  const payload = {
+    name: slab.name.trim().slice(0, 100),
+    metric: slab.metric,
+    minAmount: Math.max(0, roundMoney(slab.minAmount)),
+    maxAmount: Math.max(0, roundMoney(slab.maxAmount)),
+    ratePercent: Math.min(50, Math.max(0, Number(slab.ratePercent) || 0)),
+    bonusAmount: Math.max(0, roundMoney(slab.bonusAmount)),
+    active: Boolean(slab.active),
+    updatedAt: serverTimestamp(),
+  };
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'commission_slabs', id), payload);
+    } else {
+      await setDoc(doc(db, 'commission_slabs', id), {
+        ...payload,
+        orgId,
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `commission_slabs/${id}`);
+  }
+}
+
+export async function deleteCommissionSlab(slabId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'commission_slabs', slabId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `commission_slabs/${slabId}`);
+  }
+}
+
+// 6. Price Book Rules
+export async function fetchPriceRules(orgId: string): Promise<PriceBookRule[]> {
+  try {
+    const q = query(collection(db, 'price_rules'), where('orgId', '==', orgId), limit(250));
+    const snap = await getDocs(q);
+    return snap.docs
+      .map((d) => ({ id: d.id, ...d.data() } as PriceBookRule))
+      .sort((a, b) => b.minQty - a.minQty);
+  } catch (err) {
+    handleFirestoreError(err, OperationType.LIST, 'price_rules');
+  }
+}
+
+export async function savePriceRule(params: {
+  orgId: string;
+  existingId?: string;
+  rule: Omit<PriceBookRule, 'id' | 'orgId' | 'createdBy' | 'createdAt' | 'updatedAt'>;
+  uid: string;
+}): Promise<string> {
+  const { orgId, existingId, rule, uid } = params;
+  const id = existingId || makeId('prl');
+  const payload: Record<string, unknown> = {
+    name: rule.name.trim().slice(0, 120),
+    ruleType: rule.ruleType,
+    dealerTier: rule.dealerTier,
+    minQty: Math.max(1, Math.min(100000, Math.round(Number(rule.minQty) || 1))),
+    discountMode: rule.discountMode,
+    value: Math.max(0, roundMoney(rule.value)),
+    active: Boolean(rule.active),
+    updatedAt: serverTimestamp(),
+  };
+  if (rule.productId) payload.productId = rule.productId;
+  if (rule.productName) payload.productName = rule.productName.trim().slice(0, 140);
+  if (rule.notes) payload.notes = rule.notes.trim().slice(0, 250);
+  try {
+    if (existingId) {
+      await updateDoc(doc(db, 'price_rules', id), payload);
+    } else {
+      await setDoc(doc(db, 'price_rules', id), {
+        ...payload,
+        orgId,
+        createdBy: uid,
+        createdAt: serverTimestamp(),
+      });
+    }
+    return id;
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `price_rules/${id}`);
+  }
+}
+
+export async function deletePriceRule(ruleId: string): Promise<void> {
+  try {
+    await deleteDoc(doc(db, 'price_rules', ruleId));
+  } catch (err) {
+    handleFirestoreError(err, OperationType.DELETE, `price_rules/${ruleId}`);
+  }
+}
+
 

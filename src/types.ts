@@ -190,6 +190,10 @@ export interface StoreSettings {
   defaultImportCountry?: ImportOriginCode;
   defaultImportCurrency?: string;
   defaultImportRate?: number;
+  minMarginPercent?: number;
+  blockBelowCostSale?: boolean;
+  requireAdminPinForLowMargin?: boolean;
+  adminOverridePinHash?: string;
   updatedBy: string;
   updatedAt?: Timestamp;
 }
@@ -991,4 +995,150 @@ export interface CourierSettlement {
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
 }
+
+// ------------------------------------------------------------------
+// Enterprise ERP Governance, Finance & Pricing Types
+// ------------------------------------------------------------------
+
+export type PeriodLockStatus = 'locked' | 'reopened';
+
+export interface AccountingPeriodLock {
+  id: string;
+  orgId: string;
+  monthLabel: string; // YYYY-MM
+  status: PeriodLockStatus;
+  snapshotRevenue: number;
+  snapshotExpense: number;
+  snapshotNetProfit: number;
+  snapshotClosingCash: number;
+  reopenReason?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type PdcDirection = 'receivable' | 'payable';
+export type PdcPartyType = 'dealer' | 'supplier' | 'other';
+export type PdcStatus = 'pending' | 'deposited' | 'cleared' | 'bounced' | 'cancelled';
+
+export interface PdcCheque {
+  id: string;
+  orgId: string;
+  direction: PdcDirection;
+  partyType: PdcPartyType;
+  partyId?: string;
+  partyName: string;
+  chequeNo: string;
+  bankName: string;
+  branchName?: string;
+  accountNo?: string;
+  amount: number;
+  issueDate: string; // YYYY-MM-DD
+  maturityDate: string; // YYYY-MM-DD
+  status: PdcStatus;
+  depositMethod: LedgerPaymentMethod;
+  syncCashbook: boolean;
+  ledgerEntryId?: string;
+  clearedDate?: string; // YYYY-MM-DD or ''
+  bounceReason?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export interface ContraEntry {
+  id: string;
+  orgId: string;
+  entryNo: string;
+  date: string; // YYYY-MM-DD
+  dealerId: string;
+  dealerName: string;
+  supplierId: string;
+  supplierName: string;
+  amount: number;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type FxContractType = 'LC' | 'TT' | 'Wire' | 'Cash FX' | 'Hundi / Agent';
+export type FxContractStatus = 'open' | 'settled' | 'cancelled';
+
+export interface FxContract {
+  id: string;
+  orgId: string;
+  contractNo: string;
+  contractType: FxContractType;
+  supplierId?: string;
+  supplierName: string;
+  currencyCode: string; // CNY, USD, INR, AED, EUR, PKR, SAR
+  foreignAmount: number;
+  bookingRate: number;
+  settlementRate: number;
+  bookedLocalAmount: number;
+  settledLocalAmount: number;
+  fxGainLoss: number;
+  lcMarginAmount: number;
+  bankCharges: number;
+  customsDuty: number;
+  cnfPortCharges: number;
+  totalLandedLocal: number;
+  status: FxContractStatus;
+  contractDate: string; // YYYY-MM-DD
+  settlementDate?: string; // YYYY-MM-DD or ''
+  referenceNo?: string;
+  shipmentId?: string;
+  shipmentNo?: string;
+  notes?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type CommissionMetric = 'sales' | 'collection';
+
+export interface CommissionSlab {
+  id: string;
+  orgId: string;
+  name: string;
+  metric: CommissionMetric;
+  minAmount: number;
+  maxAmount: number; // 0 = no upper cap
+  ratePercent: number;
+  bonusAmount: number;
+  active: boolean;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
+export type PriceRuleType = 'volume_qty' | 'dealer_tier' | 'product_special';
+export type PriceDiscountMode = 'percent' | 'fixed_off' | 'fixed_price';
+export type PriceRuleTargetTier = 'All' | DealerTier | 'Retail' | 'VIP';
+
+export interface PriceBookRule {
+  id: string;
+  orgId: string;
+  name: string;
+  ruleType: PriceRuleType;
+  dealerTier: PriceRuleTargetTier;
+  productId?: string;
+  productName?: string;
+  minQty: number;
+  discountMode: PriceDiscountMode;
+  value: number;
+  active: boolean;
+  notes?: string;
+  createdBy: string;
+  createdAt?: Timestamp;
+  updatedAt?: Timestamp;
+}
+
 

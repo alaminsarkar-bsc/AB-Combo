@@ -819,10 +819,10 @@ export function PublicInfoModal({
                       <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <span>
                         {L(
-                          'অফলাইন রেডি PWA মোবাইল সাপোর্ট ও অটো-আপডেট Windows Desktop EXE অ্যাপ্লিকেশন।',
-                          'Installable mobile PWA and auto-updating Windows Desktop EXE support.',
-                          'इंस्टॉल करने योग्य मोबाइल PWA व ऑटो-अपडेट Windows Desktop EXE।',
-                          'انسٹال ہونے والی موبائل PWA اور آٹو اپ ڈیٹ Windows Desktop EXE۔'
+                          'অফলাইন-ফার্স্ট PWA মোবাইল অ্যাপ (অটো আপডেট), লগইন থেকে ডার্ক/লাইট মোড এবং GitHub Releases-এর অটো-ভার্সনড Windows Desktop EXE (v26.x)।',
+                          'Offline-first installable PWA (auto-updates), full Light/Dark mode from Login Screen, and auto-versioned Windows Desktop EXE (v26.x) via GitHub Releases.',
+                          'ऑफ़लाइन-फ़र्स्ट PWA मोबाइल ऐप (ऑटो अपडेट), लॉगिन से लाइट/डार्क मोड और ऑटो-वर्ज़न्ड Windows Desktop EXE (v26.x)।',
+                          'آف لائن فرسٹ PWA موبائل ایپ (آٹو اپ ڈیٹس)، لاگ ان سے لائٹ/ڈارک موڈ اور آٹو ورژنڈ Windows Desktop EXE (v26.x)۔'
                         )}
                       </span>
                     </li>
@@ -1093,10 +1093,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    'সিস্টেমে এন্ট্রি করা আপনার দোকানের সকল পণ্য, ডিলার খাতা, বিক্রি ও ক্যাশবুকের মালিকানা সম্পূর্ণ আপনার। আপনি যেকোনো সময় Settings ও Reports থেকে আপনার সম্পূর্ণ ডেটা JSON ও CSV আকারে ডাউনলোড করতে পারবেন।',
-                    'You retain 100% ownership of all inventory, dealer, invoice, and financial data entered into your store workspace. You may export complete JSON backups and CSV spreadsheets at any time.',
-                    'आपके स्टोर वर्कस्पेस में दर्ज सभी उत्पाद, डीलर, बिल व वित्तीय डेटा पर 100% स्वामित्व आपका है। आप कभी भी JSON बैकअप और CSV एक्सपोर्ट कर सकते हैं।',
-                    'آپ کے اسٹور ورک اسپیس میں درج تمام پروڈکٹس، ڈیلر، بل اور مالی ڈیٹا کی 100% ملکیت آپ کی ہے۔ آپ کسی بھی وقت JSON بیک اپ اور CSV ایکسپورٹ کر سکتے ہیں۔'
+                    'সিস্টেমে এন্ট্রি করা আপনার দোকানের সকল পণ্য, ডিলার খাতা, বিক্রি ও ক্যাশবুকের মালিকানা সম্পূর্ণ আপনার। আপনি যেকোনো সময় Settings ও Backup Center থেকে সরাসরি আপনার নিজের Google Drive ("HishabDesk Backups" ফোল্ডার)-এ মাস্টার ব্যাকআপ মার্জ/সেভ করতে এবং JSON ও CSV আকারে ডাউনলোড করতে পারবেন।',
+                    'You retain 100% ownership of all inventory, dealer, invoice, and financial data entered into your store workspace. At any time, you may save/merge master backups directly into your own Google Drive ("HishabDesk Backups" folder) or export complete JSON backups and CSV spreadsheets.',
+                    'आपके स्टोर वर्कस्पेस में दर्ज सभी उत्पाद, डीलर, बिल व वित्तीय डेटा पर 100% स्वामित्व आपका है। आप कभी भी अपने Google Drive ("HishabDesk Backups" फ़ोल्डर) में बैकअप मर्ज/सेव कर सकते हैं या JSON/CSV एक्सपोर्ट कर सकते हैं।',
+                    'آپ کے اسٹور ورک اسپیس میں درج تمام پروڈکٹس، ڈیلر، بل اور مالی ڈیٹا کی 100% ملکیت آپ کی ہے۔ آپ کسی بھی وقت اپنے Google Drive ("HishabDesk Backups" فولڈر) میں بیک اپ مرج/محفوظ یا JSON/CSV ایکسپورٹ کر سکتے ہیں۔'
                   )}
                 </p>
               </section>
@@ -1186,14 +1186,14 @@ export function PublicInfoModal({
 
               <section className="space-y-1.5">
                 <h2 className="text-sm sm:text-base font-bold text-slate-900 dark:text-white">
-                  {L('৪. তৃতীয় পক্ষের সেবা ও তথ্য বিক্রি না করার অঙ্গীকার', '4. Third-Party Services & Zero Data Selling', '4. तृतीय-पक्ष सेवाएं व डेटा न बेचने की प्रतिज्ञा', '4. تھرڈ پارٹی خدمات اور ڈیٹا فروخت نہ کرنے کا عہد')}
+                  {L('৪. Google Drive ব্যাকআপ, তৃতীয় পক্ষের সেবা ও তথ্য বিক্রি না করার অঙ্গীকার', '4. Google Drive Backup, Third-Party Services & Zero Data Selling', '4. Google Drive बैकअप, तृतीय-पक्ष सेवाएं व डेटा न बेचने की प्रतिज्ञा', '4. Google Drive بیک اپ، تھرڈ پارٹی خدمات اور ڈیٹا فروخت نہ کرنے کا عہد')}
                 </h2>
                 <p>
                   {L(
-                    'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার/ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। মূল সেবাগুলো হলো: (ক) নিরাপদ ক্লাউড হোস্টিং ও লগইন সেবা, (খ) নিরাপদ মেমো রিডিং সেবা (শুধু মেমো স্ক্যানের সময়), এবং (গ) WhatsApp সরাসরি লিংক। সাবস্ক্রিপশন TrxID (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) শুধুমাত্র লাইসেন্স যাচাইয়ের জন্য ব্যবহৃত হয়।',
-                    'We never sell, rent, or disclose your business records, customer phone numbers, or financial data to advertisers or data brokers. Essential services are limited to secure cloud authentication & database hosting, transient memo reading (only when you scan a purchase memo photo), and direct WhatsApp links opened on your device when tapped. Manual payment TrxIDs (bKash/Nagad/Rocket/UPI/JazzCash/Easypaisa) are used solely to verify license activation.',
-                    'हम आपका व्यावसायिक डेटा कभी नहीं बेचते या साझा करते। आवश्यक सेवाएं सुरक्षित क्लाउड लॉगिन/डेटाबेस, अस्थायी मेमो रीडिंग (केवल मेमो स्कैन के समय), और सीधे WhatsApp लिंक तक सीमित हैं। भुगतान TrxID केवल लाइसेंस सत्यापन हेतु प्रयुक्त होते हैं।',
-                    'ہم آپ کا کاروباری ڈیٹا کبھی فروخت یا شیئر نہیں کرتے۔ ضروری خدمات صرف محفوظ کلاؤڈ لاگ ان/ڈیٹا بیس، عارضی میمو ریڈنگ (صرف اسکین کے وقت)، اور براہ راست WhatsApp لنکس تک محدود ہیں۔ ادائیگی TrxID صرف لائسنس کی تصدیق کے لیے استعمال ہوتے ہیں۔'
+                    'আমরা কখনোই আপনার দোকানের ব্যবসায়িক তথ্য, কাস্টমার/ডিলারের ফোন নম্বর বা আর্থিক হিসাব কোনো বিজ্ঞাপনদাতা বা তৃতীয় পক্ষের কাছে বিক্রি বা হস্তান্তর করি না। আপনি যখন স্বেচ্ছায় “Connect Google Drive” চাপেন, কেবল তখনই সীমিত ও নিরাপদ Google Drive পারমিশন (drive.file) চাওয়া হয়—এর মাধ্যমে অ্যাপ শুধু নিজের তৈরি “HishabDesk Backups” ফোল্ডারের ব্যাকআপ ফাইলেই সেভ ও মার্জ করে, আপনার ড্রাইভের অন্য কোনো ফাইল পড়তে পারে না। Drive অ্যাক্সেস টোকেন শুধু চলতি সেশনে মেমোরিতে থাকে (ব্রাউজার localStorage-এ কখনো সেভ করা হয় না)। এছাড়া মূল সেবাগুলো হলো: নিরাপদ ক্লাউড হোস্টিং ও লগইন, অস্থায়ী মেমো স্ক্যানিং (শুধু স্ক্যানের সময়), ও WhatsApp সরাসরি লিংক। সাবস্ক্রিপশন TrxID শুধু লাইসেন্স যাচাইয়ের জন্য ব্যবহৃত হয়।',
+                    'We never sell, rent, or disclose your business records, customer phone numbers, or financial data to advertisers or data brokers. Only when you explicitly tap “Connect Google Drive”, HishabDesk requests the minimal non-sensitive drive.file scope so backups are saved and merged strictly inside your own Google Drive (“HishabDesk Backups” folder)—HishabDesk cannot read any other files in your Drive, and your Google Drive access token is held strictly in memory for the current session (never persisted in localStorage). Other essential services are limited to secure cloud authentication & database hosting, transient memo reading (only when you scan a purchase memo photo), and direct WhatsApp links opened when tapped. Manual payment TrxIDs are used solely to verify license activation.',
+                    'हम आपका व्यावसायिक डेटा कभी नहीं बेचते या साझा करते। जब आप स्वयं “Connect Google Drive” चुनते हैं, केवल तभी सुरक्षित drive.file अनुमति मांगी जाती है जिससे बैकअप केवल आपके Google Drive (“HishabDesk Backups” फ़ोल्डर) में सेव/मर्ज होता है—अन्य किसी फ़ाइल तक पहुंच नहीं होती और एक्सेस टोकन केवल चालू सत्र की मेमोरी में रहता है (localStorage में कभी सेव नहीं होता)। आवश्यक सेवाएं सुरक्षित क्लाउड लॉगिन/डेटाबेस, अस्थायी मेमो रीडिंग (केवल स्कैन के समय), और सीधे WhatsApp लिंक तक सीमित हैं। भुगतान TrxID केवल लाइसेंस सत्यापन हेतु प्रयुक्त होते हैं।',
+                    'ہم آپ کا کاروباری ڈیٹا کبھی فروخت یا شیئر نہیں کرتے۔ صرف اس وقت جب آپ خود “Connect Google Drive” دباتے ہیں، محدود اور محفوظ drive.file اجازت مانگی جاتی ہے تاکہ بیک اپ صرف آپ کے Google Drive (“HishabDesk Backups” فولڈر) میں محفوظ/مرج ہو—دیگر کسی فائل تک رسائی نہیں ہوتی اور ایکسیس ٹوکن صرف موجودہ سیشن کی میموری میں رہتا ہے (localStorage میں کبھی محفوظ نہیں ہوتا)۔ ضروری خدمات صرف محفوظ کلاؤڈ لاگ ان/ڈیٹا بیس، عارضی میمو ریڈنگ اور براہ راست WhatsApp لنکس تک محدود ہیں۔ ادائیگی TrxID صرف لائسنس کی تصدیق کے لیے استعمال ہوتے ہیں۔'
                   )}
                 </p>
               </section>
@@ -1204,10 +1204,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    'আপনার পছন্দের ভাষা (বাংলা / English / हिन्दी / اردو RTL), দেশ/মুদ্রা, থিম (Dark / Light মোড), গাইড বার সেটিংস, রেফারেল কোড এবং অফলাইন ব্যবহারের জন্য ডিভাইসের নিরাপদ ক্যাশ ব্যবহার করা হয়। এতে কোনো বিজ্ঞাপনী ট্র্যাকার নেই।',
-                    'Device storage and offline cache are used strictly to remember your language preference (Bangla / English / Hindi / Urdu RTL), country/currency display, Light/Dark theme, inline help-guide visibility, optional referral code, and offline app loading—with no third-party advertising trackers.',
-                    'डिवाइस स्टोरेज और ऑफ़लाइन कैश का उपयोग केवल आपकी भाषा (বাংলা/English/हिन्दी/اردو RTL), देश/मुद्रा, थीम (Light/Dark), गाइड सेटिंग व ऑफ़लाइन लोडिंग के लिए किया जाता है—कोई विज्ञापन ट्रैकर नहीं।',
-                    'ڈیوائس اسٹوریج اور آف لائن کیش صرف آپ کی زبان (বাংলা/English/हिन्दी/اردو RTL)، ملک/کرنسی، تھیم (Light/Dark)، گائیڈ سیٹنگ اور آف لائن لوڈنگ یاد رکھنے کے لیے استعمال ہوتا ہے—کوئی اشتہاری ٹریکر نہیں ہے۔'
+                    'আপনার পছন্দের ভাষা (বাংলা / English / हिन्दी / اردو RTL), দেশ/মুদ্রা, থিম (লগইন স্ক্রিনসহ সম্পূর্ণ Dark / Light মোড), পণ্যের তালিকা ভিউ মোড (Auto / Sheet / List), গাইড বার সেটিংস, রেফারেল কোড, দৈনিক অটো-ব্যাকআপ রিমাইন্ডার অন/অফ ও সর্বশেষ Drive ব্যাকআপের সময় (কোনো টোকেন ছাড়াই), এবং নেট না থাকলেও অ্যাপ চালুর জন্য নিরাপদ অফলাইন ক্যাশ/স্ন্যাপশট ডিভাইসে সংরক্ষিত থাকে। এতে কোনো বিজ্ঞাপনী ট্র্যাকার নেই।',
+                    'Device storage and offline cache are used strictly to remember your language preference (Bangla / English / Hindi / Urdu RTL), country/currency display, full Light/Dark theme (including Login Screen), Inventory view mode (Auto / Sheet / List), inline help-guide visibility, optional referral code, Daily Auto-Backup toggle & last backup date/time (no OAuth tokens), and offline-first session snapshot so the app opens even without internet and auto-syncs when reconnected—with zero third-party advertising trackers.',
+                    'डिवाइस स्टोरेज और ऑफ़लाइन कैश का उपयोग केवल भाषा (বাংলা/English/हिन्दी/اردو RTL), देश/मुद्रा, थीम (लॉगिन सहित Light/Dark), इन्वेंट्री व्यू मोड (Auto/Sheet/List), गाइड सेटिंग, दैनिक ऑटो-बैकअप स्विच व अंतिम बैकअप समय (बिना किसी टोकन के), और बिना इंटरनेट ऐप चलाने हेतु ऑफ़लाइन स्नैपशॉट के लिए किया जाता है—कोई विज्ञापन ट्रैकर नहीं।',
+                    'ڈیوائس اسٹوریج اور آف لائن کیش صرف آپ کی زبان (বাংলা/English/हिन्दी/اردو RTL)، ملک/کرنسی، تھیم (لاگ ان سمیت Light/Dark)، انوینٹری ویو موڈ (Auto/Sheet/List)، گائیڈ سیٹنگ، روزانہ آٹو بیک اپ سوئچ اور آخری بیک اپ کا وقت (بغیر کسی ٹوکن کے)، اور انٹرنیٹ کے بغیر ایپ کھولنے کے لیے آف لائن اسنیپ شاٹ محفوظ کرنے کے لیے استعمال ہوتا ہے—کوئی اشتہاری ٹریکر نہیں ہے۔'
                   )}
                 </p>
               </section>
@@ -1218,10 +1218,10 @@ export function PublicInfoModal({
                 </h2>
                 <p>
                   {L(
-                    `দোকানের মালিক যেকোনো সময় Settings প্যানেল থেকে সম্পূর্ণ ডেটার JSON মাস্টার ব্যাকআপ এবং বিভিন্ন ট্যাব থেকে CSV রিপোর্ট ডাউনলোড করতে পারেন। Settings থেকেই নিজেই স্থায়ীভাবে অ্যাকাউন্ট ও ক্লাউড ডেটা মুছে ফেলতে পারবেন, অথবা প্রয়োজনে সাপোর্টে কল/WhatsApp করুন: ${SUPPORT_PHONE_RAW}।`,
-                    `Store owners can download a full JSON master backup, export CSV spreadsheets, or permanently delete their own account and store data directly inside Settings. For any extra help, contact Support via call or WhatsApp at ${SUPPORT_PHONE_RAW}.`,
-                    `स्टोर मालिक कभी भी Settings से पूरा JSON बैकअप, CSV रिपोर्ट डाउनलोड कर सकते हैं या अपना खाता व डेटा स्थायी रूप से हटा सकते हैं। सहायता के लिए ${SUPPORT_PHONE_RAW} पर कॉल या WhatsApp करें।`,
-                    `اسٹور مالکان کسی بھی وقت Settings سے مکمل JSON بیک اپ، CSV رپورٹ ڈاؤن لوڈ کر سکتے ہیں یا اپنا اکاؤنٹ اور ڈیٹا مستقل طور پر حذف کر سکتے ہیں۔ مدد کے لیے ${SUPPORT_PHONE_RAW} پر کال یا WhatsApp کریں۔`
+                    `দোকানের মালিক যেকোনো সময় Backup Center থেকে সরাসরি নিজের Google Drive-এ মাস্টার ব্যাকআপ সেভ/মার্জ, লোকাল JSON ডাউনলোড এবং বিভিন্ন ট্যাব থেকে CSV রিপোর্ট এক্সপোর্ট করতে পারেন। Settings থেকেই নিজেই স্থায়ীভাবে অ্যাকাউন্ট ও ক্লাউড ডেটা মুছে ফেলতে পারবেন, অথবা প্রয়োজনে সাপোর্টে কল/WhatsApp করুন: ${SUPPORT_PHONE_RAW}।`,
+                    `Store owners can save/merge master backups directly to their own Google Drive, download full JSON backups, export CSV spreadsheets, or permanently delete their own account and store data directly inside Settings. For any extra help, contact Support via call or WhatsApp at ${SUPPORT_PHONE_RAW}.`,
+                    `स्टोर मालिक कभी भी Backup Center से अपने Google Drive में मास्टर बैकअप सेव/मर्ज, पूरा JSON डाउनलोड, CSV एक्सपोर्ट या Settings से अपना खाता व डेटा स्थायी रूप से हटा सकते हैं। सहायता के लिए ${SUPPORT_PHONE_RAW} पर कॉल या WhatsApp करें।`,
+                    `اسٹور مالکان کسی بھی وقت Backup Center سے اپنے Google Drive میں ماسٹر بیک اپ محفوظ/مرج، مکمل JSON ڈاؤن لوڈ، CSV ایکسپورٹ یا Settings سے اپنا اکاؤنٹ اور ڈیٹا مستقل طور پر حذف کر سکتے ہیں۔ مدد کے لیے ${SUPPORT_PHONE_RAW} پر کال یا WhatsApp کریں۔`
                   )}
                 </p>
               </section>

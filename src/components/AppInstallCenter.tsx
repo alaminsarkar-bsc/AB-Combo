@@ -25,16 +25,18 @@ import {
   subscribePendingOffline,
   type PendingOfflineItem,
 } from '../utils/offlineSync';
+import { APP_VERSION_LABEL, APP_VERSION_SEMVER } from '../config/appVersion';
 import { HishabDeskLogo } from './HishabDeskLogo';
 
+const GITHUB_REPO = 'alaminsarkar-bsc/AB-Combo';
 const LIVE_APP_URL = 'https://alaminsarkar-bsc.github.io/AB-Combo/';
 const PWABUILDER_URL = 'https://www.pwabuilder.com/';
-const DIRECT_APK_DOWNLOAD_URL =
-  'https://github.com/alaminsarkar-bsc/AB-Combo/releases/latest/download/HishabDesk-Android.apk';
-const LATEST_RELEASE_API_URL =
-  'https://api.github.com/repos/alaminsarkar-bsc/AB-Combo/releases/latest';
+export const RELEASES_PAGE_URL = `https://github.com/${GITHUB_REPO}/releases/latest`;
+export const DIRECT_APK_DOWNLOAD_URL = `https://github.com/${GITHUB_REPO}/releases/latest/download/HishabDesk-Android.apk`;
+export const DIRECT_EXE_DOWNLOAD_URL = `https://github.com/${GITHUB_REPO}/releases/latest/download/HishabDesk-Setup-${APP_VERSION_SEMVER}.exe`;
+const LATEST_RELEASE_API_URL = `https://api.github.com/repos/${GITHUB_REPO}/releases/latest`;
 
-let lastApkUnavailable = false;
+let lastReleaseAssetUnavailable = false;
 
 function startFileDownload(url: string, filename: string) {
   if (typeof document === 'undefined') return;
@@ -48,7 +50,12 @@ function startFileDownload(url: string, filename: string) {
   document.body.removeChild(link);
 }
 
-export async function triggerApkDownload(onUnavailable?: () => void): Promise<boolean> {
+async function triggerReleaseAssetDownload(
+  extension: '.apk' | '.exe',
+  fallbackUrl: string,
+  fallbackName: string,
+  onUnavailable?: () => void
+): Promise<boolean> {
   if (typeof document === 'undefined') return false;
   try {
     const res = await fetch(LATEST_RELEASE_API_URL, {
@@ -56,7 +63,7 @@ export async function triggerApkDownload(onUnavailable?: () => void): Promise<bo
       cache: 'no-store',
     });
     if (res.status === 404) {
-      lastApkUnavailable = true;
+      lastReleaseAssetUnavailable = true;
       onUnavailable?.();
       return false;
     }
@@ -64,27 +71,45 @@ export async function triggerApkDownload(onUnavailable?: () => void): Promise<bo
       const data = (await res.json()) as {
         assets?: Array<{ name?: string; browser_download_url?: string }>;
       };
-      const apkAsset = data.assets?.find(
+      const matched = data.assets?.find(
         (asset) =>
           typeof asset.name === 'string' &&
-          asset.name.toLowerCase().endsWith('.apk') &&
+          asset.name.toLowerCase().endsWith(extension) &&
           typeof asset.browser_download_url === 'string'
       );
-      if (apkAsset?.browser_download_url) {
-        lastApkUnavailable = false;
-        startFileDownload(apkAsset.browser_download_url, apkAsset.name || 'HishabDesk-Android.apk');
+      if (matched?.browser_download_url) {
+        lastReleaseAssetUnavailable = false;
+        startFileDownload(matched.browser_download_url, matched.name || fallbackName);
         return true;
       }
-      lastApkUnavailable = true;
+      lastReleaseAssetUnavailable = true;
       onUnavailable?.();
       return false;
     }
   } catch {
-    // Fall through to direct URL on transient network or rate-limit errors.
+    // Fall through to direct latest-release URL on transient network or rate-limit errors.
   }
-  lastApkUnavailable = false;
-  startFileDownload(DIRECT_APK_DOWNLOAD_URL, 'HishabDesk-Android.apk');
+  lastReleaseAssetUnavailable = false;
+  startFileDownload(fallbackUrl, fallbackName);
   return true;
+}
+
+export async function triggerApkDownload(onUnavailable?: () => void): Promise<boolean> {
+  return triggerReleaseAssetDownload(
+    '.apk',
+    DIRECT_APK_DOWNLOAD_URL,
+    'HishabDesk-Android.apk',
+    onUnavailable
+  );
+}
+
+export async function triggerExeDownload(onUnavailable?: () => void): Promise<boolean> {
+  return triggerReleaseAssetDownload(
+    '.exe',
+    DIRECT_EXE_DOWNLOAD_URL,
+    `HishabDesk-Setup-${APP_VERSION_SEMVER}.exe`,
+    onUnavailable
+  );
 }
 
 export function OfflineIndicator({
@@ -235,11 +260,13 @@ export function AppInstallModal({
   const [kitDownloaded, setKitDownloaded] = useState(false);
   const [apkStarted, setApkStarted] = useState(false);
   const [apkChecking, setApkChecking] = useState(false);
-  const [apkUnavailable, setApkUnavailable] = useState(false);
+  const [exeStarted, setExeStarted] = useState(false);
+  const [exeChecking, setExeChecking] = useState(false);
+  const [releaseUnavailable, setReleaseUnavailable] = useState(false);
 
   if (!open) return null;
 
-  const showUnavailableNotice = apkUnavailable || lastApkUnavailable;
+  const showUnavailableNotice = releaseUnavailable || lastReleaseAssetUnavailable;
 
   const liveUrl =
     typeof window !== 'undefined' && !isInIframe
@@ -313,10 +340,10 @@ export function AppInstallModal({
             {showUnavailableNotice && (
               <div className="p-3 rounded-xl bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-900 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
                 {L(
-                  'APK ফাইলটি এখনো আপলোড হয়নি। চাইলে নিচে থেকে সরাসরি ফোনে ইনস্টল করুন অথবা অ্যাডমিনের কাছ থেকে APK/EXE ফাইল নিন।',
-                  'The Android APK file is not published yet. You can install the app directly from your browser below or ask the admin for the installer.',
-                  'Android APK फ़ाइल अभी अपलोड नहीं हुई है। आप नीचे से सीधे ऐप इंस्टॉल कर सकते हैं या एडमिन से फ़ाइल मांग सकते हैं।',
-                  'Android APK فائل ابھی اپ لوڈ نہیں ہوئی۔ آپ نیچے سے براہ راست ایپ انسٹال کر سکتے ہیں یا ایڈمن سے فائل حاصل کریں۔'
+                  'APK/EXE ফাইলটি এখনো GitHub রিলিজে আপলোড হয়নি। চাইলে নিচে থেকে সরাসরি ফোনে ইনস্টল করুন অথবা GitHub Releases পেজে চেক করুন।',
+                  'The latest APK/EXE installer is not published on GitHub Releases yet. You can install directly from your browser below or check the Releases page.',
+                  'APK/EXE फ़ाइल अभी GitHub Releases पर अपलोड नहीं हुई है। आप नीचे से सीधे इंस्टॉल कर सकते हैं।',
+                  'APK/EXE فائل ابھی GitHub Releases پر اپ لوڈ نہیں ہوئی۔ آپ نیچے سے براہ راست انسٹال کر سکتے ہیں۔'
                 )}
               </div>
             )}
@@ -326,9 +353,9 @@ export function AppInstallModal({
               disabled={apkChecking}
               onClick={async () => {
                 setApkChecking(true);
-                setApkUnavailable(false);
+                setReleaseUnavailable(false);
                 const started = await triggerApkDownload(() => {
-                  setApkUnavailable(true);
+                  setReleaseUnavailable(true);
                 });
                 setApkChecking(false);
                 if (started) {
@@ -338,15 +365,52 @@ export function AppInstallModal({
               }}
               className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white text-sm font-semibold rounded-xl transition-colors"
             >
-              <Download className="w-4 h-4 shrink-0" />
+              <Smartphone className="w-4 h-4 shrink-0" />
               <span>
                 {apkChecking
                   ? L('চেক করা হচ্ছে...', 'Checking...', 'जांच हो रही है...', 'چیک ہو رہا ہے...')
                   : apkStarted
-                  ? L('ডাউনলোড শুরু হয়েছে...', 'Download Started...', 'डाउनलोड शुरू हो गया...', 'ڈاؤن لوڈ شروع ہو گئی...')
+                  ? L('APK ডাউনলোড শুরু হয়েছে...', 'APK Download Started...', 'APK डाउनलोड शुरू...', 'APK ڈاؤن لوڈ شروع...')
                   : L('Android APK ডাউনলোড করুন', 'Download Android APK', 'Android APK डाउनलोड करें', 'Android APK ڈاؤن لوڈ کریں')}
               </span>
             </button>
+
+            <button
+              type="button"
+              disabled={exeChecking}
+              onClick={async () => {
+                setExeChecking(true);
+                setReleaseUnavailable(false);
+                const started = await triggerExeDownload(() => {
+                  setReleaseUnavailable(true);
+                });
+                setExeChecking(false);
+                if (started) {
+                  setExeStarted(true);
+                  setTimeout(() => setExeStarted(false), 3000);
+                }
+              }}
+              className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-70 text-white text-xs font-semibold rounded-xl transition-colors"
+            >
+              <Laptop className="w-4 h-4 shrink-0" />
+              <span>
+                {exeChecking
+                  ? L('চেক করা হচ্ছে...', 'Checking...', 'जांच हो रही है...', 'چیک ہو رہا ہے...')
+                  : exeStarted
+                  ? L('Windows EXE ডাউনলোড শুরু হয়েছে...', 'EXE Download Started...', 'EXE डाउनलोड शुरू...', 'EXE ڈاؤن لوڈ شروع...')
+                  : L('Windows ডেস্কটপ (.exe) ডাউনলোড', 'Download Windows Desktop (.exe)', 'Windows (.exe) डाउनलोड करें', 'Windows (.exe) ڈاؤن لوڈ کریں')}
+              </span>
+            </button>
+
+            <a
+              href={RELEASES_PAGE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="w-full min-h-[40px] inline-flex items-center justify-center gap-1.5 px-4 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 text-xs font-semibold rounded-xl transition-colors"
+            >
+              <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+              <span>{L('GitHub রিলিজ পেজ দেখুন (সব ফাইল)', 'Open GitHub Releases Page', 'GitHub Releases पेज खोलें', 'GitHub Releases صفحہ کھولیں')}</span>
+            </a>
 
             {isInstallable && (
               <button
@@ -431,6 +495,97 @@ export function AppInstallModal({
             </span>
           </div>
         )}
+
+        {/* 0. Direct Latest GitHub Releases Downloads (Android APK + Windows EXE) */}
+        <div className="p-4 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/25 border border-indigo-200 dark:border-indigo-900/70 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <div className="font-bold text-sm text-slate-900 dark:text-white">
+                {L(
+                  'লেটেস্ট অফিসিয়াল রিলিজ ডাউনলোড (অটো-বিল্ড)',
+                  'Latest Official Releases (Auto-Built)',
+                  'लेटेस्ट ऑफ़िशियल रिलीज़ डाउनलोड',
+                  'تازہ ترین آفیشل ریلیز ڈاؤن لوڈ'
+                )}
+              </div>
+              <p className="text-[11px] text-slate-600 dark:text-slate-400">
+                {L(
+                  'প্রতিটি GitHub পুশের পর Android (.apk) ও Windows (.exe) অটোমেটিক এই রিলিজ লিংকে আপডেট হয়।',
+                  'Automatically rebuilt and published to GitHub Releases on every push to main.',
+                  'हर GitHub पुश के बाद Android (.apk) और Windows (.exe) ऑटोमेटिक अपडेट होते हैं।',
+                  'ہر GitHub پش کے بعد Android (.apk) اور Windows (.exe) خودکار اپ ڈیٹ ہوتے ہیں۔'
+                )}
+              </p>
+            </div>
+            <a
+              href={RELEASES_PAGE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[11px] font-bold text-indigo-700 dark:text-indigo-300 hover:underline whitespace-nowrap"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>{L('রিলিজ পেজ', 'Releases Page')}</span>
+            </a>
+          </div>
+          {showUnavailableNotice && (
+            <div className="p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-[11px] text-amber-800 dark:text-amber-200">
+              {L(
+                'রিলিজ ফাইলটি এখনো পাওয়া যায়নি। GitHub-এ পুশ হলেই অ্যাকশন বিল্ড শেষ করে ফাইলগুলো এখানে চলে আসবে।',
+                'Release asset not found yet. Once pushed to main, GitHub Actions will publish both installers here.'
+              )}
+            </div>
+          )}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+            <button
+              type="button"
+              disabled={apkChecking}
+              onClick={async () => {
+                setApkChecking(true);
+                setReleaseUnavailable(false);
+                const started = await triggerApkDownload(() => setReleaseUnavailable(true));
+                setApkChecking(false);
+                if (started) {
+                  setApkStarted(true);
+                  setTimeout(() => setApkStarted(false), 3000);
+                }
+              }}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white font-semibold rounded-xl"
+            >
+              <Smartphone className="w-4 h-4 shrink-0" />
+              <span>
+                {apkChecking
+                  ? L('চেক হচ্ছে...', 'Checking...')
+                  : apkStarted
+                  ? L('APK শুরু হয়েছে...', 'APK Started...')
+                  : L('লেটেস্ট Android (.apk)', 'Latest Android (.apk)')}
+              </span>
+            </button>
+            <button
+              type="button"
+              disabled={exeChecking}
+              onClick={async () => {
+                setExeChecking(true);
+                setReleaseUnavailable(false);
+                const started = await triggerExeDownload(() => setReleaseUnavailable(true));
+                setExeChecking(false);
+                if (started) {
+                  setExeStarted(true);
+                  setTimeout(() => setExeStarted(false), 3000);
+                }
+              }}
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 disabled:opacity-70 text-white font-semibold rounded-xl"
+            >
+              <Laptop className="w-4 h-4 shrink-0" />
+              <span>
+                {exeChecking
+                  ? L('চেক হচ্ছে...', 'Checking...')
+                  : exeStarted
+                  ? L('EXE শুরু হয়েছে...', 'EXE Started...')
+                  : L('লেটেস্ট Windows (.exe)', 'Latest Windows (.exe)')}
+              </span>
+            </button>
+          </div>
+        </div>
 
         {/* 1. Android / Mobile Native App (No Git needed) */}
         <div className="p-4 rounded-2xl bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
@@ -691,17 +846,17 @@ export function AppInstallModal({
             </pre>
             <div>
               {L(
-                '3. ১-২ মিনিটের মধ্যেই output ফোল্ডারে HishabDesk Setup 1.0.0.exe তৈরি হয়ে যাবে।',
-                '3. Your HishabDesk Setup 1.0.0.exe & portable .exe will appear in the output/ folder.',
-                '3. 1–2 मिनट में output/ फ़ोल्डर में HishabDesk Setup .exe बन जाएगा।',
-                '3. 1 سے 2 منٹ میں output/ فولڈر میں HishabDesk Setup .exe تیار ہو جائے گا۔'
+                `3. ১-২ মিনিটের মধ্যেই output ফোল্ডারে HishabDesk-Setup-${APP_VERSION_SEMVER}.exe তৈরি হয়ে যাবে।`,
+                `3. Your HishabDesk-Setup-${APP_VERSION_SEMVER}.exe & portable .exe will appear in the output/ folder.`,
+                `3. 1–2 मिनट में output/ फ़ोल्डर में HishabDesk-Setup-${APP_VERSION_SEMVER}.exe बन जाएगा।`,
+                `3. 1 سے 2 منٹ میں output/ فولڈر میں HishabDesk-Setup-${APP_VERSION_SEMVER}.exe تیار ہو جائے گا۔`
               )}
             </div>
           </div>
         </div>
 
         <div className="text-[11px] text-center text-slate-400">
-          © {new Date().getFullYear()} Al Amin Hardware Academy · Software by RaheeliTbd
+          © {new Date().getFullYear()} Al Amin Hardware Academy · Software by RaheeliTbd · {APP_VERSION_LABEL}
         </div>
       </div>
     </div>

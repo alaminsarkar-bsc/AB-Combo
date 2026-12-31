@@ -32,9 +32,33 @@ jobs:
       - name: Install dependencies
         run: npm install --legacy-peer-deps --no-audit --no-fund
 
+      - name: Resolve active app version
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+        run: |
+          MAX_MINOR=0
+          TAGS=$(gh api --paginate "repos/${GITHUB_REPO}/releases?per_page=100" --jq '.[].tag_name' 2>/dev/null || true)
+          while IFS= read -r t; do
+            if [[ "$t" =~ ^v26\.([0-9]+)$ ]]; then
+              n=$((10#${BASH_REMATCH[1]}))
+              if [ "$n" -gt "$MAX_MINOR" ]; then
+                MAX_MINOR="$n"
+              fi
+            fi
+          done <<< "$TAGS"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "$MAX_MINOR" -gt 0 ]; then
+            NEXT_VER="26.${MAX_MINOR}"
+          else
+            NEXT_VER="26.$((MAX_MINOR + 1))"
+          fi
+          echo "display_version=${NEXT_VER}" >> "$GITHUB_OUTPUT"
+
       - name: Build production bundle
         env:
           GITHUB_REPOSITORY: ${{ github.repository }}
+          VITE_APP_VERSION: ${{ steps.ver.outputs.display_version }}
         run: npm run build
 
       - name: Prepare GitHub Pages static files

@@ -3,16 +3,78 @@ name: Build Desktop EXE & Android APK
 on:
   workflow_dispatch:
   push:
+    branches:
+      - main
     tags:
       - 'v*'
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+
+concurrency:
+  group: build-apps-${{ github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: write
 
 jobs:
+  prepare-version:
+    name: Compute Next Version (26.1+)
+    runs-on: ubuntu-latest
+    outputs:
+      display_version: ${{ steps.ver.outputs.display_version }}
+      semver_version: ${{ steps.ver.outputs.semver_version }}
+      android_code: ${{ steps.ver.outputs.android_code }}
+      tag_name: ${{ steps.ver.outputs.tag_name }}
+    steps:
+      - name: Calculate auto-incrementing 26.x version
+        id: ver
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_REPO: ${{ github.repository }}
+          GITHUB_REF_TYPE: ${{ github.ref_type }}
+          GITHUB_REF_NAME: ${{ github.ref_name }}
+        run: |
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [[ "$GITHUB_REF_NAME" =~ ^v([0-9]+)\.([0-9]+)(\.([0-9]+))?$ ]]; then
+            MAJOR="${BASH_REMATCH[1]}"
+            MINOR="${BASH_REMATCH[2]}"
+            PATCH="${BASH_REMATCH[4]:-0}"
+            DISPLAY_VER="${MAJOR}.${MINOR}"
+            if [ "$PATCH" != "0" ]; then
+              DISPLAY_VER="${MAJOR}.${MINOR}.${PATCH}"
+            fi
+            SEMVER_VER="${MAJOR}.${MINOR}.${PATCH}"
+            ANDROID_CODE=$((MAJOR * 10000 + MINOR * 10 + PATCH))
+            TAG_NAME="$GITHUB_REF_NAME"
+          else
+            MAJOR=26
+            MAX_MINOR=0
+            TAGS=$(gh api --paginate "repos/${GITHUB_REPO}/releases?per_page=100" --jq '.[].tag_name' 2>/dev/null || true)
+            while IFS= read -r t; do
+              if [[ "$t" =~ ^v26\.([0-9]+)$ ]]; then
+                n=$((10#${BASH_REMATCH[1]}))
+                if [ "$n" -gt "$MAX_MINOR" ]; then
+                  MAX_MINOR="$n"
+                fi
+              fi
+            done <<< "$TAGS"
+            MINOR=$((MAX_MINOR + 1))
+            DISPLAY_VER="${MAJOR}.${MINOR}"
+            SEMVER_VER="${MAJOR}.${MINOR}.0"
+            ANDROID_CODE=$((MAJOR * 10000 + MINOR * 10))
+            TAG_NAME="v${DISPLAY_VER}"
+          fi
+          echo "display_version=${DISPLAY_VER}" >> "$GITHUB_OUTPUT"
+          echo "semver_version=${SEMVER_VER}" >> "$GITHUB_OUTPUT"
+          echo "android_code=${ANDROID_CODE}" >> "$GITHUB_OUTPUT"
+          echo "tag_name=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "Next release version: ${TAG_NAME} (semver: ${SEMVER_VER}, versionCode: ${ANDROID_CODE})"
+
   build-windows-exe:
     name: Build Windows Desktop (.exe)
     runs-on: windows-latest
+    needs: [prepare-version]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -28,44 +90,48 @@ jobs:
       - name: Build web bundle
         env:
           GITHUB_REPOSITORY: ''
+          VITE_APP_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: npm run build
 
       - name: Build Windows Desktop EXE
+        shell: bash
+        env:
+          APP_SEMVER: ${{ needs.prepare-version.outputs.semver_version }}
         run: |
           npm install --no-save electron electron-builder rcedit@3.1.0
-          node -e "
-            const fs = require('fs');
-            const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
-            pkg.main = 'electron/main.cjs';
-            pkg.name = 'hishabdesk';
-            pkg.version = '1.0.0';
-            pkg.description = 'HishabDesk Commercial Cloud ERP by RaheeliTbd';
-            pkg.author = 'Al Amin Hardware Academy';
-            pkg.build = {
-              appId: 'com.raheelitbd.hishabdesk',
-              productName: 'HishabDesk',
-              directories: { output: 'release-win' },
-              afterPack: './electron/afterPack.cjs',
-              files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png', 'public/icon.ico'],
-              extraResources: [
-                { from: 'public/icon.ico', to: 'icon.ico' },
-                { from: 'public/pwa-512x512.png', to: 'icon.png' }
-              ],
-              win: { target: ['nsis'], signAndEditExecutable: true, icon: './public/icon.ico', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
-              nsis: {
-                oneClick: false,
-                allowToChangeInstallationDirectory: true,
-                createDesktopShortcut: 'always',
-                createStartMenuShortcut: true,
-                shortcutName: 'HishabDesk',
-                include: 'electron/installer.nsh',
-                installerIcon: './public/icon.ico',
-                uninstallerIcon: './public/icon.ico',
-                installerHeaderIcon: './public/icon.ico'
-              }
-            };
-            fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
-          "
+          node <<'EOF'
+          const fs = require('fs');
+          const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          pkg.main = 'electron/main.cjs';
+          pkg.name = 'hishabdesk';
+          pkg.version = process.env.APP_SEMVER || '26.1.0';
+          pkg.description = 'HishabDesk Commercial Cloud ERP by RaheeliTbd';
+          pkg.author = 'Al Amin Hardware Academy';
+          pkg.build = {
+            appId: 'com.raheelitbd.hishabdesk',
+            productName: 'HishabDesk',
+            directories: { output: 'release-win' },
+            afterPack: './electron/afterPack.cjs',
+            files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png', 'public/icon.ico'],
+            extraResources: [
+              { from: 'public/icon.ico', to: 'icon.ico' },
+              { from: 'public/pwa-512x512.png', to: 'icon.png' }
+            ],
+            win: { target: ['nsis'], signAndEditExecutable: true, icon: './public/icon.ico', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
+            nsis: {
+              oneClick: false,
+              allowToChangeInstallationDirectory: true,
+              createDesktopShortcut: 'always',
+              createStartMenuShortcut: true,
+              shortcutName: 'HishabDesk',
+              include: 'electron/installer.nsh',
+              installerIcon: './public/icon.ico',
+              uninstallerIcon: './public/icon.ico',
+              installerHeaderIcon: './public/icon.ico'
+            }
+          };
+          fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
+          EOF
           npx electron-builder --win --x64
 
       - name: Upload Windows EXE artifacts
@@ -77,6 +143,7 @@ jobs:
   build-android-apk:
     name: Build Android App (.apk)
     runs-on: ubuntu-latest
+    needs: [prepare-version]
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -95,15 +162,27 @@ jobs:
       - name: Install dependencies & build web
         env:
           GITHUB_REPOSITORY: ''
+          VITE_APP_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
           npm run build
 
       - name: Wrap with Capacitor Android & compile APK
+        env:
+          APP_DISPLAY_VER: ${{ needs.prepare-version.outputs.display_version }}
+          APP_ANDROID_CODE: ${{ needs.prepare-version.outputs.android_code }}
         run: |
           npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
           npx cap init "HishabDesk" "com.raheelitbd.hishabdesk" --web-dir dist
           npx cap add android
+          node -e "
+            const fs = require('fs');
+            const p = 'android/app/build.gradle';
+            let g = fs.readFileSync(p, 'utf8');
+            g = g.replace(/versionCode\s+\d+/, 'versionCode ' + process.env.APP_ANDROID_CODE);
+            g = g.replace(/versionName\s+\"[^\"]+\"/, 'versionName \"' + process.env.APP_DISPLAY_VER + '\"');
+            fs.writeFileSync(p, g);
+          "
           npx cap copy android
           cd android && chmod +x gradlew && ./gradlew assembleDebug
           cp app/build/outputs/apk/debug/app-debug.apk ../HishabDesk-Android.apk
@@ -117,7 +196,7 @@ jobs:
   publish-release:
     name: Publish EXE & APK to GitHub Releases
     runs-on: ubuntu-latest
-    needs: [build-windows-exe, build-android-apk]
+    needs: [prepare-version, build-windows-exe, build-android-apk]
     steps:
       - name: Download Windows EXE
         uses: actions/download-artifact@v4
@@ -131,12 +210,15 @@ jobs:
           name: HishabDesk-Android-APK
           path: release-assets
 
-      - name: Create or update GitHub Release
+      - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-latest
-          name: HishabDesk Desktop (.exe) & Android (.apk)
+          tag_name: ${{ needs.prepare-version.outputs.tag_name }}
+          name: HishabDesk ${{ needs.prepare-version.outputs.tag_name }} (Windows .exe & Android .apk)
           body: |
-            Official desktop installer (.exe) and Android APK for **HishabDesk** by **RaheeliTbd** (Developer: Al Amin Hardware Academy).
+            Official release **${{ needs.prepare-version.outputs.tag_name }}** for **HishabDesk** by **RaheeliTbd** (Developer: Al Amin Hardware Academy).
+
+            - **Android APK:** `HishabDesk-Android.apk` (version `${{ needs.prepare-version.outputs.display_version }}`)
+            - **Windows Installer:** `HishabDesk-Setup-${{ needs.prepare-version.outputs.semver_version }}.exe`
           files: release-assets/*
           make_latest: true

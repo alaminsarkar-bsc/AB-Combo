@@ -57,6 +57,7 @@ import { PricingPlansSelector } from './components/PricingPlansSelector';
 import { PublicInfoModal, type PublicInfoTab } from './components/PublicInfoCenter';
 import { ShopSetupWizard } from './components/ShopSetupWizard';
 import { UserAvatar } from './components/UserAvatar';
+import { APP_VERSION_LABEL } from './config/appVersion';
 import {
   GuideHintsContext,
   TabGuideBar,
@@ -1219,7 +1220,10 @@ export default function App() {
             <div className="pt-3 border-t border-slate-100 dark:border-slate-800 space-y-2 text-xs text-slate-500">
               <div className="flex items-center justify-between gap-2">
                 <span className="font-medium text-slate-700 dark:text-slate-300">
-                  HishabDesk by RaheeliTbd
+                  HishabDesk by RaheeliTbd{' '}
+                  <span className="font-mono text-[11px] text-slate-400 dark:text-slate-500">
+                    {APP_VERSION_LABEL}
+                  </span>
                 </span>
                 <div className="flex items-center gap-3">
                   <button

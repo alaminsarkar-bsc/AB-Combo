@@ -1,4 +1,5 @@
 // Pure TypeScript PKZIP (STORE) generator & Node.js Desktop (.exe) / Windows Launcher downloader
+import { APP_VERSION_SEMVER } from '../config/appVersion';
 
 function crc32(bytes: Uint8Array): number {
   let crc = 0xffffffff;
@@ -328,7 +329,7 @@ module.exports = async function afterPack(context) {
   const pkgJson = JSON.stringify(
     {
       name: 'hishabdesk-desktop',
-      version: '1.0.0',
+      version: APP_VERSION_SEMVER,
       description: 'HishabDesk Desktop App by RaheeliTbd (Al Amin Hardware Academy)',
       main: 'main.cjs',
       author: 'Al Amin Hardware Academy',
@@ -412,7 +413,7 @@ module.exports = async function afterPack(context) {
     '  pause',
     '  exit /b 1',
     ')',
-    'echo [2/3] Building HishabDesk-Setup-1.0.0.exe (with Custom Shortcut Icon)...',
+    `echo [2/3] Building HishabDesk-Setup-${APP_VERSION_SEMVER}.exe (with Custom Shortcut Icon)...`,
     'call npm run build:exe',
     'if %errorlevel% neq 0 (',
     '  pause',
@@ -421,7 +422,7 @@ module.exports = async function afterPack(context) {
     'echo [3/3] Refreshing Windows Icon Cache...',
     'ie4uinit.exe -show >nul 2>nul',
     'echo.',
-    'echo Done! First uninstall any old HishabDesk, then run "output\\HishabDesk-Setup-1.0.0.exe"!',
+    `echo Done! First uninstall any old HishabDesk, then run "output\\HishabDesk-Setup-${APP_VERSION_SEMVER}.exe"!`,
     'explorer output',
     'pause',
     '',
@@ -445,7 +446,7 @@ module.exports = async function afterPack(context) {
     'Option A (1-Click Build):',
     '- Extract this ZIP folder completely (do NOT run from inside ZIP preview).',
     '- Double-click "BUILD-EXE.bat".',
-    '- Uninstall any older HishabDesk version first, then install "output\\HishabDesk-Setup-1.0.0.exe"!',
+    `- Uninstall any older HishabDesk version first, then install "output\\HishabDesk-Setup-${APP_VERSION_SEMVER}.exe"!`,
     '',
     'Option B (Terminal Commands):',
     '  npm install',
@@ -454,7 +455,7 @@ module.exports = async function afterPack(context) {
     'IMPORTANT (If Desktop Shortcut still shows old/default icon):',
     '1. Delete the old HishabDesk desktop shortcut.',
     '2. Uninstall old HishabDesk from Settings -> Apps.',
-    '3. Run the NEW HishabDesk-Setup-1.0.0.exe.',
+    `3. Run the NEW HishabDesk-Setup-${APP_VERSION_SEMVER}.exe.`,
     '4. If Windows still caches the old icon, run in CMD:  ie4uinit.exe -show',
     '',
   ].join('\r\n');

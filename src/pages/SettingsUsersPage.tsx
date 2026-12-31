@@ -35,7 +35,11 @@ import {
   SUPPORT_TEL_HREF,
   SUPPORT_WHATSAPP_HREF,
 } from '../components/HishabDeskLogo';
-import { triggerApkDownload } from '../components/AppInstallCenter';
+import {
+  RELEASES_PAGE_URL,
+  triggerApkDownload,
+  triggerExeDownload,
+} from '../components/AppInstallCenter';
 import { DeleteAccountModal } from '../components/DeleteAccountModal';
 import {
   getPaymentMethodOptions,
@@ -2135,16 +2139,36 @@ export function SettingsUsersPage({
               <span>{L('অ্যাডমিন অ্যাপ কিট (APK / EXE)', 'Open Admin App Kit', 'एडमिन ऐप किट खोलें', 'ایڈمن ایپ کٹ کھولیں')}</span>
             </button>
           ) : (
-            <button
-              type="button"
-              onClick={() => {
-                void triggerApkDownload(() => onOpenInstallModal?.());
-              }}
-              className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl whitespace-nowrap"
-            >
-              <Download className="w-4 h-4" />
-              <span>{L('APK ডাউনলোড করুন', 'Download APK', 'APK डाउनलोड करें', 'APK ڈاؤن لوڈ کریں')}</span>
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerApkDownload(() => onOpenInstallModal?.());
+                }}
+                className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl whitespace-nowrap"
+              >
+                <Download className="w-4 h-4" />
+                <span>{L('Android APK', 'Android APK', 'Android APK', 'Android APK')}</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  void triggerExeDownload(() => onOpenInstallModal?.());
+                }}
+                className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold rounded-xl whitespace-nowrap"
+              >
+                <Download className="w-4 h-4" />
+                <span>{L('Windows EXE', 'Windows EXE', 'Windows EXE', 'Windows EXE')}</span>
+              </button>
+              <a
+                href={RELEASES_PAGE_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="min-h-[42px] inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold rounded-xl whitespace-nowrap"
+              >
+                <span>{L('রিলিজ পেজ', 'Releases', 'रिलीज़', 'ریلیز')}</span>
+              </a>
+            </div>
           )}
         </div>
       )}

@@ -9,9 +9,16 @@ export default defineConfig(() => {
   const githubRepo = process.env.GITHUB_REPOSITORY?.split('/')[1];
   const scopeBase = githubRepo ? `/${githubRepo}/` : '/';
   const iconPrefix = githubRepo ? `/${githubRepo}` : '';
+  const pkg = JSON.parse(fs.readFileSync(path.resolve(__dirname, 'package.json'), 'utf8')) as {
+    version?: string;
+  };
+  const appVersion = process.env.VITE_APP_VERSION || pkg.version || '26.1.0';
 
   return {
     base: githubRepo ? `/${githubRepo}/` : './',
+    define: {
+      __APP_VERSION__: JSON.stringify(appVersion),
+    },
     plugins: [
       react(),
       tailwindcss(),

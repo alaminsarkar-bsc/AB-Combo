@@ -1,13 +1,16 @@
 import {
   AlertTriangle,
   BarChart3,
+  Camera,
   Check,
   ClipboardCheck,
   Download,
   History,
   Layers,
+  Minus,
   PackagePlus,
   Plus,
+  RotateCcw,
   ScanBarcode,
   Search,
   Trash2,
@@ -46,7 +49,7 @@ import {
   computeBundleMaxQty,
   computeInventoryAnalytics,
 } from '../utils/inventoryAnalytics';
-import { useBarcodeWedge } from './BarcodeTools';
+import { CameraScannerModal, useBarcodeWedge } from './BarcodeTools';
 
 // ------------------------------------------------------------------
 // 1. Physical Stocktake / Audit & Damage Write-Off Panel
@@ -85,6 +88,9 @@ export function StocktakePanel({
 }: StocktakePanelProps) {
   const L = makeL(lang);
   const [search, setSearch] = useState('');
+  const [categoryFilter, setCategoryFilter] = useState('ALL');
+  const [showCamera, setShowCamera] = useState(false);
+  const [lastScannedId, setLastScannedId] = useState('');
   const [counts, setCounts] = useState<Record<string, string>>({});
   const [reason, setReason] = useState<StockAdjustmentReason>('stocktake');
   const [notes, setNotes] = useState('');
@@ -92,9 +98,17 @@ export function StocktakePanel({
   const [msg, setMsg] = useState('');
   const [onlyChanged, setOnlyChanged] = useState(false);
 
-  // Barcode scan increments physical count by +1 automatically
-  useBarcodeWedge((code) => {
+  const categories = useMemo(() => {
+    const set = new Set<string>();
+    products.forEach((p) => {
+      if (p.partType?.trim()) set.add(p.partType.trim());
+    });
+    return Array.from(set).sort();
+  }, [products]);
+
+  const handleScanCode = (code: string) => {
     const clean = code.trim().toLowerCase();
+    if (!clean) return;
     const match = products.find(
       (p) => p.barcode.toLowerCase() === clean || p.sku.toLowerCase() === clean
     );
@@ -110,10 +124,14 @@ export function StocktakePanel({
       return;
     }
     setCounts((prev) => {
-      const current = prev[match.id] !== undefined ? Number(prev[match.id]) : 0;
+      const current = prev[match.id] !== undefined && prev[match.id] !== '' ? Number(prev[match.id]) : 0;
       const next = Number.isFinite(current) ? current + 1 : 1;
       return { ...prev, [match.id]: String(next) };
     });
+    setLastScannedId(match.id);
+    window.setTimeout(() => {
+      setLastScannedId((cur) => (cur === match.id ? '' : cur));
+    }, 3000);
     setMsg(
       L(
         `স্ক্যান করা হয়েছে: ${match.brand} ${match.modelName} (+1)`,
@@ -122,12 +140,18 @@ export function StocktakePanel({
         `اسکین ہو گیا: ${match.brand} ${match.modelName} (+1)`
       )
     );
-  }, true);
+  };
+
+  // USB barcode wedge scanner increments physical count by +1 automatically
+  useBarcodeWedge(handleScanCode, !showCamera);
 
   const rows = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products
       .filter((p) => {
+        if (categoryFilter !== 'ALL' && (p.partType || '').trim() !== categoryFilter) {
+          return false;
+        }
         if (onlyChanged) {
           const val = counts[p.id];
           if (val === undefined || val === '') return false;
@@ -149,7 +173,7 @@ export function StocktakePanel({
         const varianceVal = variance * (p.landedCostBdt || 0);
         return { p, hasCount, counted, variance, varianceVal };
       });
-  }, [products, search, counts, onlyChanged]);
+  }, [products, search, categoryFilter, counts, onlyChanged]);
 
   const changedEntries = useMemo(
     () =>
@@ -297,20 +321,57 @@ export function StocktakePanel({
           </div>
         )}
 
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-3 text-xs">
-          <div className="md:col-span-4 relative">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-2.5" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder={L('মডেল, SKU বা বারকোড খুঁজুন...', 'Search model, SKU, barcode...', 'मॉडल, SKU या बारकोड खोजें...', 'ماڈل، SKU یا بارکوڈ تلاش کریں...')}
-              className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-            />
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-2.5 text-xs">
+          <div className="md:col-span-4 relative flex items-center gap-1.5">
+            <div className="relative flex-1">
+              <Search className="w-3.5 h-3.5 text-slate-400 absolute start-3 top-2.5" />
+              <input
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && search.trim()) {
+                    const exact = products.find(
+                      (p) =>
+                        p.barcode.toLowerCase() === search.trim().toLowerCase() ||
+                        p.sku.toLowerCase() === search.trim().toLowerCase()
+                    );
+                    if (exact) {
+                      e.preventDefault();
+                      handleScanCode(search);
+                      setSearch('');
+                    }
+                  }
+                }}
+                placeholder={L('মডেল, SKU বা বারকোড খুঁজুন...', 'Search model, SKU, barcode...', 'मॉडल, SKU या बारकोड खोजें...', 'ماڈل، SKU یا بارکوڈ تلاش کریں...')}
+                className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
+              />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowCamera(true)}
+              title={L('ক্যামেরা বারকোড স্ক্যান (+১)', 'Camera Scan (+1)', 'कैमरा स्कैन (+1)', 'کیمرہ اسکین (+1)')}
+              className="inline-flex items-center gap-1 px-2.5 py-2 rounded-lg bg-slate-900 dark:bg-slate-800 hover:opacity-90 text-white font-semibold whitespace-nowrap shrink-0"
+            >
+              <Camera className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline">{L('স্ক্যান', 'Scan', 'स्कैन', 'اسکین')}</span>
+            </button>
           </div>
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="md:col-span-2 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+          >
+            <option value="ALL">{L('সব ক্যাটাগরি', 'All Categories', 'सभी श्रेणियां', 'تمام کیٹیگریز')}</option>
+            {categories.map((cat) => (
+              <option key={cat} value={cat}>
+                {cat}
+              </option>
+            ))}
+          </select>
           <select
             value={reason}
             onChange={(e) => setReason(e.target.value as StockAdjustmentReason)}
-            className="md:col-span-2 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+            className="md:col-span-2 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
           >
             {(Object.keys(REASON_LABELS) as StockAdjustmentReason[]).map((k) => (
               <option key={k} value={k}>
@@ -322,13 +383,16 @@ export function StocktakePanel({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder={L('মন্তব্য (ঐচ্ছিক)...', 'Audit remark (optional)...', 'ऑडिट टिप्पणी (वैकल्पिक)...', 'آڈٹ نوٹ (اختیاری)...')}
-            className="md:col-span-3 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+            className="md:col-span-4 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white"
           />
-          <div className="md:col-span-3 flex items-center gap-2 justify-end">
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setOnlyChanged((v) => !v)}
-              className={`px-3 py-2 rounded-lg border font-medium whitespace-nowrap ${
+              className={`px-3 py-1.5 rounded-lg border font-medium whitespace-nowrap ${
                 onlyChanged
                   ? 'bg-slate-900 text-white border-slate-900 dark:bg-slate-100 dark:text-slate-900'
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
@@ -336,17 +400,38 @@ export function StocktakePanel({
             >
               {L('শুধু পরিবর্তিত', 'Changed Only', 'केवल बदले हुए', 'صرف تبدیل شدہ')}
             </button>
-            <button
-              type="button"
-              disabled={busy || changedEntries.length === 0}
-              onClick={handleApply}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50 whitespace-nowrap"
-            >
-              <Check className="w-3.5 h-3.5" />
-              {busy ? '...' : L('সমন্বয় সেভ', 'Apply Audit', 'ऑडिट लागू करें', 'آڈٹ محفوظ کریں')}
-            </button>
+            {Object.keys(counts).length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCounts({});
+                  setMsg('');
+                }}
+                className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                {L('সব কাউন্ট মুছুন', 'Clear Counts', 'गिनती साफ करें', 'گنتی صاف کریں')}
+              </button>
+            )}
           </div>
+          <button
+            type="button"
+            disabled={busy || changedEntries.length === 0}
+            onClick={handleApply}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg disabled:opacity-50 whitespace-nowrap"
+          >
+            <Check className="w-3.5 h-3.5" />
+            {busy ? '...' : L('সমন্বয় সেভ (Approve & Adjust)', 'Approve & Adjust', 'ऑडिट लागू करें', 'آڈٹ محفوظ کریں')}
+          </button>
         </div>
+
+        <CameraScannerModal
+          open={showCamera}
+          onClose={() => setShowCamera(false)}
+          onDetected={(code) => {
+            handleScanCode(code);
+          }}
+        />
 
         <div className="overflow-x-auto border border-slate-200 dark:border-slate-800 rounded-lg">
           <table className="w-full text-xs">
@@ -360,8 +445,15 @@ export function StocktakePanel({
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {rows.slice(0, 80).map(({ p, hasCount, variance, varianceVal }) => (
-                <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+              {rows.slice(0, 120).map(({ p, hasCount, variance, varianceVal }) => (
+                <tr
+                  key={p.id}
+                  className={
+                    lastScannedId === p.id
+                      ? 'bg-emerald-50 dark:bg-emerald-950/40 transition-colors'
+                      : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/40'
+                  }
+                >
                   <td className="px-3 py-2">
                     <div className="font-medium text-slate-900 dark:text-white">
                       {p.brand} {p.modelName}
@@ -374,16 +466,44 @@ export function StocktakePanel({
                     {p.stockQty} {p.baseUnit || 'pcs'}
                   </td>
                   <td className="px-3 py-2 text-end">
-                    <input
-                      type="number"
-                      min={0}
-                      placeholder={String(p.stockQty)}
-                      value={counts[p.id] ?? ''}
-                      onChange={(e) =>
-                        setCounts((prev) => ({ ...prev, [p.id]: e.target.value }))
-                      }
-                      className="w-24 text-end font-mono tabular-nums px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-950"
-                    />
+                    <div className="inline-flex items-center gap-1 justify-end">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCounts((prev) => {
+                            const cur = prev[p.id] !== undefined && prev[p.id] !== '' ? Number(prev[p.id]) : p.stockQty;
+                            return { ...prev, [p.id]: String(Math.max(0, Math.round(cur) - 1)) };
+                          })
+                        }
+                        className="w-6 h-6 inline-flex items-center justify-center rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                        aria-label="Decrease count"
+                      >
+                        <Minus className="w-3 h-3" />
+                      </button>
+                      <input
+                        type="number"
+                        min={0}
+                        placeholder={String(p.stockQty)}
+                        value={counts[p.id] ?? ''}
+                        onChange={(e) =>
+                          setCounts((prev) => ({ ...prev, [p.id]: e.target.value }))
+                        }
+                        className="w-16 sm:w-20 text-end font-mono tabular-nums px-1.5 py-1 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-950 text-slate-900 dark:text-white"
+                      />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setCounts((prev) => {
+                            const cur = prev[p.id] !== undefined && prev[p.id] !== '' ? Number(prev[p.id]) : p.stockQty;
+                            return { ...prev, [p.id]: String(Math.max(0, Math.round(cur) + 1)) };
+                          })
+                        }
+                        className="w-6 h-6 inline-flex items-center justify-center rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200"
+                        aria-label="Increase count"
+                      >
+                        <Plus className="w-3 h-3" />
+                      </button>
+                    </div>
                   </td>
                   <td className={`px-3 py-2 text-end font-mono tabular-nums font-semibold ${
                     !hasCount || variance === 0

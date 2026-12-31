@@ -24,7 +24,7 @@ import {
   Truck,
   Upload,
 } from 'lucide-react';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { CsvImportModal } from '../components/CsvImportModal';
 import type { PrintFormat } from '../components/PrintCenter';
@@ -225,6 +225,14 @@ export function PosMemoPage({
   );
   const [redeemPoints, setRedeemPoints] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+
+  // Desktop POS keyboard-shortcut refs
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  const dealerSelectRef = useRef<HTMLSelectElement>(null);
+  const retailNameRef = useRef<HTMLInputElement>(null);
+  const discountInputRef = useRef<HTMLInputElement>(null);
+  const paidInputRef = useRef<HTMLInputElement>(null);
+  const handleCheckoutRef = useRef<(fmt: PrintFormat) => Promise<void>>(async () => {});
 
   useEffect(() => {
     setApplyVat(Boolean(settings.vatEnabled && (settings.vatPercent || 0) > 0));
@@ -687,6 +695,97 @@ export function PosMemoPage({
     }
   };
 
+  useEffect(() => {
+    handleCheckoutRef.current = (fmt: PrintFormat) => handleCheckout(fmt);
+  });
+
+  useEffect(() => {
+    if (subTab !== 'create') return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const anyModalOpen =
+        showCamera || csvImportOpen || Boolean(pinModalFormat) || Boolean(partialReturnSale);
+
+      if (e.key === 'Escape') {
+        if (pinModalFormat) {
+          e.preventDefault();
+          setPinModalFormat(null);
+          return;
+        }
+        if (showCamera) {
+          e.preventDefault();
+          setShowCamera(false);
+          return;
+        }
+        if (csvImportOpen) {
+          e.preventDefault();
+          setCsvImportOpen(false);
+          return;
+        }
+        if (partialReturnSale) {
+          e.preventDefault();
+          setPartialReturnSale(null);
+          return;
+        }
+        if (search.trim()) {
+          e.preventDefault();
+          setSearch('');
+          return;
+        }
+        return;
+      }
+
+      if (anyModalOpen) return;
+
+      if (e.key === 'F2') {
+        e.preventDefault();
+        searchInputRef.current?.focus();
+        searchInputRef.current?.select();
+        return;
+      }
+
+      if (e.key === 'F4') {
+        e.preventDefault();
+        if (saleType === 'wholesale') {
+          dealerSelectRef.current?.focus();
+        } else {
+          retailNameRef.current?.focus();
+          retailNameRef.current?.select();
+        }
+        return;
+      }
+
+      if (e.key === 'F6') {
+        e.preventDefault();
+        if (document.activeElement === discountInputRef.current) {
+          paidInputRef.current?.focus();
+          paidInputRef.current?.select();
+        } else {
+          discountInputRef.current?.focus();
+          discountInputRef.current?.select();
+        }
+        return;
+      }
+
+      if (e.key === 'F8') {
+        e.preventDefault();
+        if (!submitting && cart.length > 0) {
+          void handleCheckoutRef.current('a4');
+        }
+        return;
+      }
+
+      if (e.key === 'F9') {
+        e.preventDefault();
+        if (!submitting && cart.length > 0) {
+          void handleCheckoutRef.current('thermal');
+        }
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [subTab, saleType, submitting, cart.length, showCamera, csvImportOpen, pinModalFormat, partialReturnSale, search]);
+
   const handleHoldCurrentBill = () => {
     if (cart.length === 0) return;
     const label =
@@ -1061,13 +1160,47 @@ export function PosMemoPage({
       </div>
 
       {subTab === 'create' ? (
-        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
+        <div className="space-y-3">
+          {/* Desktop-only POS shortcut strip */}
+          <div className="hidden xl:flex flex-wrap items-center justify-between gap-2 px-3 py-1.5 rounded-lg bg-slate-100/90 dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded shadow-xs text-slate-700 dark:text-slate-200">F2</kbd>
+                <span>{L('পণ্য সার্চ', 'Search SKU', 'उत्पाद खोज', 'پروڈکٹ تلاش')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded shadow-xs text-slate-700 dark:text-slate-200">F4</kbd>
+                <span>{L('ডিলার / ক্রেতা', 'Party', 'डीलर / ग्राहक', 'ڈیلر / گاہک')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded shadow-xs text-slate-700 dark:text-slate-200">F6</kbd>
+                <span>{L('ডিসকাউন্ট / জমা', 'Discount / Paid', 'छूट / जमा', 'رعایت / ادائیگی')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded shadow-xs text-blue-700 dark:text-blue-300">F8</kbd>
+                <span>{L('সেভ ও A4 মেমো', 'Save & A4', 'सेव व A4', 'محفوظ اور A4')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded shadow-xs text-slate-800 dark:text-slate-200">F9</kbd>
+                <span>{L('সেভ ও থার্মাল', 'Save & Thermal', 'सेव व थर्मल', 'محفوظ اور تھرمل')}</span>
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <kbd className="px-1.5 py-0.5 font-mono text-[10px] font-semibold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded shadow-xs text-slate-700 dark:text-slate-200">Esc</kbd>
+                <span>{L('বন্ধ / ক্লিয়ার', 'Close / Clear', 'बंद / साफ', 'بند / صاف')}</span>
+              </span>
+            </div>
+            <span className="text-[10px] font-medium text-slate-400 dark:text-slate-500">
+              {L('PC কীবোর্ড শর্টকাট সক্রিয়', 'PC Shortcuts Active', 'PC शॉर्टकट सक्रिय', 'PC شارٹ کٹ فعال')}
+            </span>
+          </div>
+          <div className="grid grid-cols-1 xl:grid-cols-12 gap-5 items-start">
           {/* Left: Scanner + Quick Catalog */}
           <div className="xl:col-span-6 space-y-3">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 space-y-2.5">
               <div className="relative">
                 <ScanLine className="w-4 h-4 text-blue-600 absolute start-3 top-1/2 -translate-y-1/2" />
                 <input
+                  ref={searchInputRef}
                   type="text"
                   data-barcode-input="true"
                   value={search}
@@ -1268,8 +1401,12 @@ export function PosMemoPage({
             {saleType === 'wholesale' ? (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                 <div className="sm:col-span-2">
-                  <label className="block font-medium mb-1">District Dealer / Party *</label>
+                  <label className="flex items-center justify-between font-medium mb-1">
+                    <span>District Dealer / Party *</span>
+                    <kbd className="hidden xl:inline-flex px-1 py-0.5 font-mono text-[9px] bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400">F4</kbd>
+                  </label>
                   <select
+                    ref={dealerSelectRef}
                     value={selectedDealerId}
                     onChange={(e) => handleSelectDealer(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
@@ -1342,8 +1479,12 @@ export function PosMemoPage({
             ) : (
               <div className="grid grid-cols-2 gap-3 text-xs">
                 <div>
-                  <label className="block font-medium mb-1">Customer Name</label>
+                  <label className="flex items-center justify-between font-medium mb-1">
+                    <span>Customer Name</span>
+                    <kbd className="hidden xl:inline-flex px-1 py-0.5 font-mono text-[9px] bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400">F4</kbd>
+                  </label>
                   <input
+                    ref={retailNameRef}
                     value={retailCustomerName}
                     onChange={(e) => setRetailCustomerName(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
@@ -1605,8 +1746,12 @@ export function PosMemoPage({
             {/* Totals & Payment */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
               <div>
-                <label className="block font-medium mb-1">{L('ডিসকাউন্ট', 'Discount', 'छूट', 'رعایت')} ({curSym})</label>
+                <label className="flex items-center justify-between font-medium mb-1">
+                  <span>{L('ডিসকাউন্ট', 'Discount', 'छूट', 'رعایت')} ({curSym})</span>
+                  <kbd className="hidden xl:inline-flex px-1 py-0.5 font-mono text-[9px] bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded text-slate-500 dark:text-slate-400">F6</kbd>
+                </label>
                 <input
+                  ref={discountInputRef}
                   type="number"
                   min={0}
                   value={discount}
@@ -1674,6 +1819,7 @@ export function PosMemoPage({
                   </div>
                 </div>
                 <input
+                  ref={paidInputRef}
                   type="number"
                   min={0}
                   value={paidAmount}
@@ -1908,7 +2054,8 @@ export function PosMemoPage({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
               >
                 <Printer className="w-4 h-4" />
-                {submitting ? t.loading : t.printA4}
+                <span>{submitting ? t.loading : t.printA4}</span>
+                <kbd className="hidden xl:inline-flex ms-0.5 px-1 py-0.5 font-mono text-[9px] bg-blue-500/70 border border-blue-300/60 rounded text-white">F8</kbd>
               </button>
               <button
                 type="button"
@@ -1917,7 +2064,8 @@ export function PosMemoPage({
                 className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 bg-slate-900 dark:bg-slate-800 hover:opacity-90 disabled:opacity-50 text-white text-xs font-semibold rounded-lg"
               >
                 <Printer className="w-4 h-4" />
-                {submitting ? t.loading : t.printThermal}
+                <span>{submitting ? t.loading : t.printThermal}</span>
+                <kbd className="hidden xl:inline-flex ms-0.5 px-1 py-0.5 font-mono text-[9px] bg-slate-700 border border-slate-500/70 rounded text-slate-100">F9</kbd>
               </button>
               <button
                 type="button"
@@ -1940,6 +2088,7 @@ export function PosMemoPage({
                   : L('কোটেশন সেভ করুন (পরে মেমো বানান)', 'Save Quotation (Convert to Memo Later)', 'कोटेशन सहेजें', 'کوٹیشن محفوظ کریں')}
               </button>
             </div>
+          </div>
           </div>
         </div>
       ) : subTab === 'quotations' ? (

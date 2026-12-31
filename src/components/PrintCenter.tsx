@@ -1,7 +1,16 @@
-import { MessageCircle, Printer, Receipt, ShieldCheck, Truck, X } from 'lucide-react';
+import { Bluetooth, MessageCircle, Printer, Receipt, ShieldCheck, Truck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useMemo, useState } from 'react';
 import type { Product, SaleMemo, StoreSettings } from '../types';
+import {
+  buildEscPosReceipt,
+  buildEscPosTestPage,
+  connectBluetoothPrinter,
+  getConnectedPrinterName,
+  hasNonAsciiScript,
+  isWebBluetoothSupported,
+  sendEscPosToBluetoothPrinter,
+} from '../utils/bluetoothPrinter';
 import { decodeDigitalMemoParam, encodeDigitalMemoUrl } from '../utils/digitalMemo';
 import {
   amountInWords,
@@ -44,9 +53,15 @@ export function PrintMemoModal({
 }: PrintMemoModalProps) {
   const [format, setFormat] = useState<PrintFormat>(initialFormat);
   const [previewQrOpen, setPreviewQrOpen] = useState(false);
+  const [btPrinterName, setBtPrinterName] = useState<string | null>(() => getConnectedPrinterName());
+  const [btBusy, setBtBusy] = useState(false);
+  const [btStatus, setBtStatus] = useState('');
+  const [btError, setBtError] = useState('');
 
   useEffect(() => {
     setFormat(initialFormat);
+    setBtStatus('');
+    setBtError('');
   }, [initialFormat, sale?.id]);
 
   useBackHandler(previewQrOpen, () => setPreviewQrOpen(false));
@@ -195,6 +210,47 @@ export function PrintMemoModal({
             <MessageCircle className="w-4 h-4" />
             WhatsApp
           </a>
+          {(format === 'thermal' || format === 'thermal58') && (
+            <button
+              type="button"
+              disabled={btBusy}
+              onClick={async () => {
+                setBtBusy(true);
+                setBtError('');
+                setBtStatus('');
+                try {
+                  const width = format === 'thermal58' ? '58mm' : '80mm';
+                  const bytes = buildEscPosReceipt({
+                    sale,
+                    settings,
+                    width,
+                    currencySymbol: getActiveCurrencySymbol(),
+                    verifyUrl: verifyUrl || undefined,
+                    isQuotation,
+                  });
+                  const name = await sendEscPosToBluetoothPrinter(bytes);
+                  setBtPrinterName(name);
+                  const scriptNote = hasNonAsciiScript(sale, settings)
+                    ? ' (বাংলা/অন্য ভাষার ফন্টের জন্য Browser Print ব্যবহার করুন)'
+                    : '';
+                  setBtStatus(`Printed to ${name} (${width})${scriptNote}`);
+                } catch (err) {
+                  setBtError(
+                    err instanceof Error
+                      ? err.message
+                      : 'Bluetooth print failed. Please check printer power & pairing.'
+                  );
+                } finally {
+                  setBtBusy(false);
+                }
+              }}
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
+              title="Direct ESC/POS Bluetooth Thermal Print"
+            >
+              <Bluetooth className="w-4 h-4" />
+              {btBusy ? 'Printing...' : `BT Print (${format === 'thermal58' ? '58mm' : '80mm'})`}
+            </button>
+          )}
           <button
             type="button"
             onClick={() => window.print()}
@@ -211,6 +267,80 @@ export function PrintMemoModal({
             <X className="w-4 h-4" />
           </button>
         </div>
+
+        {(format === 'thermal' || format === 'thermal58') && (
+          <div className="w-full pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
+              <Bluetooth className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              {!isWebBluetoothSupported() ? (
+                <span>
+                  Bluetooth direct print requires Chrome/Edge (Android or Windows). For this browser, tap <strong>Print Now</strong>.
+                </span>
+              ) : btPrinterName ? (
+                <span>
+                  Connected: <strong className="text-emerald-700 dark:text-emerald-400">{btPrinterName}</strong>
+                </span>
+              ) : (
+                <span>Pair any 58mm / 80mm ESC/POS Bluetooth thermal printer</span>
+              )}
+              {btStatus && (
+                <span className="text-emerald-700 dark:text-emerald-400 font-medium">{btStatus}</span>
+              )}
+              {btError && (
+                <span className="text-red-600 dark:text-red-400 font-medium">{btError}</span>
+              )}
+            </div>
+            {isWebBluetoothSupported() && (
+              <div className="flex items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={btBusy}
+                  onClick={async () => {
+                    setBtBusy(true);
+                    setBtError('');
+                    setBtStatus('');
+                    try {
+                      const name = await connectBluetoothPrinter();
+                      setBtPrinterName(name);
+                      setBtStatus(`Paired: ${name}`);
+                    } catch (err) {
+                      setBtError(err instanceof Error ? err.message : 'Could not pair Bluetooth printer.');
+                    } finally {
+                      setBtBusy(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-md border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-medium"
+                >
+                  {btPrinterName ? 'Switch Printer' : 'Pair Printer'}
+                </button>
+                <button
+                  type="button"
+                  disabled={btBusy}
+                  onClick={async () => {
+                    setBtBusy(true);
+                    setBtError('');
+                    setBtStatus('');
+                    try {
+                      const width = format === 'thermal58' ? '58mm' : '80mm';
+                      const name = await sendEscPosToBluetoothPrinter(
+                        buildEscPosTestPage(width, settings.shopName)
+                      );
+                      setBtPrinterName(name);
+                      setBtStatus(`Test page sent to ${name}`);
+                    } catch (err) {
+                      setBtError(err instanceof Error ? err.message : 'Test print failed.');
+                    } finally {
+                      setBtBusy(false);
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-medium"
+                >
+                  Test Print
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Printable Surface: A4 & A5 Wholesale / Retail Memo */}

@@ -189,8 +189,98 @@ jobs:
           npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
           rm -f capacitor.config.json capacitor.config.ts
           rm -rf android
-          npx cap init "HishabDesk" "com.raheelitbd.hishabdesk" --web-dir dist
+          cat > capacitor.config.json <<'EOF'
+          {
+            "appId": "com.raheelitbd.hishabdesk",
+            "appName": "HishabDesk",
+            "webDir": "dist",
+            "server": {
+              "androidScheme": "https",
+              "hostname": "localhost"
+            },
+            "android": {
+              "backgroundColor": "#1c2c45",
+              "allowMixedContent": false
+            }
+          }
+          EOF
           npx cap add android
+          python3 -m pip install -q pillow
+          python3 <<'PYEOF'
+          import os, glob
+          from PIL import Image, ImageDraw
+
+          src = Image.open('public/pwa-512x512.png').convert('RGBA')
+          bg_rgb = src.getpixel((8, 8))[:3]
+          bg_hex = '#{:02x}{:02x}{:02x}'.format(*bg_rgb)
+          bg_rgba = (*bg_rgb, 255)
+          res_root = 'android/app/src/main/res'
+
+          # Standard & round launcher icons
+          mipmap_sizes = {
+              'mipmap-mdpi': 48,
+              'mipmap-hdpi': 72,
+              'mipmap-xhdpi': 96,
+              'mipmap-xxhdpi': 144,
+              'mipmap-xxxhdpi': 192,
+          }
+          for folder, size in mipmap_sizes.items():
+              out_dir = os.path.join(res_root, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              sq = src.resize((size, size), Image.Resampling.LANCZOS)
+              sq.save(os.path.join(out_dir, 'ic_launcher.png'))
+
+              mask = Image.new('L', (size, size), 0)
+              draw = ImageDraw.Draw(mask)
+              draw.ellipse((0, 0, size - 1, size - 1), fill=255)
+              rnd = Image.new('RGBA', (size, size), (0, 0, 0, 0))
+              rnd.paste(sq, (0, 0), mask)
+              rnd.save(os.path.join(out_dir, 'ic_launcher_round.png'))
+
+          # Adaptive icon foreground (centered inside 66% safe zone so masks never clip HD logo)
+          fg_sizes = {
+              'mipmap-mdpi': 108,
+              'mipmap-hdpi': 162,
+              'mipmap-xhdpi': 216,
+              'mipmap-xxhdpi': 324,
+              'mipmap-xxxhdpi': 432,
+          }
+          for folder, size in fg_sizes.items():
+              out_dir = os.path.join(res_root, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              canvas = Image.new('RGBA', (size, size), bg_rgba)
+              inner = int(round(size * 0.68))
+              logo = src.resize((inner, inner), Image.Resampling.LANCZOS)
+              offset = (size - inner) // 2
+              canvas.paste(logo, (offset, offset), logo)
+              canvas.save(os.path.join(out_dir, 'ic_launcher_foreground.png'))
+
+          # Replace adaptive icon background color & remove default Capacitor grid drawable
+          values_bg = os.path.join(res_root, 'values', 'ic_launcher_background.xml')
+          os.makedirs(os.path.dirname(values_bg), exist_ok=True)
+          with open(values_bg, 'w', encoding='utf-8') as f:
+              f.write(f'<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">{bg_hex}</color>\n</resources>\n')
+
+          for old_bg in [
+              os.path.join(res_root, 'drawable', 'ic_launcher_background.xml'),
+              os.path.join(res_root, 'drawable-v24', 'ic_launcher_background.xml'),
+          ]:
+              if os.path.exists(old_bg):
+                  with open(old_bg, 'w', encoding='utf-8') as f:
+                      f.write(f'<?xml version="1.0" encoding="utf-8"?>\n<shape xmlns:android="http://schemas.android.com/apk/res/android">\n    <solid android:color="{bg_hex}" />\n</shape>\n')
+
+          # Replace default Capacitor splash screens with branded HishabDesk splash
+          for splash_path in glob.glob(os.path.join(res_root, 'drawable*', 'splash.png')):
+              with Image.open(splash_path) as sp:
+                  sw, sh = sp.size
+              canvas = Image.new('RGB', (sw, sh), bg_rgb)
+              logo_size = max(96, int(min(sw, sh) * 0.34))
+              logo = src.resize((logo_size, logo_size), Image.Resampling.LANCZOS)
+              canvas.paste(logo, ((sw - logo_size) // 2, (sh - logo_size) // 2), logo)
+              canvas.save(splash_path)
+
+          print(f'Generated HishabDesk Android launcher icons & splashes (bg={bg_hex})')
+          PYEOF
           node <<'EOF'
           const fs = require('fs');
           const p = 'android/app/build.gradle';

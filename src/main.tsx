@@ -8,27 +8,51 @@ import { installSmartNumberInputs } from './utils/numberInputFix.ts';
 
 installSmartNumberInputs();
 
-if ('serviceWorker' in navigator) {
-  const hadController = Boolean(navigator.serviceWorker.controller);
-  let reloadedForSwUpdate = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (hadController && !reloadedForSwUpdate) {
-      reloadedForSwUpdate = true;
-      window.location.reload();
-    }
-  });
+function isCapacitorNative(): boolean {
+  if (typeof window === 'undefined') return false;
+  const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
+  if (cap?.isNativePlatform?.()) return true;
+  const proto = window.location.protocol;
+  return proto === 'capacitor:' || proto === 'ionic:';
 }
 
-registerSW({
-  immediate: true,
-  onRegisteredSW(_swUrl, registration) {
-    if (!registration) return;
-    registration.update().catch(() => {});
-    window.addEventListener('focus', () => {
-      registration.update().catch(() => {});
+const runningInNativeShell = isCapacitorNative();
+
+if ('serviceWorker' in navigator) {
+  if (runningInNativeShell) {
+    // Capacitor WebView serves bundled assets locally; active SW navigation routing can cause blank screens.
+    navigator.serviceWorker
+      .getRegistrations()
+      .then((regs) => {
+        regs.forEach((reg) => {
+          reg.unregister().catch(() => {});
+        });
+      })
+      .catch(() => {});
+  } else {
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    let reloadedForSwUpdate = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (hadController && !reloadedForSwUpdate) {
+        reloadedForSwUpdate = true;
+        window.location.reload();
+      }
     });
-  },
-});
+  }
+}
+
+if (!runningInNativeShell) {
+  registerSW({
+    immediate: true,
+    onRegisteredSW(_swUrl, registration) {
+      if (!registration) return;
+      registration.update().catch(() => {});
+      window.addEventListener('focus', () => {
+        registration.update().catch(() => {});
+      });
+    },
+  });
+}
 
 function isEditableTarget(target: EventTarget | null): boolean {
   if (!(target instanceof Element)) return false;

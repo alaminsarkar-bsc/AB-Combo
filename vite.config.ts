@@ -16,6 +16,9 @@ export default defineConfig(() => {
 
   return {
     base: githubRepo ? `/${githubRepo}/` : './',
+    build: {
+      target: 'es2020',
+    },
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
     },

@@ -11,7 +11,9 @@ import {
   Edit3,
   History,
   Layers,
+  List,
   Minus,
+  MonitorSmartphone,
   Package,
   PackagePlus,
   Plus,
@@ -19,6 +21,7 @@ import {
   ScanBarcode,
   ScanLine,
   Search,
+  Table2,
   Trash2,
   Upload,
   X,
@@ -157,6 +160,23 @@ export function InventoryPage({
   const [brandFilter, setBrandFilter] = useState('all');
   const [gradeFilter, setGradeFilter] = useState('all');
   const [stockFilter, setStockFilter] = useState<StockFilter>('all');
+  const [productViewMode, setProductViewMode] = useState<'auto' | 'sheet' | 'list'>(() => {
+    try {
+      const saved = localStorage.getItem('hishabdesk_inv_view_mode');
+      if (saved === 'auto' || saved === 'sheet' || saved === 'list') return saved;
+    } catch {
+      // ignore storage errors
+    }
+    return 'auto';
+  });
+  const setAndSaveViewMode = (mode: 'auto' | 'sheet' | 'list') => {
+    setProductViewMode(mode);
+    try {
+      localStorage.setItem('hishabdesk_inv_view_mode', mode);
+    } catch {
+      // ignore storage errors
+    }
+  };
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [showCamera, setShowCamera] = useState(false);
   const [showLabels, setShowLabels] = useState(false);
@@ -1217,7 +1237,7 @@ export function InventoryPage({
             <select
               value={gradeFilter}
               onChange={(e) => setGradeFilter(e.target.value)}
-              className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              className="px-3 py-1.5 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg text-slate-800 dark:text-slate-100"
             >
               <option value="all">
                 {L(`সব ${preset.variantLabelBn}`, `All ${preset.variantLabelEn}s`, `सभी ${preset.variantLabelEn}`, `تمام ${preset.variantLabelEn}`)}
@@ -1228,17 +1248,97 @@ export function InventoryPage({
                 </option>
               ))}
             </select>
+
+            {/* Hybrid View Switcher: Auto / Excel Sheet / Mobile List */}
+            <div
+              className="inline-flex items-center p-0.5 bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
+              role="group"
+              aria-label={L('তালিকার ধরন', 'View mode')}
+            >
+              {(
+                [
+                  ['auto', MonitorSmartphone, L('অটো', 'Auto')],
+                  ['sheet', Table2, L('শিট', 'Sheet')],
+                  ['list', List, L('লিস্ট', 'List')],
+                ] as const
+              ).map(([mode, Icon, label]) => {
+                const active = productViewMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => setAndSaveViewMode(mode)}
+                    title={
+                      mode === 'auto'
+                        ? L('ডেক্সটপে এক্সেল শিট, মোবাইলে লিস্ট', 'Excel Sheet on desktop, compact List on mobile')
+                        : mode === 'sheet'
+                        ? L('এক্সেল শিট ভিউ', 'Excel Sheet View')
+                        : L('কমপ্যাক্ট মোবাইল লিস্ট', 'Compact Native List')
+                    }
+                    className={`inline-flex items-center gap-1 px-2 py-1 text-[11px] font-semibold rounded-md transition-colors whitespace-nowrap ${
+                      active
+                        ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
+                    }`}
+                  >
+                    <Icon className="w-3.5 h-3.5 shrink-0" />
+                    <span className="hidden sm:inline">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* Inventory Data Grid */}
+      {/* Inventory Hybrid Product View */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
+        {/* Select-all strip on compact List view */}
+        <div
+          className={`items-center justify-between px-3 py-2 bg-slate-50 dark:bg-slate-950/70 border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-600 dark:text-slate-400 ${
+            productViewMode === 'list'
+              ? 'flex'
+              : productViewMode === 'auto'
+              ? 'flex md:hidden'
+              : 'hidden'
+          }`}
+        >
+          <label className="inline-flex items-center gap-2 font-semibold cursor-pointer">
+            <input
+              type="checkbox"
+              className="rounded border-slate-300 dark:border-slate-600"
+              checked={
+                filtered.length > 0 && filtered.every((p) => selectedIds.includes(p.id))
+              }
+              onChange={(e) =>
+                setSelectedIds(e.target.checked ? filtered.map((p) => p.id) : [])
+              }
+            />
+            <span>
+              {L(`সব সিলেক্ট (${filtered.length})`, `Select all (${filtered.length})`)}
+            </span>
+          </label>
+          <span className="font-mono tabular-nums text-[10px] text-slate-500 dark:text-slate-400">
+            {selectedIds.length > 0
+              ? L(`${selectedIds.length}টি সিলেক্টেড`, `${selectedIds.length} selected`)
+              : L('কমপ্যাক্ট লিস্ট', 'Compact List')}
+          </span>
+        </div>
+
+        {/* 1) Excel-Style Sheet Grid (Desktop default in Auto mode) */}
+        <div
+          className={`overflow-x-auto max-h-[70vh] ${
+            productViewMode === 'sheet'
+              ? 'block'
+              : productViewMode === 'auto'
+              ? 'hidden md:block'
+              : 'hidden'
+          }`}
+        >
+          <table className="w-full border-collapse text-xs">
+            <thead className="sticky top-0 z-10 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">
               <tr>
-                <th className="px-3 py-3 text-left w-8">
+                <th className="w-9 px-2 py-2 text-center border border-slate-200 dark:border-slate-700/80">
                   <input
                     type="checkbox"
                     checked={
@@ -1252,21 +1352,41 @@ export function InventoryPage({
                     }
                   />
                 </th>
-                <th className="px-3 py-3 text-left font-medium">Model &amp; SKU</th>
-                <th className="px-3 py-3 text-left font-medium">Grade / Rack</th>
+                <th className="w-9 px-2 py-2 text-center font-semibold border border-slate-200 dark:border-slate-700/80 text-[11px] text-slate-500 dark:text-slate-400">
+                  #
+                </th>
+                <th className="px-2.5 py-2 text-left font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                  {L('মডেল ও নাম', 'Model & Product')}
+                </th>
+                <th className="px-2.5 py-2 text-left font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                  {L('SKU / বারকোড', 'SKU / Barcode')}
+                </th>
+                <th className="px-2.5 py-2 text-left font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                  {L('গ্রেড / র‍্যাক', 'Grade / Rack')}
+                </th>
                 {isAdminView && (
-                  <th className="px-3 py-3 text-right font-medium">China / Landed</th>
+                  <th className="px-2.5 py-2 text-right font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                    {L('ক্রয় / ল্যান্ডেড', 'Cost / Landed')}
+                  </th>
                 )}
-                <th className="px-3 py-3 text-right font-medium">Wholesale</th>
-                <th className="px-3 py-3 text-right font-medium">Retail</th>
-                <th className="px-3 py-3 text-right font-medium">Stock</th>
+                <th className="px-2.5 py-2 text-right font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                  {L('পাইকারি', 'Wholesale')}
+                </th>
+                <th className="px-2.5 py-2 text-right font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                  {L('খুচরা', 'Retail')}
+                </th>
+                <th className="px-2.5 py-2 text-right font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                  {L('স্টক', 'Stock')}
+                </th>
                 {isAdminView && (
-                  <th className="px-3 py-3 text-right font-medium">Actions</th>
+                  <th className="px-2.5 py-2 text-center font-bold border border-slate-200 dark:border-slate-700/80 whitespace-nowrap">
+                    {L('অ্যাকশন', 'Actions')}
+                  </th>
                 )}
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {filtered.map((p) => {
+            <tbody>
+              {filtered.map((p, idx) => {
                 const margin =
                   p.landedCostBdt > 0 && p.wholesalePrice > 0
                     ? Math.round(((p.wholesalePrice - p.landedCostBdt) / p.wholesalePrice) * 100)
@@ -1276,128 +1396,139 @@ export function InventoryPage({
                     ? 'text-red-600 dark:text-red-400'
                     : p.stockQty <= p.reorderLevel
                     ? 'text-amber-600 dark:text-amber-400'
-                    : 'text-emerald-600 dark:text-emerald-400';
+                    : 'text-emerald-700 dark:text-emerald-400';
+                const expStatus = p.expiryDate ? getExpiryStatus(p.expiryDate) : null;
+                const daysLeft = p.expiryDate ? getDaysUntilExpiry(p.expiryDate) : null;
+                const isSelected = selectedIds.includes(p.id);
 
                 return (
-                  <tr key={p.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                    <td className="px-3 py-2.5">
+                  <tr
+                    key={p.id}
+                    className={`transition-colors ${
+                      isSelected
+                        ? 'bg-blue-50/90 dark:bg-blue-950/45'
+                        : 'odd:bg-white even:bg-slate-50/70 dark:odd:bg-slate-900 dark:even:bg-slate-800/35 hover:bg-blue-50/60 dark:hover:bg-blue-950/30'
+                    }`}
+                  >
+                    <td className="px-2 py-1.5 text-center border border-slate-200 dark:border-slate-700/70">
                       <input
                         type="checkbox"
-                        checked={selectedIds.includes(p.id)}
+                        checked={isSelected}
                         onChange={() => toggleSelect(p.id)}
                       />
                     </td>
-                    <td className="px-3 py-2.5">
-                      <div className="font-semibold text-slate-900 dark:text-white">
+                    <td className="px-2 py-1.5 text-center font-mono tabular-nums text-[11px] text-slate-400 dark:text-slate-500 border border-slate-200 dark:border-slate-700/70 bg-slate-50/50 dark:bg-slate-950/30">
+                      {idx + 1}
+                    </td>
+                    <td className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700/70 min-w-[200px]">
+                      <div className="font-semibold text-slate-900 dark:text-slate-100 leading-snug">
                         {p.brand} {p.modelName}
                       </div>
-                      <div className="text-[11px] font-mono text-slate-500">
-                        {p.sku} · {p.barcode}
-                        {p.trackSerial ? ' · IMEI/SN' : ''}
-                      </div>
-                      {(p.batchNo || p.expiryDate) && (() => {
-                        const expStatus = getExpiryStatus(p.expiryDate);
-                        const daysLeft = getDaysUntilExpiry(p.expiryDate);
-                        return (
-                          <div
-                            className={`text-[11px] font-mono mt-0.5 ${
-                              expStatus === 'expired'
-                                ? 'text-red-600 dark:text-red-400 font-semibold'
-                                : expStatus === 'expiring_soon'
-                                ? 'text-amber-600 dark:text-amber-400 font-semibold'
-                                : 'text-slate-500 dark:text-slate-400'
-                            }`}
-                          >
-                            {[
-                              p.batchNo ? `Batch: ${p.batchNo}` : '',
-                              p.expiryDate
-                                ? expStatus === 'expired'
-                                  ? `Expired: ${p.expiryDate}`
-                                  : expStatus === 'expiring_soon' && daysLeft !== null
-                                  ? `Exp: ${p.expiryDate} (${daysLeft}d left)`
-                                  : `Exp: ${p.expiryDate}`
-                                : '',
-                            ]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </div>
-                        );
-                      })()}
+                      {(p.batchNo || p.expiryDate || p.trackSerial) && (
+                        <div
+                          className={`text-[10px] font-mono leading-tight mt-0.5 ${
+                            expStatus === 'expired'
+                              ? 'text-red-600 dark:text-red-400 font-semibold'
+                              : expStatus === 'expiring_soon'
+                              ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                              : 'text-slate-500 dark:text-slate-400'
+                          }`}
+                        >
+                          {[
+                            p.trackSerial ? 'IMEI/SN' : '',
+                            p.batchNo ? `Batch: ${p.batchNo}` : '',
+                            p.expiryDate
+                              ? expStatus === 'expired'
+                                ? `Expired: ${p.expiryDate}`
+                                : expStatus === 'expiring_soon' && daysLeft !== null
+                                ? `Exp: ${p.expiryDate} (${daysLeft}d)`
+                                : `Exp: ${p.expiryDate}`
+                              : '',
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </div>
+                      )}
                     </td>
-                    <td className="px-3 py-2.5">
+                    <td className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700/70 font-mono text-[11px] text-slate-600 dark:text-slate-300 whitespace-nowrap">
+                      <div className="font-semibold text-slate-800 dark:text-slate-200">{p.sku}</div>
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">{p.barcode}</div>
+                    </td>
+                    <td className="px-2.5 py-1.5 border border-slate-200 dark:border-slate-700/70 whitespace-nowrap">
                       <div className="text-slate-800 dark:text-slate-200 font-medium">
                         {p.qualityGrade} · {p.partType}
                       </div>
-                      <div className="text-[11px] text-slate-500">
-                        Rack {p.rackLocation || 'Main'} · Warranty{' '}
-                        {p.warrantyDays > 0 ? `${p.warrantyDays}d` : 'None'}
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                        Rack {p.rackLocation || 'Main'} · W: {p.warrantyDays > 0 ? `${p.warrantyDays}d` : 'None'}
                       </div>
                     </td>
                     {isAdminView && (
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                        <div className="font-medium text-slate-900 dark:text-slate-100">
+                      <td className="px-2.5 py-1.5 text-right font-mono tabular-nums border border-slate-200 dark:border-slate-700/70 whitespace-nowrap">
+                        <div className="font-semibold text-slate-900 dark:text-slate-100">
                           {formatBdt(p.landedCostBdt)}
                         </div>
-                        <div className="text-[11px] text-slate-500">
-                          {formatRmb(p.chinaPriceRmb)} · {margin}% margin
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
+                          {formatRmb(p.chinaPriceRmb)} · {margin}%
                         </div>
                       </td>
                     )}
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                    <td className="px-2.5 py-1.5 text-right font-mono tabular-nums font-bold text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700/70 whitespace-nowrap">
                       {formatBdt(p.wholesalePrice)}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300">
+                    <td className="px-2.5 py-1.5 text-right font-mono tabular-nums text-slate-700 dark:text-slate-300 border border-slate-200 dark:border-slate-700/70 whitespace-nowrap">
                       {formatBdt(p.retailPrice)}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-mono tabular-nums">
-                      <div className="inline-flex items-center justify-end gap-1.5">
+                    <td className="px-2.5 py-1.5 text-right font-mono tabular-nums border border-slate-200 dark:border-slate-700/70 whitespace-nowrap">
+                      <div className="inline-flex items-center justify-end gap-1">
                         {isAdminView && (
                           <button
                             type="button"
                             disabled={adjustBusyId === p.id || p.stockQty <= 0}
                             onClick={() => handleQuickStock(p, -1)}
                             title="Decrease stock by 1"
-                            className="p-0.5 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35"
+                            className="p-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-35"
                           >
                             <Minus className="w-3 h-3" />
                           </button>
                         )}
-                        <span className={`font-bold ${stockState}`}>{p.stockQty} pcs</span>
+                        <span className={`font-bold min-w-[3.4rem] text-right ${stockState}`}>
+                          {p.stockQty} pcs
+                        </span>
                         {isAdminView && (
                           <button
                             type="button"
                             disabled={adjustBusyId === p.id}
                             onClick={() => handleQuickStock(p, 1)}
                             title="Increase stock by 1"
-                            className="p-0.5 rounded border border-slate-200 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-35"
+                            className="p-0.5 rounded border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 disabled:opacity-35"
                           >
                             <Plus className="w-3 h-3" />
                           </button>
                         )}
                       </div>
                       {p.damagedQty > 0 && (
-                        <div className="text-[11px] text-red-500">{p.damagedQty} RMA/dmg</div>
+                        <div className="text-[10px] text-red-500 dark:text-red-400">{p.damagedQty} RMA</div>
                       )}
                       {branches.length > 1 && p.branchStocks && Object.keys(p.branchStocks).length > 0 && (
-                        <div className="mt-1 flex flex-wrap justify-end gap-1">
+                        <div className="mt-0.5 flex flex-wrap justify-end gap-1">
                           {branches.map((b) => (
                             <span
                               key={b.id}
-                              className="px-1.5 py-0.5 text-[10px] rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                              className="px-1 py-0.5 text-[9px] rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
                             >
-                              {b.name.split(' ')[0]}: {p.branchStocks?.[b.id] ?? 0}
+                              {b.name.split(' ')[0]}:{p.branchStocks?.[b.id] ?? 0}
                             </span>
                           ))}
                         </div>
                       )}
                     </td>
                     {isAdminView && (
-                      <td className="px-3 py-2.5 text-right">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="px-2 py-1.5 text-center border border-slate-200 dark:border-slate-700/70 whitespace-nowrap">
+                        <div className="inline-flex items-center gap-0.5">
                           <button
                             type="button"
                             onClick={() => setStockCardProduct(p)}
-                            className="p-1.5 rounded hover:bg-blue-50 dark:hover:bg-blue-950/40 text-blue-600 dark:text-blue-400"
+                            className="p-1.5 rounded hover:bg-blue-100 dark:hover:bg-blue-950/50 text-blue-600 dark:text-blue-400"
                             title={L('স্টক কার্ড / মুভমেন্ট লেজার', 'Stock Movement Card', 'स्टॉक मूवमेंट कार्ड', 'اسٹاک موومنٹ کارڈ')}
                           >
                             <History className="w-3.5 h-3.5" />
@@ -1405,7 +1536,7 @@ export function InventoryPage({
                           <button
                             type="button"
                             onClick={() => setBatchModalProduct(p)}
-                            className="p-1.5 rounded hover:bg-emerald-50 dark:hover:bg-emerald-950/40 text-emerald-600 dark:text-emerald-400"
+                            className="p-1.5 rounded hover:bg-emerald-100 dark:hover:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400"
                             title={L('মাল্টি-ব্যাচ ও IMEI পুল', 'Batches & IMEI Pool', 'बैच व IMEI पूल', 'بیچ اور IMEI پول')}
                           >
                             <PackagePlus className="w-3.5 h-3.5" />
@@ -1413,7 +1544,7 @@ export function InventoryPage({
                           <button
                             type="button"
                             onClick={() => openEditModal(p)}
-                            className="p-1.5 rounded hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300"
+                            className="p-1.5 rounded hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300"
                             title="Edit SKU"
                           >
                             <Edit3 className="w-3.5 h-3.5" />
@@ -1421,7 +1552,7 @@ export function InventoryPage({
                           <button
                             type="button"
                             onClick={() => handleDelete(p)}
-                            className="p-1.5 rounded hover:bg-red-50 dark:hover:bg-red-950/40 text-red-600"
+                            className="p-1.5 rounded hover:bg-red-100 dark:hover:bg-red-950/50 text-red-600 dark:text-red-400"
                             title="Delete SKU"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1434,13 +1565,205 @@ export function InventoryPage({
               })}
               {filtered.length === 0 && (
                 <tr>
-                  <td colSpan={isAdminView ? 8 : 6} className="px-4 py-10 text-center text-slate-500">
+                  <td
+                    colSpan={isAdminView ? 10 : 8}
+                    className="px-4 py-10 text-center text-slate-500 dark:text-slate-400 border border-slate-200 dark:border-slate-700/70"
+                  >
                     {t.noData}
                   </td>
                 </tr>
               )}
             </tbody>
           </table>
+        </div>
+
+        {/* 2) Native Compact Mobile List (Mobile default in Auto mode, zero horizontal scroll) */}
+        <div
+          className={`divide-y divide-slate-200/80 dark:divide-slate-800 ${
+            productViewMode === 'list'
+              ? 'block'
+              : productViewMode === 'auto'
+              ? 'block md:hidden'
+              : 'hidden'
+          }`}
+        >
+          {filtered.map((p) => {
+            const margin =
+              p.landedCostBdt > 0 && p.wholesalePrice > 0
+                ? Math.round(((p.wholesalePrice - p.landedCostBdt) / p.wholesalePrice) * 100)
+                : 0;
+            const stockBadge =
+              p.stockQty === 0
+                ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/50 dark:text-red-300 dark:border-red-900'
+                : p.stockQty <= p.reorderLevel
+                ? 'bg-amber-50 text-amber-800 border-amber-200 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-900'
+                : 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-900';
+            const expStatus = p.expiryDate ? getExpiryStatus(p.expiryDate) : null;
+            const daysLeft = p.expiryDate ? getDaysUntilExpiry(p.expiryDate) : null;
+            const isSelected = selectedIds.includes(p.id);
+
+            return (
+              <div
+                key={p.id}
+                className={`px-3 py-2.5 transition-colors ${
+                  isSelected
+                    ? 'bg-blue-50/70 dark:bg-blue-950/35'
+                    : 'bg-white dark:bg-slate-900 active:bg-slate-50 dark:active:bg-slate-800/50'
+                }`}
+              >
+                {/* Top Row: Checkbox + Name + Stock Pill */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start gap-2 min-w-0">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => toggleSelect(p.id)}
+                      className="mt-1 shrink-0"
+                    />
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-bold text-slate-900 dark:text-white leading-tight break-words">
+                        {p.brand} {p.modelName}
+                      </div>
+                      <div className="mt-0.5 text-[10px] font-mono text-slate-500 dark:text-slate-400 truncate">
+                        {p.sku} · {p.qualityGrade} · {p.rackLocation || 'Main'}
+                        {p.trackSerial ? ' · IMEI' : ''}
+                      </div>
+                      {(p.batchNo || p.expiryDate || p.damagedQty > 0) && (
+                        <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[10px] font-mono">
+                          {p.expiryDate && (
+                            <span
+                              className={
+                                expStatus === 'expired'
+                                  ? 'text-red-600 dark:text-red-400 font-semibold'
+                                  : expStatus === 'expiring_soon'
+                                  ? 'text-amber-600 dark:text-amber-400 font-semibold'
+                                  : 'text-slate-500 dark:text-slate-400'
+                              }
+                            >
+                              {expStatus === 'expired'
+                                ? `Exp'd ${p.expiryDate}`
+                                : expStatus === 'expiring_soon' && daysLeft !== null
+                                ? `Exp ${daysLeft}d`
+                                : `Exp ${p.expiryDate}`}
+                            </span>
+                          )}
+                          {p.batchNo && (
+                            <span className="text-slate-500 dark:text-slate-400">
+                              B:{p.batchNo}
+                            </span>
+                          )}
+                          {p.damagedQty > 0 && (
+                            <span className="text-red-600 dark:text-red-400 font-semibold">
+                              {p.damagedQty} RMA
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                  <span
+                    className={`shrink-0 px-1.5 py-0.5 rounded border text-[11px] font-mono font-bold tabular-nums ${stockBadge}`}
+                  >
+                    {p.stockQty}
+                  </span>
+                </div>
+
+                {/* Bottom Row: Compact Prices + Quick Stock & Actions */}
+                <div className="mt-2 pl-6 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-mono tabular-nums">
+                    {isAdminView && (
+                      <span className="text-slate-500 dark:text-slate-400">
+                        {L('কেনা', 'Cost')}:{' '}
+                        <b className="text-slate-700 dark:text-slate-200">{formatBdt(p.landedCostBdt)}</b>
+                        {margin !== 0 && <span className="ml-0.5 text-[10px]">({margin}%)</span>}
+                      </span>
+                    )}
+                    <span className="text-slate-500 dark:text-slate-400">
+                      WS:{' '}
+                      <b className="text-slate-900 dark:text-white">{formatBdt(p.wholesalePrice)}</b>
+                    </span>
+                    <span className="text-slate-500 dark:text-slate-400">
+                      RT:{' '}
+                      <b className="text-blue-700 dark:text-blue-400">{formatBdt(p.retailPrice)}</b>
+                    </span>
+                  </div>
+
+                  {isAdminView && (
+                    <div className="flex items-center gap-1 ml-auto">
+                      <button
+                        type="button"
+                        disabled={adjustBusyId === p.id || p.stockQty <= 0}
+                        onClick={() => handleQuickStock(p, -1)}
+                        aria-label="Decrease stock"
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-35"
+                      >
+                        <Minus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={adjustBusyId === p.id}
+                        onClick={() => handleQuickStock(p, 1)}
+                        aria-label="Increase stock"
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-35"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStockCardProduct(p)}
+                        aria-label="Stock card"
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/50"
+                      >
+                        <History className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setBatchModalProduct(p)}
+                        aria-label="Batches"
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/50"
+                      >
+                        <PackagePlus className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => openEditModal(p)}
+                        aria-label="Edit SKU"
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(p)}
+                        aria-label="Delete SKU"
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-md text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {branches.length > 1 && p.branchStocks && Object.keys(p.branchStocks).length > 0 && (
+                  <div className="mt-1.5 pl-6 flex flex-wrap gap-1">
+                    {branches.map((b) => (
+                      <span
+                        key={b.id}
+                        className="px-1.5 py-0.5 text-[9px] font-mono rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300"
+                      >
+                        {b.name.split(' ')[0]}: {p.branchStocks?.[b.id] ?? 0}
+                      </span>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {filtered.length === 0 && (
+            <div className="px-4 py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+              {t.noData}
+            </div>
+          )}
         </div>
       </div>
         </>

@@ -204,9 +204,9 @@ export function PeriodLockPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-4 text-xs text-amber-900">
+      <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/35 p-4 text-xs text-amber-900 dark:text-amber-200">
         <div className="flex items-start gap-2.5">
-          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
+          <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-700 dark:text-amber-400" />
           <div>
             <p className="font-bold">
               {L(
@@ -214,7 +214,7 @@ export function PeriodLockPanel({
                 'Accounting Period Close Lock'
               )}
             </p>
-            <p className="mt-0.5 text-amber-800/90">
+            <p className="mt-0.5 text-amber-800/90 dark:text-amber-300/90">
               {L(
                 'মাস শেষে লাভ-ক্ষতি ও ক্যাশ স্ন্যাপশট সেভ করে মাসটি লক করলে POS থেকে ঐ মাসে নতুন বিল বা ব্যাক-ডেট এডিট বন্ধ হয়ে যায়। এতে অডিট করা হিসাব কখনোই এলোমেলো হয় না।',
                 'Locking a month saves its P&L and cash snapshot and blocks new POS checkouts in that month so closed books cannot be altered accidentally.'
@@ -225,28 +225,28 @@ export function PeriodLockPanel({
       </div>
 
       {/* Lock Action Card */}
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
-        <h4 className="mb-3 text-sm font-bold text-slate-900">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
+        <h4 className="mb-3 text-sm font-bold text-slate-900 dark:text-slate-100">
           {L('মাস ক্লোজ / লক করুন', 'Close & Lock a Month')}
         </h4>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
-          <label className="block text-xs font-semibold text-slate-700">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300">
             {L('মাস (YYYY-MM)', 'Month (YYYY-MM)')}
             <input
               type="month"
               value={selectedMonth}
               onChange={(e) => setSelectedMonth(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-900"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-2 text-sm font-semibold text-slate-900 dark:text-slate-100"
             />
           </label>
-          <label className="block text-xs font-semibold text-slate-700 sm:col-span-2">
+          <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">
             {L('ক্লোজিং নোট (ঐচ্ছিক)', 'Closing Note (optional)')}
             <input
               type="text"
               value={lockNotes}
               onChange={(e) => setLockNotes(e.target.value)}
               placeholder={L('যেমন: মার্চ মাসের অডিট সম্পন্ন', 'e.g. Monthly reconciliation verified')}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm text-slate-900 dark:text-slate-100"
             />
           </label>
           <div className="flex items-end">
@@ -254,7 +254,7 @@ export function PeriodLockPanel({
               type="button"
               disabled={busy || activeSnap.lock?.status === 'locked'}
               onClick={handleLock}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 px-4 py-2 text-sm font-bold text-white hover:bg-slate-800 dark:hover:bg-blue-700 disabled:opacity-50"
             >
               <Lock className="h-4 w-4" />
               {activeSnap.lock?.status === 'locked'
@@ -264,31 +264,31 @@ export function PeriodLockPanel({
           </div>
         </div>
         <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <p className="text-slate-500">{L('মোট বিক্রয়', 'Revenue')}</p>
-            <p className="font-bold text-slate-900">{formatBdt(activeSnap.revenue)}</p>
+          <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p className="text-slate-500 dark:text-slate-400">{L('মোট বিক্রয়', 'Revenue')}</p>
+            <p className="font-bold text-slate-900 dark:text-slate-100">{formatBdt(activeSnap.revenue)}</p>
           </div>
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <p className="text-slate-500">{L('মোট খরচ', 'Expenses')}</p>
-            <p className="font-bold text-rose-700">{formatBdt(activeSnap.expense)}</p>
+          <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p className="text-slate-500 dark:text-slate-400">{L('মোট খরচ', 'Expenses')}</p>
+            <p className="font-bold text-rose-700 dark:text-rose-400">{formatBdt(activeSnap.expense)}</p>
           </div>
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <p className="text-slate-500">{L('নিট লাভ', 'Net Profit')}</p>
-            <p className={`font-bold ${activeSnap.netProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
+          <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p className="text-slate-500 dark:text-slate-400">{L('নিট লাভ', 'Net Profit')}</p>
+            <p className={`font-bold ${activeSnap.netProfit >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
               {formatBdt(activeSnap.netProfit)}
             </p>
           </div>
-          <div className="rounded-lg bg-slate-50 p-2.5">
-            <p className="text-slate-500">{L('বর্তমান ক্যাশ+ওয়ালেট', 'Current Cash/Wallets')}</p>
-            <p className="font-bold text-indigo-700">{formatBdt(closingCashNow)}</p>
+          <div className="rounded-lg bg-slate-50 dark:bg-slate-800/70 p-2.5">
+            <p className="text-slate-500 dark:text-slate-400">{L('বর্তমান ক্যাশ+ওয়ালেট', 'Current Cash/Wallets')}</p>
+            <p className="font-bold text-indigo-700 dark:text-indigo-400">{formatBdt(closingCashNow)}</p>
           </div>
         </div>
       </div>
 
       {/* History Table */}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="w-full min-w-[680px] text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+          <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
             <tr>
               <th className="px-3 py-2.5">{L('মাস', 'Month')}</th>
               <th className="px-3 py-2.5">{L('অবস্থা', 'Status')}</th>
@@ -300,24 +300,24 @@ export function PeriodLockPanel({
               <th className="px-3 py-2.5 text-right">{L('অ্যাকশন', 'Action')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {monthSnapshots.map((m) => {
               const locked = m.lock?.status === 'locked';
               const reopened = m.lock?.status === 'reopened';
               return (
-                <tr key={m.month} className="hover:bg-slate-50/70">
-                  <td className="px-3 py-2.5 font-mono font-bold text-slate-900">{m.month}</td>
+                <tr key={m.month} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                  <td className="px-3 py-2.5 font-mono font-bold text-slate-900 dark:text-slate-100">{m.month}</td>
                   <td className="px-3 py-2.5">
                     {locked ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-rose-100 px-2 py-0.5 font-bold text-rose-800">
+                      <span className="inline-flex items-center gap-1 rounded bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 font-bold text-rose-800 dark:text-rose-300">
                         <Lock className="h-3 w-3" /> {L('লক করা', 'Locked')}
                       </span>
                     ) : reopened ? (
-                      <span className="inline-flex items-center gap-1 rounded bg-amber-100 px-2 py-0.5 font-bold text-amber-800">
+                      <span className="inline-flex items-center gap-1 rounded bg-amber-100 dark:bg-amber-950/60 px-2 py-0.5 font-bold text-amber-800 dark:text-amber-300">
                         <Unlock className="h-3 w-3" /> {L('পুনরায় খোলা', 'Reopened')}
                       </span>
                     ) : (
-                      <span className="inline-flex items-center gap-1 rounded bg-emerald-50 px-2 py-0.5 font-semibold text-emerald-700">
+                      <span className="inline-flex items-center gap-1 rounded bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
                         {L('ওপেন', 'Open')}
                       </span>
                     )}
@@ -325,16 +325,16 @@ export function PeriodLockPanel({
                   <td className="px-3 py-2.5 text-right font-semibold">
                     {formatBdt(m.lock ? m.lock.snapshotRevenue : m.revenue)}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-rose-700">
+                  <td className="px-3 py-2.5 text-right text-rose-700 dark:text-rose-400">
                     {formatBdt(m.lock ? m.lock.snapshotExpense : m.expense)}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-bold text-slate-900">
+                  <td className="px-3 py-2.5 text-right font-bold text-slate-900 dark:text-slate-100">
                     {formatBdt(m.lock ? m.lock.snapshotNetProfit : m.netProfit)}
                   </td>
-                  <td className="px-3 py-2.5 text-right text-indigo-700">
+                  <td className="px-3 py-2.5 text-right text-indigo-700 dark:text-indigo-400">
                     {m.lock ? formatBdt(m.lock.snapshotClosingCash) : `${curSym}—`}
                   </td>
-                  <td className="px-3 py-2.5 text-slate-600">
+                  <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">
                     {m.lock?.reopenReason || m.lock?.notes || '—'}
                   </td>
                   <td className="px-3 py-2.5 text-right">
@@ -345,7 +345,7 @@ export function PeriodLockPanel({
                           setReopenTarget(m.lock);
                           setReopenReason('');
                         }}
-                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 font-bold text-amber-800 hover:bg-amber-100"
+                        className="inline-flex items-center gap-1 rounded-lg border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 px-2.5 py-1 font-bold text-amber-800 dark:text-amber-300 hover:bg-amber-100 dark:hover:bg-amber-900/50"
                       >
                         <Unlock className="h-3.5 w-3.5" />
                         {L('খুলুন', 'Reopen')}
@@ -354,7 +354,7 @@ export function PeriodLockPanel({
                       <button
                         type="button"
                         onClick={() => setSelectedMonth(m.month)}
-                        className="rounded-lg border border-slate-200 px-2.5 py-1 font-semibold text-slate-700 hover:bg-slate-100"
+                        className="rounded-lg border border-slate-200 dark:border-slate-800 px-2.5 py-1 font-semibold text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
                       >
                         {L('নির্বাচন', 'Select')}
                       </button>
@@ -369,17 +369,17 @@ export function PeriodLockPanel({
 
       {/* Reopen Modal */}
       {reopenTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {L(`${reopenTarget.monthLabel} মাস পুনরায় খুলুন`, `Reopen ${reopenTarget.monthLabel}`)}
               </h3>
-              <button type="button" onClick={() => setReopenTarget(null)} className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={() => setReopenTarget(null)} className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
               {L(
                 'লক করা মাস পুনরায় খোলার কারণ অডিট লগে সেভ থাকবে।',
                 'The reason for reopening this locked period will be logged permanently in the audit trail.'
@@ -390,13 +390,13 @@ export function PeriodLockPanel({
               value={reopenReason}
               onChange={(e) => setReopenReason(e.target.value)}
               placeholder={L('কারণ লিখুন...', 'Enter reason for reopening...')}
-              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setReopenTarget(null)}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300"
               >
                 {L('বাতিল', 'Cancel')}
               </button>
@@ -638,21 +638,21 @@ export function PdcBankReconciliationPanel({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
-          <p className="text-[11px] font-bold text-emerald-700">{L('পাওনা পেন্ডিং চেক', 'Pending Receivable')}</p>
-          <p className="mt-1 text-lg font-extrabold text-emerald-900">{formatBdt(stats.pendingRec)}</p>
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/70 dark:bg-emerald-950/35 p-3">
+          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{L('পাওনা পেন্ডিং চেক', 'Pending Receivable')}</p>
+          <p className="mt-1 text-lg font-extrabold text-emerald-900 dark:text-emerald-200">{formatBdt(stats.pendingRec)}</p>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-          <p className="text-[11px] font-bold text-amber-700">{L('দেনা পেন্ডিং চেক', 'Pending Payable')}</p>
-          <p className="mt-1 text-lg font-extrabold text-amber-900">{formatBdt(stats.pendingPay)}</p>
+        <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/35 p-3">
+          <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">{L('দেনা পেন্ডিং চেক', 'Pending Payable')}</p>
+          <p className="mt-1 text-lg font-extrabold text-amber-900 dark:text-amber-200">{formatBdt(stats.pendingPay)}</p>
         </div>
-        <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3">
-          <p className="text-[11px] font-bold text-indigo-700">{L('৭ দিনে মেয়াদোত্তীর্ণ', 'Due Within 7 Days')}</p>
-          <p className="mt-1 text-lg font-extrabold text-indigo-900">{stats.dueSoonCount}</p>
+        <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/70 dark:bg-indigo-950/35 p-3">
+          <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400">{L('৭ দিনে মেয়াদোত্তীর্ণ', 'Due Within 7 Days')}</p>
+          <p className="mt-1 text-lg font-extrabold text-indigo-900 dark:text-indigo-200">{stats.dueSoonCount}</p>
         </div>
-        <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3">
-          <p className="text-[11px] font-bold text-rose-700">{L('বাউন্স চেক', 'Bounced Cheques')}</p>
-          <p className="mt-1 text-lg font-extrabold text-rose-900">{stats.bouncedCount}</p>
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/35 p-3">
+          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-400">{L('বাউন্স চেক', 'Bounced Cheques')}</p>
+          <p className="mt-1 text-lg font-extrabold text-rose-900 dark:text-rose-200">{stats.bouncedCount}</p>
         </div>
       </div>
 
@@ -664,7 +664,7 @@ export function PdcBankReconciliationPanel({
               type="button"
               onClick={() => setStatusFilter(st)}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-bold capitalize ${
-                statusFilter === st ? 'bg-slate-900 text-white' : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-50'
+                statusFilter === st ? 'bg-slate-900 dark:bg-blue-600 text-white' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-800'
               }`}
             >
               {st}
@@ -685,7 +685,7 @@ export function PdcBankReconciliationPanel({
           <button
             type="button"
             onClick={() => fileRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-300 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 px-3 py-1.5 text-xs font-bold text-indigo-800 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
           >
             <FileSpreadsheet className="h-3.5 w-3.5" />
             {L('ব্যাংক CSV মেলান', 'Match Bank CSV')}
@@ -693,7 +693,7 @@ export function PdcBankReconciliationPanel({
           <button
             type="button"
             onClick={handleExport}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
           >
             <Download className="h-3.5 w-3.5" />
             CSV
@@ -701,7 +701,7 @@ export function PdcBankReconciliationPanel({
           <button
             type="button"
             onClick={() => setAddOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800 dark:hover:bg-blue-700"
           >
             <Plus className="h-3.5 w-3.5" />
             {L('নতুন চেক যোগ করুন', 'Add PDC Cheque')}
@@ -709,9 +709,9 @@ export function PdcBankReconciliationPanel({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="w-full min-w-[780px] text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+          <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
             <tr>
               <th className="px-3 py-2.5">{L('ধরন', 'Type')}</th>
               <th className="px-3 py-2.5">{L('পার্টি', 'Party')}</th>
@@ -722,54 +722,54 @@ export function PdcBankReconciliationPanel({
               <th className="px-3 py-2.5 text-right">{L('অ্যাকশন', 'Actions')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {filtered.length === 0 ? (
               <tr>
-                <td colSpan={7} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={7} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
                   {L('কোনো পোস্ট-ডেটেড চেক নেই।', 'No post-dated cheques recorded yet.')}
                 </td>
               </tr>
             ) : (
               filtered.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50/70">
+                <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                   <td className="px-3 py-2.5">
                     <span
                       className={`rounded px-2 py-0.5 font-bold ${
                         c.direction === 'receivable'
-                          ? 'bg-emerald-50 text-emerald-700'
-                          : 'bg-amber-50 text-amber-800'
+                          ? 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400'
+                          : 'bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300'
                       }`}
                     >
                       {c.direction === 'receivable' ? L('পাওনা', 'Receivable') : L('দেনা', 'Payable')}
                     </span>
                   </td>
-                  <td className="px-3 py-2.5 font-semibold text-slate-900">
+                  <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-slate-100">
                     {c.partyName}
-                    <div className="text-[10px] font-normal text-slate-500 uppercase">{c.partyType}</div>
+                    <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400 uppercase">{c.partyType}</div>
                   </td>
                   <td className="px-3 py-2.5">
-                    <div className="font-semibold text-slate-800">{c.bankName}</div>
-                    <div className="font-mono text-[11px] text-slate-500">#{c.chequeNo}</div>
+                    <div className="font-semibold text-slate-800 dark:text-slate-200">{c.bankName}</div>
+                    <div className="font-mono text-[11px] text-slate-500 dark:text-slate-400">#{c.chequeNo}</div>
                   </td>
-                  <td className="px-3 py-2.5 text-right font-bold text-slate-900">{formatBdt(c.amount)}</td>
-                  <td className="px-3 py-2.5 font-mono text-slate-700">{c.maturityDate}</td>
+                  <td className="px-3 py-2.5 text-right font-bold text-slate-900 dark:text-slate-100">{formatBdt(c.amount)}</td>
+                  <td className="px-3 py-2.5 font-mono text-slate-700 dark:text-slate-300">{c.maturityDate}</td>
                   <td className="px-3 py-2.5">
                     <span
                       className={`rounded px-2 py-0.5 font-bold capitalize ${
                         c.status === 'cleared'
-                          ? 'bg-emerald-100 text-emerald-800'
+                          ? 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                           : c.status === 'bounced'
-                          ? 'bg-rose-100 text-rose-800'
+                          ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
                           : c.status === 'deposited'
-                          ? 'bg-indigo-100 text-indigo-800'
+                          ? 'bg-indigo-100 dark:bg-indigo-950/60 text-indigo-800 dark:text-indigo-300'
                           : c.status === 'cancelled'
-                          ? 'bg-slate-200 text-slate-700'
-                          : 'bg-amber-100 text-amber-800'
+                          ? 'bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300'
+                          : 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
                       }`}
                     >
                       {c.status}
                     </span>
-                    {c.bounceReason && <div className="mt-0.5 text-[10px] text-rose-700">{c.bounceReason}</div>}
+                    {c.bounceReason && <div className="mt-0.5 text-[10px] text-rose-700 dark:text-rose-400">{c.bounceReason}</div>}
                   </td>
                   <td className="px-3 py-2.5">
                     <div className="flex items-center justify-end gap-1.5">
@@ -778,7 +778,7 @@ export function PdcBankReconciliationPanel({
                           type="button"
                           disabled={busy}
                           onClick={() => handleTransition(c, 'deposited')}
-                          className="rounded border border-indigo-200 bg-indigo-50 px-2 py-1 font-bold text-indigo-700 hover:bg-indigo-100"
+                          className="rounded border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50 dark:bg-indigo-950/40 px-2 py-1 font-bold text-indigo-700 dark:text-indigo-400 hover:bg-indigo-100 dark:hover:bg-indigo-900/50"
                         >
                           {L('ডিপোজিট', 'Deposit')}
                         </button>
@@ -789,7 +789,7 @@ export function PdcBankReconciliationPanel({
                             type="button"
                             disabled={busy}
                             onClick={() => handleTransition(c, 'cleared')}
-                            className="rounded border border-emerald-200 bg-emerald-50 px-2 py-1 font-bold text-emerald-700 hover:bg-emerald-100"
+                            className="rounded border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-1 font-bold text-emerald-700 dark:text-emerald-400 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
                           >
                             {L('ক্লিয়ার', 'Clear')}
                           </button>
@@ -800,7 +800,7 @@ export function PdcBankReconciliationPanel({
                               setBounceTarget(c);
                               setBounceReason('');
                             }}
-                            className="rounded border border-rose-200 bg-rose-50 px-2 py-1 font-bold text-rose-700 hover:bg-rose-100"
+                            className="rounded border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 px-2 py-1 font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50"
                           >
                             {L('বাউন্স', 'Bounce')}
                           </button>
@@ -814,7 +814,7 @@ export function PdcBankReconciliationPanel({
                             setBounceTarget(c);
                             setBounceReason('Returned dishonored after clearing');
                           }}
-                          className="rounded border border-rose-200 bg-rose-50 px-2 py-1 font-bold text-rose-700 hover:bg-rose-100"
+                          className="rounded border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 px-2 py-1 font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50"
                         >
                           {L('বাউন্স রিভার্স', 'Mark Bounced')}
                         </button>
@@ -823,7 +823,7 @@ export function PdcBankReconciliationPanel({
                         type="button"
                         disabled={busy}
                         onClick={() => setDeleteTarget(c)}
-                        className="rounded p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-700"
+                        className="rounded p-1 text-slate-400 dark:text-slate-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-400"
                         title={L('মুছুন', 'Delete')}
                       >
                         <Trash2 className="h-3.5 w-3.5" />
@@ -839,19 +839,19 @@ export function PdcBankReconciliationPanel({
 
       {/* Add PDC Modal */}
       {addOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-base font-bold text-slate-900">
-                <Landmark className="h-4 w-4 text-indigo-600" />
+              <h3 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
+                <Landmark className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
                 {L('নতুন পোস্ট-ডেটেড চেক (PDC)', 'New Post-Dated Cheque')}
               </h3>
-              <button type="button" onClick={() => setAddOpen(false)} className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={() => setAddOpen(false)} className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
             <div className="mt-4 grid grid-cols-1 gap-3 text-xs sm:grid-cols-2">
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('চেকের ধরন', 'Direction')}
                 <select
                   value={direction}
@@ -861,13 +861,13 @@ export function PdcBankReconciliationPanel({
                     setPartyType(v === 'receivable' ? 'dealer' : 'supplier');
                     setPartyId('');
                   }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 >
                   <option value="receivable">{L('পাওনা (কাস্টমার/ডিলার থেকে)', 'Receivable (From Dealer)')}</option>
                   <option value="payable">{L('দেনা (সাপ্লায়ার/খরচ প্রদান)', 'Payable (To Supplier/Other)')}</option>
                 </select>
               </label>
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('পার্টি ধরন', 'Party Type')}
                 <select
                   value={partyType}
@@ -875,7 +875,7 @@ export function PdcBankReconciliationPanel({
                     setPartyType(e.target.value as PdcPartyType);
                     setPartyId('');
                   }}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 >
                   <option value="dealer">{L('ডিলার', 'Dealer')}</option>
                   <option value="supplier">{L('সাপ্লায়ার', 'Supplier')}</option>
@@ -883,12 +883,12 @@ export function PdcBankReconciliationPanel({
                 </select>
               </label>
               {partyType === 'dealer' ? (
-                <label className="font-semibold text-slate-700 sm:col-span-2">
+                <label className="font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">
                   {L('ডিলার নির্বাচন করুন', 'Select Dealer')}
                   <select
                     value={partyId}
                     onChange={(e) => setPartyId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                   >
                     <option value="">{L('-- নির্বাচন করুন --', '-- Select Dealer --')}</option>
                     {dealers.map((d) => (
@@ -899,12 +899,12 @@ export function PdcBankReconciliationPanel({
                   </select>
                 </label>
               ) : partyType === 'supplier' ? (
-                <label className="font-semibold text-slate-700 sm:col-span-2">
+                <label className="font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">
                   {L('সাপ্লায়ার নির্বাচন করুন', 'Select Supplier')}
                   <select
                     value={partyId}
                     onChange={(e) => setPartyId(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                   >
                     <option value="">{L('-- নির্বাচন করুন --', '-- Select Supplier --')}</option>
                     {suppliers.map((s) => (
@@ -915,46 +915,46 @@ export function PdcBankReconciliationPanel({
                   </select>
                 </label>
               ) : (
-                <label className="font-semibold text-slate-700 sm:col-span-2">
+                <label className="font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">
                   {L('পার্টির নাম', 'Party Name')}
                   <input
                     type="text"
                     value={partyName}
                     onChange={(e) => setPartyName(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                    className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                   />
                 </label>
               )}
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('ব্যাংকের নাম', 'Bank Name')}
                 <input
                   type="text"
                   value={bankName}
                   onChange={(e) => setBankName(e.target.value)}
                   placeholder="DBBL / City Bank / Islami Bank"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 />
               </label>
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('চেক নম্বর', 'Cheque Number')}
                 <input
                   type="text"
                   value={chequeNo}
                   onChange={(e) => setChequeNo(e.target.value)}
                   placeholder="CHQ-123456"
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-mono"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-mono"
                 />
               </label>
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('শাখা (ঐচ্ছিক)', 'Branch (optional)')}
                 <input
                   type="text"
                   value={branchName}
                   onChange={(e) => setBranchName(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 />
               </label>
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('টাকার অংক', 'Amount')}
                 <input
                   type="number"
@@ -962,33 +962,33 @@ export function PdcBankReconciliationPanel({
                   step="any"
                   value={amount}
                   onChange={(e) => setAmount(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-bold"
                 />
               </label>
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('ইস্যু তারিখ', 'Issue Date')}
                 <input
                   type="date"
                   value={issueDate}
                   onChange={(e) => setIssueDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 />
               </label>
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('মেয়াদ / ক্লিয়ারিং তারিখ', 'Maturity Date')}
                 <input
                   type="date"
                   value={maturityDate}
                   onChange={(e) => setMaturityDate(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 />
               </label>
-              <label className="font-semibold text-slate-700">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
                 {L('ক্লিয়ারিং ওয়ালেট', 'Clearing Wallet')}
                 <select
                   value={depositMethod}
                   onChange={(e) => setDepositMethod(e.target.value as LedgerPaymentMethod)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 >
                   <option value="Bank Transfer">Bank Transfer</option>
                   <option value="Cash">Cash</option>
@@ -996,7 +996,7 @@ export function PdcBankReconciliationPanel({
                   <option value="Nagad">Nagad</option>
                 </select>
               </label>
-              <label className="flex items-center gap-2 pt-5 font-semibold text-slate-700">
+              <label className="flex items-center gap-2 pt-5 font-semibold text-slate-700 dark:text-slate-300">
                 <input
                   type="checkbox"
                   checked={syncCashbook}
@@ -1004,13 +1004,13 @@ export function PdcBankReconciliationPanel({
                 />
                 {L('ক্লিয়ার হলে ক্যাশবুকে অটো এন্ট্রি', 'Auto-post to Cashbook on clear')}
               </label>
-              <label className="font-semibold text-slate-700 sm:col-span-2">
+              <label className="font-semibold text-slate-700 dark:text-slate-300 sm:col-span-2">
                 {L('নোট (ঐচ্ছিক)', 'Notes (optional)')}
                 <input
                   type="text"
                   value={notes}
                   onChange={(e) => setNotes(e.target.value)}
-                  className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                  className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
                 />
               </label>
             </div>
@@ -1018,7 +1018,7 @@ export function PdcBankReconciliationPanel({
               <button
                 type="button"
                 onClick={() => setAddOpen(false)}
-                className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold text-slate-700"
+                className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold text-slate-700 dark:text-slate-300"
               >
                 {L('বাতিল', 'Cancel')}
               </button>
@@ -1026,7 +1026,7 @@ export function PdcBankReconciliationPanel({
                 type="button"
                 disabled={busy}
                 onClick={handleSave}
-                className="rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+                className="rounded-lg bg-slate-900 dark:bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:hover:bg-blue-700 disabled:opacity-50"
               >
                 {L('সংরক্ষণ করুন', 'Save Cheque')}
               </button>
@@ -1037,29 +1037,29 @@ export function PdcBankReconciliationPanel({
 
       {/* Bank CSV Match Modal */}
       {bankMatches && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white p-5 shadow-xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="max-h-[85vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl">
             <div className="flex items-center justify-between">
-              <h3 className="text-base font-bold text-slate-900">
+              <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">
                 {L(`ব্যাংক CSV ম্যাচিং ফলাফল (${bankMatches.length})`, `Bank CSV Match Results (${bankMatches.length})`)}
               </h3>
-              <button type="button" onClick={() => setBankMatches(null)} className="text-slate-400 hover:text-slate-700">
+              <button type="button" onClick={() => setBankMatches(null)} className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200">
                 <X className="h-5 w-5" />
               </button>
             </div>
             {bankMatches.length === 0 ? (
-              <p className="py-8 text-center text-sm text-slate-500">
+              <p className="py-8 text-center text-sm text-slate-500 dark:text-slate-400">
                 {L('এই CSV-তে কোনো পেন্ডিং চেক নম্বর বা সমপরিমাণ টাকা মেলেনি।', 'No pending cheques matched by cheque number or amount in this CSV.')}
               </p>
             ) : (
               <div className="mt-4 space-y-2.5">
                 {bankMatches.map((m) => (
-                  <div key={m.cheque.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-xs">
+                  <div key={m.cheque.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/50 dark:bg-emerald-950/30 p-3 text-xs">
                     <div className="min-w-0 flex-1">
-                      <p className="font-bold text-slate-900">
+                      <p className="font-bold text-slate-900 dark:text-slate-100">
                         {m.cheque.bankName} #{m.cheque.chequeNo} · {formatBdt(m.cheque.amount)} ({m.cheque.partyName})
                       </p>
-                      <p className="mt-0.5 truncate text-[11px] text-slate-600">
+                      <p className="mt-0.5 truncate text-[11px] text-slate-600 dark:text-slate-400">
                         {L('ম্যাচ হয়েছে:', 'Matched by:')} <span className="font-bold">{m.matchedBy}</span> · {m.csvLine}
                       </p>
                     </div>
@@ -1085,12 +1085,12 @@ export function PdcBankReconciliationPanel({
 
       {/* Bounce Reason Modal */}
       {bounceTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="text-base font-bold text-rose-700">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl">
+            <h3 className="text-base font-bold text-rose-700 dark:text-rose-400">
               {L('চেক বাউন্স নিশ্চিত করুন', 'Confirm Cheque Bounce')}
             </h3>
-            <p className="mt-1 text-xs text-slate-600">
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               #{bounceTarget.chequeNo} · {bounceTarget.partyName} · {formatBdt(bounceTarget.amount)}
               {bounceTarget.status === 'cleared'
                 ? L(' — ক্লিয়ার হওয়া ক্যাশবুক এন্ট্রি মুছে বাকি ফিরিয়ে আনা হবে।', ' — linked cashbook entry will be reversed and party due restored.')
@@ -1101,10 +1101,10 @@ export function PdcBankReconciliationPanel({
               value={bounceReason}
               onChange={(e) => setBounceReason(e.target.value)}
               placeholder={L('যেমন: অপর্যাপ্ত ব্যালেন্স / স্বাক্ষর অমিল', 'e.g. Insufficient funds / Signature mismatch')}
-              className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
             />
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setBounceTarget(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">
+              <button type="button" onClick={() => setBounceTarget(null)} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold">
                 {L('বাতিল', 'Cancel')}
               </button>
               <button
@@ -1122,14 +1122,14 @@ export function PdcBankReconciliationPanel({
 
       {/* Delete Confirm Modal */}
       {deleteTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="text-base font-bold text-slate-900">{L('চেকটি মুছবেন?', 'Delete Cheque?')}</h3>
-            <p className="mt-1 text-xs text-slate-600">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl">
+            <h3 className="text-base font-bold text-slate-900 dark:text-slate-100">{L('চেকটি মুছবেন?', 'Delete Cheque?')}</h3>
+            <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
               {deleteTarget.bankName} #{deleteTarget.chequeNo} · {formatBdt(deleteTarget.amount)}
             </p>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setDeleteTarget(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">
+              <button type="button" onClick={() => setDeleteTarget(null)} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold">
                 {L('না', 'Cancel')}
               </button>
               <button
@@ -1241,14 +1241,14 @@ export function AgingRiskPanel({
           <button
             type="button"
             onClick={() => setMode('ar')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${mode === 'ar' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700'}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${mode === 'ar' ? 'bg-slate-900 dark:bg-blue-600 text-white' : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}
           >
             {L('AR · ডিলার পাওনা বকেয়া', 'AR · Dealer Receivables')}
           </button>
           <button
             type="button"
             onClick={() => setMode('ap')}
-            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${mode === 'ap' ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-700'}`}
+            className={`rounded-lg px-3 py-1.5 text-xs font-bold ${mode === 'ap' ? 'bg-slate-900 dark:bg-blue-600 text-white' : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-300'}`}
           >
             {L('AP · সাপ্লায়ার দেনা বকেয়া', 'AP · Supplier Payables')}
           </button>
@@ -1256,44 +1256,44 @@ export function AgingRiskPanel({
         <button
           type="button"
           onClick={handleExport}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
         >
           <Download className="h-3.5 w-3.5" /> CSV
         </button>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-5">
-        <div className="rounded-xl border border-slate-200 bg-white p-3">
-          <p className="text-[11px] font-bold text-slate-500">{L('মোট বকেয়া', 'Total Open')}</p>
-          <p className="mt-1 text-base font-extrabold text-slate-900">{formatBdt(totals.total)}</p>
+        <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-3">
+          <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{L('মোট বকেয়া', 'Total Open')}</p>
+          <p className="mt-1 text-base font-extrabold text-slate-900 dark:text-slate-100">{formatBdt(totals.total)}</p>
         </div>
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3">
-          <p className="text-[11px] font-bold text-emerald-700">0–30 {L('দিন', 'Days')}</p>
-          <p className="mt-1 text-base font-extrabold text-emerald-900">{formatBdt(totals.b0)}</p>
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/70 dark:bg-emerald-950/35 p-3">
+          <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">0–30 {L('দিন', 'Days')}</p>
+          <p className="mt-1 text-base font-extrabold text-emerald-900 dark:text-emerald-200">{formatBdt(totals.b0)}</p>
         </div>
-        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3">
-          <p className="text-[11px] font-bold text-amber-700">31–60 {L('দিন', 'Days')}</p>
-          <p className="mt-1 text-base font-extrabold text-amber-900">{formatBdt(totals.b31)}</p>
+        <div className="rounded-xl border border-amber-200 dark:border-amber-900/70 bg-amber-50/70 dark:bg-amber-950/35 p-3">
+          <p className="text-[11px] font-bold text-amber-700 dark:text-amber-400">31–60 {L('দিন', 'Days')}</p>
+          <p className="mt-1 text-base font-extrabold text-amber-900 dark:text-amber-200">{formatBdt(totals.b31)}</p>
         </div>
-        <div className="rounded-xl border border-orange-200 bg-orange-50/70 p-3">
-          <p className="text-[11px] font-bold text-orange-700">61–90 {L('দিন', 'Days')}</p>
-          <p className="mt-1 text-base font-extrabold text-orange-900">{formatBdt(totals.b61)}</p>
+        <div className="rounded-xl border border-orange-200 dark:border-orange-900/70 bg-orange-50/70 dark:bg-orange-950/35 p-3">
+          <p className="text-[11px] font-bold text-orange-700 dark:text-orange-400">61–90 {L('দিন', 'Days')}</p>
+          <p className="mt-1 text-base font-extrabold text-orange-900 dark:text-orange-200">{formatBdt(totals.b61)}</p>
         </div>
-        <div className="rounded-xl border border-rose-200 bg-rose-50/70 p-3">
-          <p className="text-[11px] font-bold text-rose-700">90+ {L('দিন (ঝুঁকিপূর্ণ)', 'Days (High Risk)')}</p>
-          <p className="mt-1 text-base font-extrabold text-rose-900">{formatBdt(totals.b90)}</p>
+        <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/35 p-3">
+          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-400">90+ {L('দিন (ঝুঁকিপূর্ণ)', 'Days (High Risk)')}</p>
+          <p className="mt-1 text-base font-extrabold text-rose-900 dark:text-rose-200">{formatBdt(totals.b90)}</p>
         </div>
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
         <div className="relative min-w-[200px] flex-1">
-          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400" />
+          <Search className="pointer-events-none absolute left-3 top-2.5 h-3.5 w-3.5 text-slate-400 dark:text-slate-500" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={L('নাম বা ফোন দিয়ে খুঁজুন...', 'Search name or phone...')}
-            className="w-full rounded-lg border border-slate-300 bg-white py-1.5 pl-8 pr-3 text-xs"
+            className="w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 py-1.5 pl-8 pr-3 text-xs"
           />
         </div>
         <div className="flex gap-1">
@@ -1303,7 +1303,7 @@ export function AgingRiskPanel({
               type="button"
               onClick={() => setGradeFilter(g)}
               className={`rounded-lg px-2.5 py-1.5 text-xs font-bold ${
-                gradeFilter === g ? 'bg-slate-900 text-white' : 'border border-slate-200 bg-white text-slate-600'
+                gradeFilter === g ? 'bg-slate-900 dark:bg-blue-600 text-white' : 'border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-400'
               }`}
             >
               {g === 'ALL' ? L('সব গ্রেড', 'All') : `${L('গ্রেড', 'Grade')} ${g}`}
@@ -1312,9 +1312,9 @@ export function AgingRiskPanel({
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="w-full min-w-[820px] text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+          <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
             <tr>
               <th className="px-3 py-2.5">{L('পার্টি', 'Party')}</th>
               <th className="px-3 py-2.5">{L('রিস্ক গ্রেড', 'Risk')}</th>
@@ -1322,15 +1322,15 @@ export function AgingRiskPanel({
               <th className="px-3 py-2.5 text-right">0–30d</th>
               <th className="px-3 py-2.5 text-right">31–60d</th>
               <th className="px-3 py-2.5 text-right">61–90d</th>
-              <th className="px-3 py-2.5 text-right text-rose-700">90+d</th>
+              <th className="px-3 py-2.5 text-right text-rose-700 dark:text-rose-400">90+d</th>
               <th className="px-3 py-2.5 text-right">{L('পুরনো বকেয়া', 'Oldest')}</th>
               <th className="px-3 py-2.5 text-right">{L('তাগাদা', 'Remind')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.length === 0 ? (
               <tr>
-                <td colSpan={9} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={9} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
                   {L('কোনো বকেয়া হিসাব পাওয়া যায়নি।', 'No open due balances match the current filter.')}
                 </td>
               </tr>
@@ -1341,38 +1341,38 @@ export function AgingRiskPanel({
                     ? `আসসালামু আলাইকুম ${r.shopName || r.name}, আপনার বর্তমান বকেয়া ${formatBdt(r.totalDue)} (${r.oldestDueDays} দিন)। দয়া করে দ্রুত পরিশোধের ব্যবস্থা করুন।`
                     : `আসসালামু আলাইকুম ${r.shopName || r.name}, আমাদের পক্ষ থেকে আপনার পাওনা হিসাব ${formatBdt(r.totalDue)} মিলিয়ে নেওয়ার অনুরোধ করছি।`;
                 return (
-                  <tr key={r.id} className="hover:bg-slate-50/70">
+                  <tr key={r.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                     <td className="px-3 py-2.5">
-                      <div className="font-bold text-slate-900">{r.shopName || r.name}</div>
-                      <div className="text-[11px] text-slate-500">{r.phone || '—'}</div>
+                      <div className="font-bold text-slate-900 dark:text-slate-100">{r.shopName || r.name}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400">{r.phone || '—'}</div>
                     </td>
                     <td className="px-3 py-2.5">
                       <span
                         className={`inline-flex items-center gap-1 rounded px-2 py-0.5 font-extrabold ${
                           r.riskGrade === 'D'
-                            ? 'bg-rose-100 text-rose-800'
+                            ? 'bg-rose-100 dark:bg-rose-950/60 text-rose-800 dark:text-rose-300'
                             : r.riskGrade === 'C'
-                            ? 'bg-orange-100 text-orange-800'
+                            ? 'bg-orange-100 dark:bg-orange-950/60 text-orange-800 dark:text-orange-300'
                             : r.riskGrade === 'B'
-                            ? 'bg-amber-100 text-amber-800'
-                            : 'bg-emerald-100 text-emerald-800'
+                            ? 'bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300'
+                            : 'bg-emerald-100 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-300'
                         }`}
                       >
                         <ShieldAlert className="h-3 w-3" />
                         {r.riskGrade} ({r.riskScore})
                       </span>
                       {r.bouncedCheques > 0 && (
-                        <div className="mt-0.5 text-[10px] font-bold text-rose-600">
+                        <div className="mt-0.5 text-[10px] font-bold text-rose-600 dark:text-rose-400">
                           {r.bouncedCheques} {L('চেক বাউন্স', 'bounced PDC')}
                         </div>
                       )}
                     </td>
-                    <td className="px-3 py-2.5 text-right font-extrabold text-slate-900">{formatBdt(r.totalDue)}</td>
-                    <td className="px-3 py-2.5 text-right text-emerald-700">{r.bucket0to30 > 0 ? formatBdt(r.bucket0to30) : '—'}</td>
-                    <td className="px-3 py-2.5 text-right text-amber-700">{r.bucket31to60 > 0 ? formatBdt(r.bucket31to60) : '—'}</td>
-                    <td className="px-3 py-2.5 text-right text-orange-700">{r.bucket61to90 > 0 ? formatBdt(r.bucket61to90) : '—'}</td>
-                    <td className="px-3 py-2.5 text-right font-bold text-rose-700">{r.bucket90Plus > 0 ? formatBdt(r.bucket90Plus) : '—'}</td>
-                    <td className="px-3 py-2.5 text-right font-mono text-slate-700">{r.oldestDueDays}d</td>
+                    <td className="px-3 py-2.5 text-right font-extrabold text-slate-900 dark:text-slate-100">{formatBdt(r.totalDue)}</td>
+                    <td className="px-3 py-2.5 text-right text-emerald-700 dark:text-emerald-400">{r.bucket0to30 > 0 ? formatBdt(r.bucket0to30) : '—'}</td>
+                    <td className="px-3 py-2.5 text-right text-amber-700 dark:text-amber-400">{r.bucket31to60 > 0 ? formatBdt(r.bucket31to60) : '—'}</td>
+                    <td className="px-3 py-2.5 text-right text-orange-700 dark:text-orange-400">{r.bucket61to90 > 0 ? formatBdt(r.bucket61to90) : '—'}</td>
+                    <td className="px-3 py-2.5 text-right font-bold text-rose-700 dark:text-rose-400">{r.bucket90Plus > 0 ? formatBdt(r.bucket90Plus) : '—'}</td>
+                    <td className="px-3 py-2.5 text-right font-mono text-slate-700 dark:text-slate-300">{r.oldestDueDays}d</td>
                     <td className="px-3 py-2.5 text-right">
                       {r.phone ? (
                         <a
@@ -1385,7 +1385,7 @@ export function AgingRiskPanel({
                           WA
                         </a>
                       ) : (
-                        <span className="text-slate-400">—</span>
+                        <span className="text-slate-400 dark:text-slate-500">—</span>
                       )}
                     </td>
                   </tr>
@@ -1503,14 +1503,14 @@ export function ContraNettingPanel({
 
   return (
     <div className="space-y-4">
-      <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-4 text-xs text-indigo-900">
+      <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/70 dark:bg-indigo-950/35 p-4 text-xs text-indigo-900 dark:text-indigo-200">
         <div className="flex items-start gap-2.5">
-          <ArrowLeftRight className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700" />
+          <ArrowLeftRight className="mt-0.5 h-4 w-4 shrink-0 text-indigo-700 dark:text-indigo-400" />
           <div>
             <p className="font-bold">
               {L('ডুয়াল-পার্টি কন্ট্রা নেটিং (ক্যাশ ছাড়াই দেনা-পাওনা সমন্বয়)', 'Dual-Party Contra Netting (Zero Cash Movement)')}
             </p>
-            <p className="mt-0.5 text-indigo-800/90">
+            <p className="mt-0.5 text-indigo-800/90 dark:text-indigo-300/90">
               {L(
                 'একই পার্টি যদি আপনার কাছ থেকে মাল কেনে (ডিলার) এবং আপনাকে মাল দেয় (সাপ্লায়ার), তাহলে নগদ টাকা আদান-প্রদান ছাড়াই উভয়ের বাকি সমান অংকে কমিয়ে দিন।',
                 'When one business partner is both a dealer (owes you) and a supplier (you owe them), offset both dues equally with zero cash movement.'
@@ -1521,8 +1521,8 @@ export function ContraNettingPanel({
       </div>
 
       {suggestedPairs.length > 0 && (
-        <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3">
-          <p className="mb-2 text-xs font-bold text-emerald-800">
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/60 dark:bg-emerald-950/35 p-3">
+          <p className="mb-2 text-xs font-bold text-emerald-800 dark:text-emerald-300">
             {L('স্বয়ংক্রিয়ভাবে ম্যাচ করা পার্টি (এক ক্লিকে সিলেক্ট করুন):', 'Auto-Matched Dual Parties (Click to prefill):')}
           </p>
           <div className="flex flex-wrap gap-2">
@@ -1535,7 +1535,7 @@ export function ContraNettingPanel({
                   setSupplierId(p.supplier.id);
                   setAmount(String(p.max));
                 }}
-                className="rounded-lg border border-emerald-300 bg-white px-2.5 py-1.5 text-xs font-bold text-emerald-900 hover:bg-emerald-100"
+                className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-white dark:bg-slate-900 px-2.5 py-1.5 text-xs font-bold text-emerald-900 dark:text-emerald-200 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
               >
                 {p.dealer.shopName || p.dealer.name} ↔ {p.supplier.shopName || p.supplier.name} · {formatBdt(p.max)}
               </button>
@@ -1544,14 +1544,14 @@ export function ContraNettingPanel({
         </div>
       )}
 
-      <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+      <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-xs">
         <div className="grid grid-cols-1 gap-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
-          <label className="font-semibold text-slate-700">
+          <label className="font-semibold text-slate-700 dark:text-slate-300">
             {L('ডিলার (যার কাছে পাওনা)', 'Dealer (Owes You)')}
             <select
               value={dealerId}
               onChange={(e) => setDealerId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
             >
               <option value="">{L('-- ডিলার সিলেক্ট --', '-- Select Dealer --')}</option>
               {dealers.map((d) => (
@@ -1561,12 +1561,12 @@ export function ContraNettingPanel({
               ))}
             </select>
           </label>
-          <label className="font-semibold text-slate-700">
+          <label className="font-semibold text-slate-700 dark:text-slate-300">
             {L('সাপ্লায়ার (যার কাছে দেনা)', 'Supplier (You Owe)')}
             <select
               value={supplierId}
               onChange={(e) => setSupplierId(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
             >
               <option value="">{L('-- সাপ্লায়ার সিলেক্ট --', '-- Select Supplier --')}</option>
               {suppliers.map((s) => (
@@ -1576,8 +1576,8 @@ export function ContraNettingPanel({
               ))}
             </select>
           </label>
-          <label className="font-semibold text-slate-700">
-            {L('সমন্বয়ের টাকা', 'Offset Amount')} {maxOffset > 0 && <span className="text-emerald-700">(Max {formatBdt(maxOffset)})</span>}
+          <label className="font-semibold text-slate-700 dark:text-slate-300">
+            {L('সমন্বয়ের টাকা', 'Offset Amount')} {maxOffset > 0 && <span className="text-emerald-700 dark:text-emerald-400">(Max {formatBdt(maxOffset)})</span>}
             <input
               type="number"
               min="0"
@@ -1585,16 +1585,16 @@ export function ContraNettingPanel({
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               placeholder="0"
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm font-bold"
             />
           </label>
-          <label className="font-semibold text-slate-700">
+          <label className="font-semibold text-slate-700 dark:text-slate-300">
             {L('তারিখ', 'Date')}
             <input
               type="date"
               value={date}
               onChange={(e) => setDate(e.target.value)}
-              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+              className="mt-1 w-full rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-sm"
             />
           </label>
         </div>
@@ -1604,13 +1604,13 @@ export function ContraNettingPanel({
             value={notes}
             onChange={(e) => setNotes(e.target.value)}
             placeholder={L('রেফারেন্স / নোট (ঐচ্ছিক)', 'Reference / notes (optional)')}
-            className="min-w-[200px] flex-1 rounded-lg border border-slate-300 px-3 py-2 text-xs"
+            className="min-w-[200px] flex-1 rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-2 text-xs"
           />
           {maxOffset > 0 && (
             <button
               type="button"
               onClick={() => setAmount(String(maxOffset))}
-              className="rounded-lg border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 hover:bg-emerald-100"
+              className="rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-3 py-2 text-xs font-bold text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100 dark:hover:bg-emerald-900/50"
             >
               {L('সর্বোচ্চ বসান', 'Fill Max')}
             </button>
@@ -1619,7 +1619,7 @@ export function ContraNettingPanel({
             type="button"
             disabled={busy}
             onClick={handleOffset}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 dark:bg-blue-600 px-4 py-2 text-xs font-bold text-white hover:bg-slate-800 dark:hover:bg-blue-700 disabled:opacity-50"
           >
             <ArrowLeftRight className="h-3.5 w-3.5" />
             {L('দেনা-পাওনা সমন্বয় করুন', 'Post Contra Offset')}
@@ -1631,15 +1631,15 @@ export function ContraNettingPanel({
         <button
           type="button"
           onClick={handleExport}
-          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-50"
+          className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800"
         >
           <Download className="h-3.5 w-3.5" /> CSV
         </button>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="overflow-x-auto rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
         <table className="w-full min-w-[700px] text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-bold uppercase text-slate-600">
+          <thead className="bg-slate-50 dark:bg-slate-800/70 text-[11px] font-bold uppercase text-slate-600 dark:text-slate-400">
             <tr>
               <th className="px-3 py-2.5">{L('ভাউচার', 'Entry No')}</th>
               <th className="px-3 py-2.5">{L('তারিখ', 'Date')}</th>
@@ -1649,29 +1649,29 @@ export function ContraNettingPanel({
               <th className="px-3 py-2.5 text-right">{L('রিভার্স', 'Reverse')}</th>
             </tr>
           </thead>
-          <tbody className="divide-y divide-slate-100">
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {contraEntries.length === 0 ? (
               <tr>
-                <td colSpan={6} className="px-4 py-8 text-center text-slate-500">
+                <td colSpan={6} className="px-4 py-8 text-center text-slate-500 dark:text-slate-400">
                   {L('কোনো কন্ট্রা নেটিং এন্ট্রি নেই।', 'No contra netting entries recorded yet.')}
                 </td>
               </tr>
             ) : (
               contraEntries.map((c) => (
-                <tr key={c.id} className="hover:bg-slate-50/70">
-                  <td className="px-3 py-2.5 font-mono font-bold text-indigo-700">{c.entryNo}</td>
-                  <td className="px-3 py-2.5 text-slate-700">{c.date}</td>
-                  <td className="px-3 py-2.5 font-semibold text-slate-900">
-                    {c.dealerName} <span className="text-slate-400">↔</span> {c.supplierName}
+                <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
+                  <td className="px-3 py-2.5 font-mono font-bold text-indigo-700 dark:text-indigo-400">{c.entryNo}</td>
+                  <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">{c.date}</td>
+                  <td className="px-3 py-2.5 font-semibold text-slate-900 dark:text-slate-100">
+                    {c.dealerName} <span className="text-slate-400 dark:text-slate-500">↔</span> {c.supplierName}
                   </td>
-                  <td className="px-3 py-2.5 text-right font-extrabold text-emerald-700">{formatBdt(c.amount)}</td>
-                  <td className="px-3 py-2.5 text-slate-600">{c.notes || '—'}</td>
+                  <td className="px-3 py-2.5 text-right font-extrabold text-emerald-700 dark:text-emerald-400">{formatBdt(c.amount)}</td>
+                  <td className="px-3 py-2.5 text-slate-600 dark:text-slate-400">{c.notes || '—'}</td>
                   <td className="px-3 py-2.5 text-right">
                     <button
                       type="button"
                       disabled={busy}
                       onClick={() => setReverseTarget(c)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 font-bold text-rose-700 hover:bg-rose-100"
+                      className="inline-flex items-center gap-1 rounded-lg border border-rose-200 dark:border-rose-900/70 bg-rose-50 dark:bg-rose-950/40 px-2.5 py-1 font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-100 dark:hover:bg-rose-900/50"
                     >
                       <RotateCcw className="h-3 w-3" />
                       {L('রিভার্স', 'Reverse')}
@@ -1685,19 +1685,19 @@ export function ContraNettingPanel({
       </div>
 
       {reverseTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-          <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
-            <h3 className="flex items-center gap-2 text-base font-bold text-rose-700">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/65 p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl">
+            <h3 className="flex items-center gap-2 text-base font-bold text-rose-700 dark:text-rose-400">
               <AlertTriangle className="h-4 w-4" />
               {L('কন্ট্রা এন্ট্রি রিভার্স করবেন?', 'Reverse Contra Entry?')}
             </h3>
-            <p className="mt-2 text-xs text-slate-600">
+            <p className="mt-2 text-xs text-slate-600 dark:text-slate-400">
               {reverseTarget.entryNo} · {reverseTarget.dealerName} ↔ {reverseTarget.supplierName} ·{' '}
               {formatBdt(reverseTarget.amount)}।{' '}
               {L('উভয় পার্টির বাকি আগের অবস্থায় ফিরিয়ে দেওয়া হবে।', 'Both dealer and supplier dues will be restored.')}
             </p>
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setReverseTarget(null)} className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-bold">
+              <button type="button" onClick={() => setReverseTarget(null)} className="rounded-lg border border-slate-300 dark:border-slate-700 px-4 py-2 text-xs font-bold">
                 {L('বাতিল', 'Cancel')}
               </button>
               <button

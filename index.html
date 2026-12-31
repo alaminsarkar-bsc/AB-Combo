@@ -23,9 +23,13 @@
     <script>
       (function () {
         try {
-          if (localStorage.getItem('hishabdesk_dark_mode') === 'true') {
+          var isDark = localStorage.getItem('hishabdesk_dark_mode') === 'true';
+          if (isDark) {
             document.documentElement.classList.add('dark');
           }
+          document.documentElement.style.colorScheme = isDark ? 'dark' : 'light';
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) metaTheme.setAttribute('content', isDark ? '#020617' : '#f8fafc');
           var savedLang = localStorage.getItem('hishabdesk_lang');
           if (savedLang === 'en' || savedLang === 'bn' || savedLang === 'hi' || savedLang === 'ur') {
             document.documentElement.lang = savedLang;

@@ -127,7 +127,7 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
     <div
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
-      className="lg:col-span-7 bg-slate-950 text-slate-100 rounded-2xl p-6 sm:p-8 lg:p-9 flex flex-col justify-between gap-6 border border-slate-800/90 overflow-hidden"
+      className="lg:col-span-7 bg-white dark:bg-slate-950 text-slate-900 dark:text-slate-100 rounded-2xl p-6 sm:p-8 lg:p-9 flex flex-col justify-between gap-6 border border-slate-200 dark:border-slate-800/90 overflow-hidden shadow-sm dark:shadow-none transition-colors"
     >
       {/* Top Brand Header */}
       <div className="space-y-4">
@@ -135,10 +135,10 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
           <div className="flex items-center gap-3 min-w-0">
             <HishabDeskLogo size="md" className="shrink-0" />
             <div className="min-w-0">
-              <div className="text-white font-bold text-base leading-tight truncate">
+              <div className="text-slate-900 dark:text-white font-bold text-base leading-tight truncate">
                 HishabDesk
               </div>
-              <div className="text-[11px] text-slate-400 truncate">
+              <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                 {L('কমার্শিয়াল ক্লাউড POS ও ERP', 'Commercial Cloud POS & ERP', 'कमर्शियल क्लाउड POS व ERP', 'کمرشل کلاؤڈ POS اور ERP')}
               </div>
             </div>
@@ -149,7 +149,7 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
               type="button"
               onClick={goPrev}
               aria-label="Previous slide"
-              className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               <ChevronLeft className="w-4 h-4" />
             </button>
@@ -157,7 +157,7 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
               type="button"
               onClick={goNext}
               aria-label="Next slide"
-              className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-300 hover:text-white transition-colors"
+              className="w-8 h-8 flex items-center justify-center rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white transition-colors"
             >
               <ChevronRight className="w-4 h-4" />
             </button>
@@ -166,22 +166,22 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
 
         {/* Slide Copy */}
         <div key={`copy-${current.id}`} className="hd-slide-in space-y-2.5">
-          <div className="text-xs font-semibold text-blue-400">{current.kicker}</div>
-          <h1 className="text-xl sm:text-2xl lg:text-[26px] font-bold text-white leading-snug text-balance">
+          <div className="text-xs font-semibold text-blue-600 dark:text-blue-400">{current.kicker}</div>
+          <h1 className="text-xl sm:text-2xl lg:text-[26px] font-bold text-slate-900 dark:text-white leading-snug text-balance">
             {current.title}
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed max-w-xl">
+          <p className="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed max-w-xl">
             {current.desc}
           </p>
         </div>
 
         {/* Interactive Prototype Viewport */}
-        <div className="rounded-xl bg-slate-900 border border-slate-800 p-4 min-h-[210px] flex flex-col justify-between">
+        <div className="rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 min-h-[210px] flex flex-col justify-between transition-colors">
           <div key={`proto-${current.id}`} className="hd-slide-in space-y-3">
             {/* Prototype mini window bar */}
-            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-800/80 text-[11px] text-slate-400">
-              <div className="flex items-center gap-2 font-medium text-slate-200">
-                <current.icon className="w-3.5 h-3.5 text-blue-400 shrink-0" />
+            <div className="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-200 dark:border-slate-800/80 text-[11px] text-slate-500 dark:text-slate-400">
+              <div className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-200">
+                <current.icon className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
                 <span>{current.tabLabel}</span>
               </div>
               <span className="font-mono text-[10px] text-slate-500">
@@ -192,28 +192,28 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
             {/* Slide 1: POS Prototype */}
             {current.id === 'pos' && (
               <div className="space-y-2.5 text-xs">
-                <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
+                <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 dark:border-slate-800/60">
                   <div>
-                    <div className="font-medium text-slate-100">Samsung A54 OLED Display</div>
+                    <div className="font-medium text-slate-900 dark:text-slate-100">Samsung A54 OLED Display</div>
                     <div className="text-[11px] text-slate-500 font-mono">SKU: DP-A54 · 4 × 1,850</div>
                   </div>
-                  <div className="font-mono font-semibold text-white tabular-nums">৳ 7,400</div>
+                  <div className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">৳ 7,400</div>
                 </div>
-                <div className="flex items-center justify-between py-1.5 border-b border-slate-800/60">
+                <div className="flex items-center justify-between py-1.5 border-b border-slate-200/80 dark:border-slate-800/60">
                   <div>
-                    <div className="font-medium text-slate-100">iPhone 13 Battery Original</div>
+                    <div className="font-medium text-slate-900 dark:text-slate-100">iPhone 13 Battery Original</div>
                     <div className="text-[11px] text-slate-500 font-mono">SKU: BT-IP13 · 2 × 1,250</div>
                   </div>
-                  <div className="font-mono font-semibold text-white tabular-nums">৳ 2,500</div>
+                  <div className="font-mono font-semibold text-slate-900 dark:text-white tabular-nums">৳ 2,500</div>
                 </div>
                 <div className="flex items-center justify-between pt-1.5">
-                  <div className="inline-flex items-center gap-2 text-[11px] text-emerald-400">
+                  <div className="inline-flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-400 font-medium">
                     <Printer className="w-3.5 h-3.5" />
                     <span>{L('A4 ও ৮০মিমি প্রিন্ট প্রস্তুত', '80mm & A4 Ready', '80mm व A4 तैयार', '80mm اور A4 تیار')}</span>
                   </div>
                   <div className="text-right">
-                    <span className="text-[11px] text-slate-400 mr-2">{L('মোট:', 'Total:', 'कुल:', 'کل:')}</span>
-                    <span className="font-mono text-base font-bold text-white tabular-nums">৳ 9,900</span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400 mr-2">{L('মোট:', 'Total:', 'कुल:', 'کل:')}</span>
+                    <span className="font-mono text-base font-bold text-slate-900 dark:text-white tabular-nums">৳ 9,900</span>
                   </div>
                 </div>
               </div>
@@ -222,27 +222,27 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
             {/* Slide 2: Memo Scanner Prototype */}
             {current.id === 'memo' && (
               <div className="space-y-2.5 text-xs">
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pb-1">
-                  <span className="inline-flex items-center gap-1.5 text-emerald-400 font-medium">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pb-1">
+                  <span className="inline-flex items-center gap-1.5 text-emerald-700 dark:text-emerald-400 font-medium">
                     <ScanLine className="w-3.5 h-3.5" />
                     {L('মেমো সারি শনাক্ত হয়েছে', 'Rows Extracted Automatically', 'पंक्तियां पहचानी गईं', 'قطاریں شناخت ہو گئیں')}
                   </span>
                   <span className="font-mono">MEMO-204</span>
                 </div>
-                <div className="grid grid-cols-12 gap-2 text-[11px] text-slate-500 font-medium pb-1 border-b border-slate-800/70">
+                <div className="grid grid-cols-12 gap-2 text-[11px] text-slate-500 font-medium pb-1 border-b border-slate-200 dark:border-slate-800/70">
                   <div className="col-span-6">{L('পণ্যের নাম', 'Product', 'उत्पाद', 'پروڈکٹ')}</div>
                   <div className="col-span-2 text-right">{L('পরিমাণ', 'Qty', 'मात्रा', 'مقدار')}</div>
                   <div className="col-span-4 text-right">{L('দর / মোট', 'Rate', 'दर', 'نرخ')}</div>
                 </div>
-                <div className="grid grid-cols-12 gap-2 text-slate-200 items-center py-1">
+                <div className="grid grid-cols-12 gap-2 text-slate-800 dark:text-slate-200 items-center py-1">
                   <div className="col-span-6 truncate">Redmi Note 12 LCD</div>
                   <div className="col-span-2 text-right font-mono tabular-nums">10 pcs</div>
-                  <div className="col-span-4 text-right font-mono tabular-nums text-emerald-400">৳ 1,120</div>
+                  <div className="col-span-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">৳ 1,120</div>
                 </div>
-                <div className="grid grid-cols-12 gap-2 text-slate-200 items-center py-1">
+                <div className="grid grid-cols-12 gap-2 text-slate-800 dark:text-slate-200 items-center py-1">
                   <div className="col-span-6 truncate">Type-C Fast Charger 65W</div>
                   <div className="col-span-2 text-right font-mono tabular-nums">25 pcs</div>
-                  <div className="col-span-4 text-right font-mono tabular-nums text-emerald-400">৳ 340</div>
+                  <div className="col-span-4 text-right font-mono tabular-nums text-emerald-700 dark:text-emerald-400 font-semibold">৳ 340</div>
                 </div>
               </div>
             )}
@@ -251,25 +251,25 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
             {current.id === 'import' && (
               <div className="space-y-3 text-xs">
                 <div className="grid grid-cols-3 gap-2.5">
-                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">China (RMB)</div>
-                    <div className="font-mono font-bold text-white tabular-nums mt-0.5">¥ 4,800</div>
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">China (RMB)</div>
+                    <div className="font-mono font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">¥ 4,800</div>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">Rate · Freight</div>
-                    <div className="font-mono font-bold text-blue-400 tabular-nums mt-0.5">× 17.50</div>
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Rate · Freight</div>
+                    <div className="font-mono font-bold text-blue-600 dark:text-blue-400 tabular-nums mt-0.5">× 17.50</div>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">Landed / pc</div>
-                    <div className="font-mono font-bold text-emerald-400 tabular-nums mt-0.5">৳ 912</div>
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Landed / pc</div>
+                    <div className="font-mono font-bold text-emerald-700 dark:text-emerald-400 tabular-nums mt-0.5">৳ 912</div>
                   </div>
                 </div>
-                <div className="flex items-center justify-between text-[11px] text-slate-400 pt-1">
+                <div className="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 pt-1">
                   <span className="inline-flex items-center gap-1.5">
-                    <Package className="w-3.5 h-3.5 text-slate-400" />
+                    <Package className="w-3.5 h-3.5 text-slate-500 dark:text-slate-400" />
                     China · India · Pakistan · UAE · Local
                   </span>
-                  <span className="font-mono text-emerald-400">+28% margin</span>
+                  <span className="font-mono text-emerald-700 dark:text-emerald-400 font-semibold">+28% margin</span>
                 </div>
               </div>
             )}
@@ -278,21 +278,21 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
             {current.id === 'khata' && (
               <div className="space-y-2.5 text-xs">
                 <div className="grid grid-cols-2 gap-2.5">
-                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">{L('আজকের বিক্রি', 'Today Sales', 'आज की बिक्री', 'آج کی فروخت')}</div>
-                    <div className="font-mono text-base font-bold text-white tabular-nums mt-0.5">৳ 48,500</div>
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{L('আজকের বিক্রি', 'Today Sales', 'आज की बिक्री', 'آج کی فروخت')}</div>
+                    <div className="font-mono text-base font-bold text-slate-900 dark:text-white tabular-nums mt-0.5">৳ 48,500</div>
                   </div>
-                  <div className="p-2.5 rounded-lg bg-slate-950/80 border border-slate-800">
-                    <div className="text-[11px] text-slate-400">{L('মোট বকেয়া', 'Receivable Due', 'कुल बकाया', 'کل بقایا')}</div>
-                    <div className="font-mono text-base font-bold text-amber-400 tabular-nums mt-0.5">৳ 18,200</div>
+                  <div className="p-2.5 rounded-lg bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{L('মোট বকেয়া', 'Receivable Due', 'कुल बकाया', 'کل بقایا')}</div>
+                    <div className="font-mono text-base font-bold text-amber-600 dark:text-amber-400 tabular-nums mt-0.5">৳ 18,200</div>
                   </div>
                 </div>
-                <div className="flex items-center justify-between pt-1.5 text-[11px] text-slate-300">
+                <div className="flex items-center justify-between pt-1.5 text-[11px] text-slate-700 dark:text-slate-300">
                   <span className="inline-flex items-center gap-1.5">
-                    <CreditCard className="w-3.5 h-3.5 text-blue-400" />
+                    <CreditCard className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
                     <span>bKash · Nagad · UPI · JazzCash · Cash</span>
                   </span>
-                  <span className="text-emerald-400 font-medium">
+                  <span className="text-emerald-700 dark:text-emerald-400 font-medium">
                     {L('WhatsApp তাগাদা', 'Due Reminder', 'बकाया रिमाइंडर', 'یاددہانی')}
                   </span>
                 </div>
@@ -301,7 +301,7 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
           </div>
 
           {/* Slide Selector Tabs */}
-          <div className="grid grid-cols-4 gap-1.5 pt-4 mt-2 border-t border-slate-800/80">
+          <div className="grid grid-cols-4 gap-1.5 pt-4 mt-2 border-t border-slate-200 dark:border-slate-800/80">
             {slides.map((sl, idx) => {
               const active = idx === activeIndex;
               return (
@@ -312,7 +312,7 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
                   className={`px-2 py-1.5 rounded-lg text-[11px] font-medium whitespace-nowrap truncate transition-colors ${
                     active
                       ? 'bg-blue-600 text-white'
-                      : 'bg-slate-950/70 text-slate-400 hover:text-white hover:bg-slate-800'
+                      : 'bg-white dark:bg-slate-950/70 border border-slate-200/80 dark:border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800'
                   }`}
                 >
                   {sl.tabLabel}
@@ -324,9 +324,9 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
       </div>
 
       {/* Bottom Commercial Footer */}
-      <div className="pt-4 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
+      <div className="pt-4 border-t border-slate-200 dark:border-slate-800/80 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <div className="text-[11px] text-slate-400">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400">
             {L(
               'মাসিক ও বাৎসরিক প্ল্যান · ১৫ দিন ফ্রি ট্রায়াল',
               'Monthly & Yearly Plans · 15-Day Free Trial',
@@ -334,13 +334,13 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
               'ماہانہ اور سالانہ پلانز · 15 دن مفت ٹرائل'
             )}
           </div>
-          <div className="text-2xl font-bold font-mono tabular-nums text-white mt-0.5">
+          <div className="text-2xl font-bold font-mono tabular-nums text-slate-900 dark:text-white mt-0.5">
             {formatBdt(199)}{' '}
-            <span className="text-xs font-normal text-slate-400">
+            <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
               / {L('মাস থেকে শুরু', 'mo starting', 'माह से शुरू', 'ماہ سے شروع')}
             </span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-1">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-1">
             {L(
               `স্টার্টার ${formatBdt(199)} · প্রো ${formatBdt(yearlyFeeBdt / 10)} · মাল্টি-ব্রাঞ্চ ${formatBdt(600)} / মাস`,
               `Starter ${formatBdt(199)} · Pro ${formatBdt(yearlyFeeBdt / 10)} · Multi-Branch ${formatBdt(600)} / mo`,
@@ -353,7 +353,7 @@ export function LoginShowcase({ lang, yearlyFeeBdt, onOpenFeatures }: LoginShowc
         <button
           type="button"
           onClick={onOpenFeatures}
-          className="min-h-[40px] px-4 py-2 bg-slate-900 hover:bg-slate-800 border border-slate-700 text-white text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors"
+          className="min-h-[40px] px-4 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-900 dark:hover:bg-slate-800 border border-slate-900 dark:border-slate-700 text-white text-xs font-semibold rounded-xl whitespace-nowrap shrink-0 transition-colors"
         >
           {L('সব ফিচার ও সুবিধা দেখুন →', 'Explore All Features →', 'सभी फीचर्स देखें →', 'تمام فیچرز دیکھیں →')}
         </button>

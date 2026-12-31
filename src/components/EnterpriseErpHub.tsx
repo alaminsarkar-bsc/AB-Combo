@@ -142,28 +142,28 @@ export function EnterpriseErpHub({
       label: L('পিরিয়ড লক', 'Period Lock'),
       icon: Lock,
       badge: badges.lockedCount || undefined,
-      badgeTone: 'bg-rose-100 text-rose-800',
+      badgeTone: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
     },
     {
       id: 'pdc_bank',
       label: L('PDC ও ব্যাংক', 'PDC & Bank'),
       icon: Landmark,
       badge: badges.duePdcCount || undefined,
-      badgeTone: 'bg-amber-100 text-amber-800',
+      badgeTone: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
     },
     {
       id: 'aging_risk',
       label: L('বকেয়া ও রিস্ক', 'AR/AP Aging'),
       icon: ShieldAlert,
       badge: badges.highRiskCount || undefined,
-      badgeTone: 'bg-rose-100 text-rose-800',
+      badgeTone: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
     },
     {
       id: 'contra',
       label: L('কন্ট্রা নেটিং', 'Contra Netting'),
       icon: ArrowLeftRight,
       badge: badges.contraCount || undefined,
-      badgeTone: 'bg-indigo-100 text-indigo-800',
+      badgeTone: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
     },
     {
       id: 'valuation',
@@ -175,21 +175,21 @@ export function EnterpriseErpHub({
       label: L('FX ও LC/TT', 'FX & LC/TT'),
       icon: Globe2,
       badge: badges.openFxCount || undefined,
-      badgeTone: 'bg-sky-100 text-sky-800',
+      badgeTone: 'bg-sky-100 text-sky-800 dark:bg-sky-950/60 dark:text-sky-300',
     },
     {
       id: 'commissions',
       label: L('SR কমিশন', 'Commissions'),
       icon: Award,
       badge: badges.slabCount || undefined,
-      badgeTone: 'bg-amber-100 text-amber-800',
+      badgeTone: 'bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300',
     },
     {
       id: 'price_books',
       label: L('প্রাইস বুক ও মার্জিন', 'Price & Margin'),
       icon: Tag,
       badge: badges.ruleCount || undefined,
-      badgeTone: 'bg-emerald-100 text-emerald-800',
+      badgeTone: 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300',
     },
   ];
 
@@ -198,14 +198,16 @@ export function EnterpriseErpHub({
       {toast && (
         <div
           className={`fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-xs font-bold shadow-lg ${
-            toast.isErr ? 'bg-rose-700 text-white' : 'bg-slate-900 text-white'
+            toast.isErr
+              ? 'bg-rose-700 text-white dark:bg-rose-600'
+              : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
           }`}
         >
           {toast.msg}
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-4 text-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-4 text-white shadow-sm">
         <h3 className="text-base font-extrabold tracking-tight">
           {L('এন্টারপ্রাইজ ERP কন্ট্রোল সেন্টার (৮টি অ্যাডভান্সড মডিউল)', 'Enterprise ERP Control Center (8 Advanced Modules)')}
         </h3>
@@ -229,8 +231,8 @@ export function EnterpriseErpHub({
               onClick={() => setActive(m.id)}
               className={`flex items-center justify-between gap-2 rounded-xl border px-3 py-2.5 text-left text-xs font-bold transition ${
                 isSelected
-                  ? 'border-slate-900 bg-slate-900 text-white shadow-sm'
-                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50'
+                  ? 'border-slate-900 bg-slate-900 text-white shadow-sm dark:border-blue-500 dark:bg-blue-600 dark:text-white'
+                  : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-slate-700 dark:hover:bg-slate-800'
               }`}
             >
               <span className="flex min-w-0 items-center gap-2">
@@ -240,7 +242,9 @@ export function EnterpriseErpHub({
               {typeof m.badge === 'number' && m.badge > 0 && (
                 <span
                   className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
-                    isSelected ? 'bg-white/20 text-white' : m.badgeTone || 'bg-slate-100 text-slate-700'
+                    isSelected
+                      ? 'bg-white/20 text-white'
+                      : m.badgeTone || 'bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300'
                   }`}
                 >
                   {m.badge}

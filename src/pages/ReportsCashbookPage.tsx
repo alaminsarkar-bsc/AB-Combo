@@ -530,80 +530,111 @@ export function ReportsCashbookPage({
 
   return (
     <div className="space-y-6">
-      {/* Sub-tabs */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-1 p-1 bg-slate-200/70 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
-          <button
-            type="button"
-            onClick={() => setSubTab('cashbook')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-              subTab === 'cashbook'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <Wallet className="w-3.5 h-3.5" />
-            {L('ওয়ালেট, ক্যাশবুক ও লাভ', 'Wallets, Cashbook & P&L', 'वॉलेट, कैशबुक व लाभ-हानि', 'والٹس، کیش بک اور منافع')}
-          </button>
-          {isAdminView && (
-            <>
-              <button
-                type="button"
-                onClick={() => setSubTab('pnl')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                  subTab === 'pnl'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <PieChart className="w-3.5 h-3.5" />
-                {L('লাভ-ক্ষতি ও বাজেট', 'P&L & Budget', 'लाभ-हानि व बजट', 'نفع و نقصان اور بجٹ')}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSubTab('recurring')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                  subTab === 'recurring'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <CalendarClock className="w-3.5 h-3.5" />
-                <span>{L('মাসিক খরচ', 'Recurring Bills', 'मासिक बिल', 'ماہانہ بل')}</span>
-                {dueRecurringCount > 0 && (
-                  <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold tabular-nums leading-none">
-                    {dueRecurringCount}
-                  </span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setSubTab('partners')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                  subTab === 'partners'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
-                }`}
-              >
-                <Landmark className="w-3.5 h-3.5" />
-                <span>
-                  {L(
-                    partners.length > 0 ? `পার্টনার ও মূলধন (${partners.length})` : 'পার্টনার ও মূলধন',
-                    partners.length > 0 ? `Partners & Equity (${partners.length})` : 'Partners & Equity',
-                    partners.length > 0 ? `पार्टनर व पूँजी (${partners.length})` : 'पार्टनर व पूँजी',
-                    partners.length > 0 ? `پارٹنرز اور سرمایہ (${partners.length})` : 'پارٹنرز اور سرمایہ'
+      {/* Grouped Sub-tabs: Clean & Scannable on Mobile and Desktop */}
+      <div className="space-y-2.5">
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto] gap-2.5">
+          {/* Group 1: Accounts & Finance */}
+          <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+            <span className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0">
+              {L('হিসাব', 'Accounts')}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSubTab('cashbook')}
+              className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                subTab === 'cashbook'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+              }`}
+            >
+              <Wallet className="w-3.5 h-3.5" />
+              {L('ক্যাশবুক ও ওয়ালেট', 'Cashbook & Wallets', 'कैशबुक व वॉलेट', 'کیش بک و والٹس')}
+            </button>
+            {isAdminView && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('pnl')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                    subTab === 'pnl'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <PieChart className="w-3.5 h-3.5" />
+                  {L('লাভ-ক্ষতি ও বাজেট', 'P&L & Budget', 'लाभ-हानि व बजट', 'نفع و نقصان')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('recurring')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                    subTab === 'recurring'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <CalendarClock className="w-3.5 h-3.5" />
+                  <span>{L('মাসিক খরচ', 'Recurring Bills', 'मासिक बिल', 'ماہانہ بل')}</span>
+                  {dueRecurringCount > 0 && (
+                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold tabular-nums leading-none">
+                      {dueRecurringCount}
+                    </span>
                   )}
-                </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSubTab('partners')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
+                    subTab === 'partners'
+                      ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
+                  }`}
+                >
+                  <Landmark className="w-3.5 h-3.5" />
+                  <span>
+                    {L(
+                      partners.length > 0 ? `পার্টনার (${partners.length})` : 'পার্টনার ও মূলধন',
+                      partners.length > 0 ? `Partners (${partners.length})` : 'Partners & Equity',
+                      partners.length > 0 ? `पार्टनर (${partners.length})` : 'पार्टनर व पूँजी',
+                      partners.length > 0 ? `پارٹنرز (${partners.length})` : 'پارٹنرز'
+                    )}
+                  </span>
+                </button>
+              </>
+            )}
+          </div>
+
+          {/* Highlighted Group: Enterprise ERP (8) */}
+          {isAdminView && (
+            <div className="flex items-center p-1.5 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-xl border border-indigo-200 dark:border-indigo-900/70">
+              <button
+                type="button"
+                onClick={() => setSubTab('enterprise')}
+                className={`w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
+                  subTab === 'enterprise'
+                    ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
+                    : 'text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/40'
+                }`}
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                <span>{L('এন্টারপ্রাইজ ERP (৮)', 'Enterprise ERP (8)', 'एंटरप्राइज़ ERP (8)', 'انٹرپرائز ERP (8)')}</span>
               </button>
-            </>
+            </div>
           )}
+        </div>
+
+        {/* Group 2: Operations & Team */}
+        <div className="flex flex-wrap items-center gap-1.5 p-1.5 bg-slate-100/90 dark:bg-slate-900 rounded-xl border border-slate-200 dark:border-slate-800">
+          <span className="px-2 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 shrink-0">
+            {L('অপারেশন', 'Operations')}
+          </span>
           <button
             type="button"
             onClick={() => setSubTab('courier_cod')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'courier_cod'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <Truck className="w-3.5 h-3.5" />
@@ -614,83 +645,69 @@ export function ReportsCashbookPage({
               </span>
             )}
           </button>
-          {isAdminView && (
-            <button
-              type="button"
-              onClick={() => setSubTab('enterprise')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
-                subTab === 'enterprise'
-                  ? 'bg-slate-900 text-white shadow-xs'
-                  : 'text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/30 hover:bg-indigo-100'
-              }`}
-            >
-              <ShieldCheck className="w-3.5 h-3.5" />
-              <span>{L('এন্টারপ্রাইজ ERP (৮)', 'Enterprise ERP (8)', 'एंटरप्राइज़ ERP (8)', 'انٹرپرائز ERP (8)')}</span>
-            </button>
-          )}
           <button
             type="button"
             onClick={() => setSubTab('cash_closing')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'cash_closing'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <ClipboardCheck className="w-3.5 h-3.5" />
             {L(
-              `ডেইলি ক্যাশ ক্লোজিং (${cashClosings.length})`,
-              `Cash Closing Z-Report (${cashClosings.length})`,
-              `कैश क्लोज़िंग Z-Report (${cashClosings.length})`,
-              `کیش کلوزنگ Z-Report (${cashClosings.length})`
+              `ক্যাশ ক্লোজিং (${cashClosings.length})`,
+              `Z-Report (${cashClosings.length})`,
+              `कैश क्लोज़िंग (${cashClosings.length})`,
+              `کیش کلوزنگ (${cashClosings.length})`
             )}
           </button>
           <button
             type="button"
             onClick={() => setSubTab('attendance')}
-            className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
               subTab === 'attendance'
-                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                : 'text-slate-600 dark:text-slate-400'
+                ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
             }`}
           >
             <UserCheck className="w-3.5 h-3.5" />
-            {L('হাজিরা ও কমিশন', 'Attendance & Targets', 'उपस्थिति व लक्ष्य', 'حاضری اور کمیشن')}
+            {L('হাজিরা ও কমিশন', 'Attendance', 'उपस्थिति', 'حاضری')}
           </button>
           {isAdminView && (
             <>
               <button
                 type="button"
                 onClick={() => setSubTab('payroll')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                   subTab === 'payroll'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <Users className="w-3.5 h-3.5" />
                 {L(
-                  `স্টাফ বেতন ও অগ্রিম (${payrolls.length})`,
-                  `Staff Payroll (${payrolls.length})`,
-                  `स्टाफ वेतन व अग्रिम (${payrolls.length})`,
-                  `اسٹاف تنخواہ و ایڈوانس (${payrolls.length})`
+                  `বেতন (${payrolls.length})`,
+                  `Payroll (${payrolls.length})`,
+                  `वेतन (${payrolls.length})`,
+                  `تنخواہ (${payrolls.length})`
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => setSubTab('audit')}
-                className={`inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold rounded-lg transition-colors whitespace-nowrap ${
                   subTab === 'audit'
-                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
-                    : 'text-slate-600 dark:text-slate-400'
+                    ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs ring-1 ring-slate-200/80 dark:ring-slate-700'
+                    : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200'
                 }`}
               >
                 <Activity className="w-3.5 h-3.5" />
                 {L(
-                  `অ্যাক্টিভিটি অডিট লগ (${auditLogs.length})`,
+                  `অডিট লগ (${auditLogs.length})`,
                   `Audit Log (${auditLogs.length})`,
-                  `गतिविधि ऑडिट लॉग (${auditLogs.length})`,
-                  `سرگرمی آڈٹ لاگ (${auditLogs.length})`
+                  `ऑडिट लॉग (${auditLogs.length})`,
+                  `آڈٹ لاگ (${auditLogs.length})`
                 )}
               </button>
             </>

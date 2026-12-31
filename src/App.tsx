@@ -395,6 +395,11 @@ export default function App() {
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', darkMode);
+    document.documentElement.style.colorScheme = darkMode ? 'dark' : 'light';
+    const metaTheme = document.querySelector('meta[name="theme-color"]');
+    if (metaTheme) {
+      metaTheme.setAttribute('content', darkMode ? '#020617' : '#f8fafc');
+    }
     try {
       localStorage.setItem('hishabdesk_dark_mode', String(darkMode));
     } catch {
@@ -1071,18 +1076,34 @@ export default function App() {
                 <div className="text-xs font-semibold text-blue-600 dark:text-blue-400">
                   {L('১৫ দিনের ফ্রি ট্রায়াল', '15 Days Free Trial', '15 दिन निःशुल्क ट्रायल', '15 دن مفت ٹرائل')}
                 </div>
-                <select
-                  value={lang}
-                  onChange={(e) => setLang(e.target.value as LangCode)}
-                  aria-label="Language"
-                  className="px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200"
-                >
-                  {LANG_OPTIONS.map((opt) => (
-                    <option key={opt.code} value={opt.code}>
-                      {opt.nativeLabel}
-                    </option>
-                  ))}
-                </select>
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setDarkMode((d) => !d)}
+                    aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+                    title={darkMode ? L('লাইট মোড চালু করুন', 'Switch to Light Mode') : L('ডার্ক মোড চালু করুন', 'Switch to Dark Mode')}
+                    className="inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                  >
+                    {darkMode ? (
+                      <Sun className="w-3.5 h-3.5 text-amber-400" />
+                    ) : (
+                      <Moon className="w-3.5 h-3.5 text-slate-600" />
+                    )}
+                    <span className="hidden sm:inline">{darkMode ? L('লাইট', 'Light') : L('ডার্ক', 'Dark')}</span>
+                  </button>
+                  <select
+                    value={lang}
+                    onChange={(e) => setLang(e.target.value as LangCode)}
+                    aria-label="Language"
+                    className="px-2.5 py-1.5 text-xs font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-200"
+                  >
+                    {LANG_OPTIONS.map((opt) => (
+                      <option key={opt.code} value={opt.code}>
+                        {opt.nativeLabel}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
               <h2 className="text-xl font-bold tracking-tight text-slate-900 dark:text-white">
                 {t.signInTitle}

@@ -1832,8 +1832,8 @@ export function PosMemoPage({
             </div>
 
             {activePeriodLock && (
-              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 border border-amber-300 text-xs text-amber-900 font-semibold">
-                <Lock className="w-4 h-4 shrink-0 text-amber-700" />
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-200 font-semibold">
+                <Lock className="w-4 h-4 shrink-0 text-amber-700 dark:text-amber-400" />
                 <span>
                   {L(
                     `${activePeriodLock.monthLabel} মাস লক করা আছে — নতুন মেমো ব্লক থাকবে।`,
@@ -1851,12 +1851,12 @@ export function PosMemoPage({
             )}
 
             {pinModalFormat && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4">
-                <div className="w-full max-w-sm rounded-2xl bg-white p-5 shadow-xl">
-                  <h3 className="text-sm font-bold text-slate-900">
+              <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
+                <div className="w-full max-w-sm rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 p-5 shadow-xl">
+                  <h3 className="text-sm font-bold text-slate-900 dark:text-white">
                     {L('অ্যাডমিন ওভাররাইড পিন (Margin Guard)', 'Admin Override PIN (Margin Guard)')}
                   </h3>
-                  <p className="mt-1 text-xs text-slate-600">
+                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">
                     {L(
                       'এই বিলে লাভ নির্ধারিত মিনিমাম মার্জিনের নিচে। এগোতে অ্যাডমিন পিন দিন।',
                       'This memo is below the configured minimum margin. Enter the Admin Override PIN to proceed.'
@@ -1868,14 +1868,14 @@ export function PosMemoPage({
                     value={pinInput}
                     onChange={(e) => setPinInput(e.target.value)}
                     placeholder="••••"
-                    className="mt-3 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-bold tracking-widest"
+                    className="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2 text-sm font-bold tracking-widest"
                   />
-                  {pinError && <p className="mt-1.5 text-xs font-semibold text-rose-600">{pinError}</p>}
+                  {pinError && <p className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">{pinError}</p>}
                   <div className="mt-4 flex justify-end gap-2">
                     <button
                       type="button"
                       onClick={() => setPinModalFormat(null)}
-                      className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-bold text-slate-700"
+                      className="rounded-lg border border-slate-300 dark:border-slate-700 px-3 py-1.5 text-xs font-bold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     >
                       {L('বাতিল', 'Cancel')}
                     </button>
@@ -1891,7 +1891,7 @@ export function PosMemoPage({
                           setPinError(L('পিন সঠিক নয়', 'Incorrect override PIN'));
                         }
                       }}
-                      className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white"
+                      className="rounded-lg bg-slate-900 dark:bg-blue-600 hover:opacity-90 px-3 py-1.5 text-xs font-bold text-white"
                     >
                       {L('অনুমোদন ও বিল করুন', 'Approve & Checkout')}
                     </button>

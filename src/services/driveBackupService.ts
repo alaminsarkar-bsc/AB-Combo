@@ -35,12 +35,35 @@ const BACKUP_ARRAY_KEYS = [
   'cashClosings',
   'branches',
   'stockTransfers',
+  'stockAdjustments',
+  'stockMovements',
+  'purchaseOrders',
+  'productBundles',
+  'quotations',
+  'saleReturns',
+  'recurringExpenses',
+  'partners',
+  'partnerTransactions',
+  'courierSettlements',
+  'periodLocks',
+  'pdcCheques',
+  'contraEntries',
+  'fxContracts',
+  'commissionSlabs',
+  'priceRules',
 ] as const;
 
 export class DriveAuthExpiredError extends Error {
   constructor(message = 'Google Drive session expired. Please reconnect your Google account.') {
     super(message);
     this.name = 'DriveAuthExpiredError';
+  }
+}
+
+export class DriveApiDisabledError extends Error {
+  constructor(message = 'Google Drive API is not enabled for this app project yet.') {
+    super(message);
+    this.name = 'DriveApiDisabledError';
   }
 }
 
@@ -60,12 +83,47 @@ async function driveFetch(
 
   if (!res.ok) {
     let errText = `Google Drive request failed (${res.status})`;
+    let errReason = '';
     try {
-      const body = (await res.json()) as { error?: { message?: string } };
+      const body = (await res.json()) as {
+        error?: {
+          message?: string;
+          status?: string;
+          errors?: Array<{ reason?: string; message?: string }>;
+        };
+      };
       if (body?.error?.message) errText = body.error.message;
+      errReason = String(
+        body?.error?.errors?.[0]?.reason || body?.error?.status || ''
+      ).toLowerCase();
     } catch {
       // ignore json parse failure
     }
+
+    const lower = `${errReason} ${errText}`.toLowerCase();
+    if (
+      res.status === 403 &&
+      (lower.includes('insufficient') ||
+        lower.includes('scope') ||
+        lower.includes('invalid credentials') ||
+        lower.includes('autherror'))
+    ) {
+      clearGoogleAccessToken();
+      throw new DriveAuthExpiredError(
+        'Google Drive permission scope missing or expired. Please approve Drive access again.'
+      );
+    }
+
+    if (
+      res.status === 403 &&
+      (lower.includes('accessnotconfigured') ||
+        lower.includes('service_disabled') ||
+        lower.includes('has not been used in project') ||
+        lower.includes('api is disabled'))
+    ) {
+      throw new DriveApiDisabledError(errText);
+    }
+
     throw new Error(errText);
   }
   return res;
@@ -227,7 +285,11 @@ function mergeBackupJson(
 }
 
 function buildMasterFilename(settings: StoreSettings, orgId: string): string {
-  const safeName = settings.shopName.toLowerCase().replace(/[^a-z0-9]+/g, '_') || orgId;
+  const safeName =
+    settings.shopName
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '_')
+      .replace(/^_+|_+$/g, '') || orgId.replace(/[^a-z0-9]+/gi, '_');
   return `${safeName}_master_backup.json`;
 }
 
@@ -275,17 +337,18 @@ export async function uploadShopBackupToDrive(params: {
       },
     };
 
-    const multipartBody = [
-      `--${boundary}`,
-      'Content-Type: application/json; charset=UTF-8',
-      '',
-      JSON.stringify(metadata),
-      `--${boundary}`,
-      'Content-Type: application/json; charset=UTF-8',
-      '',
-      merged.mergedJsonString,
-      `--${boundary}--`,
-    ].join('\r\n');
+    const multipartBody = new Blob(
+      [
+        `--${boundary}\r\n`,
+        'Content-Type: application/json; charset=UTF-8\r\n\r\n',
+        JSON.stringify(metadata),
+        `\r\n--${boundary}\r\n`,
+        'Content-Type: application/json; charset=UTF-8\r\n\r\n',
+        merged.mergedJsonString,
+        `\r\n--${boundary}--`,
+      ],
+      { type: `multipart/related; boundary=${boundary}` }
+    );
 
     const updateRes = await driveFetch(
       `https://www.googleapis.com/upload/drive/v3/files/${encodeURIComponent(
@@ -325,17 +388,18 @@ export async function uploadShopBackupToDrive(params: {
     },
   };
 
-  const multipartBody = [
-    `--${boundary}`,
-    'Content-Type: application/json; charset=UTF-8',
-    '',
-    JSON.stringify(metadata),
-    `--${boundary}`,
-    'Content-Type: application/json; charset=UTF-8',
-    '',
-    merged.mergedJsonString,
-    `--${boundary}--`,
-  ].join('\r\n');
+  const multipartBody = new Blob(
+    [
+      `--${boundary}\r\n`,
+      'Content-Type: application/json; charset=UTF-8\r\n\r\n',
+      JSON.stringify(metadata),
+      `\r\n--${boundary}\r\n`,
+      'Content-Type: application/json; charset=UTF-8\r\n\r\n',
+      merged.mergedJsonString,
+      `\r\n--${boundary}--`,
+    ],
+    { type: `multipart/related; boundary=${boundary}` }
+  );
 
   const uploadRes = await driveFetch(
     'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,size,createdTime,modifiedTime,webViewLink,appProperties',

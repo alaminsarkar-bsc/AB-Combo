@@ -33,6 +33,13 @@ import {
   type BackupFallbackSnapshot,
 } from '../services/erpService';
 import { makeL } from '../i18n';
+import {
+  formatLastBackupTime,
+  getDailyBackupEnabled,
+  getLastDriveBackupAt,
+  markDriveBackupDone,
+  setDailyBackupEnabled,
+} from '../utils/dailyAutoBackup';
 import { formatUserError } from '../utils/friendlyError';
 import type { LangCode, StoreSettings } from '../types';
 
@@ -45,6 +52,7 @@ interface BackupCenterModalProps {
   settings: StoreSettings;
   onRefreshSync: () => Promise<void>;
   fallbackSnapshot?: BackupFallbackSnapshot;
+  onBackupDone?: () => void;
 }
 
 interface ReadyBackupDownload {
@@ -70,12 +78,15 @@ export function BackupCenterModal({
   settings,
   onRefreshSync,
   fallbackSnapshot,
+  onBackupDone,
 }: BackupCenterModalProps) {
   const L = makeL(lang);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Google Drive State
   const [connected, setConnected] = useState<boolean>(Boolean(getGoogleAccessToken()));
+  const [dailyEnabled, setDailyEnabled] = useState<boolean>(() => getDailyBackupEnabled(orgId));
+  const [lastBackupAt, setLastBackupAt] = useState<string | null>(() => getLastDriveBackupAt(orgId));
   const [backups, setBackups] = useState<DriveBackupFile[]>([]);
   const [loadingList, setLoadingList] = useState(false);
   const [uploadingDrive, setUploadingDrive] = useState(false);
@@ -123,12 +134,14 @@ export function BackupCenterModal({
     setConfirmMergeFile(null);
     setConfirmDeleteFile(null);
     setCopiedJson(false);
+    setDailyEnabled(getDailyBackupEnabled(orgId));
+    setLastBackupAt(getLastDriveBackupAt(orgId));
     const token = getGoogleAccessToken();
     setConnected(Boolean(token));
     if (token) {
       void loadDriveList(token);
     }
-  }, [open, loadDriveList]);
+  }, [open, orgId, loadDriveList]);
 
   useEffect(() => {
     return () => {
@@ -210,6 +223,9 @@ export function BackupCenterModal({
         )
       );
     }
+    const iso = markDriveBackupDone(orgId);
+    setLastBackupAt(iso);
+    onBackupDone?.();
     await loadDriveList(authToken);
   };
 
@@ -540,6 +556,45 @@ export function BackupCenterModal({
                   ? L('Drive সংযুক্ত', 'Drive Connected', 'Drive जुड़ा है', 'Drive منسلک')
                   : L('অনুমতি প্রয়োজন', 'Permission Needed', 'अनुमति आवश्यक', 'اجازت درکار')}
               </span>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800">
+              <div className="min-w-0">
+                <div className="text-[11px] font-semibold text-slate-800 dark:text-slate-100">
+                  {L(
+                    'দৈনিক অটো ব্যাকআপ রিমাইন্ডার',
+                    'Daily Auto-Backup Check',
+                    'दैनिक ऑटो-बैकअप जांच',
+                    'روزانہ آٹو بیک اپ چیک'
+                  )}
+                </div>
+                <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5">
+                  {L('সর্বশেষ Drive ব্যাকআপ:', 'Last Drive backup:', 'अंतिम Drive बैकअप:', 'آخری Drive بیک اپ:')}{' '}
+                  <span className="font-medium text-slate-700 dark:text-slate-300">
+                    {formatLastBackupTime(lastBackupAt, lang)}
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={dailyEnabled}
+                onClick={() => {
+                  const next = !dailyEnabled;
+                  setDailyEnabled(next);
+                  setDailyBackupEnabled(orgId, next);
+                  onBackupDone?.();
+                }}
+                className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
+                  dailyEnabled ? 'bg-blue-600' : 'bg-slate-300 dark:bg-slate-700'
+                }`}
+              >
+                <span
+                  className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                    dailyEnabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
             </div>
 
             <div className="flex flex-wrap items-center gap-2.5">

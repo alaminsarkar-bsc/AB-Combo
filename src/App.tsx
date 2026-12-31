@@ -71,7 +71,22 @@ import {
   getPlanShortLabel,
   isPaidPlan,
 } from './config/subscriptionPlans';
-import { auth, clearGoogleAccessToken, db, googleProvider } from './firebase';
+import {
+  auth,
+  clearGoogleAccessToken,
+  db,
+  getGoogleAccessToken,
+  googleProvider,
+} from './firebase';
+import {
+  findExistingShopBackup,
+  uploadShopBackupToDrive,
+} from './services/driveBackupService';
+import {
+  dismissDailyBackupToday,
+  isDailyBackupDue,
+  markDriveBackupDone,
+} from './utils/dailyAutoBackup';
 import { useBackHandler, useRootMobileBack } from './hooks/useMobileBack';
 import { formatUserError } from './utils/friendlyError';
 import {
@@ -217,6 +232,8 @@ export default function App() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [installModalOpen, setInstallModalOpen] = useState(false);
   const [driveModalOpen, setDriveModalOpen] = useState(false);
+  const [dailyBackupDue, setDailyBackupDue] = useState(false);
+  const [dailyAutoBackupDoneMsg, setDailyAutoBackupDoneMsg] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
   const [lockedDeleteOpen, setLockedDeleteOpen] = useState(false);
   const [publicInfoOpen, setPublicInfoOpen] = useState(false);
@@ -805,6 +822,84 @@ export default function App() {
       refreshAllData();
     }
   }, [authReady, canAccessWorkspace, refreshAllData]);
+
+  // Daily Google Drive Auto-Backup check: runs silently when an in-memory Drive token is active,
+  // or surfaces a slim dismissible 1-tap reminder once per day when online.
+  useEffect(() => {
+    if (!authReady || !canAccessWorkspace || !profile?.orgId) {
+      setDailyBackupDue(false);
+      return;
+    }
+    const orgId = profile.orgId;
+    let running = false;
+
+    const evaluateDailyBackup = async () => {
+      if (running) return;
+      const online = typeof navigator === 'undefined' ? true : navigator.onLine;
+      if (!online) {
+        setDailyBackupDue(false);
+        return;
+      }
+      if (!isDailyBackupDue(orgId)) {
+        setDailyBackupDue(false);
+        return;
+      }
+      const token = getGoogleAccessToken();
+      if (!token) {
+        setDailyBackupDue(true);
+        return;
+      }
+      running = true;
+      try {
+        const existing = await findExistingShopBackup(token, orgId);
+        await uploadShopBackupToDrive({
+          accessToken: token,
+          orgId,
+          settings,
+          existingFileId: existing?.id,
+          fallback: {
+            products,
+            dealers,
+            sales,
+            shipments,
+            rmaClaims,
+            ledgerEntries,
+            suppliers,
+            purchases,
+            purchaseReturns,
+            payrolls,
+            cashClosings,
+            branches,
+            stockTransfers,
+            stockAdjustments,
+            stockMovements,
+            purchaseOrders,
+            productBundles,
+          },
+        });
+        markDriveBackupDone(orgId);
+        setDailyBackupDue(false);
+        setDailyAutoBackupDoneMsg(true);
+        window.setTimeout(() => setDailyAutoBackupDoneMsg(false), 5000);
+      } catch {
+        setDailyBackupDue(true);
+      } finally {
+        running = false;
+      }
+    };
+
+    const timer = window.setTimeout(() => {
+      void evaluateDailyBackup();
+    }, 3000);
+    const onOnline = () => {
+      void evaluateDailyBackup();
+    };
+    window.addEventListener('online', onOnline);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('online', onOnline);
+    };
+  }, [authReady, canAccessWorkspace, profile?.orgId]);
 
   const handleGoogleSignIn = async () => {
     setAuthError('');
@@ -2240,6 +2335,54 @@ export default function App() {
 
         <GuideHintsContext.Provider value={guideEnabled}>
         <main className="no-print flex-1 p-3 sm:p-4 lg:p-6 pb-20 lg:pb-6 max-w-[1440px] w-full min-w-0 mx-auto overflow-x-clip">
+          {dailyAutoBackupDoneMsg && (
+            <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 flex items-center gap-2 text-xs font-medium text-emerald-800 dark:text-emerald-200">
+              <CloudUpload className="w-4 h-4 shrink-0" />
+              <span>
+                {L(
+                  'আজকের অটো Google Drive ব্যাকআপ সফলভাবে সম্পন্ন হয়েছে।',
+                  'Today’s automatic Google Drive backup completed.',
+                  'आज का ऑटो Google Drive बैकअप पूरा हुआ।',
+                  'آج کا آٹو Google Drive بیک اپ مکمل ہو گیا۔'
+                )}
+              </span>
+            </div>
+          )}
+          {dailyBackupDue && !dailyAutoBackupDoneMsg && (
+            <div className="mb-3 px-3.5 py-2.5 rounded-xl bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 flex flex-wrap items-center justify-between gap-2.5 text-xs text-blue-900 dark:text-blue-100">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <CloudUpload className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+                <span className="font-medium">
+                  {L(
+                    'আজকের Google Drive ব্যাকআপ এখনো নেওয়া হয়নি।',
+                    'Today’s Google Drive backup is pending.',
+                    'आज का Google Drive बैकअप बाकी है।',
+                    'آج کا Google Drive بیک اپ باقی ہے۔'
+                  )}
+                </span>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setDriveModalOpen(true)}
+                  className="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg whitespace-nowrap"
+                >
+                  {L('এখনই ব্যাকআপ', 'Back Up Now', 'अभी बैकअप लें', 'ابھی بیک اپ لیں')}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (profile?.orgId) dismissDailyBackupToday(profile.orgId);
+                    setDailyBackupDue(false);
+                  }}
+                  aria-label="Dismiss"
+                  className="p-1.5 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/60 text-blue-700 dark:text-blue-300"
+                >
+                  <X className="w-3.5 h-3.5" />
+                </button>
+              </div>
+            </div>
+          )}
           {(failedCollections.length > 0 || dataErrorDetail) && (
             <div className="mb-4 p-3.5 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 flex flex-wrap items-center justify-between gap-3 text-xs text-red-800 dark:text-red-200">
               <span className="font-medium break-words flex-1 min-w-[200px]">
@@ -2720,6 +2863,9 @@ export default function App() {
           stockMovements,
           purchaseOrders,
           productBundles,
+        }}
+        onBackupDone={() => {
+          setDailyBackupDue(profile?.orgId ? isDailyBackupDue(profile.orgId) : false);
         }}
       />
 

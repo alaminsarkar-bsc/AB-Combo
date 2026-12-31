@@ -29,6 +29,10 @@ import { getCategoryDemoDataset } from '../config/categoryDemoData';
 import { getPlanPrice, isPaidPlan } from '../config/subscriptionPlans';
 import { getActiveCurrencySymbol } from '../utils/format';
 import {
+  clearDeltaCacheForOrg,
+  removeDocByIdFromDeltaCache,
+} from '../utils/deltaSync';
+import {
   commitBatchOfflineSafe,
   getDocOfflineFirst,
   getDocsOfflineFirst,
@@ -116,8 +120,15 @@ export function emailToInviteId(email: string): string {
   return email.trim().toLowerCase().replace(/[^a-zA-Z0-9_-]/g, '_').slice(0, 128);
 }
 
-export function tsMillis(ts?: { toMillis?: () => number } | null): number {
-  return ts && typeof ts.toMillis === 'function' ? ts.toMillis() : 0;
+export function tsMillis(
+  ts?: { toMillis?: () => number; seconds?: number; nanoseconds?: number } | null
+): number {
+  if (!ts) return 0;
+  if (typeof ts.toMillis === 'function') return ts.toMillis();
+  if (typeof ts.seconds === 'number') {
+    return ts.seconds * 1000 + Math.floor((ts.nanoseconds || 0) / 1e6);
+  }
+  return 0;
 }
 
 export function isSuperAdminEmail(email?: string | null): boolean {
@@ -1802,6 +1813,7 @@ export async function quickAdjustProductStock(
 export async function deleteProductById(productId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'products', productId));
+    removeDocByIdFromDeltaCache('products', productId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `products/${productId}`);
   }
@@ -2876,6 +2888,7 @@ export async function saveBranch(
 export async function deleteBranch(branchId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'branches', branchId));
+    removeDocByIdFromDeltaCache('branches', branchId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `branches/${branchId}`);
   }
@@ -3420,6 +3433,7 @@ export async function saveProductBundle(
 export async function deleteProductBundle(bundleId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'product_bundles', bundleId));
+    removeDocByIdFromDeltaCache('product_bundles', bundleId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `product_bundles/${bundleId}`);
   }
@@ -3768,6 +3782,7 @@ export async function deleteDemoErpData(
       details: `Permanently deleted ${existingSnaps.length} demo/example records.`,
     });
     await batch.commit();
+    await clearDeltaCacheForOrg(orgId);
     return { deletedCount: existingSnaps.length };
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, 'delete_demo_data');
@@ -3849,6 +3864,7 @@ export async function deleteAllStoreBusinessData(
     }
 
     if (refsToDelete.length > 0) {
+      await clearDeltaCacheForOrg(orgId);
       await writeAuditLogBestEffort({
         orgId,
         actorUid: uid,
@@ -5284,6 +5300,7 @@ export async function updateQuotationStatus(
 export async function deleteQuotation(quoteId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'quotations', quoteId));
+    removeDocByIdFromDeltaCache('quotations', quoteId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `quotations/${quoteId}`);
   }
@@ -5354,6 +5371,7 @@ export async function upsertStaffAttendance(params: {
 export async function deleteStaffAttendance(attId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'staff_attendance', attId));
+    removeDocByIdFromDeltaCache('staff_attendance', attId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `staff_attendance/${attId}`);
   }
@@ -5645,6 +5663,7 @@ export async function createSaleReturnAndCreditNote(params: {
 export async function deleteSaleReturn(retId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'sale_returns', retId));
+    removeDocByIdFromDeltaCache('sale_returns', retId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `sale_returns/${retId}`);
   }
@@ -5745,6 +5764,7 @@ export async function saveRecurringExpense(
 export async function deleteRecurringExpense(recId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'recurring_expenses', recId));
+    removeDocByIdFromDeltaCache('recurring_expenses', recId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `recurring_expenses/${recId}`);
   }
@@ -5993,6 +6013,7 @@ export async function deletePartner(params: {
   });
   try {
     await batch.commit();
+    removeDocByIdFromDeltaCache('partners', partnerId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `partners/${partnerId}`);
   }
@@ -6271,6 +6292,10 @@ export async function deletePartnerTransaction(params: {
 
   try {
     await batch.commit();
+    removeDocByIdFromDeltaCache('partner_transactions', tx.id);
+    if (tx.ledgerEntryId) {
+      removeDocByIdFromDeltaCache('ledger_entries', tx.ledgerEntryId);
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `partner_transactions/${tx.id}`);
   }
@@ -6654,6 +6679,10 @@ export async function reverseCourierSettlement(params: {
 
   try {
     await batch.commit();
+    removeDocByIdFromDeltaCache('courier_settlements', settlement.id);
+    for (const ldgId of settlement.ledgerEntryIds || []) {
+      if (ldgId) removeDocByIdFromDeltaCache('ledger_entries', ldgId);
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `courier_settlements/${settlement.id}`);
   }
@@ -6975,6 +7004,10 @@ export async function deletePdcCheque(params: {
   });
   try {
     await batch.commit();
+    removeDocByIdFromDeltaCache('pdc_cheques', cheque.id);
+    if (cheque.status === 'cleared' && cheque.ledgerEntryId) {
+      removeDocByIdFromDeltaCache('ledger_entries', cheque.ledgerEntryId);
+    }
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `pdc_cheques/${cheque.id}`);
   }
@@ -7080,6 +7113,7 @@ export async function reverseContraEntry(params: {
   });
   try {
     await batch.commit();
+    removeDocByIdFromDeltaCache('contra_entries', entry.id);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `contra_entries/${entry.id}`);
   }
@@ -7176,6 +7210,7 @@ export async function saveFxContract(params: {
 export async function deleteFxContract(orgId: string, fxId: string, contractNo: string, uid: string, userName: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'fx_contracts', fxId));
+    removeDocByIdFromDeltaCache('fx_contracts', fxId);
     await writeAuditLogBestEffort({
       orgId,
       actorUid: uid,
@@ -7240,6 +7275,7 @@ export async function saveCommissionSlab(params: {
 export async function deleteCommissionSlab(slabId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'commission_slabs', slabId));
+    removeDocByIdFromDeltaCache('commission_slabs', slabId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `commission_slabs/${slabId}`);
   }
@@ -7299,6 +7335,7 @@ export async function savePriceRule(params: {
 export async function deletePriceRule(ruleId: string): Promise<void> {
   try {
     await deleteDoc(doc(db, 'price_rules', ruleId));
+    removeDocByIdFromDeltaCache('price_rules', ruleId);
   } catch (err) {
     handleFirestoreError(err, OperationType.DELETE, `price_rules/${ruleId}`);
   }

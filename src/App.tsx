@@ -98,6 +98,16 @@ import {
   requestPersistentDeviceStorage,
   saveOfflineSessionSnapshot,
 } from './utils/offlineSync';
+import {
+  clearMemoryDeltaCache,
+  COLD_COOLDOWN_MS,
+  COLD_FULL_RECONCILE_MS,
+  isCollectionInScope,
+  syncCollectionDelta,
+  WARM_COOLDOWN_MS,
+  type CollectionKey,
+  type SyncScope,
+} from './utils/deltaSync';
 import { getLangDir, LANG_OPTIONS, makeL, useT } from './i18n';
 import { DashboardPage, type NavTab } from './pages/DashboardPage';
 import { DealersPage } from './pages/DealersPage';
@@ -158,6 +168,7 @@ import {
   seedSampleErpData,
   submitShopPaymentTrx,
   syncUserProfileOnLogin,
+  tsMillis,
   YEARLY_SUBSCRIPTION_FEE_BDT,
 } from './services/erpService';
 import type {
@@ -662,8 +673,10 @@ export default function App() {
     return () => unsub();
   }, [firebaseUser, isSuperAdmin]);
 
-  const refreshAllData = useCallback(async () => {
+  const refreshAllData = useCallback(async (opts?: { forceFull?: boolean; scope?: SyncScope }) => {
     if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
+    const forceFull = Boolean(opts?.forceFull);
+    const scope: SyncScope = opts?.scope || (forceFull ? 'full' : 'boot');
     const orgId = profile.orgId;
     const isAdmin = profile.role === 'admin';
     const totalTasks = isAdmin ? 35 : 24;
@@ -691,6 +704,49 @@ export default function App() {
           setSyncProgress({ done: completedTasks, total: totalTasks });
         }
       };
+
+      const shouldLoadSettings =
+        forceFull || scope === 'full' || scope === 'boot' || scope === 'pos' || scope === 'settings';
+      const byCreatedDesc = <T extends { createdAt?: { toMillis?: () => number; seconds?: number; nanoseconds?: number } }>(a: T, b: T) =>
+        tsMillis(b.createdAt) - tsMillis(a.createdAt);
+      const byUpdatedDesc = <T extends { updatedAt?: { toMillis?: () => number; seconds?: number; nanoseconds?: number } }>(a: T, b: T) =>
+        tsMillis(b.updatedAt) - tsMillis(a.updatedAt);
+
+      const delta = <T extends { id: string }>(
+        key: CollectionKey,
+        tsField: 'updatedAt' | 'createdAt',
+        maxRows: number,
+        cooldownMs: number,
+        fullFetcher: () => Promise<T[]>,
+        sortFn: (a: T, b: T) => number,
+        fullReconcileMs?: number
+      ) =>
+        syncCollectionDelta<T>({
+          orgId,
+          key,
+          tsField,
+          maxRows,
+          forceFull,
+          inScope: isCollectionInScope(key, scope),
+          cooldownMs,
+          fullReconcileMs,
+          fullFetcher,
+          sortFn,
+        });
+
+      const deltaUsers = () =>
+        delta<UserProfile & { id: string }>(
+          'users',
+          'updatedAt',
+          100,
+          COLD_COOLDOWN_MS,
+          async () => {
+            const list = await listUsers(orgId);
+            return list.map((u) => ({ ...u, id: u.uid }));
+          },
+          (a, b) => (a.displayName || '').localeCompare(b.displayName || ''),
+          COLD_FULL_RECONCILE_MS
+        );
 
       const [
         st,
@@ -729,45 +785,47 @@ export default function App() {
         cslabs,
         prules,
       ] = await Promise.all([
-        readOrTrack<StoreSettings>(
-          'settings',
-          loadOrInitSettings(orgId, firebaseUser.uid, isAdmin),
-          { ...DEFAULT_SETTINGS, orgId, updatedBy: firebaseUser.uid }
-        ),
-        readOrTrack('products', fetchProducts(orgId), []),
-        readOrTrack('dealers', fetchDealers(orgId), []),
-        readOrTrack('sales', fetchSales(orgId), []),
-        readOrTrack('shipments', fetchShipments(orgId), []),
-        readOrTrack('rma_claims', fetchRmaClaims(orgId), []),
-        readOrTrack('ledger_entries', fetchLedgerEntries(orgId), []),
-        readOrTrack('suppliers', fetchSuppliers(orgId), []),
-        readOrTrack('purchases', fetchLocalPurchases(orgId), []),
-        isAdmin ? readOrTrack('payrolls', fetchPayrolls(orgId), []) : Promise.resolve([]),
-        isAdmin ? readOrTrack('audit_logs', fetchAuditLogs(orgId), []) : Promise.resolve([]),
-        isAdmin ? readOrTrack('users', listUsers(orgId), []) : Promise.resolve([]),
-        readOrTrack('cash_closings', fetchCashClosings(orgId), []),
-        readOrTrack('branches', fetchBranches(orgId), []),
-        readOrTrack('stock_transfers', fetchStockTransfers(orgId), []),
-        readOrTrack('purchase_returns', fetchPurchaseReturns(orgId), []),
-        readOrTrack('stock_adjustments', fetchStockAdjustments(orgId), []),
-        readOrTrack('stock_movements', fetchStockMovements(orgId), []),
-        readOrTrack('purchase_orders', fetchPurchaseOrders(orgId), []),
-        readOrTrack('product_bundles', fetchProductBundles(orgId), []),
-        readOrTrack('quotations', fetchQuotations(orgId), []),
-        readOrTrack('staff_attendance', fetchStaffAttendance(orgId), []),
-        readOrTrack('staff_targets', fetchStaffTargets(orgId), []),
-        isAdmin ? readOrTrack('expense_budgets', fetchExpenseBudgets(orgId), []) : Promise.resolve([]),
-        readOrTrack('sale_returns', fetchSaleReturns(orgId), []),
-        isAdmin ? readOrTrack('recurring_expenses', fetchRecurringExpenses(orgId), []) : Promise.resolve([]),
-        isAdmin ? readOrTrack('partners', fetchPartners(orgId), []) : Promise.resolve([]),
-        isAdmin ? readOrTrack('partner_transactions', fetchPartnerTransactions(orgId), []) : Promise.resolve([]),
-        isAdmin ? readOrTrack('courier_settlements', fetchCourierSettlements(orgId), []) : Promise.resolve([]),
-        readOrTrack('period_locks', fetchPeriodLocks(orgId), []),
-        isAdmin ? readOrTrack('pdc_cheques', fetchPdcCheques(orgId), []) : Promise.resolve([]),
-        isAdmin ? readOrTrack('contra_entries', fetchContraEntries(orgId), []) : Promise.resolve([]),
-        isAdmin ? readOrTrack('fx_contracts', fetchFxContracts(orgId), []) : Promise.resolve([]),
-        readOrTrack('commission_slabs', fetchCommissionSlabs(orgId), []),
-        readOrTrack('price_rules', fetchPriceRules(orgId), []),
+        shouldLoadSettings
+          ? readOrTrack<StoreSettings>(
+              'settings',
+              loadOrInitSettings(orgId, firebaseUser.uid, isAdmin),
+              settings
+            )
+          : readOrTrack<StoreSettings>('settings', Promise.resolve(settings), settings),
+        readOrTrack('products', delta('products', 'updatedAt', 400, 0, () => fetchProducts(orgId), byUpdatedDesc), products),
+        readOrTrack('dealers', delta('dealers', 'updatedAt', 300, 0, () => fetchDealers(orgId), (a, b) => a.name.localeCompare(b.name)), dealers),
+        readOrTrack('sales', delta('sales', 'updatedAt', 250, 0, () => fetchSales(orgId), byCreatedDesc), sales),
+        readOrTrack('shipments', delta('shipments', 'updatedAt', 120, WARM_COOLDOWN_MS, () => fetchShipments(orgId), byCreatedDesc), shipments),
+        readOrTrack('rma_claims', delta('rma_claims', 'updatedAt', 150, WARM_COOLDOWN_MS, () => fetchRmaClaims(orgId), byCreatedDesc), rmaClaims),
+        readOrTrack('ledger_entries', delta('ledger_entries', 'createdAt', 250, 0, () => fetchLedgerEntries(orgId), byCreatedDesc), ledgerEntries),
+        readOrTrack('suppliers', delta('suppliers', 'updatedAt', 200, WARM_COOLDOWN_MS, () => fetchSuppliers(orgId), (a, b) => a.shopName.localeCompare(b.shopName)), suppliers),
+        readOrTrack('purchases', delta('purchases', 'createdAt', 200, WARM_COOLDOWN_MS, () => fetchLocalPurchases(orgId), byCreatedDesc), purchases),
+        isAdmin ? readOrTrack('payrolls', delta('payrolls', 'createdAt', 200, WARM_COOLDOWN_MS, () => fetchPayrolls(orgId), byCreatedDesc), payrolls) : Promise.resolve([]),
+        isAdmin ? readOrTrack('audit_logs', delta('audit_logs', 'createdAt', 120, WARM_COOLDOWN_MS, () => fetchAuditLogs(orgId), byCreatedDesc), auditLogs) : Promise.resolve([]),
+        isAdmin ? readOrTrack('users', deltaUsers(), staffUsers.map((u) => ({ ...u, id: u.uid }))) : Promise.resolve([]),
+        readOrTrack('cash_closings', delta('cash_closings', 'createdAt', 120, WARM_COOLDOWN_MS, () => fetchCashClosings(orgId), byCreatedDesc), cashClosings),
+        readOrTrack('branches', delta('branches', 'updatedAt', 30, COLD_COOLDOWN_MS, () => fetchBranches(orgId), (a, b) => Number(b.isDefault) - Number(a.isDefault) || a.name.localeCompare(b.name), COLD_FULL_RECONCILE_MS), branches),
+        readOrTrack('stock_transfers', delta('stock_transfers', 'createdAt', 150, WARM_COOLDOWN_MS, () => fetchStockTransfers(orgId), byCreatedDesc), stockTransfers),
+        readOrTrack('purchase_returns', delta('purchase_returns', 'createdAt', 150, WARM_COOLDOWN_MS, () => fetchPurchaseReturns(orgId), byCreatedDesc), purchaseReturns),
+        readOrTrack('stock_adjustments', delta('stock_adjustments', 'createdAt', 200, WARM_COOLDOWN_MS, () => fetchStockAdjustments(orgId), byCreatedDesc), stockAdjustments),
+        readOrTrack('stock_movements', delta('stock_movements', 'createdAt', 350, 0, () => fetchStockMovements(orgId), byCreatedDesc), stockMovements),
+        readOrTrack('purchase_orders', delta('purchase_orders', 'updatedAt', 150, WARM_COOLDOWN_MS, () => fetchPurchaseOrders(orgId), byCreatedDesc), purchaseOrders),
+        readOrTrack('product_bundles', delta('product_bundles', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchProductBundles(orgId), (a, b) => a.name.localeCompare(b.name), COLD_FULL_RECONCILE_MS), productBundles),
+        readOrTrack('quotations', delta('quotations', 'updatedAt', 200, WARM_COOLDOWN_MS, () => fetchQuotations(orgId), byCreatedDesc), quotations),
+        readOrTrack('staff_attendance', delta('staff_attendance', 'createdAt', 250, WARM_COOLDOWN_MS, () => fetchStaffAttendance(orgId), (a, b) => b.date.localeCompare(a.date) || a.staffName.localeCompare(b.staffName)), staffAttendances),
+        readOrTrack('staff_targets', delta('staff_targets', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchStaffTargets(orgId), byCreatedDesc, COLD_FULL_RECONCILE_MS), staffTargets),
+        isAdmin ? readOrTrack('expense_budgets', delta('expense_budgets', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchExpenseBudgets(orgId), (a, b) => b.month.localeCompare(a.month), COLD_FULL_RECONCILE_MS), expenseBudgets) : Promise.resolve([]),
+        readOrTrack('sale_returns', delta('sale_returns', 'createdAt', 200, WARM_COOLDOWN_MS, () => fetchSaleReturns(orgId), byCreatedDesc), saleReturns),
+        isAdmin ? readOrTrack('recurring_expenses', delta('recurring_expenses', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchRecurringExpenses(orgId), byCreatedDesc, COLD_FULL_RECONCILE_MS), recurringExpenses) : Promise.resolve([]),
+        isAdmin ? readOrTrack('partners', delta('partners', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchPartners(orgId), (a, b) => (a.name || '').localeCompare(b.name || ''), COLD_FULL_RECONCILE_MS), partners) : Promise.resolve([]),
+        isAdmin ? readOrTrack('partner_transactions', delta('partner_transactions', 'createdAt', 200, COLD_COOLDOWN_MS, () => fetchPartnerTransactions(orgId), byCreatedDesc, COLD_FULL_RECONCILE_MS), partnerTransactions) : Promise.resolve([]),
+        isAdmin ? readOrTrack('courier_settlements', delta('courier_settlements', 'createdAt', 150, WARM_COOLDOWN_MS, () => fetchCourierSettlements(orgId), byCreatedDesc), courierSettlements) : Promise.resolve([]),
+        readOrTrack('period_locks', delta('period_locks', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchPeriodLocks(orgId), (a, b) => b.monthLabel.localeCompare(a.monthLabel), COLD_FULL_RECONCILE_MS), periodLocks),
+        isAdmin ? readOrTrack('pdc_cheques', delta('pdc_cheques', 'updatedAt', 150, WARM_COOLDOWN_MS, () => fetchPdcCheques(orgId), (a, b) => a.maturityDate.localeCompare(b.maturityDate)), pdcCheques) : Promise.resolve([]),
+        isAdmin ? readOrTrack('contra_entries', delta('contra_entries', 'createdAt', 150, COLD_COOLDOWN_MS, () => fetchContraEntries(orgId), byCreatedDesc, COLD_FULL_RECONCILE_MS), contraEntries) : Promise.resolve([]),
+        isAdmin ? readOrTrack('fx_contracts', delta('fx_contracts', 'updatedAt', 150, COLD_COOLDOWN_MS, () => fetchFxContracts(orgId), (a, b) => b.contractDate.localeCompare(a.contractDate), COLD_FULL_RECONCILE_MS), fxContracts) : Promise.resolve([]),
+        readOrTrack('commission_slabs', delta('commission_slabs', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchCommissionSlabs(orgId), (a, b) => a.metric.localeCompare(b.metric) || a.minAmount - b.minAmount, COLD_FULL_RECONCILE_MS), commissionSlabs),
+        readOrTrack('price_rules', delta('price_rules', 'updatedAt', 100, COLD_COOLDOWN_MS, () => fetchPriceRules(orgId), (a, b) => b.minQty - a.minQty, COLD_FULL_RECONCILE_MS), priceRules),
       ]);
       setSettings(st);
       setProducts(prod);
@@ -815,11 +873,23 @@ export default function App() {
       setDataLoading(false);
       setHasLoadedWorkspace(true);
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [firebaseUser, profile, canAccessWorkspace, lang]);
+
+  const refreshFull = useCallback(() => refreshAllData({ forceFull: true, scope: 'full' }), [refreshAllData]);
+  const refreshDashboard = useCallback(() => refreshAllData({ scope: 'dashboard' }), [refreshAllData]);
+  const refreshPos = useCallback(() => refreshAllData({ scope: 'pos' }), [refreshAllData]);
+  const refreshInventory = useCallback(() => refreshAllData({ scope: 'inventory' }), [refreshAllData]);
+  const refreshPurchases = useCallback(() => refreshAllData({ scope: 'purchases' }), [refreshAllData]);
+  const refreshShipments = useCallback(() => refreshAllData({ scope: 'shipments' }), [refreshAllData]);
+  const refreshDealers = useCallback(() => refreshAllData({ scope: 'dealers' }), [refreshAllData]);
+  const refreshRma = useCallback(() => refreshAllData({ scope: 'rma' }), [refreshAllData]);
+  const refreshReports = useCallback(() => refreshAllData({ scope: 'reports' }), [refreshAllData]);
+  const refreshSettings = useCallback(() => refreshAllData({ scope: 'settings' }), [refreshAllData]);
 
   useEffect(() => {
     if (authReady && canAccessWorkspace) {
-      refreshAllData();
+      void refreshAllData({ scope: 'boot' });
     }
   }, [authReady, canAccessWorkspace, refreshAllData]);
 
@@ -915,7 +985,7 @@ export default function App() {
       if (!firebaseUser || !profile?.active || !canAccessWorkspace) return;
       const flushed = await flushPendingOfflineWrites();
       if (flushed) {
-        await refreshAllData();
+        await refreshAllData({ scope: 'boot' });
       }
     };
     window.addEventListener('online', handleBackOnline);
@@ -973,6 +1043,7 @@ export default function App() {
   const handleSignOut = async () => {
     clearGoogleAccessToken();
     clearOfflineSessionSnapshot();
+    clearMemoryDeltaCache();
     await signOut(auth);
     resetClientWorkspaceState();
   };
@@ -980,6 +1051,7 @@ export default function App() {
   const handleAfterAccountDeleted = () => {
     clearGoogleAccessToken();
     clearOfflineSessionSnapshot();
+    clearMemoryDeltaCache();
     resetClientWorkspaceState();
   };
 
@@ -1008,7 +1080,7 @@ export default function App() {
         settings.businessType || shopTenant?.businessType
       );
       markDemoHandled(profile.orgId);
-      await refreshAllData();
+      await refreshAllData({ forceFull: true, scope: 'full' });
     } finally {
       setSeeding(false);
     }
@@ -1018,7 +1090,7 @@ export default function App() {
     if (!firebaseUser || !profile) return { deletedCount: 0 };
     const result = await deleteDemoErpData(profile.orgId, firebaseUser.uid, profile.displayName);
     markDemoHandled(profile.orgId);
-    await refreshAllData();
+    await refreshAllData({ forceFull: true, scope: 'full' });
     return result;
   };
 
@@ -1032,7 +1104,7 @@ export default function App() {
       profile.displayName
     );
     markDemoHandled(profile.orgId);
-    await refreshAllData();
+    await refreshAllData({ forceFull: true, scope: 'full' });
     return result;
   };
 
@@ -1905,7 +1977,7 @@ export default function App() {
             </div>
             <button
               type="button"
-              onClick={refreshAllData}
+              onClick={refreshFull}
               disabled={dataLoading}
               className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-slate-800/70 hover:text-white transition-colors whitespace-nowrap disabled:opacity-60"
             >
@@ -2083,7 +2155,7 @@ export default function App() {
                 type="button"
                 onClick={() => {
                   setMobileMenuOpen(false);
-                  void refreshAllData();
+                  void refreshFull();
                 }}
                 disabled={dataLoading}
                 className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 rounded-xl text-xs font-semibold disabled:opacity-60"
@@ -2248,7 +2320,7 @@ export default function App() {
             </button>
             <button
               type="button"
-              onClick={refreshAllData}
+              onClick={refreshFull}
               disabled={dataLoading}
               title="Sync Database"
               aria-label="Sync Database"
@@ -2402,7 +2474,7 @@ export default function App() {
               </span>
               <button
                 type="button"
-                onClick={refreshAllData}
+                onClick={refreshFull}
                 disabled={dataLoading}
                 className="px-3 py-1.5 bg-red-600 hover:bg-red-700 text-white font-semibold rounded-lg whitespace-nowrap shrink-0 disabled:opacity-60"
               >
@@ -2475,7 +2547,7 @@ export default function App() {
               onDeleteDemoData={handleDeleteDemoData}
               hasDemoData={hasDemoData}
               showDemoBanner={showDashboardDemoBanner}
-              onRefresh={refreshAllData}
+              onRefresh={refreshDashboard}
               onOpenPublicInfo={openPublicInfo}
               seeding={seeding}
             />
@@ -2508,7 +2580,7 @@ export default function App() {
               bundles={productBundles}
               periodLocks={periodLocks}
               priceRules={priceRules}
-              onRefresh={refreshAllData}
+              onRefresh={refreshPos}
               onPrintSale={openPrintModal}
             />
           )}
@@ -2539,7 +2611,7 @@ export default function App() {
                   ? ''
                   : profile.assignedBranchId || ''
               }
-              onRefresh={refreshAllData}
+              onRefresh={refreshInventory}
             />
           )}
 
@@ -2556,7 +2628,7 @@ export default function App() {
               purchaseReturns={purchaseReturns}
               purchaseOrders={purchaseOrders}
               defaultBranchId={(branches.find((b) => b.isDefault) || branches[0])?.id}
-              onRefresh={refreshAllData}
+              onRefresh={refreshPurchases}
             />
           )}
 
@@ -2571,7 +2643,7 @@ export default function App() {
               products={products}
               shipments={shipments}
               defaultBranchId={(branches.find((b) => b.isDefault) || branches[0])?.id}
-              onRefresh={refreshAllData}
+              onRefresh={refreshShipments}
             />
           )}
 
@@ -2588,7 +2660,7 @@ export default function App() {
               dealers={dealers}
               sales={sales}
               ledgerEntries={ledgerEntries}
-              onRefresh={refreshAllData}
+              onRefresh={refreshDealers}
               onPrintSale={(s) => openPrintModal(s, 'a4', false)}
             />
           )}
@@ -2603,7 +2675,7 @@ export default function App() {
               dealers={dealers}
               rmaClaims={rmaClaims}
               defaultBranchId={(branches.find((b) => b.isDefault) || branches[0])?.id}
-              onRefresh={refreshAllData}
+              onRefresh={refreshRma}
             />
           )}
 
@@ -2642,7 +2714,7 @@ export default function App() {
               fxContracts={fxContracts}
               commissionSlabs={commissionSlabs}
               priceRules={priceRules}
-              onRefresh={refreshAllData}
+              onRefresh={refreshReports}
             />
           )}
 
@@ -2661,7 +2733,7 @@ export default function App() {
               shopTenant={shopTenant}
               paymentConfig={paymentConfig}
               branches={branches}
-              onRefresh={refreshAllData}
+              onRefresh={refreshSettings}
               onShopUpdated={setShopTenant}
               onProfileUpdated={(updated) =>
                 setProfile((prev) =>
@@ -2844,7 +2916,7 @@ export default function App() {
         orgId={profile.orgId}
         userEmail={profile.email}
         settings={settings}
-        onRefreshSync={refreshAllData}
+        onRefreshSync={refreshFull}
         fallbackSnapshot={{
           products,
           dealers,
@@ -2881,7 +2953,7 @@ export default function App() {
         }
       />
 
-      <OfflineIndicator lang={lang} onSyncRefresh={refreshAllData} />
+      <OfflineIndicator lang={lang} onSyncRefresh={refreshDashboard} />
       {backExitToast}
     </div>
   );

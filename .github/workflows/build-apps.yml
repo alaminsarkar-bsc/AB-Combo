@@ -97,6 +97,7 @@ jobs:
         shell: bash
         env:
           APP_SEMVER: ${{ needs.prepare-version.outputs.semver_version }}
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
         run: |
           npm install --legacy-peer-deps --no-save --no-audit --no-fund electron electron-builder rcedit@3.1.0
           node <<'EOF'
@@ -108,10 +109,14 @@ jobs:
           pkg.version = process.env.APP_SEMVER || '26.1.0';
           pkg.description = 'HishabDesk Commercial Cloud ERP by RaheeliTbd';
           pkg.author = 'Al Amin Hardware Academy';
+          // Web assets are already bundled in dist/; electron/main.cjs only uses Node built-ins.
+          pkg.dependencies = {};
           pkg.build = {
             appId: 'com.raheelitbd.hishabdesk',
             productName: 'HishabDesk',
             electronVersion,
+            npmRebuild: false,
+            buildDependenciesFromSource: false,
             directories: { output: 'release-win' },
             afterPack: './electron/afterPack.cjs',
             files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png', 'public/icon.ico'],
@@ -119,7 +124,12 @@ jobs:
               { from: 'public/icon.ico', to: 'icon.ico' },
               { from: 'public/pwa-512x512.png', to: 'icon.png' }
             ],
-            win: { target: ['nsis'], signAndEditExecutable: true, icon: './public/icon.ico', artifactName: 'HishabDesk-Setup-${version}.${ext}' },
+            win: {
+              target: ['nsis'],
+              signAndEditExecutable: false,
+              icon: './public/icon.ico',
+              artifactName: 'HishabDesk-Setup-${version}.${ext}'
+            },
             nsis: {
               oneClick: false,
               allowToChangeInstallationDirectory: true,
@@ -135,7 +145,8 @@ jobs:
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
           console.log('Configured electron-builder with version', pkg.version, 'and electron', electronVersion);
           EOF
-          npx electron-builder --win --x64
+          npx electron-builder --win --x64 --publish never
+          ls -lh release-win/
 
       - name: Upload Windows EXE artifacts
         uses: actions/upload-artifact@v4

@@ -98,10 +98,11 @@ jobs:
         env:
           APP_SEMVER: ${{ needs.prepare-version.outputs.semver_version }}
         run: |
-          npm install --no-save electron electron-builder rcedit@3.1.0
+          npm install --legacy-peer-deps --no-save --no-audit --no-fund electron electron-builder rcedit@3.1.0
           node <<'EOF'
           const fs = require('fs');
           const pkg = JSON.parse(fs.readFileSync('package.json', 'utf8'));
+          const electronVersion = require('./node_modules/electron/package.json').version;
           pkg.main = 'electron/main.cjs';
           pkg.name = 'hishabdesk';
           pkg.version = process.env.APP_SEMVER || '26.1.0';
@@ -110,6 +111,7 @@ jobs:
           pkg.build = {
             appId: 'com.raheelitbd.hishabdesk',
             productName: 'HishabDesk',
+            electronVersion,
             directories: { output: 'release-win' },
             afterPack: './electron/afterPack.cjs',
             files: ['dist/**/*', 'electron/**/*', 'public/pwa-512x512.png', 'public/icon.ico'],
@@ -131,6 +133,7 @@ jobs:
             }
           };
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2));
+          console.log('Configured electron-builder with version', pkg.version, 'and electron', electronVersion);
           EOF
           npx electron-builder --win --x64
 
@@ -172,19 +175,23 @@ jobs:
           APP_DISPLAY_VER: ${{ needs.prepare-version.outputs.display_version }}
           APP_ANDROID_CODE: ${{ needs.prepare-version.outputs.android_code }}
         run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/android
+          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
+          rm -f capacitor.config.json capacitor.config.ts
+          rm -rf android
           npx cap init "HishabDesk" "com.raheelitbd.hishabdesk" --web-dir dist
           npx cap add android
-          node -e "
-            const fs = require('fs');
-            const p = 'android/app/build.gradle';
-            let g = fs.readFileSync(p, 'utf8');
-            g = g.replace(/versionCode\s+\d+/, 'versionCode ' + process.env.APP_ANDROID_CODE);
-            g = g.replace(/versionName\s+\"[^\"]+\"/, 'versionName \"' + process.env.APP_DISPLAY_VER + '\"');
-            fs.writeFileSync(p, g);
-          "
+          node <<'EOF'
+          const fs = require('fs');
+          const p = 'android/app/build.gradle';
+          let g = fs.readFileSync(p, 'utf8');
+          g = g.replace(/versionCode\s+\d+/, 'versionCode ' + process.env.APP_ANDROID_CODE);
+          g = g.replace(/versionName\s+"[^"]+"/, 'versionName "' + process.env.APP_DISPLAY_VER + '"');
+          fs.writeFileSync(p, g);
+          const match = g.match(/versionCode\s+\d+|versionName\s+"[^"]+"/g);
+          console.log('Patched build.gradle:', match);
+          EOF
           npx cap copy android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug
+          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../HishabDesk-Android.apk
 
       - name: Upload Android APK artifact

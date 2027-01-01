@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { makeL, useT } from '../i18n';
+import { DashboardCharts } from '../components/DashboardCharts';
 import type { PublicInfoTab } from '../components/PublicInfoCenter';
 import { getPresetLabel, type BusinessPreset } from '../config/businessPresets';
 import { computeWalletBalances, markDealerReminded } from '../services/erpService';
@@ -370,6 +371,16 @@ export function DashboardPage({
           </div>
         </div>
       </div>
+
+      {/* Interactive Analytics Graphs: Sales/Profit/Expense Trend + Donut Circle Chart + P&L Bars */}
+      <DashboardCharts
+        lang={lang}
+        isAdminView={isAdminView}
+        products={products}
+        dealers={dealers}
+        sales={sales}
+        ledgerEntries={ledgerEntries}
+      />
 
       {/* Live Wallet Balances Strip */}
       <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 sm:p-4 space-y-2">

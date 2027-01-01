@@ -3710,6 +3710,7 @@ export async function seedSampleErpData(
     });
 
     await batch.commit();
+    await clearDeltaCacheForOrg(orgId);
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, 'seed_sample_data');
   }

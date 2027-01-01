@@ -1495,6 +1495,7 @@ export default function App() {
           setProfile(newProf);
           setShopTenant(shop);
           setActiveTab('dashboard');
+          setHasLoadedWorkspace(false);
         }}
         onStaffJoined={(newProf) => {
           setProfile(newProf);

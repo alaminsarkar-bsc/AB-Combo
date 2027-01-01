@@ -948,10 +948,20 @@ export function SettingsUsersPage({
                 type="button"
                 onClick={async () => {
                   setDemoActionMsg('');
-                  await onSeedDemo();
-                  setDemoActionMsg(
-                    L('উদাহরণ / ডেমো ডাটা লোড হয়েছে।', 'Sample / demo business data loaded.', 'नमूना / डेमो डेटा लोड हो गया।', 'نمونہ / ڈیمو ڈیٹا لوڈ ہو گیا۔')
-                  );
+                  try {
+                    await onSeedDemo();
+                    setDemoActionMsg(
+                      L('উদাহরণ / ডেমো ডাটা লোড হয়েছে।', 'Sample / demo business data loaded.', 'नमूना / डेमो डेटा लोड हो गया।', 'نمونہ / ڈیمو ڈیٹا لوڈ ہو گیا۔')
+                    );
+                  } catch (err) {
+                    setDemoActionMsg(
+                      formatUserError(
+                        err,
+                        lang,
+                        L('ডেমো ডাটা লোড করা যায়নি।', 'Failed to load demo data.', 'डेमो डेटा लोड नहीं हो सका।', 'ڈیمو ڈیٹا لوڈ نہیں ہو سکا۔')
+                      )
+                    );
+                  }
                 }}
                 disabled={seeding || deletingDemo}
                 className="inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold bg-slate-900 dark:bg-blue-600 text-white rounded-lg disabled:opacity-50"

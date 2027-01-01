@@ -703,12 +703,12 @@ export const TAB_MANUALS: Record<NavTab, TabManualEntry> = {
         benefitEn: 'Uninterrupted billing during outages and effortless latest-version updates.',
       },
       {
-        buttonBn: 'ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক অ্যাপ লক (WebAuthn)',
-        buttonEn: 'Fingerprint / Biometric App Lock (WebAuthn)',
-        howToBn: 'প্রথমবার Gmail দিয়ে লগইন করুন যাতে ক্লাউড সিঙ্ক ও Google Drive ব্যাকআপ চালু থাকে। এরপর Settings → Team & Profile ট্যাবে গিয়ে "Enable Fingerprint Lock" চাপুন এবং অটো-লক সময় (অ্যাপ ওপেন / ৫ মিঃ / ১৫ মিঃ) বেছে নিন। পরের বার অ্যাপ খুললেই বা সাইডবারের "Lock ERP" বাটনে চাপলে সরাসরি ফিঙ্গারপ্রিন্ট/ফেস আনলক/Windows Hello দিয়ে ঢুকতে পারবেন।',
-        howToEn: 'Sign in first with Gmail so cloud sync & Google Drive backups remain active. Then open Settings → Team & Profile, tap "Enable Fingerprint Lock", and pick an auto-lock timer (App Open / 5m / 15m). Next time you reopen or tap "Lock ERP", unlock directly using Fingerprint, Face Unlock, or Windows Hello.',
-        benefitBn: 'আসল ফিঙ্গারপ্রিন্ট ডাটা কখনো ফোনের/পিসির হার্ডওয়্যার চিপ ছেড়ে কোনো সার্ভারে যায় না; পাশাপাশি Gmail ব্যাকআপ ১০০% সুরক্ষিত থাকে এবং প্রয়োজনে "Use Gmail Instead" দিয়ে নিরাপদে বের হওয়া যায়।',
-        benefitEn: 'Raw biometric data never leaves your device hardware chip, while Gmail backup and safe Gmail sign-out recovery remain always available.',
+        buttonBn: 'Passkey, ফিঙ্গারপ্রিন্ট ও ৪/৬ ডিজিট Firebase PIN',
+        buttonEn: 'Passkey, Fingerprint & 4/6-Digit Firebase PIN',
+        howToBn: 'প্রথমবার Gmail দিয়ে লগইন করুন যাতে ক্লাউড সিঙ্ক ও Google Drive ব্যাকআপ সচল থাকে। চাইলে প্রথম লগইনের পপআপে বা Settings → Team & Profile ট্যাবে গিয়ে ঐচ্ছিক ৪/৬ ডিজিট পিন (Firebase-এ হ্যাশ হিসেবে সংরক্ষিত) অথবা Passkey / ফিঙ্গারপ্রিন্ট যুক্ত করুন। পিন ভুলে গেলে লক স্ক্রিনেই "Forgot PIN? Verify with Gmail" চাপুন — আসল Gmail যাচাই হলেই নতুন পিন সেট করা যাবে। (ফিঙ্গারপ্রিন্ট/Passkey অবশ্যই লাইভ HTTPS লিংকে বা নতুন ট্যাবে চালু করবেন।)',
+        howToEn: 'Sign in first with Gmail for cloud sync & Drive backups. Optionally set a 4/6-digit PIN (PBKDF2-SHA256 hashed in Firebase) and/or add a WebAuthn Passkey/Fingerprint inside Settings → Team & Profile. Forgot your PIN? Tap "Forgot PIN? Verify with Gmail" on the lock screen to re-verify ownership and set a new PIN. (Enroll Passkey/Fingerprint on the live HTTPS URL or outside preview frames.)',
+        benefitBn: 'আসল ফিঙ্গারপ্রিন্ট কখনোই সার্ভারে যায় না, পিন Firebase-এ নিরাপদ হ্যাশ হিসেবে থাকে এবং Gmail ভেরিফিকেশন দিয়ে যেকোনো সময় অ্যাকাউন্ট রিকভারি নিশ্চিত থাকে।',
+        benefitEn: 'Raw biometrics never leave your device chip, PINs stay safely hashed in Firebase, and live Gmail verification protects account recovery.',
       },
       {
         buttonBn: 'ডেমো ডাটা মুছুন / রিসেট',

@@ -111,6 +111,7 @@ import {
 import { REFERRAL_COMMISSION_RATE } from '../utils/digitalMemo';
 import { formatUserError } from '../utils/friendlyError';
 import { compressProfileImageFile } from '../utils/profileImage';
+import type { UserSecurityRecord } from '../services/userSecurityService';
 
 interface SettingsUsersPageProps {
   lang: LangCode;
@@ -138,6 +139,8 @@ interface SettingsUsersPageProps {
   onOpenDriveBackup?: () => void;
   onOpenHelpDesk?: () => void;
   onAccountDeleted?: () => void;
+  security?: UserSecurityRecord | null;
+  onSecurityUpdated?: (next: UserSecurityRecord) => void;
   onBiometricChanged?: (enabled: boolean) => void;
   onLockNow?: () => void;
 }
@@ -168,6 +171,8 @@ export function SettingsUsersPage({
   onOpenDriveBackup,
   onOpenHelpDesk,
   onAccountDeleted,
+  security = null,
+  onSecurityUpdated,
   onBiometricChanged,
   onLockNow,
 }: SettingsUsersPageProps) {
@@ -1420,6 +1425,8 @@ export function SettingsUsersPage({
               uid={uid}
               email={profile.email}
               displayName={profile.displayName}
+              security={security}
+              onSecurityUpdated={onSecurityUpdated}
               onChanged={onBiometricChanged}
               onLockNow={onLockNow}
             />

@@ -1951,5 +1951,46 @@ service cloud.firestore {
         && incoming().updatedAt == request.time;
       allow delete: if isValidId(ruleId) && (isOrgAdmin(resource.data.orgId) || isShopOwner(resource.data.orgId));
     }
+
+    function isValidUserSecurity(data) {
+      return data.keys().hasAll(['uid', 'pinEnabled', 'pinLength', 'pinSalt', 'pinHash', 'pinPromptDismissed', 'autoLockMinutes', 'passkeys', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'pinEnabled', 'pinLength', 'pinSalt', 'pinHash', 'pinPromptDismissed', 'pinUpdatedAt', 'autoLockMinutes', 'passkeys', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.pinEnabled is bool
+        && data.pinLength is int && data.pinLength in [0, 4, 6]
+        && data.pinSalt is string && data.pinSalt.size() <= 64
+        && data.pinHash is string && data.pinHash.size() <= 128
+        && (!data.pinEnabled || (data.pinLength in [4, 6] && data.pinSalt.size() >= 16 && data.pinHash.size() >= 32))
+        && data.pinPromptDismissed is bool
+        && (!('pinUpdatedAt' in data) || data.pinUpdatedAt is timestamp)
+        && data.autoLockMinutes is int && data.autoLockMinutes in [0, 5, 15]
+        && data.passkeys is list && data.passkeys.size() <= 10
+        && (data.passkeys.size() == 0 || (
+          data.passkeys[0] is map
+          && data.passkeys[0].keys().hasAll(['id', 'deviceLabel', 'createdAt'])
+          && data.passkeys[0].id is string && data.passkeys[0].id.size() >= 8 && data.passkeys[0].id.size() <= 512
+          && data.passkeys[0].deviceLabel is string && data.passkeys[0].deviceLabel.size() <= 80
+          && data.passkeys[0].createdAt is string && data.passkeys[0].createdAt.size() <= 40
+        ))
+        && data.updatedAt is timestamp;
+    }
+
+    match /userSecurity/{userId} {
+      allow get: if isValidId(userId) && isVerifiedEmail() && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isValidId(userId)
+        && isVerifiedEmail()
+        && request.auth.uid == userId
+        && isValidUserSecurity(incoming())
+        && incoming().uid == userId
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(userId)
+        && isVerifiedEmail()
+        && request.auth.uid == userId
+        && isValidUserSecurity(incoming())
+        && incoming().uid == existing().uid
+        && incoming().updatedAt == request.time;
+      allow delete: if isValidId(userId) && isVerifiedEmail() && request.auth.uid == userId;
+    }
   }
 }

@@ -75,6 +75,24 @@
       },
       "required": ["uid", "email", "displayName", "role", "active", "orgId", "createdAt", "updatedAt"]
     },
+    "UserSecurity": {
+      "title": "UserSecurity",
+      "description": "Self-only personal security settings: salted PBKDF2-SHA256 4/6-digit PIN hash and WebAuthn passkey public credential IDs (never raw biometrics).",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "pinEnabled": { "type": "boolean" },
+        "pinLength": { "type": "integer", "enum": [0, 4, 6] },
+        "pinSalt": { "type": "string", "maxLength": 64 },
+        "pinHash": { "type": "string", "maxLength": 128 },
+        "pinPromptDismissed": { "type": "boolean" },
+        "pinUpdatedAt": { "type": "string", "format": "date-time" },
+        "autoLockMinutes": { "type": "integer", "enum": [0, 5, 15] },
+        "passkeys": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "pinEnabled", "pinLength", "pinSalt", "pinHash", "pinPromptDismissed", "autoLockMinutes", "passkeys", "updatedAt"]
+    },
     "AdminMarker": {
       "title": "AdminMarker",
       "description": "Trusted marker document granting admin privileges to a user UID within a shop.",
@@ -667,6 +685,10 @@
     "/product_bundles/{bundleId}": {
       "schema": { "$ref": "#/entities/ProductBundle" },
       "description": "Combo product bundles and kits per shop."
+    },
+    "/userSecurity/{userId}": {
+      "schema": { "$ref": "#/entities/UserSecurity" },
+      "description": "Self-only personal security PIN hash and WebAuthn passkey public metadata."
     }
   }
 }

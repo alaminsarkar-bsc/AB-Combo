@@ -2864,6 +2864,7 @@ export function InventoryPage({
         open={showLabels}
         products={labelProducts}
         shopName={shopName}
+        lang={lang}
         onClose={() => setShowLabels(false)}
       />
 

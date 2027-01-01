@@ -1,7 +1,8 @@
-import { Bluetooth, MessageCircle, Printer, Receipt, ShieldCheck, Truck, X } from 'lucide-react';
+import { Bluetooth, Check, MessageCircle, Printer, QrCode, Receipt, ScanBarcode, ShieldCheck, SlidersHorizontal, Truck, X } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useEffect, useMemo, useState } from 'react';
-import type { Product, SaleMemo, StoreSettings } from '../types';
+import { makeL } from '../i18n';
+import type { LangCode, Product, SaleMemo, StoreSettings } from '../types';
 import {
   buildEscPosReceipt,
   buildEscPosTestPage,
@@ -911,9 +912,194 @@ export function PrintMemoModal({
   );
 }
 
+type LabelTemplateId =
+  | 'thermal_50x30'
+  | 'thermal_40x30'
+  | 'thermal_38x25'
+  | 'thermal_60x40'
+  | 'thermal_80_single'
+  | 'thermal_80_2up'
+  | 'a4_2col'
+  | 'a4_3col'
+  | 'a4_4col';
+
+type LabelBorderStyle = 'dashed' | 'solid' | 'none';
+type LabelSymbology = 'code128' | 'qr';
+type BarcodeDensity = 'compact' | 'standard' | 'tall';
+
+interface LabelTemplateSpec {
+  id: LabelTemplateId;
+  group: 'thermal' | 'a4';
+  labelBn: string;
+  labelEn: string;
+  pageCss: string;
+  gridClass: string;
+  sheetClass: string;
+  cardWidthClass: string;
+  isRollSingle?: boolean;
+  defaultBorder: LabelBorderStyle;
+  barcodeH: Record<BarcodeDensity, number>;
+  barcodeW: number;
+  qrSize: number;
+  fontSize: number;
+  maxWidthNote: string;
+}
+
+const LABEL_TEMPLATES: LabelTemplateSpec[] = [
+  {
+    id: 'thermal_50x30',
+    group: 'thermal',
+    labelBn: 'থার্মাল ৫০×৩০ মিমি (১টি করে · জনপ্রিয়)',
+    labelEn: 'Thermal 50×30mm (1-Up Roll · Popular)',
+    pageCss: '@media print { @page { size: 50mm 30mm; margin: 1mm; } }',
+    gridClass: 'flex flex-wrap justify-center gap-3 print:block print:gap-0',
+    sheetClass: 'max-w-[210mm] bg-slate-100/70 print:bg-white p-4 print:p-0',
+    cardWidthClass: 'w-[50mm] min-h-[28mm] print:w-[48mm] print:h-[28mm] print:page-break-after-always',
+    isRollSingle: true,
+    defaultBorder: 'none',
+    barcodeH: { compact: 22, standard: 28, tall: 34 },
+    barcodeW: 1.15,
+    qrSize: 46,
+    fontSize: 8,
+    maxWidthNote: '50×30mm',
+  },
+  {
+    id: 'thermal_40x30',
+    group: 'thermal',
+    labelBn: 'থার্মাল ৪০×৩০ মিমি (১টি করে)',
+    labelEn: 'Thermal 40×30mm (1-Up Roll)',
+    pageCss: '@media print { @page { size: 40mm 30mm; margin: 1mm; } }',
+    gridClass: 'flex flex-wrap justify-center gap-3 print:block print:gap-0',
+    sheetClass: 'max-w-[210mm] bg-slate-100/70 print:bg-white p-4 print:p-0',
+    cardWidthClass: 'w-[40mm] min-h-[28mm] print:w-[38mm] print:h-[28mm] print:page-break-after-always',
+    isRollSingle: true,
+    defaultBorder: 'none',
+    barcodeH: { compact: 20, standard: 26, tall: 32 },
+    barcodeW: 1.0,
+    qrSize: 42,
+    fontSize: 7.5,
+    maxWidthNote: '40×30mm',
+  },
+  {
+    id: 'thermal_38x25',
+    group: 'thermal',
+    labelBn: 'থার্মাল ৩৮×২৫ মিমি (মিনি / গহনা / পার্টস)',
+    labelEn: 'Thermal 38×25mm (Mini / Parts)',
+    pageCss: '@media print { @page { size: 38mm 25mm; margin: 0.8mm; } }',
+    gridClass: 'flex flex-wrap justify-center gap-3 print:block print:gap-0',
+    sheetClass: 'max-w-[210mm] bg-slate-100/70 print:bg-white p-4 print:p-0',
+    cardWidthClass: 'w-[38mm] min-h-[23.4mm] print:w-[36.4mm] print:h-[23.4mm] print:page-break-after-always',
+    isRollSingle: true,
+    defaultBorder: 'none',
+    barcodeH: { compact: 18, standard: 22, tall: 26 },
+    barcodeW: 0.95,
+    qrSize: 36,
+    fontSize: 7,
+    maxWidthNote: '38×25mm',
+  },
+  {
+    id: 'thermal_60x40',
+    group: 'thermal',
+    labelBn: 'থার্মাল ৬০×৪০ মিমি (বড় বক্স / কার্টন)',
+    labelEn: 'Thermal 60×40mm (Large Box / Carton)',
+    pageCss: '@media print { @page { size: 60mm 40mm; margin: 1.5mm; } }',
+    gridClass: 'flex flex-wrap justify-center gap-3 print:block print:gap-0',
+    sheetClass: 'max-w-[210mm] bg-slate-100/70 print:bg-white p-4 print:p-0',
+    cardWidthClass: 'w-[60mm] min-h-[37mm] print:w-[57mm] print:h-[37mm] print:page-break-after-always',
+    isRollSingle: true,
+    defaultBorder: 'none',
+    barcodeH: { compact: 28, standard: 36, tall: 46 },
+    barcodeW: 1.35,
+    qrSize: 56,
+    fontSize: 9.5,
+    maxWidthNote: '60×40mm',
+  },
+  {
+    id: 'thermal_80_single',
+    group: 'thermal',
+    labelBn: 'থার্মাল ৮০ মিমি রোল (নিচে নিচে ১টি করে)',
+    labelEn: 'Thermal 80mm Roll (1 per Row)',
+    pageCss: '@media print { @page { size: 80mm auto; margin: 2mm; } }',
+    gridClass: 'flex flex-col items-center gap-2 print:gap-1.5',
+    sheetClass: 'max-w-[80mm] bg-white p-2 print:p-0',
+    cardWidthClass: 'w-full',
+    defaultBorder: 'dashed',
+    barcodeH: { compact: 28, standard: 36, tall: 46 },
+    barcodeW: 1.45,
+    qrSize: 56,
+    fontSize: 9.5,
+    maxWidthNote: '80mm 1-Up',
+  },
+  {
+    id: 'thermal_80_2up',
+    group: 'thermal',
+    labelBn: 'থার্মাল ৮০ মিমি রোল (পাশাপাশি ২টি)',
+    labelEn: 'Thermal 80mm Roll (2-Up Across)',
+    pageCss: '@media print { @page { size: 80mm auto; margin: 1.5mm; } }',
+    gridClass: 'grid grid-cols-2 gap-1.5 print:grid-cols-2 print:gap-1',
+    sheetClass: 'max-w-[80mm] bg-white p-1.5 print:p-0',
+    cardWidthClass: 'w-full',
+    defaultBorder: 'dashed',
+    barcodeH: { compact: 22, standard: 28, tall: 34 },
+    barcodeW: 1.0,
+    qrSize: 40,
+    fontSize: 8,
+    maxWidthNote: '80mm 2-Up',
+  },
+  {
+    id: 'a4_3col',
+    group: 'a4',
+    labelBn: 'A4 স্টিকার শিট (৩ কলাম · স্ট্যান্ডার্ড)',
+    labelEn: 'A4 Sheet (3 Columns · Standard)',
+    pageCss: '@media print { @page { size: A4 portrait; margin: 6mm; } }',
+    gridClass: 'grid grid-cols-2 sm:grid-cols-3 gap-2.5 print:grid-cols-3 print:gap-2',
+    sheetClass: 'max-w-[210mm] bg-white p-4 print:p-0',
+    cardWidthClass: 'w-full',
+    defaultBorder: 'dashed',
+    barcodeH: { compact: 24, standard: 32, tall: 42 },
+    barcodeW: 1.25,
+    qrSize: 50,
+    fontSize: 9,
+    maxWidthNote: 'A4 · 3 Col',
+  },
+  {
+    id: 'a4_4col',
+    group: 'a4',
+    labelBn: 'A4 স্টিকার শিট (৪ কলাম · বেশি সংখ্যা)',
+    labelEn: 'A4 Sheet (4 Columns · Compact)',
+    pageCss: '@media print { @page { size: A4 portrait; margin: 5mm; } }',
+    gridClass: 'grid grid-cols-2 sm:grid-cols-4 gap-2 print:grid-cols-4 print:gap-1.5',
+    sheetClass: 'max-w-[210mm] bg-white p-3 print:p-0',
+    cardWidthClass: 'w-full',
+    defaultBorder: 'dashed',
+    barcodeH: { compact: 20, standard: 26, tall: 34 },
+    barcodeW: 1.05,
+    qrSize: 42,
+    fontSize: 8,
+    maxWidthNote: 'A4 · 4 Col',
+  },
+  {
+    id: 'a4_2col',
+    group: 'a4',
+    labelBn: 'A4 স্টিকার শিট (২ কলাম · বড় লেবেল)',
+    labelEn: 'A4 Sheet (2 Columns · Large)',
+    pageCss: '@media print { @page { size: A4 portrait; margin: 7mm; } }',
+    gridClass: 'grid grid-cols-1 sm:grid-cols-2 gap-3 print:grid-cols-2 print:gap-2.5',
+    sheetClass: 'max-w-[210mm] bg-white p-5 print:p-0',
+    cardWidthClass: 'w-full',
+    defaultBorder: 'dashed',
+    barcodeH: { compact: 32, standard: 42, tall: 54 },
+    barcodeW: 1.55,
+    qrSize: 64,
+    fontSize: 10.5,
+    maxWidthNote: 'A4 · 2 Col',
+  },
+];
+
 interface PrintBarcodeLabelsModalProps {
   products: Product[];
   shopName?: string;
+  lang?: LangCode;
   open: boolean;
   onClose: () => void;
 }
@@ -921,86 +1107,497 @@ interface PrintBarcodeLabelsModalProps {
 export function PrintBarcodeLabelsModal({
   products,
   shopName,
+  lang = 'bn',
   open,
   onClose,
 }: PrintBarcodeLabelsModalProps) {
-  const [copiesPerItem, setCopiesPerItem] = useState(2);
+  const L = makeL(lang);
+  const [templateId, setTemplateId] = useState<LabelTemplateId>('a4_3col');
+  const [copiesPerItem, setCopiesPerItem] = useState(1);
+  const [perSkuCounts, setPerSkuCounts] = useState<Record<string, number>>({});
+  const [customCountsOpen, setCustomCountsOpen] = useState(false);
+  const [skipSlots, setSkipSlots] = useState(0);
+  const [symbology, setSymbology] = useState<LabelSymbology>('code128');
+  const [borderStyle, setBorderStyle] = useState<LabelBorderStyle>('dashed');
+  const [density, setDensity] = useState<BarcodeDensity>('standard');
+
+  const [showShopName, setShowShopName] = useState(true);
+  const [showProductName, setShowProductName] = useState(true);
+  const [showMeta, setShowMeta] = useState(true);
+  const [showSku, setShowSku] = useState(false);
+  const [showDigits, setShowDigits] = useState(true);
+  const [showRetail, setShowRetail] = useState(true);
+  const [showWholesale, setShowWholesale] = useState(false);
+  const [mrpPrefix, setMrpPrefix] = useState(false);
+
   useBackHandler(open, onClose);
+
+  useEffect(() => {
+    if (open) {
+      setPerSkuCounts({});
+      setSkipSlots(0);
+    }
+  }, [open, products]);
+
+  const activeTemplate = useMemo(
+    () => LABEL_TEMPLATES.find((t) => t.id === templateId) || LABEL_TEMPLATES[6],
+    [templateId]
+  );
+
+  const handleSelectTemplate = (id: LabelTemplateId) => {
+    setTemplateId(id);
+    const tpl = LABEL_TEMPLATES.find((t) => t.id === id);
+    if (tpl) {
+      setBorderStyle(tpl.defaultBorder);
+      if (tpl.group === 'thermal') setSkipSlots(0);
+    }
+  };
+
+  const applyGlobalCopies = (qty: number) => {
+    const clean = Math.min(200, Math.max(1, Math.round(qty) || 1));
+    setCopiesPerItem(clean);
+    setPerSkuCounts({});
+  };
+
+  const handleMatchStock = () => {
+    const map: Record<string, number> = {};
+    for (const p of products) {
+      map[p.id] = Math.min(200, Math.max(1, Math.round(p.stockQty || 1)));
+    }
+    setPerSkuCounts(map);
+    setCustomCountsOpen(true);
+  };
+
+  const getSkuCount = (p: Product) => {
+    if (Object.prototype.hasOwnProperty.call(perSkuCounts, p.id)) {
+      return Math.max(0, Math.min(200, perSkuCounts[p.id]));
+    }
+    return Math.min(200, Math.max(1, copiesPerItem));
+  };
+
+  const labels = useMemo(() => {
+    return products.flatMap((p) => {
+      const qty = getSkuCount(p);
+      return Array.from({ length: qty }, (_, idx) => ({
+        product: p,
+        key: `${p.id}_${idx}`,
+      }));
+    });
+  }, [products, copiesPerItem, perSkuCounts]);
+
+  const emptySlots = activeTemplate.group === 'a4' ? Math.max(0, Math.min(48, skipSlots)) : 0;
 
   if (!open) return null;
 
-  const labels = products.flatMap((p) =>
-    Array.from({ length: Math.min(20, Math.max(1, copiesPerItem)) }, (_, idx) => ({
-      product: p,
-      key: `${p.id}_${idx}`,
-    }))
-  );
+  const borderClass =
+    borderStyle === 'dashed'
+      ? 'border border-dashed border-slate-400 rounded print:border-slate-500'
+      : borderStyle === 'solid'
+        ? 'border border-slate-300 rounded print:border-slate-800'
+        : 'border border-dashed border-slate-200 rounded print:border-transparent';
 
   return (
-    <div className="print-modal-root fixed inset-0 z-50 bg-slate-950/75 overflow-y-auto p-4 print:p-0 print:bg-white print:static">
-      <style>{'@media print { @page { size: A4 portrait; margin: 6mm; } }'}</style>
-      <div className="no-print max-w-4xl mx-auto mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-3 flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-3 text-xs">
-          <span className="font-semibold">
-            Selected SKUs: {products.length} ({labels.length} stickers)
-          </span>
-          <label className="flex items-center gap-2">
-            <span>Copies per SKU:</span>
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={copiesPerItem}
-              onChange={(e) => setCopiesPerItem(Number(e.target.value) || 1)}
-              className="w-16 px-2 py-1 border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-800 font-mono"
-            />
-          </label>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg"
-          >
-            <Printer className="w-4 h-4" />
-            Print Stickers
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            className="p-2 text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg"
-          >
-            <X className="w-4 h-4" />
-          </button>
-        </div>
-      </div>
+    <div className="print-modal-root fixed inset-0 z-50 bg-slate-950/75 overflow-y-auto p-3 sm:p-4 print:p-0 print:bg-white print:static">
+      <style>{`
+        ${activeTemplate.pageCss}
+        @media print {
+          .print-page-break-after { page-break-after: always; break-after: page; }
+          .print-page-break-after:last-child { page-break-after: auto; break-after: auto; }
+        }
+      `}</style>
 
-      <div className="print-sheet print-labels max-w-[210mm] mx-auto bg-white p-4 grid grid-cols-3 gap-2.5 print:grid-cols-3 print:p-0">
-        {labels.map(({ product, key }) => (
-          <div
-            key={key}
-            className="border border-slate-300 rounded p-2 text-center bg-white text-black space-y-0.5 break-inside-avoid"
-          >
-            {shopName && (
-              <div className="text-[9px] font-bold uppercase tracking-wider text-slate-600 truncate">
-                {shopName}
-              </div>
-            )}
-            <div className="text-[11px] font-bold truncate">
-              {product.brand} {product.modelName}
+      {/* Pro Control Studio Toolbar (Hidden on Print) */}
+      <div className="no-print max-w-5xl mx-auto mb-4 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl shadow-xl overflow-hidden text-xs">
+        {/* Header Bar */}
+        <div className="px-4 py-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3 bg-slate-50 dark:bg-slate-950/60">
+          <div className="flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg bg-blue-600 text-white flex items-center justify-center">
+              <ScanBarcode className="w-4 h-4" />
             </div>
-            <div className="text-[10px] text-slate-700">
-              {product.qualityGrade} · Rack {product.rackLocation || 'Main'}
-            </div>
-            <div className="flex justify-center">
-              <BarcodeSvg value={product.barcode || product.sku} height={30} width={1.25} fontSize={9} />
-            </div>
-            <div className="flex justify-between text-[10px] font-mono font-bold px-1">
-              <span>W:{formatBdt(product.wholesalePrice)}</span>
-              <span>R:{formatBdt(product.retailPrice)}</span>
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white leading-tight">
+                {L('বারকোড স্টিকার প্রিন্ট স্টুডিও', 'Barcode Sticker Print Studio')}
+              </h2>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {L(
+                  `নির্বাচিত পণ্য: ${products.length}টি · মোট প্রিন্ট হবে: ${labels.length}টি স্টিকার (${activeTemplate.maxWidthNote})`,
+                  `Selected SKUs: ${products.length} · Total Stickers: ${labels.length} (${activeTemplate.maxWidthNote})`
+                )}
+              </p>
             </div>
           </div>
-        ))}
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              disabled={labels.length === 0}
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg shadow-sm"
+            >
+              <Printer className="w-4 h-4" />
+              {L(`প্রিন্ট করুন (${labels.length})`, `Print (${labels.length})`)}
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 text-slate-500 hover:bg-slate-200 dark:hover:bg-slate-800 rounded-lg"
+              aria-label="Close"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+        </div>
+
+        {/* Settings Grid */}
+        <div className="p-4 grid grid-cols-1 md:grid-cols-12 gap-4">
+          {/* Paper / Label Roll Size */}
+          <div className="md:col-span-5">
+            <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+              {L('কাগজ ও স্টিকার সাইজ (প্রিন্টার প্রিসেট)', 'Paper & Label Size Preset')}
+            </label>
+            <select
+              value={templateId}
+              onChange={(e) => handleSelectTemplate(e.target.value as LabelTemplateId)}
+              className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 font-medium"
+            >
+              <optgroup label={L('থার্মাল স্টিকার রোল (১টি / ছোট লেবেল)', 'Thermal Label Rolls')}>
+                {LABEL_TEMPLATES.filter((t) => t.group === 'thermal').map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {L(t.labelBn, t.labelEn)}
+                  </option>
+                ))}
+              </optgroup>
+              <optgroup label={L('সাধারণ A4 স্টিকার শিট (একাধিক কলাম)', 'A4 Sticker Sheets')}>
+                {LABEL_TEMPLATES.filter((t) => t.group === 'a4').map((t) => (
+                  <option key={t.id} value={t.id}>
+                    {L(t.labelBn, t.labelEn)}
+                  </option>
+                ))}
+              </optgroup>
+            </select>
+            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+              {L(
+                'একটি করে প্রিন্ট করতে চাইলে থার্মাল ৫০×৩০ / ৪০×৩০ বাছুন। সাধারণ প্রিন্টারে A4 শিট দিন।',
+                'Pick Thermal 50×30 or 40×30 for 1-up sticker rolls, or A4 for sheet printers.'
+              )}
+            </p>
+          </div>
+
+          {/* Copies per SKU + Quick Presets */}
+          <div className="md:col-span-4">
+            <div className="flex items-center justify-between mb-1">
+              <label className="font-semibold text-slate-700 dark:text-slate-300">
+                {L('প্রতি পণ্যে কয়টি স্টিকার?', 'Copies per SKU')}
+              </label>
+              <button
+                type="button"
+                onClick={() => setCustomCountsOpen((v) => !v)}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-blue-600 dark:text-blue-400 hover:underline"
+              >
+                <SlidersHorizontal className="w-3 h-3" />
+                {L('আলাদা সংখ্যা দিন', 'Per-SKU Qty')}
+              </button>
+            </div>
+            <div className="flex items-center gap-1.5 flex-wrap">
+              <input
+                type="number"
+                min={1}
+                max={200}
+                value={copiesPerItem}
+                onChange={(e) => applyGlobalCopies(Number(e.target.value) || 1)}
+                className="w-16 px-2 py-1.5 border border-slate-300 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 font-mono text-center font-bold"
+              />
+              {[1, 2, 4, 6, 10].map((preset) => {
+                const isActive = Object.keys(perSkuCounts).length === 0 && copiesPerItem === preset;
+                return (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => applyGlobalCopies(preset)}
+                    className={`px-2.5 py-1.5 rounded-lg border font-mono font-semibold text-[11px] transition-colors ${
+                      isActive
+                        ? 'bg-blue-600 text-white border-blue-600'
+                        : 'border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800'
+                    }`}
+                  >
+                    {preset}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                onClick={handleMatchStock}
+                className="px-2.5 py-1.5 rounded-lg border border-emerald-300 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] hover:bg-emerald-100"
+              >
+                {L('স্টক অনুযায়ী', 'Match Stock')}
+              </button>
+            </div>
+            <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+              {L(
+                'ডিফল্ট ১টি। "স্টক অনুযায়ী" চাপলে প্রতিটির বর্তমান স্টক সংখ্যার সমান স্টিকার হবে।',
+                'Defaults to 1. Tap Match Stock to print one label per unit in stock.'
+              )}
+            </p>
+          </div>
+
+          {/* Symbology & Border & Density */}
+          <div className="md:col-span-3 space-y-2">
+            <div>
+              <label className="block font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                {L('কোডের ধরন ও বর্ডার', 'Code Type & Border')}
+              </label>
+              <div className="grid grid-cols-2 gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setSymbology('code128')}
+                  className={`inline-flex items-center justify-center gap-1 py-1.5 rounded-lg border font-semibold text-[11px] ${
+                    symbology === 'code128'
+                      ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                      : 'border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <ScanBarcode className="w-3.5 h-3.5" />
+                  Barcode
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSymbology('qr')}
+                  className={`inline-flex items-center justify-center gap-1 py-1.5 rounded-lg border font-semibold text-[11px] ${
+                    symbology === 'qr'
+                      ? 'bg-slate-900 dark:bg-blue-600 text-white border-slate-900 dark:border-blue-600'
+                      : 'border-slate-200 dark:border-slate-700'
+                  }`}
+                >
+                  <QrCode className="w-3.5 h-3.5" />
+                  QR Label
+                </button>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-1.5">
+              <select
+                value={borderStyle}
+                onChange={(e) => setBorderStyle(e.target.value as LabelBorderStyle)}
+                className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-[11px]"
+                title={L('কাটার লাইন / বর্ডার', 'Border / Cut line')}
+              >
+                <option value="dashed">{L('কাটার দাগ', 'Dashed Cut')}</option>
+                <option value="solid">{L('সলিড বর্ডার', 'Solid Box')}</option>
+                <option value="none">{L('বর্ডার ছাড়া', 'Borderless')}</option>
+              </select>
+              <select
+                value={density}
+                onChange={(e) => setDensity(e.target.value as BarcodeDensity)}
+                disabled={symbology === 'qr'}
+                className="px-2 py-1 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 text-[11px] disabled:opacity-50"
+                title={L('বারকোডের উচ্চতা', 'Barcode Height')}
+              >
+                <option value="compact">{L('ছোট বার', 'Compact')}</option>
+                <option value="standard">{L('মাঝারি বার', 'Standard')}</option>
+                <option value="tall">{L('বড় বার', 'Tall Scan')}</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        {/* Field Visibility Toggles & A4 Skip Offset */}
+        <div className="px-4 py-2.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/40 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            <span className="text-[11px] font-semibold text-slate-500 dark:text-slate-400 me-1">
+              {L('স্টিকারে কী দেখাবে:', 'Show on Label:')}
+            </span>
+            {(
+              [
+                [showShopName, setShowShopName, L('দোকানের নাম', 'Shop Name')],
+                [showProductName, setShowProductName, L('পণ্যের নাম', 'Name')],
+                [showMeta, setShowMeta, L('গ্রেড ও র‍্যাক', 'Grade/Rack')],
+                [showSku, setShowSku, 'SKU'],
+                [showDigits, setShowDigits, L('কোড নম্বর', 'Digits')],
+                [showRetail, setShowRetail, L('খুচরা দাম (R)', 'Retail (R)')],
+                [showWholesale, setShowWholesale, L('পাইকারি দাম (W)', 'Wholesale (W)')],
+                [mrpPrefix, setMrpPrefix, L('MRP লেখা', 'MRP Label')],
+              ] as const
+            ).map(([active, setter, label], idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setter((v) => !v)}
+                className={`inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-medium transition-colors ${
+                  active
+                    ? 'bg-blue-50 dark:bg-blue-950/50 border-blue-400 dark:border-blue-700 text-blue-700 dark:text-blue-300'
+                    : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400'
+                }`}
+              >
+                {active && <Check className="w-3 h-3" />}
+                {label}
+              </button>
+            ))}
+          </div>
+
+          {activeTemplate.group === 'a4' && (
+            <div className="flex items-center gap-2 text-[11px]">
+              <span className="text-slate-600 dark:text-slate-400 font-medium">
+                {L('ব্যবহৃত ঘর বাদ দিন:', 'Skip used slots:')}
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={48}
+                value={skipSlots}
+                onChange={(e) => setSkipSlots(Math.max(0, Math.min(48, Number(e.target.value) || 0)))}
+                className="w-14 px-2 py-1 border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-slate-900 font-mono text-center"
+              />
+            </div>
+          )}
+        </div>
+
+        {/* Optional Per-SKU Custom Quantities Drawer */}
+        {customCountsOpen && (
+          <div className="px-4 py-3 border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 space-y-2">
+            <div className="flex items-center justify-between">
+              <span className="font-semibold text-slate-800 dark:text-slate-200">
+                {L(
+                  'প্রতিটি পণ্যের জন্য আলাদা স্টিকার সংখ্যা (0 দিলে বাদ যাবে)',
+                  'Custom Sticker Count per Product (0 to skip)'
+                )}
+              </span>
+              <button
+                type="button"
+                onClick={() => setCustomCountsOpen(false)}
+                className="text-[11px] font-medium text-slate-500 hover:underline"
+              >
+                {L('বন্ধ করুন', 'Hide')}
+              </button>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 max-h-48 overflow-y-auto pr-1">
+              {products.map((p) => {
+                const count = getSkuCount(p);
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-2 p-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950"
+                  >
+                    <div className="min-w-0 flex-1">
+                      <div className="font-semibold truncate text-slate-900 dark:text-white">
+                        {p.brand} {p.modelName}
+                      </div>
+                      <div className="text-[10px] font-mono text-slate-500 dark:text-slate-400">
+                        {p.sku} · {L('স্টক', 'Stock')}: {p.stockQty}
+                      </div>
+                    </div>
+                    <input
+                      type="number"
+                      min={0}
+                      max={200}
+                      value={count}
+                      onChange={(e) =>
+                        setPerSkuCounts((prev) => ({
+                          ...prev,
+                          [p.id]: Math.max(0, Math.min(200, Number(e.target.value) || 0)),
+                        }))
+                      }
+                      className="w-16 px-2 py-1 text-center font-mono font-bold border border-slate-300 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
+                    />
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* Live Print Sheet Preview */}
+      <div className={`print-sheet print-labels mx-auto rounded-xl print:rounded-none shadow-lg print:shadow-none ${activeTemplate.sheetClass}`}>
+        <div className={activeTemplate.gridClass}>
+          {Array.from({ length: emptySlots }, (_, idx) => (
+            <div
+              key={`skip_${idx}`}
+              className="border border-dashed border-slate-200/70 rounded min-h-[26mm] flex items-center justify-center text-[10px] text-slate-400 print:border-transparent print:text-transparent"
+            >
+              {L('ফাঁকা (ব্যবহৃত)', 'Used')}
+            </div>
+          ))}
+
+          {labels.map(({ product, key }) => {
+            const codeValue = product.barcode || product.sku;
+            return (
+              <div
+                key={key}
+                className={`${borderClass} ${activeTemplate.cardWidthClass} ${
+                  activeTemplate.isRollSingle ? 'print-page-break-after' : ''
+                } p-1.5 print:p-1 text-center bg-white text-black flex flex-col justify-center gap-0.5 break-inside-avoid overflow-hidden`}
+              >
+                {showShopName && shopName && (
+                  <div className="text-[8.5px] font-bold uppercase tracking-wider text-slate-700 truncate leading-none">
+                    {shopName}
+                  </div>
+                )}
+                {showProductName && (
+                  <div className="text-[10.5px] font-bold truncate leading-tight text-black">
+                    {product.brand} {product.modelName}
+                  </div>
+                )}
+                {(showMeta || showSku) && (
+                  <div className="text-[8.5px] text-slate-700 truncate leading-none">
+                    {[
+                      showMeta ? product.qualityGrade : '',
+                      showMeta && product.rackLocation ? `Rack ${product.rackLocation}` : '',
+                      showSku ? product.sku : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ')}
+                  </div>
+                )}
+
+                <div className="flex justify-center items-center py-0.5">
+                  {symbology === 'qr' ? (
+                    <div className="flex flex-col items-center gap-0.5">
+                      <QRCodeSVG value={codeValue} size={activeTemplate.qrSize} level="M" />
+                      {showDigits && (
+                        <span className="text-[8px] font-mono font-semibold tracking-wider text-black">
+                          {codeValue}
+                        </span>
+                      )}
+                    </div>
+                  ) : (
+                    <BarcodeSvg
+                      value={codeValue}
+                      height={activeTemplate.barcodeH[density]}
+                      width={activeTemplate.barcodeW}
+                      displayValue={showDigits}
+                      fontSize={activeTemplate.fontSize}
+                      className="max-w-full h-auto"
+                    />
+                  )}
+                </div>
+
+                {(showRetail || showWholesale) && (
+                  <div
+                    className={`flex items-center text-[9.5px] font-mono font-bold px-1 leading-none text-black ${
+                      showRetail && showWholesale ? 'justify-between' : 'justify-center'
+                    }`}
+                  >
+                    {showWholesale && <span>W:{formatBdt(product.wholesalePrice)}</span>}
+                    {showRetail && (
+                      <span>
+                        {mrpPrefix ? 'MRP ' : showWholesale ? 'R:' : ''}
+                        {formatBdt(product.retailPrice)}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+
+        {labels.length === 0 && (
+          <div className="no-print py-16 text-center text-xs text-slate-500">
+            {L(
+              'কোনো স্টিকার সিলেক্ট নেই — উপরের সংখ্যা ১ বা তার বেশি করুন।',
+              'No stickers queued — set count to 1 or more above.'
+            )}
+          </div>
+        )}
       </div>
     </div>
   );

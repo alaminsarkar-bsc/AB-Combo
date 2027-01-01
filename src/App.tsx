@@ -8,6 +8,7 @@ import {
   CloudUpload,
   CreditCard,
   Download,
+  Fingerprint,
   Headphones,
   KeyRound,
   LayoutDashboard,
@@ -28,7 +29,7 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppInstallModal,
   OfflineIndicator,
@@ -36,7 +37,14 @@ import {
   triggerApkDownload,
 } from './components/AppInstallCenter';
 import { BackupCenterModal } from './components/BackupCenterModal';
+import { BiometricLockModal } from './components/BiometricLockModal';
 import { DeleteAccountModal } from './components/DeleteAccountModal';
+import {
+  getLastBiometricDeviceHint,
+  isBiometricEnabled,
+  recordAppHidden,
+  shouldAutoLockAfterResume,
+} from './utils/biometricAuth';
 import {
   HishabDeskLogo,
   SUPPORT_PHONE_DISPLAY,
@@ -288,6 +296,10 @@ export default function App() {
   const [paymentConfig, setPaymentConfig] = useState<PlatformPaymentConfig | null>(null);
   const [authError, setAuthError] = useState('');
   const [staffPreview, setStaffPreview] = useState(false);
+  const [biometricEnabled, setBiometricEnabled] = useState(false);
+  const [biometricLocked, setBiometricLocked] = useState(false);
+  const biometricBootCheckedUidRef = useRef<string | null>(null);
+  const freshGoogleSignInRef = useRef(false);
 
   // Subscription Activation Gate state
   const [licenseInput, setLicenseInput] = useState('');
@@ -973,12 +985,52 @@ export default function App() {
 
   const handleGoogleSignIn = async () => {
     setAuthError('');
+    freshGoogleSignInRef.current = true;
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
+      freshGoogleSignInRef.current = false;
       setAuthError(formatUserError(err, lang));
     }
   };
+
+  useEffect(() => {
+    if (!authReady || !firebaseUser?.uid || !profile?.active) {
+      if (!firebaseUser) {
+        biometricBootCheckedUidRef.current = null;
+        setBiometricEnabled(false);
+        setBiometricLocked(false);
+      }
+      return;
+    }
+    const enabled = isBiometricEnabled(firebaseUser.uid);
+    setBiometricEnabled(enabled);
+    if (biometricBootCheckedUidRef.current !== firebaseUser.uid) {
+      biometricBootCheckedUidRef.current = firebaseUser.uid;
+      if (enabled && !freshGoogleSignInRef.current) {
+        setBiometricLocked(true);
+      } else {
+        setBiometricLocked(false);
+      }
+      freshGoogleSignInRef.current = false;
+    }
+  }, [authReady, firebaseUser, profile?.active]);
+
+  useEffect(() => {
+    const uid = firebaseUser?.uid;
+    if (!uid || !biometricEnabled) return;
+    const onVisibilityChange = () => {
+      if (document.visibilityState === 'hidden') {
+        recordAppHidden();
+      } else if (document.visibilityState === 'visible') {
+        if (shouldAutoLockAfterResume(uid)) {
+          setBiometricLocked(true);
+        }
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibilityChange);
+    return () => document.removeEventListener('visibilitychange', onVisibilityChange);
+  }, [firebaseUser?.uid, biometricEnabled]);
 
   useEffect(() => {
     const handleBackOnline = async () => {
@@ -1038,6 +1090,10 @@ export default function App() {
     setAdminPendingTrxCount(0);
     setAdminExpiringCount(0);
     setLockedDeleteOpen(false);
+    setBiometricLocked(false);
+    setBiometricEnabled(false);
+    biometricBootCheckedUidRef.current = null;
+    freshGoogleSignInRef.current = false;
   };
 
   const handleSignOut = async () => {
@@ -1310,6 +1366,24 @@ export default function App() {
                 </svg>
                 <span>{t.signInBtn}</span>
               </button>
+
+              {(() => {
+                const bioHint = getLastBiometricDeviceHint();
+                if (!bioHint) return null;
+                return (
+                  <div className="flex items-center justify-center gap-1.5 text-[11px] text-blue-700 dark:text-blue-300 bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 rounded-lg px-2.5 py-1.5">
+                    <Fingerprint className="w-3.5 h-3.5 shrink-0" />
+                    <span className="truncate">
+                      {L(
+                        `এই ডিভাইসে ফিঙ্গারপ্রিন্ট লক সেট করা আছে (${bioHint.email}) — Gmail-এ ঢুকলেই সরাসরি কাজ করবে।`,
+                        `Fingerprint lock configured on this device (${bioHint.email}).`,
+                        `इस डिवाइस पर फ़िंगरप्रिंट लॉक सेट है (${bioHint.email})।`,
+                        `اس ڈیوائس پر فنگر پرنٹ لاک سیٹ ہے (${bioHint.email})۔`
+                      )}
+                    </span>
+                  </div>
+                );
+              })()}
 
               <button
                 type="button"
@@ -2001,6 +2075,16 @@ export default function App() {
               <CloudUpload className="w-4 h-4 shrink-0 text-emerald-400" />
               <span>{L('Google Drive / ব্যাকআপ', 'Drive & Cloud Backup', 'ड्राइव व क्लाउड बैकअप', 'ڈرائیو اور کلاؤڈ بیک اپ')}</span>
             </button>
+            {biometricEnabled && (
+              <button
+                type="button"
+                onClick={() => setBiometricLocked(true)}
+                className="w-full flex items-center gap-3 px-3 py-2 rounded-lg text-xs font-medium text-blue-300 hover:bg-slate-800/70 hover:text-white transition-colors whitespace-nowrap"
+              >
+                <Fingerprint className="w-4 h-4 shrink-0 text-blue-400" />
+                <span>{L('ফিঙ্গারপ্রিন্ট লক করুন', 'Lock ERP', 'ERP लॉक करें', 'ERP لاک کریں')}</span>
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setManualModalOpen(true)}
@@ -2750,6 +2834,8 @@ export default function App() {
               onOpenDriveBackup={() => setDriveModalOpen(true)}
               onOpenHelpDesk={() => openPublicInfo('help')}
               onAccountDeleted={handleAfterAccountDeleted}
+              onBiometricChanged={(enabled) => setBiometricEnabled(enabled)}
+              onLockNow={() => setBiometricLocked(true)}
             />
           )}
 
@@ -2952,6 +3038,17 @@ export default function App() {
         onSaved={(updated) =>
           setProfile((prev) => (prev ? { ...prev, ...updated } : prev))
         }
+      />
+
+      <BiometricLockModal
+        open={biometricLocked && biometricEnabled}
+        lang={lang}
+        uid={firebaseUser.uid}
+        email={profile.email}
+        displayName={profile.displayName}
+        shopName={settings.shopName || shopTenant?.shopName}
+        onUnlocked={() => setBiometricLocked(false)}
+        onSignOut={handleSignOut}
       />
 
       <OfflineIndicator lang={lang} onSyncRefresh={refreshDashboard} />

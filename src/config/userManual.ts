@@ -198,6 +198,14 @@ export const TAB_MANUALS: Record<NavTab, TabManualEntry> = {
         benefitBn: 'সব ডিভাইসে একই মুহূর্তে সঠিক হিসাব দেখতে পাবেন।',
         benefitEn: 'Keeps mobile and desktop screens perfectly in sync.',
       },
+      {
+        buttonBn: 'ড্যাশবোর্ড গ্রাফ ও সার্কেল চার্ট (Sales / Profit / Donut)',
+        buttonEn: 'Dashboard Analytics & Donut Charts',
+        howToBn: 'ড্যাশবোর্ডে ৭/১৪/৩০ দিনের বাটন বদলে বিক্রি, লাভ ও খরচের গ্রাফ দেখুন এবং সার্কেল (Donut) চার্টে Payment / Stock / Channel ট্যাব বদলান। বার বা টুকরোয় ক্লিক/হোভার করলে আসল অঙ্ক দেখাবে।',
+        howToEn: 'Switch 7D/14D/30D ranges for Sales, Profit & Expense trend charts, and toggle Payment/Stock/Channel tabs inside the donut chart. Hover or tap any bar or slice for exact figures.',
+        benefitBn: 'সংখ্যার পাশাপাশি এক নজরে ব্যবসার লাভ-ক্ষতি, স্টকের অবস্থা ও বাকি আদায়ের ট্রেন্ড স্পষ্টভাবে বোঝা যায়।',
+        benefitEn: 'Gives instant visual clarity on revenue trends, profit margins, inventory mix, and collection ratio.',
+      },
     ],
   },
   pos: {
@@ -693,6 +701,14 @@ export const TAB_MANUALS: Record<NavTab, TabManualEntry> = {
         howToEn: 'Works offline from cold start and auto-syncs when online. Switch Light/Dark mode from Login or top bar; PWA auto-updates and Windows .exe downloads come from GitHub Releases (v26.x).',
         benefitBn: 'ইন্টারনেট সমস্যায় ব্যবসা থামবে না এবং সবসময় সর্বশেষ ফিচার ও ভার্সন পাওয়া যাবে।',
         benefitEn: 'Uninterrupted billing during outages and effortless latest-version updates.',
+      },
+      {
+        buttonBn: 'ফিঙ্গারপ্রিন্ট / বায়োমেট্রিক অ্যাপ লক (WebAuthn)',
+        buttonEn: 'Fingerprint / Biometric App Lock (WebAuthn)',
+        howToBn: 'প্রথমবার Gmail দিয়ে লগইন করুন যাতে ক্লাউড সিঙ্ক ও Google Drive ব্যাকআপ চালু থাকে। এরপর Settings → Team & Profile ট্যাবে গিয়ে "Enable Fingerprint Lock" চাপুন এবং অটো-লক সময় (অ্যাপ ওপেন / ৫ মিঃ / ১৫ মিঃ) বেছে নিন। পরের বার অ্যাপ খুললেই বা সাইডবারের "Lock ERP" বাটনে চাপলে সরাসরি ফিঙ্গারপ্রিন্ট/ফেস আনলক/Windows Hello দিয়ে ঢুকতে পারবেন।',
+        howToEn: 'Sign in first with Gmail so cloud sync & Google Drive backups remain active. Then open Settings → Team & Profile, tap "Enable Fingerprint Lock", and pick an auto-lock timer (App Open / 5m / 15m). Next time you reopen or tap "Lock ERP", unlock directly using Fingerprint, Face Unlock, or Windows Hello.',
+        benefitBn: 'আসল ফিঙ্গারপ্রিন্ট ডাটা কখনো ফোনের/পিসির হার্ডওয়্যার চিপ ছেড়ে কোনো সার্ভারে যায় না; পাশাপাশি Gmail ব্যাকআপ ১০০% সুরক্ষিত থাকে এবং প্রয়োজনে "Use Gmail Instead" দিয়ে নিরাপদে বের হওয়া যায়।',
+        benefitEn: 'Raw biometric data never leaves your device hardware chip, while Gmail backup and safe Gmail sign-out recovery remain always available.',
       },
       {
         buttonBn: 'ডেমো ডাটা মুছুন / রিসেট',

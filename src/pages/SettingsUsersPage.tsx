@@ -40,6 +40,7 @@ import {
   triggerApkDownload,
   triggerExeDownload,
 } from '../components/AppInstallCenter';
+import { BiometricSettingsCard } from '../components/BiometricSettingsCard';
 import { DeleteAccountModal } from '../components/DeleteAccountModal';
 import {
   getPaymentMethodOptions,
@@ -137,6 +138,8 @@ interface SettingsUsersPageProps {
   onOpenDriveBackup?: () => void;
   onOpenHelpDesk?: () => void;
   onAccountDeleted?: () => void;
+  onBiometricChanged?: (enabled: boolean) => void;
+  onLockNow?: () => void;
 }
 
 export function SettingsUsersPage({
@@ -165,6 +168,8 @@ export function SettingsUsersPage({
   onOpenDriveBackup,
   onOpenHelpDesk,
   onAccountDeleted,
+  onBiometricChanged,
+  onLockNow,
 }: SettingsUsersPageProps) {
   const t = useT(lang);
   const L = makeL(lang);
@@ -1407,6 +1412,17 @@ export function SettingsUsersPage({
               )}
             </div>
           </form>
+          )}
+
+          {settingsTab === 'users' && (
+            <BiometricSettingsCard
+              lang={lang}
+              uid={uid}
+              email={profile.email}
+              displayName={profile.displayName}
+              onChanged={onBiometricChanged}
+              onLockNow={onLockNow}
+            />
           )}
 
           {/* Shop & Memo Print Settings */}

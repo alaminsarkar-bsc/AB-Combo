@@ -244,7 +244,7 @@ export function PrintMemoModal({
                   setBtBusy(false);
                 }
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-semibold rounded-lg whitespace-nowrap shrink-0"
               title="Direct ESC/POS Bluetooth Thermal Print"
             >
               <Bluetooth className="w-4 h-4" />
@@ -271,7 +271,7 @@ export function PrintMemoModal({
         {(format === 'thermal' || format === 'thermal58') && (
           <div className="w-full pt-2 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <div className="flex flex-wrap items-center gap-2 text-slate-600 dark:text-slate-300">
-              <Bluetooth className="w-3.5 h-3.5 text-indigo-600 dark:text-indigo-400 shrink-0" />
+              <Bluetooth className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 shrink-0" />
               {!isWebBluetoothSupported() ? (
                 <span>
                   Bluetooth direct print requires Chrome/Edge (Android or Windows). For this browser, tap <strong>Print Now</strong>.
@@ -333,7 +333,7 @@ export function PrintMemoModal({
                       setBtBusy(false);
                     }
                   }}
-                  className="px-2.5 py-1 rounded-md border border-indigo-200 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 font-medium"
+                  className="px-2.5 py-1 rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-medium"
                 >
                   Test Print
                 </button>
@@ -867,7 +867,7 @@ export function PrintMemoModal({
                   <td className="border border-slate-300 px-2.5 py-2 text-center font-mono font-bold text-sm">
                     {item.qty}
                   </td>
-                  <td className="border border-slate-300 px-2.5 py-2 text-center text-slate-400">
+                  <td className="border border-slate-300 px-2.5 py-2 text-center text-slate-500 dark:text-slate-400">
                     ☐
                   </td>
                 </tr>

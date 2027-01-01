@@ -57,7 +57,7 @@ const STATUS_LABELS: Record<AttendanceStatus, { label: string; cls: string }> = 
   },
   absent: {
     label: 'Absent',
-    cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
+    cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800',
   },
   leave: {
     label: 'Leave',
@@ -407,7 +407,7 @@ export function StaffAttendancePanel({
           className={`p-3 rounded-lg text-xs border ${
             msg.type === 'ok'
               ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200'
-              : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200'
+              : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
           }`}
         >
           {msg.text}
@@ -529,7 +529,7 @@ export function StaffAttendancePanel({
                         {STATUS_LABELS[row.dateRecord.status].label}
                       </span>
                     ) : (
-                      <span className="text-slate-400">—</span>
+                      <span className="text-slate-500 dark:text-slate-400">—</span>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right font-mono tabular-nums font-semibold">
@@ -564,7 +564,7 @@ export function StaffAttendancePanel({
                       <div className="w-28 ml-auto mt-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                         <div
                           className={`h-full rounded-full ${
-                            row.monthlyPct >= 100 ? 'bg-emerald-500' : 'bg-indigo-500'
+                            row.monthlyPct >= 100 ? 'bg-emerald-500' : 'bg-blue-500'
                           }`}
                           style={{ width: `${row.monthlyPct}%` }}
                         />
@@ -606,7 +606,7 @@ export function StaffAttendancePanel({
           className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4 space-y-3 text-xs"
         >
           <div className="font-bold text-sm flex items-center gap-2 text-slate-900 dark:text-white">
-            <Target className="w-4 h-4 text-indigo-600" />
+            <Target className="w-4 h-4 text-blue-600" />
             <span>
               {L(
                 `স্টাফ টার্গেট ও কমিশন সেট করুন (${selectedMonth})`,
@@ -642,6 +642,9 @@ export function StaffAttendancePanel({
                   </option>
                 ))}
               </select>
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('যার টার্গেট সেট করছেন।', 'Select staff member.')}
+              </p>
             </div>
             <div>
               <label className="block text-[11px] text-slate-500 mb-1">
@@ -654,6 +657,9 @@ export function StaffAttendancePanel({
                 onChange={(e) => setDailyTargetInput(Math.max(0, Number(e.target.value) || 0))}
                 className="w-full px-3 py-2 font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('প্রতিদিনের বিক্রির লক্ষ্য; না চাইলে 0।', 'Daily sales goal; 0 if unused.')}
+              </p>
             </div>
             <div>
               <label className="block text-[11px] text-slate-500 mb-1">
@@ -666,6 +672,9 @@ export function StaffAttendancePanel({
                 onChange={(e) => setMonthlyTargetInput(Math.max(0, Number(e.target.value) || 0))}
                 className="w-full px-3 py-2 font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('পুরো মাসের বিক্রির লক্ষ্য।', 'Monthly sales goal.')}
+              </p>
             </div>
             <div>
               <label className="block text-[11px] text-slate-500 mb-1">
@@ -680,12 +689,15 @@ export function StaffAttendancePanel({
                 onChange={(e) => setCommissionPctInput(Math.max(0, Math.min(50, Number(e.target.value) || 0)))}
                 className="w-full px-3 py-2 font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('বিক্রির ওপর কত % কমিশন পাবেন।', 'Commission % on sales.')}
+              </p>
             </div>
             <div className="flex items-end">
               <button
                 type="submit"
                 disabled={savingTarget}
-                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold disabled:opacity-50"
+                className="w-full inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold disabled:opacity-50"
               >
                 <Save className="w-3.5 h-3.5" />
                 {savingTarget ? L('সেভ হচ্ছে...', 'Saving...', 'सेव...', 'محفوظ...') : L('টার্গেট সেভ', 'Save Target', 'सेव करें', 'محفوظ کریں')}
@@ -736,7 +748,7 @@ export function StaffAttendancePanel({
                           await deleteStaffAttendance(att.id);
                           await onRefresh();
                         }}
-                        className="p-1 rounded text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        className="p-1 rounded text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
                       </button>

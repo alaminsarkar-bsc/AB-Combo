@@ -287,6 +287,9 @@ export function ProfileEditModal({
                 placeholder="Al Amin Sarkar"
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('আবশ্যক: মেমো ও লগে আপনার এই নাম দেখাবে।', 'Required: shown on memos and logs.')}
+              </p>
             </div>
 
             <div>
@@ -300,6 +303,9 @@ export function ProfileEditModal({
                 placeholder="Proprietor / Sales Manager"
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('ঐচ্ছিক: আপনার দায়িত্ব/পদবি। ফাঁকা রাখলেও হবে।', 'Optional role title.')}
+              </p>
             </div>
 
             <div>
@@ -316,6 +322,9 @@ export function ProfileEditModal({
                   className="w-full ps-8 pe-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('ঐচ্ছিক: যোগাযোগের নম্বর।', 'Optional phone/WhatsApp number.')}
+              </p>
             </div>
 
             <div>
@@ -332,6 +341,9 @@ export function ProfileEditModal({
                   className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
               </div>
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('ঐচ্ছিক: শহর বা কাউন্টার নম্বর।', 'Optional city or counter.')}
+              </p>
             </div>
 
             <div className="sm:col-span-2">
@@ -339,7 +351,7 @@ export function ProfileEditModal({
                 <label className="font-medium">
                   {L('বায়ো / নিজের সম্পর্কে', 'Bio / About Me', 'परिचय / बायो', 'تعارف / بایو')}
                 </label>
-                <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                   {bio.length}/300
                 </span>
               </div>
@@ -356,6 +368,9 @@ export function ProfileEditModal({
                 )}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 resize-none"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('ঐচ্ছিক: নিজের সম্পর্কে সংক্ষিপ্ত নোট। ফাঁকা রাখলেও হবে।', 'Optional short introduction.')}
+              </p>
             </div>
           </div>
 

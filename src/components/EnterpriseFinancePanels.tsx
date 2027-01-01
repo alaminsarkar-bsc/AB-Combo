@@ -147,9 +147,9 @@ export function InventoryValuationPanel({
           <p className="text-[11px] font-bold text-slate-500 dark:text-slate-400">{L('বুক ভ্যালু', 'Book Cost Value')}</p>
           <p className="mt-1 text-base font-extrabold text-slate-900 dark:text-slate-100">{formatBdt(valuation.totalBookValue)}</p>
         </div>
-        <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/70 dark:bg-indigo-950/35 p-3">
-          <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400">FIFO {L('ভ্যালু', 'Value')}</p>
-          <p className="mt-1 text-base font-extrabold text-indigo-900 dark:text-indigo-200">{formatBdt(valuation.totalFifoValue)}</p>
+        <div className="rounded-xl border border-blue-200 dark:border-blue-900/70 bg-blue-50/70 dark:bg-blue-950/35 p-3">
+          <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400">FIFO {L('ভ্যালু', 'Value')}</p>
+          <p className="mt-1 text-base font-extrabold text-blue-900 dark:text-blue-200">{formatBdt(valuation.totalFifoValue)}</p>
         </div>
         <div className="rounded-xl border border-sky-200 dark:border-sky-900/70 bg-sky-50/70 dark:bg-sky-950/35 p-3">
           <p className="text-[11px] font-bold text-sky-700 dark:text-sky-400">{L('গড় খরচ (WAVG)', 'Weighted Avg')}</p>
@@ -159,16 +159,16 @@ export function InventoryValuationPanel({
           <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400">{L('খুচরা বাজারমূল্য', 'Retail Value')}</p>
           <p className="mt-1 text-base font-extrabold text-emerald-900 dark:text-emerald-200">{formatBdt(valuation.totalRetailValue)}</p>
         </div>
-        <div className="rounded-xl border border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/35 p-3">
-          <p className="text-[11px] font-bold text-rose-700 dark:text-rose-400">{L('ডেড স্টক (৬০+ দিন)', 'Dead Stock 60d+')}</p>
-          <p className="mt-1 text-base font-extrabold text-rose-900 dark:text-rose-200">{formatBdt(valuation.deadStockValue)}</p>
+        <div className="rounded-xl border border-red-200 dark:border-red-900/70 bg-red-50/70 dark:bg-red-950/35 p-3">
+          <p className="text-[11px] font-bold text-red-700 dark:text-red-400">{L('ডেড স্টক (৬০+ দিন)', 'Dead Stock 60d+')}</p>
+          <p className="mt-1 text-base font-extrabold text-red-900 dark:text-red-200">{formatBdt(valuation.deadStockValue)}</p>
         </div>
       </div>
 
       {/* Balance Sheet Snapshot */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <div className="mb-3 flex items-center gap-2">
-          <Scale className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+          <Scale className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
             {L('ব্যালেন্স শিট স্ন্যাপশট (সম্পদ বনাম দায় ও ইকুইটি)', 'Balance Sheet Snapshot (Assets vs Liabilities & Equity)')}
           </h4>
@@ -185,22 +185,22 @@ export function InventoryValuationPanel({
               <span>{L('মোট সম্পদ', 'Total Assets')}</span><span>{formatBdt(balanceSheet.totalAssets)}</span>
             </div>
           </div>
-          <div className="space-y-1.5 rounded-lg bg-rose-50/60 dark:bg-rose-950/35 p-3">
-            <p className="font-extrabold text-rose-800 dark:text-rose-300">{L('দায় (Liabilities)', 'Liabilities')}</p>
+          <div className="space-y-1.5 rounded-lg bg-red-50/60 dark:bg-red-950/35 p-3">
+            <p className="font-extrabold text-red-800 dark:text-red-300">{L('দায় (Liabilities)', 'Liabilities')}</p>
             <div className="flex justify-between"><span>{L('সাপ্লায়ার দেনা (AP)', 'Payables (AP)')}</span><span className="font-bold">{formatBdt(balanceSheet.ap)}</span></div>
             <div className="flex justify-between"><span>{L('দেনা PDC চেক', 'Payable PDC')}</span><span className="font-bold">{formatBdt(balanceSheet.payPdc)}</span></div>
-            <div className="flex justify-between border-t border-rose-200 dark:border-rose-900/70 pt-1.5 text-sm font-extrabold text-rose-900 dark:text-rose-200">
+            <div className="flex justify-between border-t border-red-200 dark:border-red-900/70 pt-1.5 text-sm font-extrabold text-red-900 dark:text-red-200">
               <span>{L('মোট দায়', 'Total Liabilities')}</span><span>{formatBdt(balanceSheet.totalLiabilities)}</span>
             </div>
           </div>
-          <div className="flex flex-col justify-between rounded-lg bg-indigo-50/70 dark:bg-indigo-950/35 p-3">
+          <div className="flex flex-col justify-between rounded-lg bg-blue-50/70 dark:bg-blue-950/35 p-3">
             <div>
-              <p className="font-extrabold text-indigo-800 dark:text-indigo-300">{L('নিট মালিকানা মূলধন (Net Equity)', 'Net Equity / Worth')}</p>
-              <p className="mt-1 text-[11px] text-indigo-700 dark:text-indigo-400">
+              <p className="font-extrabold text-blue-800 dark:text-blue-300">{L('নিট মালিকানা মূলধন (Net Equity)', 'Net Equity / Worth')}</p>
+              <p className="mt-1 text-[11px] text-blue-700 dark:text-blue-400">
                 {L('মোট সম্পদ − মোট দায় = ব্যবসার বর্তমান প্রকৃত মূল্য।', 'Total Assets − Total Liabilities = Current Business Net Worth.')}
               </p>
             </div>
-            <p className="mt-3 text-2xl font-extrabold text-indigo-950 dark:text-indigo-200">{formatBdt(balanceSheet.netEquity)}</p>
+            <p className="mt-3 text-2xl font-extrabold text-blue-950 dark:text-blue-200">{formatBdt(balanceSheet.netEquity)}</p>
           </div>
         </div>
       </div>
@@ -208,7 +208,7 @@ export function InventoryValuationPanel({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <label className="flex items-center gap-2 text-xs font-bold text-slate-700 dark:text-slate-300">
           <input type="checkbox" checked={onlyDead} onChange={(e) => setOnlyDead(e.target.checked)} />
-          <PackageSearch className="h-3.5 w-3.5 text-rose-600 dark:text-rose-400" />
+          <PackageSearch className="h-3.5 w-3.5 text-red-600 dark:text-red-400" />
           {L('শুধু ডেড স্টক (৬০+ দিন বিক্রি হয়নি)', 'Only Dead Stock (60+ days unsold)')}
         </label>
         <button
@@ -235,22 +235,22 @@ export function InventoryValuationPanel({
           </thead>
           <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
             {rows.map((r) => (
-              <tr key={r.productId} className={r.isDeadStock ? 'bg-rose-50/30 dark:bg-rose-950/25 hover:bg-rose-50/60 dark:hover:bg-rose-950/40' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'}>
+              <tr key={r.productId} className={r.isDeadStock ? 'bg-red-50/30 dark:bg-red-950/25 hover:bg-red-50/60 dark:hover:bg-red-950/40' : 'hover:bg-slate-50/70 dark:hover:bg-slate-800/50'}>
                 <td className="px-3 py-2.5">
                   <div className="font-bold text-slate-900 dark:text-slate-100">{r.name}</div>
                   <div className="font-mono text-[10px] text-slate-500 dark:text-slate-400">{r.sku}</div>
                 </td>
                 <td className="px-3 py-2.5 text-right font-bold">{r.stockQty}</td>
                 <td className="px-3 py-2.5 text-right">{formatBdt(r.bookValue)}</td>
-                <td className="px-3 py-2.5 text-right font-bold text-indigo-700 dark:text-indigo-400">{formatBdt(r.fifoValue)}</td>
+                <td className="px-3 py-2.5 text-right font-bold text-blue-700 dark:text-blue-400">{formatBdt(r.fifoValue)}</td>
                 <td className="px-3 py-2.5 text-right text-sky-700 dark:text-sky-400">{formatBdt(r.avgCostValue)}</td>
-                <td className={`px-3 py-2.5 text-right font-bold ${r.varianceFifoVsBook >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+                <td className={`px-3 py-2.5 text-right font-bold ${r.varianceFifoVsBook >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
                   {r.varianceFifoVsBook >= 0 ? '+' : ''}
                   {formatBdt(r.varianceFifoVsBook)}
                 </td>
                 <td className="px-3 py-2.5 text-right">
                   {r.isDeadStock ? (
-                    <span className="rounded bg-rose-100 dark:bg-rose-950/60 px-2 py-0.5 font-bold text-rose-800 dark:text-rose-300">
+                    <span className="rounded bg-red-100 dark:bg-red-950/60 px-2 py-0.5 font-bold text-red-800 dark:text-red-300">
                       {r.lastSoldDaysAgo === null ? L('কখনই না', 'Never') : `${r.lastSoldDaysAgo}d`}
                     </span>
                   ) : (
@@ -450,15 +450,15 @@ export function FxImportLcPanel({
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-indigo-200 dark:border-indigo-900/70 bg-indigo-50/70 dark:bg-indigo-950/35 p-3">
-          <p className="text-[11px] font-bold text-indigo-700 dark:text-indigo-400">{L('মোট ল্যান্ডেড ইমপোর্ট ব্যয়', 'Total Landed Import Cost')}</p>
-          <p className="mt-1 text-lg font-extrabold text-indigo-900 dark:text-indigo-200">{formatBdt(totals.landed)}</p>
+        <div className="rounded-xl border border-blue-200 dark:border-blue-900/70 bg-blue-50/70 dark:bg-blue-950/35 p-3">
+          <p className="text-[11px] font-bold text-blue-700 dark:text-blue-400">{L('মোট ল্যান্ডেড ইমপোর্ট ব্যয়', 'Total Landed Import Cost')}</p>
+          <p className="mt-1 text-lg font-extrabold text-blue-900 dark:text-blue-200">{formatBdt(totals.landed)}</p>
         </div>
-        <div className={`rounded-xl border p-3 ${totals.fxNet >= 0 ? 'border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/70 dark:bg-emerald-950/35' : 'border-rose-200 dark:border-rose-900/70 bg-rose-50/70 dark:bg-rose-950/35'}`}>
-          <p className={`text-[11px] font-bold ${totals.fxNet >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+        <div className={`rounded-xl border p-3 ${totals.fxNet >= 0 ? 'border-emerald-200 dark:border-emerald-900/70 bg-emerald-50/70 dark:bg-emerald-950/35' : 'border-red-200 dark:border-red-900/70 bg-red-50/70 dark:bg-red-950/35'}`}>
+          <p className={`text-[11px] font-bold ${totals.fxNet >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
             {totals.fxNet >= 0 ? L('নিট FX লাভ (Gain)', 'Net FX Gain') : L('নিট FX লস (Loss)', 'Net FX Loss')}
           </p>
-          <p className={`mt-1 text-lg font-extrabold ${totals.fxNet >= 0 ? 'text-emerald-900 dark:text-emerald-200' : 'text-rose-900 dark:text-rose-200'}`}>
+          <p className={`mt-1 text-lg font-extrabold ${totals.fxNet >= 0 ? 'text-emerald-900 dark:text-emerald-200' : 'text-red-900 dark:text-red-200'}`}>
             {totals.fxNet >= 0 ? '+' : ''}{formatBdt(totals.fxNet)}
           </p>
         </div>
@@ -503,7 +503,7 @@ export function FxImportLcPanel({
                 <tr key={c.id} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                   <td className="px-3 py-2.5">
                     <div className="font-mono font-bold text-slate-900 dark:text-slate-100">{c.contractNo}</div>
-                    <div className="text-[10px] font-bold text-indigo-700 dark:text-indigo-400">{c.contractType} · {c.contractDate}</div>
+                    <div className="text-[10px] font-bold text-blue-700 dark:text-blue-400">{c.contractType} · {c.contractDate}</div>
                   </td>
                   <td className="px-3 py-2.5 font-semibold text-slate-800 dark:text-slate-200">
                     {c.supplierName}
@@ -515,7 +515,7 @@ export function FxImportLcPanel({
                   <td className="px-3 py-2.5 text-right font-mono text-slate-600 dark:text-slate-400">
                     {c.bookingRate} → {c.settlementRate}
                   </td>
-                  <td className={`px-3 py-2.5 text-right font-bold ${c.fxGainLoss >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-rose-700 dark:text-rose-400'}`}>
+                  <td className={`px-3 py-2.5 text-right font-bold ${c.fxGainLoss >= 0 ? 'text-emerald-700 dark:text-emerald-400' : 'text-red-700 dark:text-red-400'}`}>
                     {c.fxGainLoss >= 0 ? '+' : ''}{formatBdt(c.fxGainLoss)}
                   </td>
                   <td className="px-3 py-2.5 text-right font-extrabold text-slate-900 dark:text-slate-100">{formatBdt(c.totalLandedLocal)}</td>
@@ -542,7 +542,7 @@ export function FxImportLcPanel({
                             setBusy(false);
                           }
                         }}
-                        className="rounded p-1 text-slate-400 dark:text-slate-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-400"
+                        className="rounded p-1 text-slate-400 dark:text-slate-500 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-700 dark:hover:text-red-400"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -560,7 +560,7 @@ export function FxImportLcPanel({
           <div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-2xl bg-white dark:bg-slate-900 p-5 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="flex items-center gap-2 text-base font-bold text-slate-900 dark:text-slate-100">
-                <Globe2 className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+                <Globe2 className="h-4 w-4 text-blue-600 dark:text-blue-400" />
                 {editing ? L('FX / LC কন্ট্রাক্ট আপডেট', 'Edit FX / LC Contract') : L('নতুন FX / LC কন্ট্রাক্ট', 'New FX / LC Contract')}
               </h3>
               <button type="button" onClick={() => setModalOpen(false)} className="text-slate-400 dark:text-slate-500 hover:text-slate-700 dark:hover:text-slate-200"><X className="h-5 w-5" /></button>
@@ -768,7 +768,7 @@ export function CommissionSlabsPanel({
           {slabs.map((s) => (
             <div key={s.id} className="flex items-center gap-2 rounded-lg border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-800/70 px-2.5 py-1.5 text-xs">
               <span className="font-bold text-slate-900 dark:text-slate-100">{s.name}</span>
-              <span className="rounded bg-indigo-100 dark:bg-indigo-950/60 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700 dark:text-indigo-400 uppercase">{s.metric}</span>
+              <span className="rounded bg-blue-100 dark:bg-blue-950/60 px-1.5 py-0.5 text-[10px] font-bold text-blue-700 dark:text-blue-400 uppercase">{s.metric}</span>
               <span className="text-slate-600 dark:text-slate-400">
                 {formatBdt(s.minAmount)}–{s.maxAmount > 0 ? formatBdt(s.maxAmount) : '∞'} → <b>{s.ratePercent}%</b>{s.bonusAmount > 0 ? ` + ${formatBdt(s.bonusAmount)}` : ''}
               </span>
@@ -782,7 +782,7 @@ export function CommissionSlabsPanel({
                     notify(formatUserError(err, lang), true);
                   }
                 }}
-                className="text-slate-400 dark:text-slate-500 hover:text-rose-600 dark:hover:text-rose-400"
+                className="text-slate-400 dark:text-slate-500 hover:text-red-600 dark:hover:text-red-400"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
@@ -826,7 +826,7 @@ export function CommissionSlabsPanel({
                 <tr key={p.uid} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/50">
                   <td className="px-3 py-2.5 font-bold text-slate-900 dark:text-slate-100">{p.name}</td>
                   <td className="px-3 py-2.5 text-right">{formatBdt(p.salesTotal)}</td>
-                  <td className="px-3 py-2.5 text-indigo-700 dark:text-indigo-400 font-semibold">{p.salesSlabName}</td>
+                  <td className="px-3 py-2.5 text-blue-700 dark:text-blue-400 font-semibold">{p.salesSlabName}</td>
                   <td className="px-3 py-2.5 text-right font-semibold">{formatBdt(p.salesCommission)}</td>
                   <td className="px-3 py-2.5 text-right">{formatBdt(p.collectionTotal)}</td>
                   <td className="px-3 py-2.5 text-right font-semibold">{formatBdt(p.collectionCommission)}</td>
@@ -1005,7 +1005,7 @@ export function PriceBooksMarginPanel({
             {L('গার্ড সেটিংস সেভ করুন', 'Save Margin Guard')}
           </button>
           {hasExistingPin && (
-            <button type="button" disabled={busy} onClick={handleClearPin} className="rounded-lg border border-rose-300 dark:border-rose-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold text-rose-700 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/50">
+            <button type="button" disabled={busy} onClick={handleClearPin} className="rounded-lg border border-red-300 dark:border-red-800 bg-white dark:bg-slate-900 px-3 py-2 text-xs font-bold text-red-700 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50">
               {L('পিন মুছুন', 'Clear PIN')}
             </button>
           )}
@@ -1018,7 +1018,7 @@ export function PriceBooksMarginPanel({
       {/* Price Rules Creator */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4">
         <h4 className="mb-3 flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-slate-100">
-          <Tag className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+          <Tag className="h-4 w-4 text-blue-600 dark:text-blue-400" />
           {L('নতুন ভলিউম / ডিলার-টিয়ার প্রাইস রুল', 'New Volume / Dealer-Tier Price Rule')}
         </h4>
         <div className="grid grid-cols-2 gap-2.5 text-xs sm:grid-cols-6">
@@ -1081,7 +1081,7 @@ export function PriceBooksMarginPanel({
                     {r.name}
                     <div className="text-[10px] font-normal text-slate-500 dark:text-slate-400 uppercase">{r.ruleType}</div>
                   </td>
-                  <td className="px-3 py-2.5 font-semibold text-indigo-700 dark:text-indigo-400">{r.dealerTier}</td>
+                  <td className="px-3 py-2.5 font-semibold text-blue-700 dark:text-blue-400">{r.dealerTier}</td>
                   <td className="px-3 py-2.5 text-slate-700 dark:text-slate-300">{r.productName || L('সব পণ্য', 'All Products')}</td>
                   <td className="px-3 py-2.5 text-right font-bold">{r.minQty}+</td>
                   <td className="px-3 py-2.5 text-right font-extrabold text-emerald-700 dark:text-emerald-400">
@@ -1098,7 +1098,7 @@ export function PriceBooksMarginPanel({
                           notify(formatUserError(err, lang), true);
                         }
                       }}
-                      className="rounded p-1 text-slate-400 dark:text-slate-500 hover:bg-rose-50 dark:hover:bg-rose-950/50 hover:text-rose-700 dark:hover:text-rose-400"
+                      className="rounded p-1 text-slate-400 dark:text-slate-500 hover:bg-red-50 dark:hover:bg-red-950/50 hover:text-red-700 dark:hover:text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

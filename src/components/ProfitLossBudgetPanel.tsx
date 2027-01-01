@@ -284,7 +284,7 @@ export function ProfitLossBudgetPanel({
             />
           </div>
           {isOverTotalBudget && (
-            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300 font-semibold">
+            <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 font-semibold">
               <AlertTriangle className="w-3.5 h-3.5" />
               {L('মাসিক খরচের বাজেট অতিক্রম করেছে!', 'Monthly expense budget exceeded!', 'मासिक बजट पार!', 'ماہانہ بجٹ تجاوز کر گیا!')}
             </div>
@@ -340,7 +340,7 @@ export function ProfitLossBudgetPanel({
             {pnl.netProfit >= 0 ? (
               <TrendingUp className="w-3.5 h-3.5 text-emerald-600" />
             ) : (
-              <TrendingDown className="w-3.5 h-3.5 text-rose-600" />
+              <TrendingDown className="w-3.5 h-3.5 text-red-600" />
             )}
             {L('নিট লাভ / (ক্ষতি)', 'Net Profit / (Loss)', 'शुद्ध लाभ / हानि', 'خالص منافع / نقصان')}
           </div>
@@ -348,7 +348,7 @@ export function ProfitLossBudgetPanel({
             className={`text-xl font-bold font-mono tabular-nums mt-1 ${
               pnl.netProfit >= 0
                 ? 'text-emerald-600 dark:text-emerald-400'
-                : 'text-rose-600 dark:text-rose-400'
+                : 'text-red-600 dark:text-red-400'
             }`}
           >
             {formatBdt(pnl.netProfit)}
@@ -371,7 +371,7 @@ export function ProfitLossBudgetPanel({
             </div>
             <div className="px-4 py-2.5 flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Less: Discounts &amp; Loyalty</span>
-              <span className="font-mono text-rose-600">- {formatBdt(pnl.discounts)}</span>
+              <span className="font-mono text-red-600">- {formatBdt(pnl.discounts)}</span>
             </div>
             <div className="px-4 py-2.5 flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Add: Courier Charges Billed</span>
@@ -383,7 +383,7 @@ export function ProfitLossBudgetPanel({
             </div>
             <div className="px-4 py-2.5 flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Less: Cost of Goods Sold (COGS)</span>
-              <span className="font-mono text-rose-600">- {formatBdt(pnl.cogs)}</span>
+              <span className="font-mono text-red-600">- {formatBdt(pnl.cogs)}</span>
             </div>
             <div className="px-4 py-2.5 flex justify-between bg-blue-50/60 dark:bg-blue-950/30 font-bold text-blue-700 dark:text-blue-300">
               <span>Gross Profit ({pnl.grossMarginPct}%)</span>
@@ -391,21 +391,21 @@ export function ProfitLossBudgetPanel({
             </div>
             <div className="px-4 py-2.5 flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Less: Operating Expenses</span>
-              <span className="font-mono text-rose-600">- {formatBdt(pnl.operatingExpenses)}</span>
+              <span className="font-mono text-red-600">- {formatBdt(pnl.operatingExpenses)}</span>
             </div>
             <div className="px-4 py-2.5 flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Less: Staff Payroll &amp; Commission</span>
-              <span className="font-mono text-rose-600">- {formatBdt(pnl.payrollTotal)}</span>
+              <span className="font-mono text-red-600">- {formatBdt(pnl.payrollTotal)}</span>
             </div>
             <div className="px-4 py-2.5 flex justify-between">
               <span className="text-slate-600 dark:text-slate-400">Less: Stock Damage / Write-off</span>
-              <span className="font-mono text-rose-600">- {formatBdt(pnl.damageLoss)}</span>
+              <span className="font-mono text-red-600">- {formatBdt(pnl.damageLoss)}</span>
             </div>
             <div
               className={`px-4 py-3 flex justify-between font-bold text-sm ${
                 pnl.netProfit >= 0
                   ? 'bg-emerald-50 dark:bg-emerald-950/30 text-emerald-700 dark:text-emerald-300'
-                  : 'bg-rose-50 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300'
+                  : 'bg-red-50 dark:bg-red-950/30 text-red-700 dark:text-red-300'
               }`}
             >
               <span>Net Profit / (Loss)</span>
@@ -454,7 +454,7 @@ export function ProfitLossBudgetPanel({
                     </td>
                     <td
                       className={`px-4 py-3 text-right font-mono font-bold ${
-                        b.grossProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600'
+                        b.grossProfit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-600'
                       }`}
                     >
                       {formatBdt(b.grossProfit)}
@@ -521,14 +521,14 @@ export function ProfitLossBudgetPanel({
               <span>
                 Actual {formatBdt(pnl.operatingExpenses)} / Budget {formatBdt(totalBudgetInput)}
               </span>
-              <span className={isOverTotalBudget ? 'text-rose-600 font-bold' : 'text-emerald-600 font-semibold'}>
+              <span className={isOverTotalBudget ? 'text-red-600 font-bold' : 'text-emerald-600 font-semibold'}>
                 {totalBudgetUsedPct}%
               </span>
             </div>
             <div className="w-full h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
               <div
                 className={`h-full rounded-full transition-all ${
-                  isOverTotalBudget ? 'bg-rose-500' : totalBudgetUsedPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
+                  isOverTotalBudget ? 'bg-red-500' : totalBudgetUsedPct >= 80 ? 'bg-amber-500' : 'bg-emerald-500'
                 }`}
                 style={{ width: `${Math.min(100, totalBudgetUsedPct)}%` }}
               />
@@ -542,7 +542,7 @@ export function ProfitLossBudgetPanel({
               key={row.category}
               className={`p-3 rounded-lg border space-y-2 ${
                 row.over
-                  ? 'bg-rose-50/70 dark:bg-rose-950/25 border-rose-300 dark:border-rose-800'
+                  ? 'bg-red-50/70 dark:bg-red-950/25 border-red-300 dark:border-red-800'
                   : 'bg-slate-50/70 dark:bg-slate-950/50 border-slate-200 dark:border-slate-800'
               }`}
             >
@@ -550,7 +550,7 @@ export function ProfitLossBudgetPanel({
                 {row.category}
               </div>
               <div className="flex items-center justify-between text-[11px] font-mono">
-                <span className={row.over ? 'text-rose-600 font-bold' : 'text-slate-600 dark:text-slate-400'}>
+                <span className={row.over ? 'text-red-600 font-bold' : 'text-slate-600 dark:text-slate-400'}>
                   Spent: {formatBdt(row.actual)}
                 </span>
                 {row.limit > 0 && <span>{row.pct}%</span>}
@@ -559,7 +559,7 @@ export function ProfitLossBudgetPanel({
                 <div className="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
                   <div
                     className={`h-full rounded-full ${
-                      row.over ? 'bg-rose-500' : row.pct >= 80 ? 'bg-amber-500' : 'bg-blue-500'
+                      row.over ? 'bg-red-500' : row.pct >= 80 ? 'bg-amber-500' : 'bg-blue-500'
                     }`}
                     style={{ width: `${Math.min(100, row.pct)}%` }}
                   />
@@ -585,7 +585,7 @@ export function ProfitLossBudgetPanel({
             className={`p-3 rounded-lg border text-xs ${
               budgetMsg.type === 'ok'
                 ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200'
-                : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200'
+                : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
             }`}
           >
             {budgetMsg.text}

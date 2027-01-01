@@ -527,7 +527,7 @@ export function PurchasesPage({
               <button
                 type="button"
                 onClick={() => setMemoScanOpen(true)}
-                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl shrink-0"
+                className="min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-xl shrink-0"
               >
                 <ScanLine className="w-4 h-4" />
                 {L('মেমো স্ক্যান', 'Scan Memo', 'मेमो स्कैन', 'میمو اسکین')}
@@ -603,7 +603,7 @@ export function PurchasesPage({
           <Building2 className="w-3.5 h-3.5 shrink-0" />
           <span>{L(`সাপ্লায়ার খাতা (${suppliers.length})`, `Suppliers (${suppliers.length})`, `सप्लायर (${suppliers.length})`, `سپلائرز (${suppliers.length})`)}</span>
           {supplierDeadlineAlerts.length > 0 && (
-            <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold tabular-nums leading-none">
+            <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none">
               {supplierDeadlineAlerts.length}
             </span>
           )}
@@ -720,7 +720,7 @@ export function PurchasesPage({
               <div
                 className={`p-2.5 rounded-lg border font-medium ${
                   feedbackIsError
-                    ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                    ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
                     : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
                 }`}
               >
@@ -753,6 +753,9 @@ export function PurchasesPage({
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: যার কাছ থেকে মাল কিনছেন তাকে বাছুন। না থাকলে + New Supplier চাপুন।', 'Required: pick supplier or tap + New Supplier.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Supplier Invoice No *</label>
@@ -762,6 +765,9 @@ export function PurchasesPage({
                   onChange={(e) => setInvoiceNo(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: সাপ্লায়ারের চালান/মেমো নম্বর লিখুন (হিসাব মেলাতে লাগে)।', 'Required: vendor bill/challan number for tracking.')}
+                </p>
               </div>
             </div>
 
@@ -896,7 +902,7 @@ export function PurchasesPage({
                 );
               })}
               {cart.length === 0 && (
-                <div className="p-6 text-center text-slate-400">
+                <div className="p-6 text-center text-slate-500 dark:text-slate-400">
                   {L(
                     'বাম পাশ থেকে প্রোডাক্ট সিলেক্ট করে ক্রয় বিল তৈরি করুন',
                     'Click SKUs from the left panel to add to purchase bill',
@@ -919,6 +925,9 @@ export function PurchasesPage({
                   onChange={(e) => setDiscount(Number(e.target.value) || 0)}
                   className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('সাপ্লায়ার ছাড় দিলে লিখুন; না দিলে 0।', 'Discount received; 0 if none.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -938,6 +947,9 @@ export function PurchasesPage({
                   <option value="Rocket">Rocket</option>
                   <option value="Bank Transfer">Bank Transfer</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('কোন ওয়ালেট/ক্যাশ থেকে টাকা দিলেন।', 'Wallet/cash source used to pay.')}
+                </p>
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -968,6 +980,9 @@ export function PurchasesPage({
                   onChange={(e) => setPaidAmount(Number(e.target.value) || 0)}
                   className="w-full px-2.5 py-1.5 font-mono font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('এখন যত দিলেন; বাকি টাকা অটো বাকিতে যাবে।', 'Paid now; remainder goes to supplier due.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -979,6 +994,9 @@ export function PurchasesPage({
                   placeholder={L('ঐচ্ছিক মন্তব্য', 'Optional remark', 'वैकल्पिक टिप्पणी', 'اختیاری نوٹ')}
                   className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ভাড়া/কুরিয়ার তথ্য; ফাঁকা রাখলেও হবে।', 'Optional remark; safe to leave blank.')}
+                </p>
               </div>
             </div>
 
@@ -1073,7 +1091,7 @@ export function PurchasesPage({
                     }}
                     className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border font-medium text-[11px] ${
                       daysLeft < 0
-                        ? 'bg-rose-100 dark:bg-rose-950/60 border-rose-300 dark:border-rose-800 text-rose-800 dark:text-rose-200'
+                        ? 'bg-red-100 dark:bg-red-950/60 border-red-300 dark:border-red-800 text-red-800 dark:text-red-200'
                         : 'bg-white dark:bg-slate-900 border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200'
                     }`}
                   >
@@ -1187,7 +1205,7 @@ export function PurchasesPage({
                           const today = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
                           const diff = y && m && d ? Math.round((new Date(y, m - 1, d).getTime() - today) / 86400000) : 999;
                           return (
-                            <div className={`text-[10px] font-semibold mt-0.5 ${diff < 0 ? 'text-rose-600' : diff <= 7 ? 'text-amber-600' : 'text-slate-400'}`}>
+                            <div className={`text-[10px] font-semibold mt-0.5 ${diff < 0 ? 'text-red-600' : diff <= 7 ? 'text-amber-600' : 'text-slate-500 dark:text-slate-400'}`}>
                               {diff < 0 ? `Overdue ${Math.abs(diff)}d` : diff === 0 ? 'Due Today' : `Due: ${s.paymentDueDate}`}
                             </div>
                           );
@@ -1397,7 +1415,7 @@ export function PurchasesPage({
                       </div>
                     </div>
                     <div className="text-end font-mono text-xs shrink-0">
-                      <div className="font-bold text-rose-600">+ Return</div>
+                      <div className="font-bold text-red-600">+ Return</div>
                       <div className="text-[10px] text-slate-500">
                         Cost {formatBdt(p.landedCostBdt)}
                       </div>
@@ -1417,7 +1435,7 @@ export function PurchasesPage({
               <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-3">
                 <div>
                   <h3 className="text-sm font-bold text-slate-900 dark:text-white flex items-center gap-2">
-                    <RotateCcw className="w-4 h-4 text-rose-600" />
+                    <RotateCcw className="w-4 h-4 text-red-600" />
                     {L(
                       'সাপ্লায়ার পারচেজ রিটার্ন ভাউচার (স্টক আউট)',
                       'Supplier Purchase Return Voucher (Stock-Out)',
@@ -1445,7 +1463,7 @@ export function PurchasesPage({
                 <div
                   className={`p-2.5 rounded-lg border font-medium ${
                     retIsError
-                      ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+                      ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
                       : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
                   }`}
                 >
@@ -1469,6 +1487,9 @@ export function PurchasesPage({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: যে সাপ্লায়ারকে মাল ফেরত দিচ্ছেন।', 'Required: supplier receiving returned stock.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Return Voucher No *</label>
@@ -1478,6 +1499,9 @@ export function PurchasesPage({
                     onChange={(e) => setRetNo(e.target.value)}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: রিটার্ন ভাউচারের ইউনিক নম্বর।', 'Required: unique return voucher ID.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Ref Purchase Bill No</label>
@@ -1487,6 +1511,9 @@ export function PurchasesPage({
                     placeholder="e.g. LP-2026-101"
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: আসল ক্রয় বিলের নম্বর; ফাঁকা রাখলেও হবে।', 'Optional original bill ref; safe to leave blank.')}
+                  </p>
                 </div>
               </div>
 
@@ -1606,7 +1633,7 @@ export function PurchasesPage({
                   );
                 })}
                 {retCart.length === 0 && (
-                  <div className="p-6 text-center text-slate-400">
+                  <div className="p-6 text-center text-slate-500 dark:text-slate-400">
                     {L(
                       'বাম পাশ থেকে ফেরতযোগ্য প্রোডাক্ট সিলেক্ট করুন',
                       'Select SKUs from the left panel to add to return voucher',
@@ -1646,6 +1673,9 @@ export function PurchasesPage({
                       )}
                     </option>
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('টাকা বাকি থেকে কমবে নাকি ক্যাশ ফেরত পাবেন তা বাছুন।', 'Reduce supplier due or receive cash/wallet refund.')}
+                  </p>
                 </div>
                 {retRefundMode === 'cash_refund' && (
                   <div>
@@ -1668,6 +1698,9 @@ export function PurchasesPage({
                       <option value="Rocket">Rocket</option>
                       <option value="Bank Transfer">Bank Transfer</option>
                     </select>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('যেখানে রিফান্ডের টাকা ঢুকবে।', 'Wallet receiving the refund.')}
+                    </p>
                   </div>
                 )}
                 <div className={retRefundMode === 'reduce_due' ? 'sm:col-span-2' : ''}>
@@ -1680,6 +1713,9 @@ export function PurchasesPage({
                     placeholder="Defective batch / wrong model / seal broken..."
                     className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: কেন ফেরত দিলেন ছোট করে লিখুন।', 'Optional reason for return.')}
+                  </p>
                 </div>
               </div>
 
@@ -1687,7 +1723,7 @@ export function PurchasesPage({
                 <span className="font-semibold">
                   {L('মোট রিটার্ন ক্রেডিট', 'Total Return Credit', 'कुल रिटर्न क्रेडिट', 'کل ریٹرن کریڈٹ')} ({retCart.reduce((s, x) => s + x.qty, 0)} pcs):
                 </span>
-                <span className="text-base font-bold text-rose-600">
+                <span className="text-base font-bold text-red-600">
                   {formatBdt(retTotalAmount)}
                 </span>
               </div>
@@ -1701,7 +1737,7 @@ export function PurchasesPage({
                   retCart.length === 0 ||
                   retTotalAmount <= 0
                 }
-                className="w-full min-h-[44px] py-2.5 px-4 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold rounded-xl"
+                className="w-full min-h-[44px] py-2.5 px-4 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold rounded-xl"
               >
                 {submitting
                   ? t.loading
@@ -1786,7 +1822,7 @@ export function PurchasesPage({
                             : `Refunded (${r.paymentMethod})`}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-right font-mono font-bold text-rose-600">
+                      <td className="px-4 py-2.5 text-right font-mono font-bold text-red-600">
                         {formatBdt(r.totalAmount)}
                       </td>
                     </tr>
@@ -1825,7 +1861,7 @@ export function PurchasesPage({
               </button>
             </div>
             {supModalError && (
-              <div className="mx-5 mt-4 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+              <div className="mx-5 mt-4 p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-medium">
                 {supModalError}
               </div>
             )}
@@ -1838,6 +1874,9 @@ export function PurchasesPage({
                   onChange={(e) => setSupShop(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: সাপ্লায়ারের দোকান বা কোম্পানির নাম।', 'Required: vendor business/shop name.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Contact Person *</label>
@@ -1847,6 +1886,9 @@ export function PurchasesPage({
                   onChange={(e) => setSupName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: যার সাথে কথা বলেন সেই ব্যক্তির নাম।', 'Required: primary contact person name.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Phone Number *</label>
@@ -1856,6 +1898,9 @@ export function PurchasesPage({
                   onChange={(e) => setSupPhone(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: সাপ্লায়ারের সক্রিয় মোবাইল নম্বর।', 'Required: active supplier phone number.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1867,6 +1912,9 @@ export function PurchasesPage({
                   onChange={(e) => setSupDue(Number(e.target.value) || 0)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আগে থেকে কত টাকা পাবেন/দেবেন। নতুন হলে 0 রাখুন।', 'Previous payable balance; keep 0 if new.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1878,6 +1926,9 @@ export function PurchasesPage({
                   placeholder={L('মার্কেট / রোড / শহর...', 'Market / Street / City...', 'मार्केट / सड़क / शहर...', 'مارکیٹ / سڑک / شہر...')}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: মার্কেট/শহর ঠিকানা। ফাঁকা রাখলেও হবে।', 'Optional address; safe to leave blank.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1889,6 +1940,9 @@ export function PurchasesPage({
                   onChange={(e) => setSupDueDate(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: কবে বাকি দিতে হবে। তারিখ দিলে অ্যালার্ট পাবেন।', 'Optional reminder date for payable due.')}
+                </p>
               </div>
             </div>
             <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
@@ -1935,7 +1989,7 @@ export function PurchasesPage({
             </div>
             <div className="p-5 space-y-3">
               {payModalError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-medium">
                   {payModalError}
                 </div>
               )}
@@ -1956,6 +2010,9 @@ export function PurchasesPage({
                     onChange={(e) => setPayAmount(Number(e.target.value))}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: এখন যত টাকা পরিশোধ করছেন।', 'Required: amount paid now.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1975,6 +2032,9 @@ export function PurchasesPage({
                     <option value="Rocket">Rocket</option>
                     <option value="Bank Transfer">Bank Transfer</option>
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ক্যাশ নাকি ব্যাংক/মোবাইল ওয়ালেট তা বাছুন।', 'Payment account used.')}
+                  </p>
                 </div>
               </div>
               <div>
@@ -1985,6 +2045,9 @@ export function PurchasesPage({
                   placeholder="Optional TrxID / Voucher"
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ব্যাংক/মোবাইল ট্রানজেকশন নম্বর। ফাঁকা রাখলেও হবে।', 'Optional TrxID or slip ref; safe to leave blank.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Note</label>
@@ -1993,6 +2056,9 @@ export function PurchasesPage({
                   onChange={(e) => setPayNotes(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: কোনো মন্তব্য থাকলে লিখুন।', 'Optional payment note.')}
+                </p>
               </div>
             </div>
             <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">

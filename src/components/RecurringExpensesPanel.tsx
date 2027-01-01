@@ -219,7 +219,7 @@ export function RecurringExpensesPanel({
           <div className="text-[11px] font-medium text-slate-500">
             {L('মেয়াদোত্তীর্ণ বিল (Overdue)', 'Overdue Bills', 'अतिदेय बिल', 'تاخیر شدہ بل')}
           </div>
-          <div className={`text-2xl font-bold mt-1 tabular-nums ${summary.overdue > 0 ? 'text-rose-600' : 'text-slate-900 dark:text-white'}`}>
+          <div className={`text-2xl font-bold mt-1 tabular-nums ${summary.overdue > 0 ? 'text-red-600' : 'text-slate-900 dark:text-white'}`}>
             {summary.overdue}
           </div>
         </div>
@@ -341,6 +341,10 @@ export function RecurringExpensesPanel({
           </button>
         </div>
 
+        <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+          {L('নাম, ধরন, টাকা ও পরবর্তী তারিখ আবশ্যক — সময় হলে অটো অ্যালার্ট দেখাবে। মন্তব্য/মিটার নং ঐচ্ছিক।', 'Title, category, amount & next due date are required for reminders. Notes are optional.')}
+        </p>
+
         <label className="inline-flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
           <input
             type="checkbox"
@@ -356,7 +360,7 @@ export function RecurringExpensesPanel({
           className={`p-3 rounded-xl border text-xs font-medium flex items-center gap-2 ${
             msg.type === 'ok'
               ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300'
-              : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300'
+              : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-800 dark:text-red-300'
           }`}
         >
           {msg.type === 'ok' ? (
@@ -400,7 +404,7 @@ export function RecurringExpensesPanel({
                     <tr
                       key={exp.id}
                       className={`${!exp.active ? 'opacity-55' : ''} ${
-                        isOverdue ? 'bg-rose-50/40 dark:bg-rose-950/15' : isSoon ? 'bg-amber-50/40 dark:bg-amber-950/15' : ''
+                        isOverdue ? 'bg-red-50/40 dark:bg-red-950/15' : isSoon ? 'bg-amber-50/40 dark:bg-amber-950/15' : ''
                       }`}
                     >
                       <td className="px-4 py-2.5">
@@ -417,7 +421,7 @@ export function RecurringExpensesPanel({
                           <div
                             className={`text-[10px] font-semibold ${
                               isOverdue
-                                ? 'text-rose-600'
+                                ? 'text-red-600'
                                 : isSoon
                                   ? 'text-amber-600'
                                   : 'text-slate-400'
@@ -457,7 +461,7 @@ export function RecurringExpensesPanel({
                             type="button"
                             disabled={busyId === exp.id}
                             onClick={() => handleDelete(exp)}
-                            className="p-1.5 border border-rose-200 dark:border-rose-900 text-rose-600 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50"
+                            className="p-1.5 border border-red-200 dark:border-red-900 text-red-600 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50"
                             title="Delete"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

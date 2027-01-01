@@ -1319,6 +1319,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setMyDisplayName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: মেমো ও লগে আপনার যে নাম দেখাবে।', 'Required: name displayed on memos & logs.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1331,6 +1334,9 @@ export function SettingsUsersPage({
                   placeholder="Proprietor / Sales Manager"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: যেমন মালিক, ম্যানেজার বা ক্যাশিয়ার।', 'Optional role title.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1346,6 +1352,9 @@ export function SettingsUsersPage({
                     className="w-full ps-8 pe-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: যোগাযোগের নম্বর। ফাঁকা রাখলেও হবে।', 'Optional phone number.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1361,13 +1370,16 @@ export function SettingsUsersPage({
                     className="w-full ps-8 pe-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
                 </div>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: আপনার শহর বা কাউন্টার নম্বর।', 'Optional location or counter.')}
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <div className="flex items-center justify-between mb-1">
                   <label className="font-medium">
                     {L('বায়ো / নিজের সম্পর্কে', 'Bio / About Me', 'बायो / अपने बारे में', 'تعارف / اپنے بارے میں')}
                   </label>
-                  <span className="text-[11px] font-mono tabular-nums text-slate-400">
+                  <span className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
                     {myBio.length}/300
                   </span>
                 </div>
@@ -1379,6 +1391,9 @@ export function SettingsUsersPage({
                   placeholder={L('আপনার দোকানের দায়িত্ব, অভিজ্ঞতা বা সংক্ষিপ্ত পরিচিতি লিখুন...', 'Short introduction or role focus...', 'संक्षिप्त परिचय लिखें...', 'مختصر تعارف لکھیں...')}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 resize-none"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: সংক্ষিপ্ত পরিচয়। ফাঁকা রাখলেও সমস্যা নেই।', 'Optional short bio.')}
+                </p>
               </div>
             </div>
 
@@ -1481,6 +1496,9 @@ export function SettingsUsersPage({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('পুরো অ্যাপের টাকার চিহ্ন ও ট্যাক্সের নাম এখান থেকে ঠিক হয়।', 'Sets currency symbol & tax label across app.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-semibold text-slate-900 dark:text-white mb-1">
@@ -1502,6 +1520,9 @@ export function SettingsUsersPage({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('লোকাল ব্যবসা হলে Local বাছুন; ইমপোর্ট করলে দেশ বাছুন।', 'Pick Local or your main import origin.')}
+                  </p>
                 </div>
               </div>
 
@@ -1551,6 +1572,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setShopName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: মেমো ও ড্যাশবোর্ডে দোকানের প্রধান নাম।', 'Required: main store name printed on memos.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Shop Name (বাংলা)</label>
@@ -1560,6 +1584,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setShopNameBn(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: বাংলা মেমোতে দেখাবে। ফাঁকা রাখলেও হবে।', 'Optional local-script store name.')}
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-medium mb-1">Market Address *</label>
@@ -1570,6 +1597,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: প্রিন্ট মেমোর শিরোনামে এই ঠিকানা দেখাবে।', 'Required: shop address printed on memos.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Hotline / Phone *</label>
@@ -1580,6 +1610,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: ক্রেতা ও মেমোতে দেখানোর ফোন নম্বর।', 'Required: hotline shown on memos.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Trade License / BIN</label>
@@ -1589,6 +1622,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setTradeLicense(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ট্যাক্স/লাইসেন্স নম্বর (মেমোতে ছাপবে)।', 'Optional tax/trade license number.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1607,6 +1643,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 1)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('নতুন পণ্যে FX দাম দিলে এই রেটে অটো কনভার্ট হবে।', 'Used to auto-calc landed cost from FX price.')}
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -1620,6 +1659,9 @@ export function SettingsUsersPage({
                     placeholder="DP / INV"
                     className="w-full px-2.5 py-2 font-mono uppercase border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('যেমন: HD-1001 এর শুরুতে থাকা অক্ষর।', 'Letters before memo number (e.g., HD).')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Next Memo #</label>
@@ -1631,6 +1673,9 @@ export function SettingsUsersPage({
                     onChange={(e) => setNextMemoSeq(Number(e.target.value) || 1001)}
                     className="w-full px-2.5 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('পরের মেমোটি এই নম্বর থেকে শুরু হবে।', 'Starting number for next memo.')}
+                  </p>
                 </div>
               </div>
               <div className="sm:col-span-2">
@@ -1641,6 +1686,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setTagline(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: দোকানের নামের নিচে ছোট স্লোগান।', 'Optional subtitle printed under shop name.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Wholesale Memo Header</label>
@@ -1676,6 +1724,9 @@ export function SettingsUsersPage({
                   placeholder="bKash Merchant: 017XX-XXXXXX | Nagad: 017XX-XXXXXX"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: মেমো ও হোয়াটসঅ্যাপ মেসেজে ক্রেতা এই নম্বরে টাকা পাঠাবে।', 'Optional payment info shown on memos & WhatsApp.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Left Signature Label</label>
@@ -1707,6 +1758,9 @@ export function SettingsUsersPage({
                   onChange={(e) => setWarrantyNotice(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: মেমোর নিচে ওয়ারেন্টি শর্তাবলি হিসেবে ছাপবে।', 'Optional warranty rules printed at memo bottom.')}
+                </p>
               </div>
               <div className="sm:col-span-2">
                 <label className="block font-medium mb-1">Memo Footer Greeting</label>
@@ -1718,6 +1772,9 @@ export function SettingsUsersPage({
                   placeholder="Thank you for your business! / আবার আসবেন!"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950 disabled:opacity-60"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: মেমোর একদম নিচে ধন্যবাদ বার্তা।', 'Optional greeting line at footer.')}
+                </p>
               </div>
 
               {/* Advanced Inventory: VAT / Tax, Dealer Tiers & Loyalty Points */}
@@ -1754,6 +1811,9 @@ export function SettingsUsersPage({
                           onChange={(e) => setVatLabel(e.target.value)}
                           className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
                         />
+                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                          {L('মেমোতে ট্যাক্সের নাম (যেমন: VAT / GST)।', 'Tax label printed on memos.')}
+                        </p>
                       </div>
                       <div>
                         <label className="block text-[11px] text-slate-500 mb-0.5">Rate (%)</label>
@@ -1767,6 +1827,9 @@ export function SettingsUsersPage({
                           onChange={(e) => setVatPercent(Number(e.target.value) || 0)}
                           className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
                         />
+                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                          {L('কত শতাংশ ট্যাক্স যোগ হবে (যেমন: 5)।', 'Percentage added when enabled.')}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -1795,6 +1858,9 @@ export function SettingsUsersPage({
                         onChange={(e) => setSubDealerDiscountPct(Number(e.target.value) || 0)}
                         className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
                       />
+                      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {L('+ দিলে ছাড়, - দিলে বাড়তি চার্জ; 0 = পাইকারি রেট।', '+ for discount, - for markup; 0 = normal rate.')}
+                      </p>
                     </div>
                     <div>
                       <label className="block text-[11px] text-slate-500 mb-0.5">Technician (%)</label>
@@ -1808,6 +1874,9 @@ export function SettingsUsersPage({
                         onChange={(e) => setTechnicianDiscountPct(Number(e.target.value) || 0)}
                         className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
                       />
+                      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {L('টেকনিশিয়ানদের জন্য অটো ছাড় বা বাড়তি %।', 'Auto adjustment for technicians.')}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -1836,6 +1905,9 @@ export function SettingsUsersPage({
                           onChange={(e) => setLoyaltySpendPerPoint(Number(e.target.value) || 100)}
                           className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
                         />
+                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                          {L('কত টাকা কিনলে ক্রেতা ১ পয়েন্ট পাবেন।', 'Amount spent to earn 1 point.')}
+                        </p>
                       </div>
                       <div>
                         <label className="block text-[11px] text-slate-500 mb-0.5">1 pt redeem value ({curSym})</label>
@@ -1848,6 +1920,9 @@ export function SettingsUsersPage({
                           onChange={(e) => setLoyaltyPointValueBdt(Number(e.target.value) || 1)}
                           className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded bg-white dark:bg-slate-900"
                         />
+                        <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                          {L('১ পয়েন্ট ভাঙালে ক্রেতা কত টাকা ছাড় পাবেন।', 'Cash discount value per 1 point.')}
+                        </p>
                       </div>
                     </div>
                   )}
@@ -2475,7 +2550,7 @@ export function SettingsUsersPage({
               Al Amin Hardware Academy
             </span>
           </div>
-          <div className="text-[11px] text-slate-400 mt-0.5">
+          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
             © {new Date().getFullYear()} Al Amin Hardware Academy. All rights reserved.
           </div>
         </div>

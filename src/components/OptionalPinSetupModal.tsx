@@ -95,7 +95,7 @@ export function OptionalPinSetupModal({
       <div className="w-full max-w-sm bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl p-5 shadow-2xl space-y-4">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <div className="w-9 h-9 rounded-xl bg-indigo-50 dark:bg-indigo-950/50 border border-indigo-200 dark:border-indigo-900 flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
+            <div className="w-9 h-9 rounded-xl bg-blue-50 dark:bg-blue-950/50 border border-blue-200 dark:border-blue-900 flex items-center justify-center text-blue-600 dark:text-blue-400 shrink-0">
               <KeyRound className="w-5 h-5" />
             </div>
             <div>
@@ -131,7 +131,7 @@ export function OptionalPinSetupModal({
               }}
               className={`py-2 rounded-xl border text-xs font-semibold ${
                 pinLen === len
-                  ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 text-indigo-700 dark:text-indigo-300'
+                  ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-700 dark:text-blue-300'
                   : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
               }`}
             >
@@ -159,6 +159,9 @@ export function OptionalPinSetupModal({
             placeholder={L('পিনটি আবার লিখুন', 'Confirm PIN', 'PIN पुष्टि करें', 'PIN دوبارہ لکھیں')}
             className="w-full px-3 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 text-center text-base font-bold tracking-[0.4em]"
           />
+          <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug text-center">
+            {L('দুটো ঘরেই একই সংখ্যার পিন দিন (সহজ যেমন 1234 এড়িয়ে চলুন)। চাইলে স্কিপ করতে পারবেন।', 'Enter matching digits in both boxes. You can skip and enable anytime in Settings.')}
+          </p>
         </div>
 
         {error && (
@@ -178,7 +181,7 @@ export function OptionalPinSetupModal({
             type="button"
             disabled={busy}
             onClick={() => void handleSave()}
-            className="flex-1 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+            className="flex-1 py-2.5 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-xs font-semibold inline-flex items-center justify-center gap-1.5"
           >
             {busy && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
             <span>{L('পিন সেভ করুন', 'Save PIN', 'PIN सेव करें', 'PIN محفوظ کریں')}</span>
@@ -189,10 +192,10 @@ export function OptionalPinSetupModal({
           <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
           <span>
             {L(
-              'পিনটি Firebase-এ নিরাপদ হ্যাশ হিসেবে থাকবে। ভুলে গেলে Gmail দিয়েই রিসেট করা যাবে।',
-              'Saved as a salted hash in Firebase. If forgotten, reset anytime with Gmail.',
-              'PIN Firebase में सुरक्षित रहता है। भूल जाने पर Gmail से रीसेट करें।',
-              'PIN فائر بیس میں محفوظ رہتا ہے۔ بھولنے پر Gmail سے ری سیٹ کریں۔'
+              'অতিরিক্ত নিরাপত্তার জন্য পিনটি সুরক্ষিত থাকবে। ভুলে গেলে Gmail দিয়েই রিসেট করা যাবে।',
+              'Your PIN stays protected for extra account security. Reset anytime with Gmail.',
+              'अतिरिक्त सुरक्षा के लिए आपका PIN सुरक्षित रहेगा। भूल जाने पर Gmail से रीसेट करें।',
+              'اضافی تحفظ کے لیے آپ کا PIN محفوظ رہے گا۔ بھولنے پر Gmail سے ری سیٹ کریں۔'
             )}
           </span>
         </div>

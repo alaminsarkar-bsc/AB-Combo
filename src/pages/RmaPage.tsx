@@ -299,7 +299,7 @@ export function RmaPage({
                           </button>
                         </div>
                       ) : (
-                        <span className="text-[11px] text-slate-400 inline-flex items-center gap-1">
+                        <span className="text-[11px] text-slate-500 dark:text-slate-400 inline-flex items-center gap-1">
                           <RotateCcw className="w-3 h-3" /> Closed
                         </span>
                       )}
@@ -352,6 +352,9 @@ export function RmaPage({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: ডিলার হলে বাছুন; সাধারণ ক্রেতা হলে Walk-in রাখুন।', 'Pick dealer or leave Walk-in for counter customer.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Original Memo No</label>
@@ -361,6 +364,9 @@ export function RmaPage({
                     placeholder="DP-1001"
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: আগের বিক্রির মেমো নম্বর (যাচাই করতে লাগে)।', 'Optional original memo ID for verification.')}
+                  </p>
                 </div>
               </div>
 
@@ -373,6 +379,9 @@ export function RmaPage({
                     onChange={(e) => setCustomerName(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: ক্রেতা বা টেকনিশিয়ানের নাম লিখুন।', 'Required: customer or technician name.')}
+                  </p>
                 </div>
               )}
 
@@ -390,6 +399,9 @@ export function RmaPage({
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: যে পণ্যটিতে সমস্যা হয়েছে সেটি তালিকা থেকে বাছুন।', 'Required: select the defective product.')}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-3">
@@ -406,6 +418,9 @@ export function RmaPage({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('সমস্যার ধরন বাছুন।', 'Select defect/issue category.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Quantity</label>
@@ -416,6 +431,9 @@ export function RmaPage({
                     onChange={(e) => setQty(Number(e.target.value) || 1)}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('কয় পিস ফেরত এসেছে।', 'Number of defective units.')}
+                  </p>
                 </div>
               </div>
 
@@ -437,6 +455,9 @@ export function RmaPage({
                   No Glue / Not Pasted
                 </label>
               </div>
+              <p className="-mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('স্টিকার অক্ষত ও আঠা ছাড়া থাকলেই সাধারণত ওয়ারেন্টি প্রযোজ্য হয়।', 'Confirm sticker and physical condition before approval.')}
+              </p>
 
               <div>
                 <label className="block font-medium mb-1">Testing Notes</label>
@@ -446,6 +467,9 @@ export function RmaPage({
                   onChange={(e) => setNotes(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: টেস্ট করে যা পেলেন সংক্ষেপে লিখুন। ফাঁকা রাখলেও হবে।', 'Optional test notes; safe to leave blank.')}
+                </p>
               </div>
             </div>
 

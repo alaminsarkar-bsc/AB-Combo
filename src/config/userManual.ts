@@ -703,12 +703,12 @@ export const TAB_MANUALS: Record<NavTab, TabManualEntry> = {
         benefitEn: 'Uninterrupted billing during outages and effortless latest-version updates.',
       },
       {
-        buttonBn: 'Passkey, ফিঙ্গারপ্রিন্ট ও ৪/৬ ডিজিট Firebase PIN',
-        buttonEn: 'Passkey, Fingerprint & 4/6-Digit Firebase PIN',
-        howToBn: 'প্রথমবার Gmail দিয়ে লগইন করুন যাতে ক্লাউড সিঙ্ক ও Google Drive ব্যাকআপ সচল থাকে। চাইলে প্রথম লগইনের পপআপে বা Settings → Team & Profile ট্যাবে গিয়ে ঐচ্ছিক ৪/৬ ডিজিট পিন (Firebase-এ হ্যাশ হিসেবে সংরক্ষিত) অথবা Passkey / ফিঙ্গারপ্রিন্ট যুক্ত করুন। পিন ভুলে গেলে লক স্ক্রিনেই "Forgot PIN? Verify with Gmail" চাপুন — আসল Gmail যাচাই হলেই নতুন পিন সেট করা যাবে। (ফিঙ্গারপ্রিন্ট/Passkey অবশ্যই লাইভ HTTPS লিংকে বা নতুন ট্যাবে চালু করবেন।)',
-        howToEn: 'Sign in first with Gmail for cloud sync & Drive backups. Optionally set a 4/6-digit PIN (PBKDF2-SHA256 hashed in Firebase) and/or add a WebAuthn Passkey/Fingerprint inside Settings → Team & Profile. Forgot your PIN? Tap "Forgot PIN? Verify with Gmail" on the lock screen to re-verify ownership and set a new PIN. (Enroll Passkey/Fingerprint on the live HTTPS URL or outside preview frames.)',
-        benefitBn: 'আসল ফিঙ্গারপ্রিন্ট কখনোই সার্ভারে যায় না, পিন Firebase-এ নিরাপদ হ্যাশ হিসেবে থাকে এবং Gmail ভেরিফিকেশন দিয়ে যেকোনো সময় অ্যাকাউন্ট রিকভারি নিশ্চিত থাকে।',
-        benefitEn: 'Raw biometrics never leave your device chip, PINs stay safely hashed in Firebase, and live Gmail verification protects account recovery.',
+        buttonBn: 'Passkey, ফিঙ্গারপ্রিন্ট ও ৪/৬ ডিজিট সিকিউরিটি PIN',
+        buttonEn: 'Passkey, Fingerprint & 4/6-Digit Security PIN',
+        howToBn: 'প্রথমবার Gmail দিয়ে লগইন করুন যাতে ক্লাউড সিঙ্ক ও Google Drive ব্যাকআপ সচল থাকে। চাইলে প্রথম লগইনে বা Settings → Team & Profile ট্যাবে গিয়ে ঐচ্ছিক ৪/৬ ডিজিট পিন অথবা Passkey / ফিঙ্গারপ্রিন্ট চালু করুন। পিন ভুলে গেলে লক স্ক্রিনেই "Forgot PIN? Verify with Gmail" চাপুন — মূল Gmail যাচাই হলেই নতুন পিন সেট করা যাবে।',
+        howToEn: 'Sign in first with Gmail for cloud sync & Drive backups. Optionally set a 4/6-digit PIN and/or add a Passkey/Fingerprint inside Settings → Team & Profile. Forgot your PIN? Tap "Forgot PIN? Verify with Gmail" on the lock screen to verify ownership and set a new PIN.',
+        benefitBn: 'দোকানের গোপনীয় হিসাব সুরক্ষিত থাকে, দ্রুত আনলক করা যায় এবং Gmail ভেরিফিকেশনের মাধ্যমে যেকোনো সময় অ্যাকাউন্ট পুনরুদ্ধার করা সম্ভব।',
+        benefitEn: 'Keeps store records private with fast unlock and easy Gmail-verified account recovery.',
       },
       {
         buttonBn: 'ডেমো ডাটা মুছুন / রিসেট',

@@ -421,10 +421,10 @@ export function DashboardPage({
 
       {/* Automated Due Deadline Reminder Strip */}
       {dueAlertDealers.length > 0 && (
-        <div className="bg-rose-50/80 dark:bg-rose-950/25 border border-rose-200 dark:border-rose-900/60 rounded-xl p-3 sm:p-4 space-y-2.5">
+        <div className="bg-red-50/80 dark:bg-red-950/25 border border-red-200 dark:border-red-900/60 rounded-xl p-3 sm:p-4 space-y-2.5">
           <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-rose-800 dark:text-rose-200 min-w-0">
-              <BellRing className="w-4 h-4 text-rose-600 shrink-0" />
+            <div className="flex items-center gap-1.5 text-xs font-bold text-red-800 dark:text-red-200 min-w-0">
+              <BellRing className="w-4 h-4 text-red-600 shrink-0" />
               <span className="truncate">
                 {L(
                   `বকেয়া তাগাদা (${dueAlertDealers.length} জন ডিলার)`,
@@ -437,7 +437,7 @@ export function DashboardPage({
             <button
               type="button"
               onClick={() => onNavigate('dealers')}
-              className="text-xs font-semibold text-rose-700 dark:text-rose-300 hover:underline whitespace-nowrap shrink-0"
+              className="text-xs font-semibold text-red-700 dark:text-red-300 hover:underline whitespace-nowrap shrink-0"
             >
               {t.navDealers} →
             </button>
@@ -446,7 +446,7 @@ export function DashboardPage({
             {(showAllReminders ? dueAlertDealers.slice(0, 12) : dueAlertDealers.slice(0, 3)).map(({ dealer: d, dueInfo }) => (
               <div
                 key={d.id}
-                className="bg-white dark:bg-slate-900 border border-rose-200/80 dark:border-rose-900/50 rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs min-w-0"
+                className="bg-white dark:bg-slate-900 border border-red-200/80 dark:border-red-900/50 rounded-lg px-3 py-2 flex items-center justify-between gap-2 text-xs min-w-0"
               >
                 <div className="min-w-0 flex-1">
                   <div className="font-semibold text-slate-900 dark:text-white truncate">
@@ -458,7 +458,7 @@ export function DashboardPage({
                     <span
                       className={`font-semibold whitespace-nowrap ${
                         dueInfo.status === 'overdue'
-                          ? 'text-rose-600 dark:text-rose-400'
+                          ? 'text-red-600 dark:text-red-400'
                           : 'text-amber-600 dark:text-amber-400'
                       }`}
                     >
@@ -479,7 +479,7 @@ export function DashboardPage({
                   </div>
                 </div>
                 <div className="flex flex-col items-end gap-1 shrink-0">
-                  <span className="font-mono font-bold text-rose-700 dark:text-rose-300 text-xs tabular-nums">
+                  <span className="font-mono font-bold text-red-700 dark:text-red-300 text-xs tabular-nums">
                     {formatBdt(d.currentDue)}
                   </span>
                   <a
@@ -509,7 +509,7 @@ export function DashboardPage({
             <button
               type="button"
               onClick={() => setShowAllReminders((v) => !v)}
-              className="text-[11px] font-semibold text-rose-700 dark:text-rose-300 hover:underline"
+              className="text-[11px] font-semibold text-red-700 dark:text-red-300 hover:underline"
             >
               {showAllReminders
                 ? L('কম দেখান ↑', 'Show fewer ↑', 'कम दिखाएँ ↑', 'کم دکھائیں ↑')
@@ -818,7 +818,7 @@ export function DashboardPage({
                     >
                       {item.stockQty} pcs
                     </span>
-                    <div className="text-[11px] text-slate-400">Min {item.reorderLevel}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">Min {item.reorderLevel}</div>
                   </div>
                 </div>
               ))}

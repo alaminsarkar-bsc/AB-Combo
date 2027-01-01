@@ -1542,7 +1542,7 @@ export default function App() {
                   </button>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-500 dark:text-slate-400">
                 <span>© {new Date().getFullYear()} Al Amin Hardware Academy</span>
                 <div className="flex items-center gap-3">
                   <button
@@ -2065,7 +2065,7 @@ export default function App() {
             <div className="text-[15px] font-bold tracking-tight text-white truncate">
               {profile.orgId === DEFAULT_ORG_ID ? t.appName : settings.shopName || t.appName}
             </div>
-            <div className="text-[11px] text-slate-400 mt-0.5 truncate">
+            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
               {getPresetShort(businessPreset, lang)} ·{' '}
               {profile.orgId === DEFAULT_ORG_ID ? settings.shopName : 'HishabDesk'}
             </div>
@@ -2175,13 +2175,13 @@ export default function App() {
                 <div className="font-semibold text-white truncate group-hover:text-blue-300 transition-colors">
                   {profile.displayName}
                 </div>
-                <div className="text-[11px] text-slate-400 truncate">
+                <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
                   {profile.designation ||
                     (isSuperAdmin ? 'Platform Owner' : isAdminView ? t.adminRole : t.staffRole)}
                   {staffPreview ? ' (Preview)' : ''}
                 </div>
                 {profile.bio && (
-                  <div className="text-[10px] text-slate-400 truncate mt-0.5">
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
                     {profile.bio}
                   </div>
                 )}

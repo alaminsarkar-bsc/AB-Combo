@@ -455,6 +455,9 @@ export function ShipmentsPage({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: কোন দেশ থেকে মাল আসছে। মুদ্রা ও রেট অটো বসবে।', 'Required: origin country (auto-sets currency).')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('শিপমেন্ট / লট নম্বর *', 'Shipment / Lot No *', 'शिपमेंट / लॉट नंबर *', 'شپمنٹ / لاٹ نمبر *')}</label>
@@ -464,6 +467,9 @@ export function ShipmentsPage({
                     onChange={(e) => setShipmentNo(e.target.value)}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: এই লটের নিজস্ব আইডি বা শিপমেন্ট নম্বর।', 'Required: unique lot/shipment number.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('সাপ্লায়ার নাম *', 'Supplier Name *', 'सप्लायर का नाम *', 'سپلائر کا نام *')}</label>
@@ -474,6 +480,9 @@ export function ShipmentsPage({
                     placeholder={activeOrigin.sampleCities[0] || 'Supplier'}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: বিদেশি সাপ্লায়ার বা কোম্পানির নাম।', 'Required: overseas supplier name.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('শহর / মার্কেট', 'Origin City / Market', 'शहर / मार्केट', 'شہر / مارکیٹ')}</label>
@@ -482,6 +491,9 @@ export function ShipmentsPage({
                     onChange={(e) => setSupplierCity(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: শহর বা মার্কেটের নাম। ফাঁকা রাখলেও হবে।', 'Optional city/market; safe to leave blank.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('শিপিং মোড', 'Shipping Mode', 'शिपिंग मोड', 'شپنگ موڈ')}</label>
@@ -495,6 +507,9 @@ export function ShipmentsPage({
                     <option value="Sea Freight">Sea Freight</option>
                     <option value="Hand Carry">Hand Carry / Road</option>
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('মাল আকাশপথ, নৌপথ নাকি হ্যান্ড ক্যারিতে আসছে।', 'Choose air, sea, or hand-carry transport.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -507,6 +522,9 @@ export function ShipmentsPage({
                     onChange={(e) => setRmbRate(Number(e.target.value) || 1)}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L(`১ ${activeOrigin.currencyCode} সমান কত ${curSym}। এটি দিয়েই আসল খরচ হিসাব হয়।`, `Exchange rate used to convert foreign cost to ${curSym}.`)}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L(`ওজন (KG) ও ভাড়া (${curSym})`, `Weight (KG) & Freight (${curSym})`, `वज़न (KG) और भाड़ा (${curSym})`, `وزن (KG) اور کرایہ (${curSym})`)}</label>
@@ -527,6 +545,9 @@ export function ShipmentsPage({
                       placeholder={`Freight ${curSym}`}
                     />
                   </div>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('মোট কেজি ও কার্গো ভাড়া দিলে পিসপ্রতি ল্যান্ডেড দর অটো বের হবে।', 'Freight auto-allocates into landed cost per piece.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L(`কাস্টমস ও ক্লিয়ারিং (${curSym})`, `Customs & Clearing (${curSym})`, `कस्टम और क्लियरिंग (${curSym})`, `کسٹمز اور کلیئرنگ (${curSym})`)}</label>
@@ -536,6 +557,9 @@ export function ShipmentsPage({
                     onChange={(e) => setCustomsOtherBdt(Number(e.target.value))}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('শুল্ক/সিঅ্যান্ডএফ খরচ। না থাকলে 0 রাখুন।', 'Customs/clearing cost; 0 if none.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('কার্গো এজেন্ট', 'Cargo Agent', 'कार्गो एजेंट', 'کارگو ایجنٹ')}</label>
@@ -544,6 +568,9 @@ export function ShipmentsPage({
                     onChange={(e) => setCargoAgent(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: কুরিয়ার/কার্গো এজেন্টের নাম। ফাঁকা রাখলেও হবে।', 'Optional cargo agent; safe to leave blank.')}
+                  </p>
                 </div>
               </div>
 

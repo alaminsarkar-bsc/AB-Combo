@@ -262,7 +262,7 @@ export function SaleReturnModal({
                       <td className="px-3 py-2 text-end tabular-nums">
                         <div>{formatBdt(meta.netUnitPrice)}</div>
                         {discountFactor < 0.999 && (
-                          <div className="text-[9px] text-slate-400 line-through">{formatBdt(it.unitPrice)}</div>
+                          <div className="text-[9px] text-slate-500 dark:text-slate-400 line-through">{formatBdt(it.unitPrice)}</div>
                         )}
                       </td>
                       <td className="px-3 py-2 text-end">
@@ -310,6 +310,9 @@ export function SaleReturnModal({
                   {L('স্টোর ক্রেডিট / এক্সচেঞ্জ নোট', 'Store Credit / Exchange Note', 'स्टोर क्रेडिट', 'اسٹور کریڈٹ')}
                 </option>
               </select>
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('টাকা বকেয়া থেকে কমবে নাকি ক্যাশ ফেরত দেবেন তা বাছুন।', 'Reduce due, cash refund, or store credit.')}
+              </span>
             </label>
 
             {settlement === 'cash_refund' && (
@@ -328,6 +331,9 @@ export function SaleReturnModal({
                     </option>
                   ))}
                 </select>
+                <span className="block text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('যে ওয়ালেট/ক্যাশ থেকে টাকা ফেরত দিলেন।', 'Wallet/cash source refunded.')}
+                </span>
               </label>
             )}
 
@@ -346,6 +352,9 @@ export function SaleReturnModal({
                   </option>
                 ))}
               </select>
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('কেন ফেরত নিলেন তা বাছুন।', 'Select reason for return.')}
+              </span>
             </label>
 
             <label className="block space-y-1 sm:col-span-2">
@@ -359,6 +368,9 @@ export function SaleReturnModal({
                 placeholder={L('এক্সচেঞ্জ বা ফেরত সংক্রান্ত তথ্য...', 'Exchange or return details...', 'विवरण...', 'تفصیل...')}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
               />
+              <span className="block text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('ঐচ্ছিক: এক্সচেঞ্জ/ফেরতের বাড়তি তথ্য। ফাঁকা রাখলেও হবে।', 'Optional detail; safe to leave blank.')}
+              </span>
             </label>
           </div>
 
@@ -586,7 +598,7 @@ export function SaleReturnsArchive({
                             type="button"
                             disabled={busyId === ret.id}
                             onClick={() => handleDelete(ret)}
-                            className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 disabled:opacity-50"
+                            className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 disabled:opacity-50"
                             title="Delete"
                           >
                             <Trash2 className="w-3.5 h-3.5" />

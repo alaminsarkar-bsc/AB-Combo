@@ -165,20 +165,20 @@ export function CsvColumnMapperBox({
               key={field.key}
               className={`block rounded-lg border px-2.5 py-1.5 bg-white dark:bg-slate-900 transition-colors ${
                 isMissingRequired
-                  ? 'border-rose-400 dark:border-rose-700'
+                  ? 'border-red-400 dark:border-red-700'
                   : isMapped
                     ? 'border-emerald-300 dark:border-emerald-800/80'
                     : 'border-slate-200 dark:border-slate-800'
               }`}
             >
               <div className="flex items-center justify-between gap-1 text-[10px] font-semibold mb-0.5">
-                <span className={isMissingRequired ? 'text-rose-700 dark:text-rose-300' : 'text-slate-700 dark:text-slate-300 truncate'}>
+                <span className={isMissingRequired ? 'text-red-700 dark:text-red-300' : 'text-slate-700 dark:text-slate-300 truncate'}>
                   {field.label}
                 </span>
                 <span
                   className={
                     isMissingRequired
-                      ? 'text-rose-600 dark:text-rose-400 shrink-0'
+                      ? 'text-red-600 dark:text-red-400 shrink-0'
                       : isMapped
                         ? 'text-emerald-600 dark:text-emerald-400 shrink-0'
                         : 'text-slate-400 shrink-0'

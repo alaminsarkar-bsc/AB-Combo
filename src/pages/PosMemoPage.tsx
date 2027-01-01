@@ -1305,7 +1305,7 @@ export function PosMemoPage({
                           {selectedBranch ? `Branch: ${availQty}` : `Stock: ${availQty}`}
                         </div>
                         {selectedBranch && (
-                          <div className="text-[10px] text-slate-400">
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400">
                             Total: {p.stockQty}
                           </div>
                         )}
@@ -1439,6 +1439,9 @@ export function PosMemoPage({
                       )}
                     </div>
                   )}
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: পাইকারি বিল ও বকেয়া রাখার জন্য নিবন্ধিত ডিলার বাছুন।', 'Required for wholesale billing & due tracking.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Courier / Transport</label>
@@ -1453,6 +1456,9 @@ export function PosMemoPage({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: যে কুরিয়ারে পার্সেল যাবে।', 'Optional courier/transport service.')}
+                  </p>
                 </div>
                 <div className="grid grid-cols-2 gap-2">
                   <div>
@@ -1463,6 +1469,9 @@ export function PosMemoPage({
                       placeholder="SBC-1234"
                       className="w-full px-2.5 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('ঐচ্ছিক: বুকিং/স্লিপ নম্বর।', 'Optional CN/slip number.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">Cartons</label>
@@ -1473,6 +1482,9 @@ export function PosMemoPage({
                       onChange={(e) => setCartonCount(Number(e.target.value) || 1)}
                       className="w-full px-2.5 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('মোট কার্টন সংখ্যা।', 'Total cartons/parcels.')}
+                    </p>
                   </div>
                 </div>
               </div>
@@ -1489,6 +1501,9 @@ export function PosMemoPage({
                     onChange={(e) => setRetailCustomerName(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: মেমোতে ছাপার জন্য ক্রেতার নাম।', 'Optional customer name for memo.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Mobile Number</label>
@@ -1498,6 +1513,9 @@ export function PosMemoPage({
                     placeholder={countryPreset.phonePlaceholder}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: হোয়াটসঅ্যাপ মেমো পাঠাতে লাগে।', 'Optional phone for WhatsApp memo.')}
+                  </p>
                 </div>
               </div>
             )}
@@ -1737,7 +1755,7 @@ export function PosMemoPage({
               })}
 
               {cart.length === 0 && (
-                <div className="p-6 text-center text-xs text-slate-400">
+                <div className="p-6 text-center text-xs text-slate-500 dark:text-slate-400">
                   Scan a barcode or select display items from the catalog
                 </div>
               )}
@@ -1758,6 +1776,9 @@ export function PosMemoPage({
                   onChange={(e) => setDiscount(Number(e.target.value) || 0)}
                   className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ছাড় দিলে লিখুন; না থাকলে 0।', 'Flat bill discount; 0 if none.')}
+                </p>
               </div>
               {saleType === 'wholesale' && (
                 <div>
@@ -1769,6 +1790,9 @@ export function PosMemoPage({
                     onChange={(e) => setCourierCharge(Number(e.target.value) || 0)}
                     className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ডেলিভারি/কুরিয়ার খরচ; না থাকলে 0।', 'Delivery fee added to bill.')}
+                  </p>
                 </div>
               )}
               <div>
@@ -1790,6 +1814,9 @@ export function PosMemoPage({
                   <option value="Card">Card POS</option>
                   <option value="Due / Credit">Due / Credit</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ক্রেতা যেভাবে টাকা দিচ্ছেন।', 'How the customer is paying.')}
+                </p>
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -1826,6 +1853,9 @@ export function PosMemoPage({
                   onChange={(e) => setPaidAmount(Math.max(0, Number(e.target.value) || 0))}
                   className="w-full px-2.5 py-1.5 font-mono font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('এখন জমা; কম দিলে বাকি অটো বকেয়া হবে।', 'Collected now; balance becomes due.')}
+                </p>
               </div>
             </div>
 
@@ -1877,6 +1907,9 @@ export function PosMemoPage({
                     onChange={(e) => setCourierConditionAmount(Number(e.target.value) || 0)}
                     className="w-full px-2.5 py-1.5 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: কুরিয়ার কন্ডিশনে কত টাকা তুলবেন।', 'Optional COD amount to collect via courier.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Memo Note</label>
@@ -1886,6 +1919,9 @@ export function PosMemoPage({
                     placeholder="Transport / testing instructions..."
                     className="w-full px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: মেমোতে ছাপার বিশেষ নির্দেশনা।', 'Optional remark printed on memo.')}
+                  </p>
                 </div>
               </div>
             )}
@@ -1990,7 +2026,7 @@ export function PosMemoPage({
             )}
 
             {checkoutError && (
-              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+              <div className="flex items-center gap-2 p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 font-medium">
                 <AlertCircle className="w-4 h-4 shrink-0" />
                 <span>{checkoutError}</span>
               </div>
@@ -2016,7 +2052,7 @@ export function PosMemoPage({
                     placeholder="••••"
                     className="mt-3 w-full rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-950 text-slate-900 dark:text-white px-3 py-2 text-sm font-bold tracking-widest"
                   />
-                  {pinError && <p className="mt-1.5 text-xs font-semibold text-rose-600 dark:text-rose-400">{pinError}</p>}
+                  {pinError && <p className="mt-1.5 text-xs font-semibold text-red-600 dark:text-red-400">{pinError}</p>}
                   <div className="mt-4 flex justify-end gap-2">
                     <button
                       type="button"
@@ -2080,7 +2116,7 @@ export function PosMemoPage({
                 type="button"
                 disabled={submitting || savingQuote || cart.length === 0}
                 onClick={handleSaveQuotation}
-                className="col-span-2 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-indigo-50 dark:bg-indigo-950/40 hover:bg-indigo-100 dark:hover:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 disabled:opacity-50 text-indigo-700 dark:text-indigo-300 text-xs font-semibold rounded-lg"
+                className="col-span-2 inline-flex items-center justify-center gap-1.5 py-2 px-3 bg-blue-50 dark:bg-blue-950/40 hover:bg-blue-100 dark:hover:bg-blue-950/60 border border-blue-200 dark:border-blue-800 disabled:opacity-50 text-blue-700 dark:text-blue-300 text-xs font-semibold rounded-lg"
               >
                 <Save className="w-3.5 h-3.5" />
                 {savingQuote
@@ -2270,7 +2306,7 @@ export function PosMemoPage({
                             </span>
                           )}
                           {sale.codStatus === 'returned' && !isReturned && (
-                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 text-[10px] font-semibold">
+                            <span className="inline-block mt-0.5 px-1.5 py-0.5 rounded bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 text-[10px] font-semibold">
                               Parcel Returned
                             </span>
                           )}
@@ -2383,7 +2419,7 @@ export function PosMemoPage({
                               <button
                                 type="button"
                                 onClick={() => setPartialReturnSale(sale)}
-                                className="inline-flex items-center gap-1 px-2 py-1 border border-indigo-300 dark:border-indigo-800 bg-indigo-50 dark:bg-indigo-950/30 text-indigo-700 dark:text-indigo-300 rounded hover:bg-indigo-100 whitespace-nowrap"
+                                className="inline-flex items-center gap-1 px-2 py-1 border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 text-blue-700 dark:text-blue-300 rounded hover:bg-blue-100 whitespace-nowrap"
                                 title={L('আংশিক রিটার্ন / ক্রেডিট নোট', 'Partial Return / Credit Note', 'आंशिक रिटर्न', 'جزوی ریٹرن')}
                               >
                                 <RotateCcw className="w-3 h-3" />

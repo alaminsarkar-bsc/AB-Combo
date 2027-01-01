@@ -88,24 +88,24 @@ export function BiometricSettingsCard({
   const explainEnrollError = (code: string): string => {
     if (code === 'IFRAME_BLOCKED') {
       return L(
-        'এই প্রিভিউ ফ্রেমে ব্রাউজার ফিঙ্গারপ্রিন্ট/Passkey ব্লক করছে! লাইভ লিংক (alaminsarkar-bsc.github.io/AB-Combo/) অথবা নতুন ব্রাউজার ট্যাবে খুলে সেট করুন।',
-        'Browser blocks WebAuthn inside an embedded preview frame. Open the live HTTPS URL in a new tab to register Fingerprint/Passkey.',
-        'एम्बेडेड फ़्रेम में ब्राउज़र Passkey/फ़िंगरप्रिंट ब्लॉक करता है। लाइव HTTPS लिंक नए टैब में खोलें।',
-        'ایمبیڈڈ فریم میں براؤزر Passkey/فنگر پرنٹ بلاک کرتا ہے۔ لائیو HTTPS لنک نئے ٹیب میں کھولیں۔'
+        'এই উইন্ডোতে ফিঙ্গারপ্রিন্ট/Passkey চালু করা যাচ্ছে না। নতুন ব্রাউজার ট্যাবে অ্যাপটি খুলে সেট করুন।',
+        'Fingerprint/Passkey cannot run inside this frame. Open the app in a new tab to enable it.',
+        'इस विंडो में फ़िंगरप्रिंट/Passkey चालू नहीं हो सकता। नए टैब में ऐप खोलें।',
+        'اس ونڈو میں فنگر پرنٹ/Passkey فعال نہیں ہو سکتا۔ نئے ٹیب میں ایپ کھولیں۔'
       );
     }
     if (code === 'INSECURE_CONTEXT') {
       return L(
-        'Passkey/ফিঙ্গারপ্রিন্ট চালু করতে HTTPS লিংক ব্যবহার করুন।',
-        'Please use a secure HTTPS link to register a Passkey or Fingerprint.',
-        'Passkey के लिए HTTPS लिंक उपयोग करें।',
-        'Passkey کے لیے HTTPS لنک استعمال کریں۔'
+        'Passkey/ফিঙ্গারপ্রিন্ট চালু করতে নিরাপদ HTTPS সংযোগ প্রয়োজন।',
+        'A secure HTTPS connection is required to enable Passkey or Fingerprint.',
+        'Passkey के लिए सुरक्षित HTTPS कनेक्शन आवश्यक है।',
+        'Passkey کے لیے محفوظ HTTPS کنکشن درکار ہے۔'
       );
     }
     if (code === 'UNSUPPORTED_BROWSER' || code === 'NO_AUTHENTICATOR') {
       return L(
-        'এই ডিভাইস বা ব্রাউজারে হার্ডওয়্যার ফিঙ্গারপ্রিন্ট/Passkey পাওয়া যায়নি। চাইলে নিচে 4 বা 6 ডিজিটের Firebase PIN সেট করতে পারেন।',
-        'No Fingerprint or Passkey authenticator detected here. You can still set a 4 or 6-digit Firebase PIN below.',
+        'এই ডিভাইস বা ব্রাউজারে ফিঙ্গারপ্রিন্ট/Passkey পাওয়া যায়নি। চাইলে নিচে ৪ বা ৬ ডিজিটের PIN সেট করতে পারেন।',
+        'No Fingerprint or Passkey authenticator detected here. You can set a 4 or 6-digit PIN below.',
         'इस ब्राउज़र में Passkey उपलब्ध नहीं है। आप नीचे 4 या 6 अंकों का PIN सेट कर सकते हैं।',
         'اس براؤزر میں Passkey دستیاب نہیں ہے۔ آپ نیچے 4 یا 6 ہندسوں کا PIN سیٹ کر سکتے ہیں۔'
       );
@@ -146,10 +146,10 @@ export function BiometricSettingsCard({
       onChanged?.(true);
       setStatusMsg(
         L(
-          `Passkey / ফিঙ্গারপ্রিন্ট সফলভাবে যুক্ত হয়েছে (${saved.deviceLabel}) এবং Firebase-এ সিঙ্ক হয়েছে!`,
-          `Passkey / Fingerprint added (${saved.deviceLabel}) and synced to Firebase!`,
-          `Passkey / फ़िंगरप्रिंट जुड़ गया (${saved.deviceLabel}) और Firebase में सिंक हो गया!`,
-          `Passkey / فنگر پرنٹ شامل ہو گیا (${saved.deviceLabel}) اور فائر بیس میں سنک ہو گیا!`
+          `Passkey / ফিঙ্গারপ্রিন্ট সফলভাবে যুক্ত হয়েছে (${saved.deviceLabel})।`,
+          `Passkey / Fingerprint added (${saved.deviceLabel}).`,
+          `Passkey / फ़िंगरप्रिंट जुड़ गया (${saved.deviceLabel})।`,
+          `Passkey / فنگر پرنٹ شامل ہو گیا (${saved.deviceLabel})۔`
         )
       );
     } catch (err) {
@@ -215,10 +215,10 @@ export function BiometricSettingsCard({
       setPinFormOpen(false);
       setStatusMsg(
         L(
-          `${pinLen} ডিজিটের সিকিউরিটি পিন Firebase-এ নিরাপদে সেভ হয়েছে!`,
-          `${pinLen}-digit security PIN saved securely in Firebase!`,
-          `${pinLen} अंकों का PIN Firebase में सुरक्षित हो गया!`,
-          `${pinLen} ہندسوں کا PIN فائر بیس میں محفوظ ہو گیا!`
+          `${pinLen} ডিজিটের সিকিউরিটি পিন সফলভাবে চালু হয়েছে।`,
+          `${pinLen}-digit security PIN saved successfully.`,
+          `${pinLen} अंकों का सुरक्षा PIN सेव हो गया।`,
+          `${pinLen} ہندسوں کا سیکیورٹی PIN محفوظ ہو گیا۔`
         )
       );
     } catch (err) {
@@ -284,7 +284,7 @@ export function BiometricSettingsCard({
       const updated = await saveCloudAutoLock(uid, minutes, security);
       onSecurityUpdated?.(updated);
       setStatusMsg(
-        L('অটো-লক সময় Firebase-এ আপডেট হয়েছে।', 'Auto-lock timing updated.', 'ऑटो-लॉक समय अपडेट हुआ।', 'آٹو لاک وقت اپ ڈیٹ ہوا۔')
+        L('অটো-লক সময় আপডেট হয়েছে।', 'Auto-lock timing updated.', 'ऑटो-लॉक समय अपडेट हुआ।', 'آٹو لاک وقت اپ ڈیٹ ہوا۔')
       );
     } catch {
       // local setting still kept
@@ -309,10 +309,10 @@ export function BiometricSettingsCard({
           </div>
           <p className="text-[11px] text-slate-500 dark:text-slate-400">
             {L(
-              'মূল অ্যাকাউন্ট সবসময় Gmail দিয়ে সিঙ্ক ও Drive ব্যাকআপ রাখবে। অতিরিক্ত নিরাপত্তার জন্য ঐচ্ছিক ৪/৬ ডিজিট পিন (Firebase যাচাইকৃত) ও Passkey চালু করুন।',
-              'Gmail powers cloud sync & Drive backups. Optionally add a Firebase-verified 4/6-digit PIN and/or WebAuthn Passkey for quick unlock.',
-              'Gmail क्लाउड सिंक व ड्राइव बैकअप संभालेगा। अतिरिक्त सुरक्षा के लिए 4/6-अंक PIN और Passkey चालू करें।',
-              'Gmail کلاؤڈ سنک اور ڈرائیو بیک اپ چلائے گا۔ اضافی تحفظ کے لیے 4/6 ہندسوں کا PIN اور Passkey فعال کریں۔'
+              'মূল অ্যাকাউন্ট Gmail-এর মাধ্যমে সুরক্ষিত ও ব্যাকআপকৃত। অতিরিক্ত নিরাপত্তার জন্য ঐচ্ছিক ৪/৬ ডিজিট পিন বা Passkey চালু করুন।',
+              'Your account stays synced with Gmail. Optionally enable a 4/6-digit PIN or Passkey for quick unlock.',
+              'आपका खाता Gmail से सुरक्षित है। अतिरिक्त सुरक्षा के लिए 4/6-अंक PIN या Passkey चालू करें।',
+              'آپ کا اکاؤنٹ Gmail سے محفوظ ہے۔ اضافی تحفظ کے لیے 4/6 ہندسوں کا PIN یا Passkey فعال کریں۔'
             )}
           </p>
         </div>
@@ -340,13 +340,13 @@ export function BiometricSettingsCard({
       <div className="p-3.5 rounded-xl bg-slate-50 dark:bg-slate-950/70 border border-slate-200 dark:border-slate-800 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2 font-semibold text-slate-800 dark:text-slate-100">
-            <KeyRound className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
+            <KeyRound className="w-4 h-4 text-blue-600 dark:text-blue-400" />
             <span>
               {L(
-                '৪ বা ৬ ডিজিটের Firebase PIN (ঐচ্ছিক)',
-                '4 or 6-Digit Firebase PIN (Optional)',
-                '4 या 6 अंकों का Firebase PIN (वैकल्पिक)',
-                '4 یا 6 ہندسوں کا Firebase PIN (اختیاری)'
+                '৪ বা ৬ ডিজিটের সিকিউরিটি PIN (ঐচ্ছিক)',
+                '4 or 6-Digit Security PIN (Optional)',
+                '4 या 6 अंकों का सुरक्षा PIN (वैकल्पिक)',
+                '4 یا 6 ہندسوں کا سیکیورٹی PIN (اختیاری)'
               )}
             </span>
           </div>
@@ -368,7 +368,7 @@ export function BiometricSettingsCard({
                 setPin2('');
                 setErrorMsg('');
               }}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white font-semibold"
             >
               <KeyRound className="w-3.5 h-3.5" />
               <span>
@@ -414,7 +414,7 @@ export function BiometricSettingsCard({
                   }}
                   className={`py-1.5 rounded-lg border text-[11px] font-semibold ${
                     pinLen === len
-                      ? 'bg-indigo-50 dark:bg-indigo-950/40 border-indigo-500 text-indigo-700 dark:text-indigo-300'
+                      ? 'bg-blue-50 dark:bg-blue-950/40 border-blue-500 text-blue-700 dark:text-blue-300'
                       : 'border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-400'
                   }`}
                 >
@@ -442,14 +442,17 @@ export function BiometricSettingsCard({
                 className="px-3 py-2 rounded-lg border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 font-bold tracking-[0.3em] text-center"
               />
             </div>
+            <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+              {L('দুটো ঘরেই একই সংখ্যার পিন দিন। ভুলে গেলে Gmail যাচাই করে রিসেট করা যাবে।', 'Enter matching digits in both fields. Reset anytime with Gmail.')}
+            </p>
             <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 disabled={busy}
                 onClick={() => void handleSavePin()}
-                className="px-3.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white font-semibold"
+                className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold"
               >
-                {busy ? L('সেভ হচ্ছে...', 'Saving...', 'सेव हो रहा है...', 'محفوظ ہو رہا ہے...') : L('Firebase-এ পিন সেভ করুন', 'Save PIN to Firebase', 'Firebase में सेव करें', 'Firebase میں محفوظ کریں')}
+                {busy ? L('সেভ হচ্ছে...', 'Saving...', 'सेव हो रहा है...', 'محفوظ ہو رہا ہے...') : L('পিন সেভ করুন', 'Save PIN', 'PIN सेव करें', 'PIN محفوظ کریں')}
               </button>
               <button
                 type="button"
@@ -473,10 +476,10 @@ export function BiometricSettingsCard({
           <Fingerprint className="w-4 h-4 text-blue-600 dark:text-blue-400" />
           <span>
             {L(
-              'Passkey ও ডিভাইস ফিঙ্গারপ্রিন্ট (WebAuthn)',
-              'Passkey & Device Fingerprint (WebAuthn)',
-              'Passkey और डिवाइस फ़िंगरप्रिंट (WebAuthn)',
-              'Passkey اور ڈیوائس فنگر پرنٹ (WebAuthn)'
+              'Passkey ও ডিভাইস ফিঙ্গারপ্রিন্ট',
+              'Passkey & Device Fingerprint',
+              'Passkey और डिवाइस फ़िंगरप्रिंट',
+              'Passkey اور ڈیوائس فنگر پرنٹ'
             )}
           </span>
         </div>
@@ -486,10 +489,10 @@ export function BiometricSettingsCard({
             <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
             <span>
               {L(
-                'নোট: প্রিভিউ ফ্রেমে ব্রাউজার ফিঙ্গারপ্রিন্ট/Passkey ব্লক করে। ফিঙ্গারপ্রিন্ট নিবন্ধনের জন্য আপনার লাইভ HTTPS লিংক (alaminsarkar-bsc.github.io/AB-Combo/) বা নতুন ব্রাউজার ট্যাবে অ্যাপটি খুলুন।',
-                'Note: Embedded preview frames block WebAuthn prompts. Open your live HTTPS URL (alaminsarkar-bsc.github.io/AB-Combo/) in a new tab to enroll Fingerprint/Passkey.',
-                'नोट: एम्बेडेड फ़्रेम में ब्रাউज़र WebAuthn ब्लॉक करता है। लाइव HTTPS लिंक नए टैब में खोलकर Passkey जोड़ें।',
-                'نوٹ: ایمبیڈڈ فریم میں براؤزر WebAuthn بلاک کرتا ہے۔ لائیو HTTPS لنک نئے ٹیب میں کھول کر Passkey شامل کریں۔'
+                'নোট: এই ফ্রেমে ব্রাউজার ফিঙ্গারপ্রিন্ট/Passkey চালু হতে দেয় না। নতুন ট্যাবে অ্যাপটি খুলে নিবন্ধন করুন।',
+                'Note: Embedded frames restrict biometric prompts. Open the app in a new tab to enroll.',
+                'नोट: एम्बेडेड फ़्रेम में बायोमेट्रिक प्रतिबंधित है। नए टैब में ऐप खोलकर जोड़ें।',
+                'نوٹ: ایمبیڈڈ فریم میں بایومیٹرک محدود ہے۔ نئے ٹیب میں ایپ کھول کر شامل کریں۔'
               )}
             </span>
           </div>
@@ -524,7 +527,7 @@ export function BiometricSettingsCard({
         {cloudPasskeys.length > 0 && (
           <div className="space-y-1.5 pt-1">
             <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {L('Firebase-এ সংরক্ষিত Passkey তালিকা:', 'Synced Passkeys in Firebase:', 'Firebase में सहेजे गए Passkeys:', 'فائر بیس میں محفوظ Passkeys:')}
+              {L('নিবন্ধিত ডিভাইসসমূহ:', 'Registered Devices:', 'पंजीकृत डिवाइस:', 'رجسٹرڈ ڈیوائسز:')}
             </div>
             {cloudPasskeys.map((pk) => (
               <div
@@ -540,8 +543,8 @@ export function BiometricSettingsCard({
                       </span>
                     )}
                   </div>
-                  <div className="text-[10px] text-slate-400 truncate">
-                    {pk.createdAt ? new Date(pk.createdAt).toLocaleDateString() : ''} · ID: {pk.id.slice(0, 10)}…
+                  <div className="text-[10px] text-slate-500 dark:text-slate-400 truncate">
+                    {pk.createdAt ? new Date(pk.createdAt).toLocaleDateString() : ''}
                   </div>
                 </div>
                 <button
@@ -614,10 +617,10 @@ export function BiometricSettingsCard({
         <ShieldCheck className="w-3.5 h-3.5 shrink-0 mt-0.5 text-emerald-600 dark:text-emerald-400" />
         <span>
           {L(
-            'গোপনীয়তা নিরাপত্তা: আসল ফিঙ্গারপ্রিন্ট ডাটা কখনোই ফোনের/পিসির চিপ ছেড়ে সার্ভারে যায় না। Passkey শুধু পাবলিক ক্রিপ্টোগ্রাফিক আইডি রাখে এবং PIN Firebase-এ PBKDF2-SHA256 হ্যাশ হিসেবে সংরক্ষিত থাকে।',
-            'Privacy guarantee: Raw fingerprint data never leaves your device hardware chip. Passkeys store only public credential IDs and PINs are saved as salted PBKDF2-SHA256 hashes in Firebase.',
-            'गोपनीयता सुरक्षा: असली फ़िंगरप्रिंट कभी सर्वर पर नहीं जाता। Passkey केवल पब्लिक ID और PIN सुरक्षित हैश के रूप में रहता है।',
-            'پرائیویسی تحفظ: اصل فنگر پرنٹ کبھی سرور پر نہیں جاتا۔ Passkey صرف پبلک ID اور PIN محفوظ ہیش کے طور پر رہتا ہے۔'
+            'আপনার বায়োমেট্রিক তথ্য সবসময় আপনার ডিভাইসেই এনক্রিপ্টেড অবস্থায় সুরক্ষিত থাকে।',
+            'Your biometric information stays securely protected on your own device.',
+            'आपकी बायोमेट्रिक जानकारी हमेशा आपके डिवाइस पर सुरक्षित रहती है।',
+            'آپ کی بایومیٹرک معلومات ہمیشہ آپ کی ڈیوائس پر محفوظ رہتی ہیں۔'
           )}
         </span>
       </div>

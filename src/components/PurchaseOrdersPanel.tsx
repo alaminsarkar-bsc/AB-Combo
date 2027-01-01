@@ -45,7 +45,7 @@ const STATUS_STYLE: Record<PurchaseOrderStatus, string> = {
   ordered: 'bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300',
   partial: 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300',
   received: 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300',
-  cancelled: 'bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300',
+  cancelled: 'bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300',
 };
 
 const getPoStatusLabel = (status: PurchaseOrderStatus, L: ReturnType<typeof makeL>): string => {
@@ -360,7 +360,7 @@ export function PurchaseOrdersPanel({
       )}
 
       {errorMsg && (
-        <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-700 dark:text-rose-300 font-medium">
+        <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-xs text-red-700 dark:text-red-300 font-medium">
           {errorMsg}
         </div>
       )}
@@ -508,7 +508,7 @@ export function PurchaseOrdersPanel({
                           <button
                             type="button"
                             onClick={() => handleStatusChange(po, 'cancelled')}
-                            className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-rose-600 text-[11px] hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            className="px-2 py-1 rounded border border-slate-200 dark:border-slate-700 text-red-600 text-[11px] hover:bg-red-50 dark:hover:bg-red-950/30"
                           >
                             {L('বাতিল', 'Cancel', 'रद्द', 'منسوخ')}
                           </button>
@@ -611,6 +611,9 @@ export function PurchaseOrdersPanel({
                       onChange={(e) => setPoNo(e.target.value)}
                       className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('আবশ্যক: অর্ডারের ইউনিক PO নম্বর।', 'Required: unique PO ID.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">Supplier *</label>
@@ -627,6 +630,9 @@ export function PurchaseOrdersPanel({
                         </option>
                       ))}
                     </select>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('আবশ্যক: যে সাপ্লায়ারকে অর্ডার দিচ্ছেন।', 'Required: vendor receiving order.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">Expected Delivery Date</label>
@@ -636,6 +642,9 @@ export function PurchaseOrdersPanel({
                       onChange={(e) => setExpectedDate(e.target.value)}
                       className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('ঐচ্ছিক: সম্ভাব্য মাল পৌঁছানোর তারিখ।', 'Optional expected delivery date.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">Initial Status</label>
@@ -647,6 +656,9 @@ export function PurchaseOrdersPanel({
                       <option value="ordered">Ordered (Sent to Supplier)</option>
                       <option value="draft">Draft (Internal Plan)</option>
                     </select>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('সাপ্লায়ারকে পাঠালে Ordered, খসড়া হলে Draft রাখুন।', 'Ordered = sent, Draft = internal plan.')}
+                    </p>
                   </div>
                 </div>
 
@@ -675,7 +687,7 @@ export function PurchaseOrdersPanel({
                           className="w-16 text-center px-2 py-1 border border-slate-200 dark:border-slate-700 rounded bg-slate-50 dark:bg-slate-950"
                           title="Ordered Qty"
                         />
-                        <span className="text-slate-400">×</span>
+                        <span className="text-slate-500 dark:text-slate-400">×</span>
                         <input
                           type="number"
                           min={0}
@@ -704,7 +716,7 @@ export function PurchaseOrdersPanel({
                     </div>
                   ))}
                   {poItems.length === 0 && (
-                    <div className="p-5 text-center text-slate-400">
+                    <div className="p-5 text-center text-slate-500 dark:text-slate-400">
                       {L(
                         'পাশ থেকে প্রোডাক্ট বেছে PO-তে যোগ করুন',
                         'Select products from the list to build this PO',

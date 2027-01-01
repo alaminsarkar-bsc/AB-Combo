@@ -296,11 +296,11 @@ export function DealersPage({
               onClick={() => setAttentionOnly((v) => !v)}
               className={`inline-flex items-center gap-1.5 px-3 py-2 text-xs font-medium rounded-lg border ${
                 attentionOnly
-                  ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-300 text-rose-700 dark:text-rose-300'
+                  ? 'bg-red-50 dark:bg-red-950/40 border-red-300 text-red-700 dark:text-red-300'
                   : 'border-slate-200 dark:border-slate-700'
               }`}
             >
-              <AlertTriangle className="w-3.5 h-3.5 text-rose-500" />
+              <AlertTriangle className="w-3.5 h-3.5 text-red-500" />
               {L(
                 `মেয়াদোত্তীর্ণ / আসন্ন (${attentionCount})`,
                 `Overdue / Upcoming (${attentionCount})`,
@@ -425,7 +425,7 @@ export function DealersPage({
                           <span
                             className={`px-1.5 py-0.5 rounded text-[10px] font-semibold ${
                               dueStatus.status === 'overdue'
-                                ? 'bg-rose-100 dark:bg-rose-950/50 text-rose-700 dark:text-rose-300'
+                                ? 'bg-red-100 dark:bg-red-950/50 text-red-700 dark:text-red-300'
                                 : dueStatus.status === 'upcoming'
                                 ? 'bg-amber-100 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300'
                                 : 'bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300'
@@ -450,7 +450,7 @@ export function DealersPage({
                         </div>
                       )}
                       {d.lastRemindedAt && (
-                        <div className="text-[10px] text-slate-400 mt-0.5 flex items-center justify-end gap-1">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 flex items-center justify-end gap-1">
                           <Clock className="w-2.5 h-2.5" />
                           <span>WA: {formatDateTime(d.lastRemindedAt)}</span>
                         </div>
@@ -544,6 +544,9 @@ export function DealersPage({
                   onChange={(e) => setShopName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: ডিলারের দোকানের বা প্রতিষ্ঠানের নাম।', 'Required: dealer shop or business name.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Proprietor Name *</label>
@@ -553,6 +556,9 @@ export function DealersPage({
                   onChange={(e) => setName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: মালিক বা প্রধান ব্যক্তির নাম।', 'Required: proprietor/contact name.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Phone Number *</label>
@@ -562,6 +568,9 @@ export function DealersPage({
                   onChange={(e) => setPhone(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: সক্রিয় নম্বর (হোয়াটসঅ্যাপ ও বকেয়া রিমাইন্ডারে লাগে)।', 'Required: active phone for WhatsApp/reminders.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('জেলা / শহর *', 'City / Region *', 'शहर / राज्य *', 'شہر / علاقہ *')}</label>
@@ -576,6 +585,9 @@ export function DealersPage({
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ডিলার কোন শহর/জেলায় আছেন তা বাছুন।', 'Select dealer city/region.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('পছন্দের কুরিয়ার', 'Preferred Courier', 'पसंदीदा कूरियर', 'پسندیدہ کورئیر')}</label>
@@ -590,6 +602,9 @@ export function DealersPage({
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('মাল সাধারণত যে কুরিয়ারে পাঠান। POS-এ অটো বাছাই হবে।', 'Default courier auto-selected in POS.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('ডিলার ধরন', 'Dealer Tier', 'डीलर श्रेणी', 'ڈیلر درجہ')}</label>
@@ -602,6 +617,9 @@ export function DealersPage({
                   <option value="Sub-Dealer">Sub-Dealer</option>
                   <option value="Technician">Technician</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('পাইকারি/সাব-ডিলার ধরন অনুযায়ী অটো ছাড় হিসাব হয়।', 'Controls tier-based pricing/discounts.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L(`ক্রেডিট লিমিট (${curSym})`, `Credit Limit (${curSym})`, `क्रेडिट लिमिट (${curSym})`, `کریڈٹ حد (${curSym})`)}</label>
@@ -612,6 +630,9 @@ export function DealersPage({
                   onChange={(e) => setCreditLimit(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('সর্বোচ্চ কত টাকা বাকি দিতে চান। পার হলে POS-এ সতর্কতা দেখাবে।', 'Max allowed due; triggers POS alert if exceeded.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L(`শুরুর / বর্তমান বকেয়া (${curSym})`, `Opening / Current Due (${curSym})`, `वर्तमान बकाया (${curSym})`, `موجودہ بقایا (${curSym})`)}</label>
@@ -621,6 +642,9 @@ export function DealersPage({
                   onChange={(e) => setCurrentDue(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আগের হিসাব থেকে পাওনা টাকা। নতুন ডিলার হলে 0 রাখুন।', 'Previous unpaid balance; keep 0 if new.')}
+                </p>
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -657,6 +681,9 @@ export function DealersPage({
                   onChange={(e) => setDueDate(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: তারিখ দিলে ওভারডিউ অ্যালার্ট পাবেন। ফাঁকা রাখলেও হবে।', 'Optional deadline for overdue reminders.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Market / Shop Address</label>
@@ -665,6 +692,9 @@ export function DealersPage({
                   onChange={(e) => setAddress(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: মার্কেট/দোকানের ঠিকানা। ফাঁকা রাখলেও হবে।', 'Optional address; safe to leave blank.')}
+                </p>
               </div>
             </div>
 
@@ -791,6 +821,9 @@ export function DealersPage({
                     Record Payment
                   </button>
                 </div>
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আদায় করা টাকা, পেমেন্ট মাধ্যম এবং (ঐচ্ছিক) TrxID দিয়ে রেকর্ড করুন—ডিলারের বকেয়া ও ক্যাশবুক দুটোই অটো আপডেট হবে।', 'Enter collected amount, method & optional TrxID — updates dealer due & cashbook automatically.')}
+                </p>
               </form>
 
               {/* Memos & Payments */}
@@ -821,7 +854,7 @@ export function DealersPage({
                       </div>
                     ))}
                     {dealerSales.length === 0 && (
-                      <div className="p-4 text-center text-slate-400">No memos yet</div>
+                      <div className="p-4 text-center text-slate-500 dark:text-slate-400">No memos yet</div>
                     )}
                   </div>
                 </div>
@@ -847,7 +880,7 @@ export function DealersPage({
                       </div>
                     ))}
                     {dealerPayments.length === 0 && (
-                      <div className="p-4 text-center text-slate-400">No payments logged</div>
+                      <div className="p-4 text-center text-slate-500 dark:text-slate-400">No payments logged</div>
                     )}
                   </div>
                 </div>

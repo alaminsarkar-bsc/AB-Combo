@@ -576,7 +576,7 @@ export function ReportsCashbookPage({
                   <CalendarClock className="w-3.5 h-3.5" />
                   <span>{L('মাসিক খরচ', 'Recurring Bills', 'मासिक बिल', 'ماہانہ بل')}</span>
                   {dueRecurringCount > 0 && (
-                    <span className="px-1.5 py-0.5 rounded bg-rose-600 text-white text-[10px] font-bold tabular-nums leading-none">
+                    <span className="px-1.5 py-0.5 rounded bg-red-600 text-white text-[10px] font-bold tabular-nums leading-none">
                       {dueRecurringCount}
                     </span>
                   )}
@@ -606,14 +606,14 @@ export function ReportsCashbookPage({
 
           {/* Highlighted Group: Enterprise ERP (8) */}
           {isAdminView && (
-            <div className="flex items-center p-1.5 bg-indigo-50/70 dark:bg-indigo-950/30 rounded-xl border border-indigo-200 dark:border-indigo-900/70">
+            <div className="flex items-center p-1.5 bg-blue-50/70 dark:bg-blue-950/30 rounded-xl border border-blue-200 dark:border-blue-900/70">
               <button
                 type="button"
                 onClick={() => setSubTab('enterprise')}
                 className={`w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-1.5 text-xs font-bold rounded-lg transition-colors whitespace-nowrap ${
                   subTab === 'enterprise'
                     ? 'bg-slate-900 dark:bg-blue-600 text-white shadow-xs'
-                    : 'text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100/80 dark:hover:bg-indigo-900/40'
+                    : 'text-blue-700 dark:text-blue-300 hover:bg-blue-100/80 dark:hover:bg-blue-900/40'
                 }`}
               >
                 <ShieldCheck className="w-3.5 h-3.5" />
@@ -836,7 +836,7 @@ export function ReportsCashbookPage({
                 <div className="text-xs text-slate-500 font-mono">
                   Gross Margin: {formatBdt(grossProfit)} (COGS {formatBdt(totalCogs)})
                   {filteredStockLoss > 0 && (
-                    <span className="block text-[11px] text-rose-600 dark:text-rose-400 mt-0.5">
+                    <span className="block text-[11px] text-red-600 dark:text-red-400 mt-0.5">
                       Stock Loss / Write-off (Non-cash): -{formatBdt(filteredStockLoss)}
                     </span>
                   )}
@@ -958,7 +958,7 @@ export function ReportsCashbookPage({
               </div>
 
               {entryError && (
-                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-medium">
                   {entryError}
                 </div>
               )}
@@ -1005,6 +1005,9 @@ export function ReportsCashbookPage({
                     )
                   )}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('খরচ বা জমার ধরন বাছুন (রিপোর্টে আলাদা দেখাবে)।', 'Category used for profit & expense reports.')}
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -1019,6 +1022,9 @@ export function ReportsCashbookPage({
                     onChange={(e) => setAmount(Number(e.target.value))}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: কত টাকা খরচ বা জমা।', 'Required: voucher amount.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1038,6 +1044,9 @@ export function ReportsCashbookPage({
                     <option value="Rocket">Rocket</option>
                     <option value="Bank Transfer">Bank</option>
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ক্যাশ নাকি ব্যাংক/ওয়ালেট তা বাছুন।', 'Account affected by this entry.')}
+                  </p>
                 </div>
               </div>
               <div>
@@ -1050,6 +1059,9 @@ export function ReportsCashbookPage({
                   placeholder="Packing, courier charge, cash deposit..."
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: কেন খরচ বা জমা হলো ছোট বিবরণ।', 'Optional detail; safe to leave blank.')}
+                </p>
               </div>
               <button
                 type="submit"
@@ -1187,7 +1199,7 @@ export function ReportsCashbookPage({
               </div>
             </div>
             {payrollError && (
-              <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+              <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-medium">
                 {payrollError}
               </div>
             )}
@@ -1212,6 +1224,9 @@ export function ReportsCashbookPage({
                   </option>
                 ))}
               </select>
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('তালিকায় স্টাফ না থাকলে নিচে ম্যানুয়ালি নাম লিখুন।', 'Pick registered staff or type manually below.')}
+              </p>
             </div>
 
             {!selectedStaffUid && (
@@ -1224,6 +1239,9 @@ export function ReportsCashbookPage({
                   placeholder="e.g. Rahim (Delivery Boy)"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: যাকে বেতন/অগ্রিম দিচ্ছেন তার নাম।', 'Required: staff/worker name.')}
+                </p>
               </div>
             )}
 
@@ -1240,6 +1258,9 @@ export function ReportsCashbookPage({
                   <option value="Bonus">Bonus</option>
                   <option value="Commission">Commission</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('বেতন, অগ্রিম না বোনাস তা বাছুন।', 'Salary, advance, bonus, or commission.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('বেতনের মাস', 'Salary Month', 'वेतन माह', 'تنخواہ کا مہینہ')}</label>
@@ -1250,6 +1271,9 @@ export function ReportsCashbookPage({
                   onChange={(e) => setMonthLabel(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('কোন মাসের বেতন হিসাব হবে।', 'Month this payout belongs to.')}
+                </p>
               </div>
             </div>
 
@@ -1264,6 +1288,9 @@ export function ReportsCashbookPage({
                   onChange={(e) => setPayrollAmount(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: কত টাকা দিচ্ছেন।', 'Required: payout amount.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('ওয়ালেট / পদ্ধতি', 'Paid From Wallet', 'भुगतान वॉलेट', 'ادائیگی والٹ')}</label>
@@ -1281,6 +1308,9 @@ export function ReportsCashbookPage({
                   <option value="Rocket">Rocket</option>
                   <option value="Bank Transfer">Bank Transfer</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('যে অ্যাকাউন্ট থেকে টাকা কাটা হবে।', 'Wallet/cash source.')}
+                </p>
               </div>
             </div>
 
@@ -1292,6 +1322,9 @@ export function ReportsCashbookPage({
                 placeholder="Bonus / Monthly advance..."
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('ঐচ্ছিক: বোনাস বা অগ্রিমের কারণ।', 'Optional payout remark.')}
+              </p>
             </div>
 
             <button
@@ -1486,7 +1519,7 @@ export function ReportsCashbookPage({
               <div
                 className={`p-3 rounded-lg border flex items-center gap-2 font-medium ${
                   closingIsError
-                    ? 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-700 dark:text-rose-300'
+                    ? 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-700 dark:text-red-300'
                     : 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-700 dark:text-emerald-300'
                 }`}
               >
@@ -1507,6 +1540,9 @@ export function ReportsCashbookPage({
                   onChange={(e) => setClosingDate(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('যে দিনের ক্যাশ মেলাচ্ছেন।', 'Date being reconciled.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1521,6 +1557,9 @@ export function ReportsCashbookPage({
                   <option value="Morning">Morning</option>
                   <option value="Evening">Evening</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('পুরো দিন নাকি সকাল/সন্ধ্যা শিফট।', 'Full day or shift handover.')}
+                </p>
               </div>
             </div>
 
@@ -1571,6 +1610,9 @@ export function ReportsCashbookPage({
                   onChange={(e) => setOpeningCash(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('সকালে ড্রয়ারে যত টাকা ছিল। না থাকলে 0।', 'Cash present at opening; 0 if empty.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -1584,6 +1626,9 @@ export function ReportsCashbookPage({
                   onChange={(e) => setCountedCash(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono font-bold border border-blue-300 dark:border-blue-800 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: দিনশেষে গুনে পাওয়া মোট নগদ টাকা।', 'Required: actual cash counted in drawer.')}
+                </p>
               </div>
             </div>
 
@@ -1624,6 +1669,9 @@ export function ReportsCashbookPage({
                 )}
                 className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
               />
+              <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                {L('ঐচ্ছিক: টাকা কম/বেশি হলে তার কারণ লিখুন।', 'Optional explanation for any shortage/excess.')}
+              </p>
             </div>
 
             <button
@@ -1726,7 +1774,7 @@ export function ReportsCashbookPage({
                       </td>
                       <td className="px-4 py-2.5 text-slate-600 dark:text-slate-300">
                         <div>{c.closedByName || 'Staff'}</div>
-                        <div className="text-[10px] text-slate-400">
+                        <div className="text-[10px] text-slate-500 dark:text-slate-400">
                           {formatDateTime(c.createdAt)}
                         </div>
                       </td>

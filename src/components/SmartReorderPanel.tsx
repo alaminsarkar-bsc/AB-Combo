@@ -217,7 +217,7 @@ export function SmartReorderPanel({
           className={`p-3 rounded-xl border text-xs font-medium flex flex-wrap items-center justify-between gap-2 ${
             msg.type === 'ok'
               ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-300'
-              : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300'
+              : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-800 dark:text-red-300'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -298,7 +298,7 @@ export function SmartReorderPanel({
                             {p.sku} · {p.qualityGrade}
                           </div>
                         </td>
-                        <td className={`px-3 py-2 text-end tabular-nums font-bold ${isOut ? 'text-rose-600' : 'text-amber-600'}`}>
+                        <td className={`px-3 py-2 text-end tabular-nums font-bold ${isOut ? 'text-red-600' : 'text-amber-600'}`}>
                           {p.stockQty}
                         </td>
                         <td className="px-3 py-2 text-end tabular-nums text-slate-500">

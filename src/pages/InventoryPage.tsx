@@ -1141,7 +1141,7 @@ export function InventoryPage({
                   <button
                     type="button"
                     onClick={() => setMemoScanOpen(true)}
-                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg whitespace-nowrap shrink-0"
+                    className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg whitespace-nowrap shrink-0"
                   >
                     <ScanLine className="w-3.5 h-3.5" />
                     {L('মেমোর ছবি স্ক্যান', 'Scan Memo Photo', 'मेमो फोटो स्कैन', 'میمو تصویر اسکین')}
@@ -1209,7 +1209,7 @@ export function InventoryPage({
                   stockFilter === key
                     ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
                     : key === 'expiring' && expiringProductsCount > 0
-                    ? 'text-rose-600 dark:text-rose-400 hover:text-rose-700'
+                    ? 'text-red-600 dark:text-red-400 hover:text-red-700'
                     : 'text-slate-600 dark:text-slate-400 hover:text-slate-900'
                 }`}
               >
@@ -2022,6 +2022,9 @@ export function InventoryPage({
                         </option>
                       ))}
                     </select>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('যে গোডাউন/দোকান থেকে মাল যাবে সেটি বাছুন।', 'Select source branch to send stock from.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
@@ -2038,6 +2041,9 @@ export function InventoryPage({
                         </option>
                       ))}
                     </select>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('যে ব্রাঞ্চে মাল পৌঁছাবে সেটি বাছুন (উৎসের চেয়ে আলাদা)।', 'Select destination branch (must differ from source).')}
+                    </p>
                   </div>
                 </div>
 
@@ -2071,7 +2077,7 @@ export function InventoryPage({
                               {p.sku} · {p.qualityGrade}
                             </div>
                           </div>
-                          <span className={`font-mono font-semibold ${avail > 0 ? 'text-blue-600' : 'text-slate-400'}`}>
+                          <span className={`font-mono font-semibold ${avail > 0 ? 'text-blue-600' : 'text-slate-500 dark:text-slate-400'}`}>
                             {avail} pcs {avail > 0 ? '+' : ''}
                           </span>
                         </button>
@@ -2145,6 +2151,9 @@ export function InventoryPage({
                     placeholder="Restocking showroom counter from godown..."
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: কেন পাঠানো হচ্ছে ছোট নোট। ফাঁকা রাখলেও হবে।', 'Optional transfer note; safe to leave blank.')}
+                  </p>
                 </div>
 
                 <button
@@ -2274,6 +2283,9 @@ export function InventoryPage({
                   placeholder="e.g. Gulistan Godown 2"
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: দোকান বা গোডাউনের স্পষ্ট নাম লিখুন।', 'Required: clear showroom or godown name.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Location Type</label>
@@ -2286,6 +2298,9 @@ export function InventoryPage({
                   <option value="Godown">Godown / Warehouse</option>
                   <option value="Service Center">Service Center</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('এটি শোরুম, গোডাউন নাকি সার্ভিস সেন্টার তা বাছুন।', 'Choose whether showroom, godown, or service center.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Address</label>
@@ -2295,6 +2310,9 @@ export function InventoryPage({
                   placeholder="Floor / Market / Area..."
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ফ্লোর/মার্কেট ঠিকানা। ফাঁকা রাখলেও হবে।', 'Optional address; safe to leave blank.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Phone</label>
@@ -2304,6 +2322,9 @@ export function InventoryPage({
                   placeholder="017..."
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ব্রাঞ্চের যোগাযোগ নম্বর। ফাঁকা রাখলেও হবে।', 'Optional branch contact phone.')}
+                </p>
               </div>
             </div>
             <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
@@ -2335,7 +2356,9 @@ export function InventoryPage({
           >
             <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
               <h3 className="text-base font-semibold">
-                {editing ? 'Edit Touch / Display SKU' : t.addProduct}
+                {editing
+                  ? L('পণ্য সম্পাদনা করুন', 'Edit Product', 'उत्पाद संपादित करें', 'پروڈکٹ ترمیم کریں')
+                  : t.addProduct}
               </h3>
               <button
                 type="button"
@@ -2363,6 +2386,9 @@ export function InventoryPage({
                     <option key={b} value={b} />
                   ))}
                 </datalist>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: তালিকা থেকে বাছুন বা নতুন ব্র্যান্ড লিখুন (যেমন: Samsung)।', 'Required: pick existing or type a new brand (e.g., Samsung).')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2376,6 +2402,9 @@ export function InventoryPage({
                   placeholder={preset.sampleCsvRows[0]?.model || 'Product Name'}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: পণ্যের পুরো নাম লিখুন। এই নামটি বিল ও মেমোতে দেখাবে।', 'Required: enter the full product name shown on memos and lists.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2386,6 +2415,7 @@ export function InventoryPage({
                   list="hd-category-list"
                   value={partType}
                   onChange={(e) => setPartType(e.target.value as PartType)}
+                  placeholder={L('যেমন: নতুন ক্যাটাগরি লিখুন', 'Select or type custom category')}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
                 <datalist id="hd-category-list">
@@ -2393,6 +2423,12 @@ export function InventoryPage({
                     <option key={pt} value={pt} />
                   ))}
                 </datalist>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  {L(
+                    'কাস্টম ক্যাটাগরি: নিজের যেকোনো নাম লিখলেই অটো সেভ হয়ে তালিকায় যুক্ত হবে।',
+                    'Type any custom category name — it saves automatically to your list.'
+                  )}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2403,6 +2439,7 @@ export function InventoryPage({
                   list="hd-variant-list"
                   value={qualityGrade}
                   onChange={(e) => setQualityGrade(e.target.value as QualityGrade)}
+                  placeholder={L('যেমন: Original, Large, 500ml', 'Select or type sub-category / grade')}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
                 <datalist id="hd-variant-list">
@@ -2410,6 +2447,12 @@ export function InventoryPage({
                     <option key={qg} value={qg} />
                   ))}
                 </datalist>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  {L(
+                    'সাব-ক্যাটাগরি / কোয়ালিটি / সাইজ: নিজের মতো লিখলেই ফিল্টারে পাওয়া যাবে।',
+                    'Sub-category, quality, or size — type freely to create a new one.'
+                  )}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">SKU Code *</label>
@@ -2419,6 +2462,9 @@ export function InventoryPage({
                   onChange={(e) => setSku(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: পণ্যের ইউনিক কোড (যেমন: SAM-A54-01)। সার্চ, রিপোর্ট ও CSV আপডেটে লাগে।', 'Required: unique product code (e.g., SAM-A54-01) for search & CSV updates.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">Barcode (Code-128 / EAN)</label>
@@ -2437,6 +2483,9 @@ export function InventoryPage({
                     Gen
                   </button>
                 </div>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: স্ক্যানার বিলের জন্য। বারকোড না থাকলে Gen চাপুন, অটো তৈরি হবে।', 'Required for barcode scanning. Tap Gen if the item has no barcode.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2455,6 +2504,12 @@ export function InventoryPage({
                   onChange={(e) => handleRmbAutoCalc(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400">
+                  {L(
+                    'দেশি পণ্য হলে 0 রাখুন। বিদেশি দাম দিলে নিচের ল্যান্ডেড দর অটো বের হবে।',
+                    'Leave 0 for local goods. Entering FX price auto-calculates landed cost.'
+                  )}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2467,6 +2522,12 @@ export function InventoryPage({
                   onChange={(e) => setLandedCostBdt(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-blue-700 dark:text-blue-300 leading-snug">
+                  {L(
+                    'সহজ অর্থ: কেনা দাম + ভাড়া/কুরিয়ারসহ ১ পিসের মোট আসল খরচ (যেমন: ১০০+১০ = 110)। এই অঙ্ক দিয়েই লাভ হিসাব হয়।',
+                    'Total real cost per 1 pc (buy price + freight/duty, e.g., 100+10 = 110). Used for profit math.'
+                  )}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2480,6 +2541,9 @@ export function InventoryPage({
                   onChange={(e) => setWholesalePrice(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: পাইকারি/ডিলার দর (ল্যান্ডেড দরের চেয়ে বেশি রাখুন)। POS পাইকারি মোডে অটো বসে।', 'Required: dealer/bulk rate (keep above landed cost). Auto-used in Wholesale POS.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2493,9 +2557,14 @@ export function InventoryPage({
                   onChange={(e) => setRetailPrice(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('আবশ্যক: সাধারণ ক্রেতার বিক্রির দাম। POS খুচরা মোডে এই দাম অটো বসে।', 'Required: normal customer price. Auto-used in Retail POS.')}
+                </p>
               </div>
               <div>
-                <label className="block font-medium mb-1">Opening / Current Stock Qty</label>
+                <label className="block font-medium mb-1">
+                  {L('বর্তমান স্টক সংখ্যা (Qty)', 'Opening / Current Stock Qty')}
+                </label>
                 <input
                   type="number"
                   min={0}
@@ -2503,6 +2572,9 @@ export function InventoryPage({
                   onChange={(e) => setStockQty(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('দোকানে এখন কয় পিস আছে লিখুন। ফাঁকা বা 0 রাখলে স্টক শূন্য দেখাবে।', 'Units currently on hand. Leave 0 if out of stock.')}
+                </p>
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
@@ -2513,6 +2585,9 @@ export function InventoryPage({
                     placeholder="A-04"
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: তাক নম্বর (যেমন A-04)। ফাঁকা রাখলেও হবে।', 'Optional shelf location; safe to leave blank.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">Warranty (Days)</label>
@@ -2524,6 +2599,9 @@ export function InventoryPage({
                     onChange={(e) => setWarrantyDays(Number(e.target.value))}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: ওয়ারেন্টি দিন (মেমোতে ছাপবে)। না থাকলে 0।', 'Optional days on memo; 0 = no warranty.')}
+                  </p>
                 </div>
               </div>
               <div>
@@ -2535,6 +2613,9 @@ export function InventoryPage({
                   onChange={(e) => setReorderLevel(Number(e.target.value))}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: স্টক কততে নামলে অ্যালার্ট চান (যেমন: 5)। 0 রাখলে অ্যালার্ট বন্ধ থাকবে।', 'Optional low-stock alert threshold (e.g., 5). Keep 0 to disable.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2545,6 +2626,9 @@ export function InventoryPage({
                   onChange={(e) => setSupplierName(e.target.value)}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: কোন সাপ্লায়ার/কোম্পানি থেকে কেনা। ফাঁকা রাখলেও সমস্যা নেই।', 'Optional vendor name for purchase tracking; safe to leave blank.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2556,6 +2640,9 @@ export function InventoryPage({
                   placeholder="e.g. BATCH-2026-04"
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ওষুধ/খাবার/কসমেটিকসের ব্যাচ নম্বর। দরকার না হলে ফাঁকা রাখুন।', 'Optional batch ID (medicine/food/cosmetics). Safe to leave blank.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">
@@ -2567,23 +2654,31 @@ export function InventoryPage({
                   onChange={(e) => setExpiryDate(e.target.value)}
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: তারিখ দিলে মেয়াদ শেষের আগে সতর্কতা দেখাবে। সাধারণ পণ্যে ফাঁকা রাখুন।', 'Optional expiry alert date. Leave blank for non-expiring items.')}
+                </p>
               </div>
-              <div className="sm:col-span-2 flex items-center gap-2.5 pt-1">
-                <input
-                  id="hd-track-serial"
-                  type="checkbox"
-                  checked={trackSerial}
-                  onChange={(e) => setTrackSerial(e.target.checked)}
-                  className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
-                />
-                <label htmlFor="hd-track-serial" className="font-medium text-slate-800 dark:text-slate-200">
-                  {L(
-                    'IMEI / সিরিয়াল নম্বর ট্র্যাক করুন (POS মেমো ও QR ভেরিফিকেশনে দেখাবে)',
-                    'Track IMEI / Serial Number on POS memos & QR verification',
-                    'POS मेमो व QR सत्यापन में IMEI / सीरियल नंबर ट्रैक करें',
-                    'POS میمو اور QR تصدیق پر IMEI / سیریل نمبر ٹریک کریں'
-                  )}
-                </label>
+              <div className="sm:col-span-2 pt-1">
+                <div className="flex items-center gap-2.5">
+                  <input
+                    id="hd-track-serial"
+                    type="checkbox"
+                    checked={trackSerial}
+                    onChange={(e) => setTrackSerial(e.target.checked)}
+                    className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500"
+                  />
+                  <label htmlFor="hd-track-serial" className="font-medium text-slate-800 dark:text-slate-200">
+                    {L(
+                      'IMEI / সিরিয়াল নম্বর ট্র্যাক করুন (POS মেমো ও QR ভেরিফিকেশনে দেখাবে)',
+                      'Track IMEI / Serial Number on POS memos & QR verification',
+                      'POS मेमो व QR सत्यापन में IMEI / सीरियल नंबर ट्रैक करें',
+                      'POS میمو اور QR تصدیق پر IMEI / سیریل نمبر ٹریک کریں'
+                    )}
+                  </label>
+                </div>
+                <p className="mt-1 ml-6 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('শুধু প্রতি পিসের আলাদা IMEI/সিরিয়াল আছে এমন পণ্যে টিক দিন। সাধারণ পণ্যে বন্ধ রাখুন।', 'Turn ON only for unique-serial items (phones/electronics); leave OFF otherwise.')}
+                </p>
               </div>
               <div className="sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800">
                 <div>
@@ -2596,6 +2691,9 @@ export function InventoryPage({
                     placeholder="pcs"
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('বিক্রির ছোট একক (যেমন: pcs, kg, bottle)। মেমোতে দেখাবে।', 'Smallest selling unit (e.g., pcs, kg, bottle).')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -2607,6 +2705,9 @@ export function InventoryPage({
                     placeholder="Carton / Box / Dozen"
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: কার্টন/ডজনে কিনলে লিখুন। পিসে কিনলে ফাঁকা রাখুন।', 'Optional bulk pack name; leave blank for single pieces.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -2619,6 +2720,9 @@ export function InventoryPage({
                     onChange={(e) => setUnitConversionFactor(Math.max(1, Number(e.target.value) || 1))}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('১ বড় ইউনিটে কয়টি পিস (যেমন: ডজনে 12)। ফাঁকা হলে 1 রাখুন।', 'Base units per bulk pack (e.g., 12/dozen); keep 1 if unused.')}
+                  </p>
                 </div>
               </div>
             </div>
@@ -2988,6 +3092,21 @@ export function InventoryPage({
                 </button>
               </div>
 
+              {/* Compact plain-language guide explaining every column */}
+              <div className="p-3 rounded-lg bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200 dark:border-blue-900/60 space-y-1.5 text-[11px] text-slate-700 dark:text-slate-200">
+                <div className="font-semibold text-blue-800 dark:text-blue-300">
+                  {L('সহজ গাইড: কোন ঘরে কী লিখবেন?', 'Quick Guide: What to enter in each column')}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 leading-snug">
+                  <div>• <b>Category:</b> {L('মূল ক্যাটাগরি (নিজের নাম লিখলেই অটো তৈরি হয়)।', 'Main category (custom names auto-save).')}</div>
+                  <div>• <b>Variant / Grade:</b> {L('সাব-ক্যাটাগরি / কোয়ালিটি / সাইজ (যেমন: Original, XL)।', 'Sub-category, grade, or size.')}</div>
+                  <div>• <b>China RMB:</b> {L('বিদেশি কেনা দাম; লোকাল পণ্য হলে 0 বা ফাঁকা রাখুন।', 'Foreign buy price; leave 0 for local items.')}</div>
+                  <div>• <b>Cost / Landed ({curSym}):</b> {L('ভাড়া/কুরিয়ারসহ ১ পিসের মোট কেনা খরচ (যেমন: 110)।', 'Total cost per 1 pc including freight/duty.')}</div>
+                  <div>• <b>Wholesale / Retail:</b> {L('পাইকারি ও খুচরা বিক্রয়মূল্য (যেমন: 135, 160)।', 'Wholesale & retail selling rates.')}</div>
+                  <div>• <b>Stock Qty:</b> {L('দোকানে এখন মোট কত পিস আছে (যেমন: 25)।', 'Current quantity on hand.')}</div>
+                </div>
+              </div>
+
               <div className="space-y-2">
                 <label className="block font-medium text-slate-700 dark:text-slate-300">
                   {L('২. .CSV / .TSV ফাইল নির্বাচন করুন', '2. Upload .CSV / .TSV File', '2. .CSV / .TSV फ़ाइल चुनें', '2. .CSV / .TSV فائل منتخب کریں')}
@@ -3011,6 +3130,9 @@ export function InventoryPage({
                   }}
                   className="block w-full text-xs text-slate-600 dark:text-slate-300 file:me-3 file:py-1.5 file:px-3 file:rounded-lg file:border file:border-slate-300 dark:file:border-slate-700 file:bg-slate-100 dark:file:bg-slate-800 file:text-xs file:font-semibold hover:file:bg-slate-200 dark:hover:file:bg-slate-700"
                 />
+                <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('Excel ফাইলটি .CSV আকারে সেভ করে এখানে দিন। নিচের বক্সে কপি-পেস্টও করতে পারবেন।', 'Upload a .CSV/.TSV file saved from Excel, or paste rows below.')}
+                </p>
               </div>
 
               <div className="space-y-1">

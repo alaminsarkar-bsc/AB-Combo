@@ -496,7 +496,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
           <div className="text-[11px] text-slate-500 mt-0.5">
             {getPresetShort(getBusinessPreset(shop.businessType), lang)} · {shop.ownerName} · {shop.district} · {shop.phone}
           </div>
-          <div className="text-[11px] font-mono text-slate-400 mt-0.5">
+          <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 mt-0.5">
             {shop.ownerEmail}
             {shop.referredByCode ? ` · Ref: ${shop.referredByCode}` : ''}
           </div>
@@ -533,7 +533,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
               )}
             </div>
           ) : !shop.licenseKey ? (
-            <span className="text-slate-400">
+            <span className="text-slate-500 dark:text-slate-400">
               {L('TrxID জমা দেয়নি', 'No TrxID yet', 'कोई TrxID नहीं', 'کوئی TrxID نہیں')}
             </span>
           ) : null}
@@ -927,7 +927,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
             <div className="border-t border-slate-200 dark:border-slate-800">
               <div className="px-5 py-3.5 flex items-center justify-between gap-3 bg-slate-50/70 dark:bg-slate-950/50 border-b border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-2 font-semibold text-sm text-slate-900 dark:text-white">
-                  <BellRing className="w-4 h-4 text-rose-600" />
+                  <BellRing className="w-4 h-4 text-red-600" />
                   <span>
                     {L(
                       `মেয়াদ শেষ হচ্ছে — ৭ দিনের রিমাইন্ডার (${expiringSoonShops.length})`,
@@ -965,7 +965,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                           <span
                             className={`px-1.5 py-0.5 rounded font-mono text-[10px] font-bold ${
                               urgent
-                                ? 'bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300'
+                                ? 'bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-300'
                                 : 'bg-amber-100 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300'
                             }`}
                           >
@@ -1228,6 +1228,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                   <option value="business_pro">Business / Multi-Branch</option>
                   <option value="trial">Trial (15d)</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('গ্রাহকের কেনা প্যাকেজ বাছুন।', 'Select purchased plan.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -1249,6 +1252,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                   <option value="yearly">Yearly (365d · 2 mo free)</option>
                   <option value="monthly">Monthly (30d)</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('মাসিক নাকি বার্ষিক মেয়াদ।', 'Monthly or yearly cycle.')}
+                </p>
               </div>
             </div>
 
@@ -1265,6 +1271,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                   onChange={(e) => setDurationDays(Number(e.target.value) || 365)}
                   className="w-full px-2.5 py-2 font-mono tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('কী-টি কত দিন সচল থাকবে।', 'License validity in days.')}
+                </p>
               </div>
             </div>
 
@@ -1280,6 +1289,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                   onChange={(e) => setPriceBdt(Number(e.target.value) || 0)}
                   className="w-full px-2.5 py-2 font-mono tabular-nums border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('নেওয়া টাকার পরিমাণ (ট্রায়াল হলে 0)।', 'Fee charged (0 for trial).')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium text-slate-600 dark:text-slate-300 mb-1">
@@ -1291,6 +1303,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                   placeholder="Cumilla Mobile"
                   className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: যে দোকানের জন্য বানাচ্ছেন তার নাম।', 'Optional reference shop name.')}
+                </p>
               </div>
             </div>
 
@@ -1523,7 +1538,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                                 Mark Paid
                               </button>
                             ) : (
-                              <span className="text-[11px] text-slate-400">Settled</span>
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400">Settled</span>
                             )}
                           </div>
                         </td>
@@ -1646,7 +1661,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                       <button
                         type="button"
                         onClick={() => handleRemovePayAccount(acc.id)}
-                        className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        className="p-1.5 rounded-lg text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
                         title={L('মুছে ফেলুন', 'Remove', 'हटाएं', 'ہٹائیں')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1712,6 +1727,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                         placeholder="017XXXXXXXX / A/C 1234567890 / id@upi"
                         className="w-full px-3 py-2 font-mono rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                       />
+                      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {L('আবশ্যক: গ্রাহকরা এই নম্বরে পেমেন্ট পাঠাবে।', 'Required: number shown to paying customers.')}
+                      </p>
                     </div>
 
                     <div>
@@ -1726,6 +1744,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                         placeholder="e.g. RaheeliTbd / DBBL"
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                       />
+                      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {L('ঐচ্ছিক: অ্যাকাউন্টধারী বা ব্যাংকের নাম।', 'Optional holder or bank name.')}
+                      </p>
                     </div>
 
                     <div>
@@ -1738,6 +1759,9 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                         placeholder="e.g. Send Money only"
                         className="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900"
                       />
+                      <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {L('ঐচ্ছিক: যেমন শুধু Send Money করবেন।', 'Optional payment tip.')}
+                      </p>
                     </div>
                   </div>
                 </div>
@@ -1776,7 +1800,7 @@ export function SuperAdminPage({ lang, uid, onPaymentConfigUpdated }: SuperAdmin
                 className={`p-3 rounded-lg border text-xs ${
                   payConfigMsg.type === 'ok'
                     ? 'bg-emerald-50 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900 text-emerald-800 dark:text-emerald-200'
-                    : 'bg-rose-50 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-200'
+                    : 'bg-red-50 dark:bg-red-950/30 border-red-200 dark:border-red-900 text-red-800 dark:text-red-200'
                 }`}
               >
                 {payConfigMsg.text}

@@ -786,9 +786,9 @@ export function BackupCenterModal({
 
           {/* Explicit Destructive Delete Confirmation Dialog */}
           {confirmDeleteFile && (
-            <div className="p-4 rounded-xl bg-rose-50 dark:bg-rose-950/40 border border-rose-300 dark:border-rose-800 space-y-3">
-              <div className="flex items-start gap-2.5 text-rose-800 dark:text-rose-200">
-                <AlertTriangle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <div className="p-4 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-300 dark:border-red-800 space-y-3">
+              <div className="flex items-start gap-2.5 text-red-800 dark:text-red-200">
+                <AlertTriangle className="w-4 h-4 text-red-600 shrink-0 mt-0.5" />
                 <div>
                   <div className="font-bold">
                     {L(
@@ -820,7 +820,7 @@ export function BackupCenterModal({
                   type="button"
                   onClick={handleConfirmDriveDelete}
                   disabled={busyFileId === confirmDeleteFile.id}
-                  className="px-3.5 py-1.5 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold disabled:opacity-50"
+                  className="px-3.5 py-1.5 bg-red-600 hover:bg-red-700 text-white rounded-lg font-semibold disabled:opacity-50"
                 >
                   {busyFileId === confirmDeleteFile.id
                     ? '...'
@@ -923,7 +923,7 @@ export function BackupCenterModal({
                         type="button"
                         onClick={() => setConfirmDeleteFile(f)}
                         disabled={busyFileId === f.id}
-                        className="p-1.5 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg"
+                        className="p-1.5 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40 rounded-lg"
                         title="Delete Backup"
                       >
                         <Trash2 className="w-3.5 h-3.5" />

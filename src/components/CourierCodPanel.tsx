@@ -477,7 +477,7 @@ export function CourierCodPanel({
       },
       delivered: {
         label: L('ডেলিভার্ড (টাকা বাকি)', 'Delivered (Unpaid)', 'डिलीवर्ड (बकाया)', 'ڈلیورڈ (باقی)'),
-        cls: 'bg-indigo-50 text-indigo-700 border-indigo-200 dark:bg-indigo-950/40 dark:text-indigo-300 dark:border-indigo-800',
+        cls: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800',
       },
       received: {
         label: L('টাকা প্রাপ্ত', 'Received', 'प्राप्त', 'وصول شدہ'),
@@ -489,7 +489,7 @@ export function CourierCodPanel({
       },
       returned: {
         label: L('রিটার্ন', 'Returned', 'रिटर्न', 'واپسی'),
-        cls: 'bg-rose-50 text-rose-700 border-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800',
+        cls: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800',
       },
       cancelled: {
         label: L('বাতিল', 'Cancelled', 'रद्द', 'منسوخ'),
@@ -972,7 +972,7 @@ export function CourierCodPanel({
         <div
           className={`flex items-center justify-between gap-2 px-4 py-2.5 rounded-xl border text-xs font-medium ${
             feedback.isError
-              ? 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+              ? 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
               : 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300'
           }`}
         >
@@ -1008,12 +1008,12 @@ export function CourierCodPanel({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{L('ডেলিভার্ড (টাকা বাকি)', 'Delivered (Unsettled)', 'डिलीवर्ड (बकाया)', 'ڈلیورڈ (غیر وصول)')}</span>
-            <Package className="w-4 h-4 text-indigo-500" />
+            <Package className="w-4 h-4 text-blue-500" />
           </div>
           <div className="mt-1.5 text-xl font-bold font-mono tabular-nums text-slate-900 dark:text-white">
             {formatBdt(kpis.deliveredAmt)}
           </div>
-          <div className="text-[11px] text-indigo-600 dark:text-indigo-400 mt-0.5 font-medium">
+          <div className="text-[11px] text-blue-600 dark:text-blue-400 mt-0.5 font-medium">
             {kpis.deliveredCount} {L('টি পার্সেলের পেমেন্ট বাকি', 'awaiting payout', 'भुगतान बाकी', 'ادائیگی باقی')}
           </div>
         </div>
@@ -1034,9 +1034,9 @@ export function CourierCodPanel({
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl p-4">
           <div className="flex items-center justify-between text-xs text-slate-500">
             <span>{L('চার্জ কর্তন ও রিটার্ন', 'Fees Deducted & Returns', 'शुल्क व रिटर्न', 'کٹوتی اور واپسی')}</span>
-            <Undo2 className="w-4 h-4 text-rose-500" />
+            <Undo2 className="w-4 h-4 text-red-500" />
           </div>
-          <div className="mt-1.5 text-xl font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">
+          <div className="mt-1.5 text-xl font-bold font-mono tabular-nums text-red-600 dark:text-red-400">
             {formatBdt(kpis.totalFees)}
           </div>
           <div className="text-[11px] text-slate-500 mt-0.5">
@@ -1084,7 +1084,7 @@ export function CourierCodPanel({
                   <span className="text-amber-600 dark:text-amber-400 font-semibold">
                     {formatBdt(c.pendingAmt + c.deliveredUnsettledAmt)}
                   </span>
-                  <span className="text-slate-400">
+                  <span className="text-slate-500 dark:text-slate-400">
                     {c.totalParcels} pcs
                   </span>
                 </div>
@@ -1282,10 +1282,10 @@ export function CourierCodPanel({
                       <td className="px-3 py-2.5 text-center">
                         {statusBadge(st)}
                         {s.codSettledAt && (
-                          <div className="text-[10px] text-slate-400 mt-0.5 font-mono">{s.codSettledAt}</div>
+                          <div className="text-[10px] text-slate-500 dark:text-slate-400 mt-0.5 font-mono">{s.codSettledAt}</div>
                         )}
                       </td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400">
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-red-600 dark:text-red-400">
                         {fees > 0 ? `-${formatBdt(fees)}` : '—'}
                       </td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
@@ -1386,7 +1386,7 @@ export function CourierCodPanel({
                       </td>
                       <td className="px-4 py-2.5 text-center font-mono font-semibold">{b.parcelCount}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums">{formatBdt(b.grossCodAmount)}</td>
-                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400">
+                      <td className="px-4 py-2.5 text-right font-mono tabular-nums text-red-600 dark:text-red-400">
                         -{formatBdt(totalFees)}
                       </td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-600 dark:text-emerald-400">
@@ -1417,7 +1417,7 @@ export function CourierCodPanel({
                           <button
                             type="button"
                             onClick={() => setReverseTarget(b)}
-                            className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/30"
+                            className="p-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/30"
                             title={L('রিভার্স / বাতিল', 'Reverse Settlement', 'रद्द करें', 'منسوخ کریں')}
                           >
                             <Trash2 className="w-3.5 h-3.5" />
@@ -1485,14 +1485,14 @@ export function CourierCodPanel({
                       <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">{r.courierName}</td>
                       <td className="px-3 py-2.5 text-center font-mono">{r.totalParcels}</td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums text-amber-600">{formatBdt(r.pendingAmt)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-indigo-600">{formatBdt(r.deliveredUnsettledAmt)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-blue-600">{formatBdt(r.deliveredUnsettledAmt)}</td>
                       <td className="px-3 py-2.5 text-right font-mono tabular-nums">{formatBdt(r.grossCollected)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-rose-600">{formatBdt(r.deliveryFees)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-rose-600">{formatBdt(r.codFees)}</td>
-                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-rose-600">{formatBdt(r.returnFees + r.otherFees)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-red-600">{formatBdt(r.deliveryFees)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-red-600">{formatBdt(r.codFees)}</td>
+                      <td className="px-3 py-2.5 text-right font-mono tabular-nums text-red-600">{formatBdt(r.returnFees + r.otherFees)}</td>
                       <td className="px-4 py-2.5 text-right font-mono tabular-nums font-bold text-emerald-600">{formatBdt(r.netReceived)}</td>
                       <td className="px-3 py-2.5 text-center font-mono">
-                        <span className={retPct >= 15 ? 'text-rose-600 font-bold' : 'text-slate-600 dark:text-slate-400'}>
+                        <span className={retPct >= 15 ? 'text-red-600 font-bold' : 'text-slate-600 dark:text-slate-400'}>
                           {retPct.toFixed(1)}%
                         </span>
                       </td>
@@ -1536,6 +1536,9 @@ export function CourierCodPanel({
                     <option key={c} value={c}>{c}</option>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('যে কুরিয়ারে পার্সেল পাঠানো হয়েছে।', 'Courier carrying this parcel.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('স্লিপ / ট্র্যাকিং কোড', 'Slip / Tracking Code', 'स्लिप / ट्रैकिंग कोड', 'سلپ / ٹریکنگ کوڈ')}</label>
@@ -1546,6 +1549,9 @@ export function CourierCodPanel({
                   placeholder="e.g. STF-987654"
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: কুরিয়ারের বুকিং/CN নম্বর।', 'Optional tracking/CN code.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('ডেলিভারি স্ট্যাটাস', 'Delivery Status', 'डिलीवरी स्थिति', 'ڈلیوری اسٹیٹس')}</label>
@@ -1562,6 +1568,9 @@ export function CourierCodPanel({
                   <option value="returned">{L('রিটার্ন (Returned)', 'Returned', 'रिटर्न', 'واپسی')}</option>
                   <option value="cancelled">{L('বাতিল (Cancelled)', 'Cancelled', 'रद्द', 'منسوخ')}</option>
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('পার্সেলটি এখন কোন অবস্থায় আছে বাছুন।', 'Current parcel delivery state.')}
+                </p>
               </div>
               <div>
                 <label className="block font-medium mb-1">{L('নোট', 'Notes', 'नोट', 'نوٹ')}</label>
@@ -1572,6 +1581,9 @@ export function CourierCodPanel({
                   maxLength={250}
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ডেলিভারি সংক্রান্ত ছোট মন্তব্য।', 'Optional parcel note.')}
+                </p>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <button
@@ -1636,6 +1648,9 @@ export function CourierCodPanel({
                       <option key={c} value={c}>{c}</option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('যে কুরিয়ার টাকা পাঠাচ্ছে।', 'Paying courier.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('সেটেলমেন্ট তারিখ', 'Settlement Date', 'तारीख', 'تاریخ')}</label>
@@ -1646,6 +1661,9 @@ export function CourierCodPanel({
                     onChange={(e) => setSettleDate(e.target.value)}
                     className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('টাকা জমার তারিখ।', 'Payout date.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('টাকা পাওয়ার মাধ্যম', 'Payout Wallet', 'भुगतान माध्यम', 'وصولی کا طریقہ')}</label>
@@ -1658,6 +1676,9 @@ export function CourierCodPanel({
                       <option key={m} value={m}>{m}</option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('যেখানে টাকা ঢুকেছে।', 'Account receiving payout.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">{L('ব্যাংক / TrxID রেফারেন্স', 'Bank / TrxID Ref', 'रेफरेंस', 'حوالہ / TrxID')}</label>
@@ -1668,6 +1689,9 @@ export function CourierCodPanel({
                     placeholder="e.g. TXN-882910"
                     className="w-full px-2.5 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: ব্যাংক/মোবাইল রেফ।', 'Optional TrxID/ref.')}
+                  </p>
                 </div>
               </div>
 
@@ -1878,7 +1902,7 @@ export function CourierCodPanel({
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-600 dark:text-slate-400">{L('মোট চার্জ কর্তন', 'Total Fees Deducted', 'कुल कटौती', 'کل کٹوتی')}</div>
-                  <div className="font-mono font-bold text-sm text-rose-600">-{formatBdt(settleSummary.totalFees)}</div>
+                  <div className="font-mono font-bold text-sm text-red-600">-{formatBdt(settleSummary.totalFees)}</div>
                 </div>
                 <div>
                   <div className="text-[11px] text-slate-600 dark:text-slate-400">{L('ব্যাংক / ওয়ালেটে নেট জমা', 'Net Payout to Wallet', 'नेट जमा', 'نیٹ جمع')}</div>
@@ -2015,12 +2039,12 @@ export function CourierCodPanel({
                                 {alreadySettled && ' · Already Settled'}
                               </span>
                             ) : (
-                              <span className="text-rose-500">Unmatched</span>
+                              <span className="text-red-500">Unmatched</span>
                             )}
                           </td>
                           <td className="px-2.5 py-1.5 text-center">{statusBadge(m.mappedStatus)}</td>
                           <td className="px-2.5 py-1.5 text-right font-mono">{formatBdt(m.grossReceived)}</td>
-                          <td className="px-2.5 py-1.5 text-right font-mono text-rose-600">{totalFee > 0 ? formatBdt(totalFee) : '—'}</td>
+                          <td className="px-2.5 py-1.5 text-right font-mono text-red-600">{totalFee > 0 ? formatBdt(totalFee) : '—'}</td>
                         </tr>
                       );
                     })}
@@ -2126,7 +2150,7 @@ export function CourierCodPanel({
                       <td className="px-2.5 py-1.5 font-mono">{s.memoNo}</td>
                       <td className="px-2.5 py-1.5">{s.customerShop || s.customerName}</td>
                       <td className="px-2.5 py-1.5 text-right font-mono">{formatBdt(s.codGrossReceived || 0)}</td>
-                      <td className="px-2.5 py-1.5 text-right font-mono text-rose-600">{formatBdt(fees)}</td>
+                      <td className="px-2.5 py-1.5 text-right font-mono text-red-600">{formatBdt(fees)}</td>
                       <td className="px-2.5 py-1.5 text-right font-mono font-bold">{formatBdt(s.codNetReceived || 0)}</td>
                     </tr>
                   );
@@ -2142,7 +2166,7 @@ export function CourierCodPanel({
               </div>
               <div className="text-right space-y-1">
                 <div>Gross COD: <b className="font-mono">{formatBdt(printBatch.grossCodAmount)}</b></div>
-                <div>Total Deductions: <b className="font-mono text-rose-600">-{formatBdt(printBatch.deliveryChargeDeducted + printBatch.codChargeDeducted + printBatch.returnChargeDeducted + printBatch.otherDeduction)}</b></div>
+                <div>Total Deductions: <b className="font-mono text-red-600">-{formatBdt(printBatch.deliveryChargeDeducted + printBatch.codChargeDeducted + printBatch.returnChargeDeducted + printBatch.otherDeduction)}</b></div>
                 <div className="text-base">Net Deposited: <b className="font-mono text-emerald-700">{formatBdt(printBatch.netReceivedAmount)}</b></div>
               </div>
             </div>
@@ -2160,7 +2184,7 @@ export function CourierCodPanel({
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-md p-5 space-y-4 shadow-2xl">
             <div className="flex items-start gap-3">
-              <div className="p-2 rounded-xl bg-rose-50 dark:bg-rose-950/40 text-rose-600">
+              <div className="p-2 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-600">
                 <RotateCcw className="w-5 h-5" />
               </div>
               <div>
@@ -2189,7 +2213,7 @@ export function CourierCodPanel({
                 type="button"
                 disabled={reversing}
                 onClick={handleReverseBatch}
-                className="px-4 py-2 text-xs rounded-lg bg-rose-600 text-white font-semibold hover:bg-rose-700 disabled:opacity-50"
+                className="px-4 py-2 text-xs rounded-lg bg-red-600 text-white font-semibold hover:bg-red-700 disabled:opacity-50"
               >
                 {reversing ? L('রিভার্স হচ্ছে...', 'Reversing...', 'रद्द हो रहा है...', 'منسوخ ہو رہا ہے...') : L('হ্যাঁ, রিভার্স করুন', 'Yes, Reverse', 'हाँ, रद्द करें', 'جی، منسوخ کریں')}
               </button>

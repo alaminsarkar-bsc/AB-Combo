@@ -45,10 +45,10 @@ function explainWebAuthnError(code: string, L: ReturnType<typeof makeL>): string
   switch (code) {
     case 'IFRAME_BLOCKED':
       return L(
-        'প্রিভিউ ফ্রেমে ব্রাউজার ফিঙ্গারপ্রিন্ট/Passkey ব্লক করে। লাইভ লিংক (alaminsarkar-bsc.github.io/AB-Combo/) বা নতুন ট্যাবে খুলে চেষ্টা করুন, অথবা নিচে PIN ব্যবহার করুন।',
-        'Browser blocks Fingerprint/Passkey inside an embedded preview frame. Open the live HTTPS URL in a new tab, or use your PIN.',
-        'एम्बेडेड फ़्रेम में ब्राउज़र फ़िंगरप्रिंट ब्लॉक करता है। लाइव HTTPS लिंक नए टैब में खोलें या PIN का उपयोग करें।',
-        'ایمبیڈڈ فریم میں براؤزر فنگر پرنٹ بلاک کرتا ہے۔ لائیو HTTPS لنک نئے ٹیب میں کھولیں یا PIN استعمال کریں۔'
+        'এই উইন্ডোতে ফিঙ্গারপ্রিন্ট/Passkey সাপোর্ট করছে না। নতুন ব্রাউজার ট্যাবে অ্যাপটি খুলে চেষ্টা করুন অথবা PIN ব্যবহার করুন।',
+        'Fingerprint/Passkey cannot run inside this frame. Open the app in a new tab or use your PIN.',
+        'इस विंडो में फ़िंगरप्रिंट/Passkey काम नहीं करता। नए टैब में ऐप खोलें या PIN का उपयोग करें।',
+        'اس ونڈو میں فنگر پرنٹ/Passkey دستیاب نہیں ہے۔ نئے ٹیب میں ایپ کھولیں یا PIN استعمال کریں۔'
       );
     case 'INSECURE_CONTEXT':
       return L(
@@ -489,7 +489,7 @@ export function BiometricLockModal({
             {busy && (
               <div className="inline-flex items-center gap-1.5 text-xs text-blue-600 dark:text-blue-400 font-medium">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                <span>{L('Firebase থেকে যাচাই হচ্ছে...', 'Verifying with Firebase...', 'सत्यापित हो रहा है...', 'تصدیق ہو رہی ہے...')}</span>
+                <span>{L('যাচাই হচ্ছে...', 'Verifying...', 'सत्यापित हो रहा है...', 'تصدیق ہو رہی ہے...')}</span>
               </div>
             )}
 
@@ -622,7 +622,7 @@ export function BiometricLockModal({
           </p>
         )}
 
-        <div className="pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+        <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
           <button
             type="button"
             onClick={onSignOut}
@@ -638,14 +638,6 @@ export function BiometricLockModal({
               )}
             </span>
           </button>
-          <p className="text-[10px] text-slate-400 dark:text-slate-500">
-            {L(
-              'পিন Firebase-এ নিরাপদ PBKDF2-SHA256 হ্যাশ হিসেবে থাকে; আসল ফিঙ্গারপ্রিন্ট কখনোই সার্ভারে যায় না।',
-              'PIN is verified via salted PBKDF2-SHA256 hash in Firebase; raw fingerprint never leaves your device.',
-              'PIN Firebase में सुरक्षित हैश के रूप में रहता है; असली फ़िंगरप्रिंट कभी सर्वर पर नहीं जाता।',
-              'PIN فائر بیس میں محفوظ ہیش کے طور پر رہتا ہے؛ اصل فنگر پرنٹ کبھی سرور پر نہیں جاتا۔'
-            )}
-          </p>
         </div>
       </div>
     </div>

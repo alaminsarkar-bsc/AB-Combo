@@ -142,7 +142,7 @@ export function EnterpriseErpHub({
       label: L('পিরিয়ড লক', 'Period Lock'),
       icon: Lock,
       badge: badges.lockedCount || undefined,
-      badgeTone: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
+      badgeTone: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300',
     },
     {
       id: 'pdc_bank',
@@ -156,14 +156,14 @@ export function EnterpriseErpHub({
       label: L('বকেয়া ও রিস্ক', 'AR/AP Aging'),
       icon: ShieldAlert,
       badge: badges.highRiskCount || undefined,
-      badgeTone: 'bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-300',
+      badgeTone: 'bg-red-100 text-red-800 dark:bg-red-950/60 dark:text-red-300',
     },
     {
       id: 'contra',
       label: L('কন্ট্রা নেটিং', 'Contra Netting'),
       icon: ArrowLeftRight,
       badge: badges.contraCount || undefined,
-      badgeTone: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300',
+      badgeTone: 'bg-blue-100 text-blue-800 dark:bg-blue-950/60 dark:text-blue-300',
     },
     {
       id: 'valuation',
@@ -199,7 +199,7 @@ export function EnterpriseErpHub({
         <div
           className={`fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-xl px-4 py-2.5 text-xs font-bold shadow-lg ${
             toast.isErr
-              ? 'bg-rose-700 text-white dark:bg-rose-600'
+              ? 'bg-red-700 text-white dark:bg-red-600'
               : 'bg-slate-900 text-white dark:bg-slate-100 dark:text-slate-900'
           }`}
         >
@@ -207,7 +207,7 @@ export function EnterpriseErpHub({
         </div>
       )}
 
-      <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-r from-slate-900 via-slate-800 to-indigo-950 p-4 text-white shadow-sm">
+      <div className="rounded-2xl border border-slate-200 dark:border-slate-700 bg-gradient-to-r from-slate-900 via-slate-800 to-blue-950 p-4 text-white shadow-sm">
         <h3 className="text-base font-extrabold tracking-tight">
           {L('এন্টারপ্রাইজ ERP কন্ট্রোল সেন্টার (৮টি অ্যাডভান্সড মডিউল)', 'Enterprise ERP Control Center (8 Advanced Modules)')}
         </h3>

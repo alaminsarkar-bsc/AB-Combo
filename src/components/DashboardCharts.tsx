@@ -431,9 +431,9 @@ export function DashboardCharts({
                 </span>
               )}
               <span className="inline-flex items-center gap-1.5">
-                <span className="w-2.5 h-2.5 rounded-xs bg-rose-500 inline-block" />
+                <span className="w-2.5 h-2.5 rounded-xs bg-red-500 inline-block" />
                 {L('খরচ', 'Expense', 'खर्च', 'اخراجات')}:{' '}
-                <strong className="text-rose-600 dark:text-rose-400">
+                <strong className="text-red-600 dark:text-red-400">
                   {formatBdt(periodTotals.totalExpense)}
                 </strong>
               </span>
@@ -476,7 +476,7 @@ export function DashboardCharts({
                   {L('লাভ', 'Profit', 'लाभ', 'منافع')}: {formatBdt(hoveredDay.profit)}
                 </span>
               )}
-              <span className="text-rose-600 dark:text-rose-400">
+              <span className="text-red-600 dark:text-red-400">
                 {L('খরচ', 'Exp', 'खर्च', 'خرچ')}: {formatBdt(hoveredDay.expense)}
               </span>
             </div>
@@ -502,7 +502,7 @@ export function DashboardCharts({
               className={`font-mono font-bold tabular-nums shrink-0 ${
                 periodTotals.netProfit >= 0
                   ? 'text-emerald-600 dark:text-emerald-400'
-                  : 'text-rose-600 dark:text-rose-400'
+                  : 'text-red-600 dark:text-red-400'
               }`}
             >
               {L('নিট মার্জিন', 'Net', 'नेट', 'خالص')}: {periodTotals.marginPct}%
@@ -608,7 +608,7 @@ export function DashboardCharts({
                       width={barW}
                       height={Math.max(2, expH)}
                       rx="2"
-                      className="fill-rose-500 dark:fill-rose-400 transition-all duration-300"
+                      className="fill-red-500 dark:fill-red-400 transition-all duration-300"
                     />
                   )}
                   {/* X-axis label */}
@@ -731,7 +731,7 @@ export function DashboardCharts({
               );
             })
           ) : (
-            <div className="text-center text-[11px] text-slate-400 py-1">
+            <div className="text-center text-[11px] text-slate-500 dark:text-slate-400 py-1">
               {L('তথ্য যোগ হলে সার্কেল গ্রাফ দেখাবে', 'Slices appear once records exist', 'डेटा जोड़ते ही चार्ट दिखेगा', 'ڈیٹا شامل ہونے پر چارٹ نظر آئے گا')}
             </div>
           )}
@@ -751,7 +751,7 @@ export function DashboardCharts({
                 className={`font-mono text-xs font-bold tabular-nums ${
                   summary.allNetProfit >= 0
                     ? 'text-emerald-600 dark:text-emerald-400'
-                    : 'text-rose-600 dark:text-rose-400'
+                    : 'text-red-600 dark:text-red-400'
                 }`}
               >
                 {L('নিট লাভ', 'Net', 'नेट', 'خالص')}: {formatBdt(summary.allNetProfit)} ({summary.marginPct}%)
@@ -774,7 +774,7 @@ export function DashboardCharts({
                 {
                   label: L('দোকান খরচ', 'Expenses', 'खर्च', 'اخراجات'),
                   val: summary.allExpense,
-                  color: 'bg-rose-500',
+                  color: 'bg-red-500',
                   pct: summary.allRevenue > 0 ? Math.min(100, (summary.allExpense / summary.allRevenue) * 100) : 0,
                 },
                 {

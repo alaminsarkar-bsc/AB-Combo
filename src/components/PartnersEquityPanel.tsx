@@ -82,9 +82,9 @@ const EQUITY_METHODS: LedgerPaymentMethod[] = [
 const SHARE_BAR_COLORS = [
   'bg-blue-600',
   'bg-emerald-600',
-  'bg-indigo-600',
+  'bg-blue-600',
   'bg-amber-500',
-  'bg-rose-500',
+  'bg-red-500',
   'bg-cyan-600',
   'bg-violet-600',
   'bg-teal-600',
@@ -329,9 +329,9 @@ export function PartnersEquityPanel({
         return {
           label: L('উত্তোলন (Drawing)', 'Drawing', 'निकासी (Drawing)', 'نکالنا (Drawing)'),
           badge:
-            'bg-rose-50 text-rose-700 dark:bg-rose-950/50 dark:text-rose-300 border-rose-200 dark:border-rose-800',
+            'bg-red-50 text-red-700 dark:bg-red-950/50 dark:text-red-300 border-red-200 dark:border-red-800',
           sign: '-',
-          amountCls: 'text-rose-600 dark:text-rose-400',
+          amountCls: 'text-red-600 dark:text-red-400',
         };
       case 'profit_payout':
         return {
@@ -345,9 +345,9 @@ export function PartnersEquityPanel({
         return {
           label: L('লভ্যাংশ পুনর্বিনিয়োগ', 'Profit Reinvest', 'लाभ पुनर्निवेश', 'منافع دوبارہ سرمایہ کاری'),
           badge:
-            'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300 border-indigo-200 dark:border-indigo-800',
+            'bg-blue-50 text-blue-700 dark:bg-blue-950/50 dark:text-blue-300 border-blue-200 dark:border-blue-800',
           sign: '+',
-          amountCls: 'text-indigo-600 dark:text-indigo-400',
+          amountCls: 'text-blue-600 dark:text-blue-400',
         };
     }
   };
@@ -722,7 +722,7 @@ export function PartnersEquityPanel({
     Math.abs(totalActiveShare - 100) < 0.01
       ? 'text-emerald-600 dark:text-emerald-400'
       : totalActiveShare > 100
-        ? 'text-rose-600 dark:text-rose-400'
+        ? 'text-red-600 dark:text-red-400'
         : 'text-amber-600 dark:text-amber-400';
 
   return (
@@ -784,7 +784,7 @@ export function PartnersEquityPanel({
           className={`flex items-center justify-between gap-3 p-3 rounded-xl border text-xs font-medium ${
             feedback.type === 'ok'
               ? 'bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200'
-              : 'bg-rose-50 dark:bg-rose-950/40 border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300'
+              : 'bg-red-50 dark:bg-red-950/40 border-red-200 dark:border-red-800 text-red-700 dark:text-red-300'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -809,7 +809,7 @@ export function PartnersEquityPanel({
           </div>
           <div
             className={`text-lg sm:text-2xl font-bold font-mono tabular-nums ${
-              summary.totalEquity >= 0 ? 'text-slate-900 dark:text-white' : 'text-rose-600'
+              summary.totalEquity >= 0 ? 'text-slate-900 dark:text-white' : 'text-red-600'
             }`}
           >
             {formatBdt(summary.totalEquity)}
@@ -845,7 +845,7 @@ export function PartnersEquityPanel({
           <div className="text-[11px] text-slate-500">
             {L('মোট উত্তোলন (Drawings)', 'Total Partner Drawings', 'कुल निकासी', 'کل نکاس')}
           </div>
-          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-rose-600 dark:text-rose-400">
+          <div className="text-lg sm:text-2xl font-bold font-mono tabular-nums text-red-600 dark:text-red-400">
             {formatBdt(summary.totalWithdrawn)}
           </div>
           <div className="text-[11px] text-slate-500">
@@ -1000,21 +1000,21 @@ export function PartnersEquityPanel({
                       <div className="text-slate-900 dark:text-white font-medium">
                         {formatBdt((p.openingCapital || 0) + (p.totalInvested || 0))}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
                         {formatBdt(p.openingCapital || 0)} + {formatBdt(p.totalInvested || 0)}
                       </div>
                     </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-rose-600 dark:text-rose-400">
+                    <td className="px-3 py-3 text-right font-mono tabular-nums text-red-600 dark:text-red-400">
                       {formatBdt(p.totalWithdrawn || 0)}
                     </td>
-                    <td className="px-3 py-3 text-right font-mono tabular-nums text-indigo-600 dark:text-indigo-400">
+                    <td className="px-3 py-3 text-right font-mono tabular-nums text-blue-600 dark:text-blue-400">
                       {formatBdt(p.totalProfitReinvested || 0)}
                     </td>
                     <td
                       className={`px-3 py-3 text-right font-mono tabular-nums font-bold ${
                         netCap >= 0
                           ? 'text-slate-900 dark:text-white'
-                          : 'text-rose-600 dark:text-rose-400'
+                          : 'text-red-600 dark:text-red-400'
                       }`}
                     >
                       {formatBdt(netCap)}
@@ -1023,7 +1023,7 @@ export function PartnersEquityPanel({
                       <div className="font-semibold text-emerald-600 dark:text-emerald-400">
                         {formatBdt(totalProf)}
                       </div>
-                      <div className="text-[10px] text-slate-400">
+                      <div className="text-[10px] text-slate-500 dark:text-slate-400">
                         {L('নগদ:', 'Paid:', 'नकद:', 'ادا:')} {formatBdt(p.totalProfitPaid || 0)}
                       </div>
                     </td>
@@ -1041,7 +1041,7 @@ export function PartnersEquityPanel({
                           type="button"
                           onClick={() => openRecordTx(p, 'drawing')}
                           title={L('উত্তোলন (Drawing)', 'Record Drawing', 'निकासी दर्ज करें', 'نکاس درج کریں')}
-                          className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                          className="p-1.5 rounded-lg border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 hover:bg-red-50 dark:hover:bg-red-950/40"
                         >
                           <ArrowUpRight className="w-3.5 h-3.5" />
                         </button>
@@ -1084,7 +1084,7 @@ export function PartnersEquityPanel({
                             disabled={busy}
                             onClick={() => setConfirmDeletePartner(p)}
                             title={L('মুছুন', 'Delete', 'हटाएं', 'حذف کریں')}
-                            className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                            className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1223,7 +1223,7 @@ export function PartnersEquityPanel({
                           </span>
                         )}
                         {tx.referenceNo && (
-                          <span className="font-mono text-[10px] text-slate-400">#{tx.referenceNo}</span>
+                          <span className="font-mono text-[10px] text-slate-500 dark:text-slate-400">#{tx.referenceNo}</span>
                         )}
                       </div>
                       {tx.notes && <div className="text-[11px] text-slate-500 mt-0.5">{tx.notes}</div>}
@@ -1237,7 +1237,7 @@ export function PartnersEquityPanel({
                         type="button"
                         disabled={busy}
                         onClick={() => setConfirmDeleteTx(tx)}
-                        className="p-1.5 rounded-lg border border-rose-200 dark:border-rose-900 text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40"
+                        className="p-1.5 rounded-lg border border-red-200 dark:border-red-900 text-red-600 hover:bg-red-50 dark:hover:bg-red-950/40"
                         title={L('লেনদেন রিভার্স করুন', 'Reverse & Delete', 'हटाएं', 'منسوخ کریں')}
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -1287,7 +1287,7 @@ export function PartnersEquityPanel({
             </div>
             <div className="p-5 space-y-3">
               {pErr && (
-                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-medium">
                   {pErr}
                 </div>
               )}
@@ -1303,6 +1303,9 @@ export function PartnersEquityPanel({
                     placeholder="e.g. Md. Rafiqul Islam"
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: অংশীদারের পুরো নাম।', 'Required: partner full name.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1319,6 +1322,9 @@ export function PartnersEquityPanel({
                       </option>
                     ))}
                   </select>
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ব্যবসায় তার দায়িত্বের ধরন।', 'Partner role title.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1334,6 +1340,9 @@ export function PartnersEquityPanel({
                     onChange={(e) => setPShare(Number(e.target.value))}
                     className="w-full px-3 py-2 font-mono font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('মোট ১০০% এর মধ্যে তার অংশ (লভ্যাংশ এতেই ভাগ হয়)।', 'Percentage share used for profit distribution.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1347,6 +1356,9 @@ export function PartnersEquityPanel({
                     onChange={(e) => setPOpening(Number(e.target.value))}
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('শুরুতে যে মূলধন দিয়েছেন; না থাকলে 0।', 'Initial capital invested; 0 if none.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1358,6 +1370,9 @@ export function PartnersEquityPanel({
                     onChange={(e) => setPJoined(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('কবে থেকে ব্যবসায় যুক্ত।', 'Date partner joined.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1369,6 +1384,9 @@ export function PartnersEquityPanel({
                     placeholder="01XXXXXXXXX"
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: যোগাযোগের নম্বর।', 'Optional phone number.')}
+                  </p>
                 </div>
                 <div>
                   <label className="block font-medium mb-1">
@@ -1380,6 +1398,9 @@ export function PartnersEquityPanel({
                     placeholder="Optional"
                     className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: আইডি বা চুক্তিনামার নম্বর।', 'Optional NID/agreement ref.')}
+                  </p>
                 </div>
                 <div className="sm:col-span-2">
                   <label className="block font-medium mb-1">{L('নোট / শর্তাবলি', 'Notes / Terms', 'नोट्स', 'نوٹس')}</label>
@@ -1391,6 +1412,9 @@ export function PartnersEquityPanel({
                     placeholder={L('চুক্তি বা লভ্যাংশের শর্ত লিখুন...', 'Profit agreement or remarks...', 'टिप्पणी...', 'نوٹس...')}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: লভ্যাংশ বণ্টন বা বিশেষ শর্ত।', 'Optional remarks/terms.')}
+                  </p>
                 </div>
                 <label className="sm:col-span-2 inline-flex items-center gap-2 cursor-pointer select-none">
                   <input
@@ -1446,7 +1470,7 @@ export function PartnersEquityPanel({
             </div>
             <div className="p-5 space-y-3">
               {txErr && (
-                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-medium">
                   {txErr}
                 </div>
               )}
@@ -1466,6 +1490,9 @@ export function PartnersEquityPanel({
                     </option>
                   ))}
                 </select>
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('যে পার্টনারের মূলধন/লভ্যাংশ হিসাব করছেন।', 'Partner account to update.')}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-1.5">
@@ -1509,6 +1536,9 @@ export function PartnersEquityPanel({
                     onChange={(e) => setTxAmount(Number(e.target.value) || 0)}
                     className="w-full px-3 py-2 font-mono font-bold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('আবশ্যক: লেনদেনের টাকার অঙ্ক।', 'Required: transaction amount.')}
+                  </p>
                 </div>
                 {txType !== 'profit_reinvest' ? (
                   <div>
@@ -1564,6 +1594,9 @@ export function PartnersEquityPanel({
                   placeholder="Optional"
                   className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: ব্যাংক/TrxID রেফারেন্স। ফাঁকা রাখলেও হবে।', 'Optional transaction reference.')}
+                </p>
               </div>
 
               <div>
@@ -1574,6 +1607,9 @@ export function PartnersEquityPanel({
                   placeholder="Optional remarks..."
                   className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                 />
+                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                  {L('ঐচ্ছিক: লেনদেনের ছোট বিবরণ।', 'Optional remarks.')}
+                </p>
               </div>
 
               {txType !== 'profit_reinvest' && (
@@ -1648,7 +1684,7 @@ export function PartnersEquityPanel({
 
             <div className="p-5 space-y-4 max-h-[72vh] overflow-y-auto">
               {distErr && (
-                <div className="p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-rose-700 dark:text-rose-300 font-medium">
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300 font-medium">
                   {distErr}
                 </div>
               )}
@@ -1731,7 +1767,7 @@ export function PartnersEquityPanel({
                 </div>
                 <div className="col-span-2 sm:col-span-1">
                   <div className="text-slate-500">Net Profit</div>
-                  <div className={`font-bold ${monthStats.netProfit >= 0 ? 'text-emerald-600' : 'text-rose-600'}`}>
+                  <div className={`font-bold ${monthStats.netProfit >= 0 ? 'text-emerald-600' : 'text-red-600'}`}>
                     {formatBdt(monthStats.netProfit)}
                   </div>
                 </div>
@@ -1970,9 +2006,9 @@ export function PartnersEquityPanel({
                   {formatBdt((statementPartner.totalInvested || 0) + (statementPartner.totalProfitReinvested || 0))}
                 </div>
               </div>
-              <div className="p-3 rounded-lg bg-rose-50 border border-rose-200">
-                <div className="text-[10px] text-rose-700 uppercase">Total Drawings</div>
-                <div className="font-mono font-bold text-sm text-rose-800 tabular-nums">
+              <div className="p-3 rounded-lg bg-red-50 border border-red-200">
+                <div className="text-[10px] text-red-700 uppercase">Total Drawings</div>
+                <div className="font-mono font-bold text-sm text-red-800 tabular-nums">
                   {formatBdt(statementPartner.totalWithdrawn || 0)}
                 </div>
               </div>
@@ -2052,7 +2088,7 @@ export function PartnersEquityPanel({
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 no-print">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 text-xs shadow-2xl">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
               <div>
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                   {L('লেনদেন বাতিল করবেন?', 'Reverse Transaction?', 'लेनदेन वापस करें?', 'لین دین منسوخ کریں؟')}
@@ -2079,7 +2115,7 @@ export function PartnersEquityPanel({
                 type="button"
                 disabled={busy}
                 onClick={handleDeleteTxConfirmed}
-                className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold"
+                className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold"
               >
                 {busy ? '...' : L('হ্যাঁ, রিভার্স করুন', 'Yes, Reverse', 'हाँ, हटाएं', 'جی، منسوخ کریں')}
               </button>
@@ -2093,7 +2129,7 @@ export function PartnersEquityPanel({
         <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 no-print">
           <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-4 text-xs shadow-2xl">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-5 h-5 text-rose-600 shrink-0 mt-0.5" />
+              <AlertTriangle className="w-5 h-5 text-red-600 shrink-0 mt-0.5" />
               <div>
                 <h4 className="text-sm font-bold text-slate-900 dark:text-white">
                   {L('পার্টনার মুছে ফেলবেন?', 'Delete Partner?', 'पार्टनर हटाएं?', 'پارٹنر حذف کریں؟')}
@@ -2120,7 +2156,7 @@ export function PartnersEquityPanel({
                 type="button"
                 disabled={busy}
                 onClick={handleDeletePartnerConfirmed}
-                className="px-3.5 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white font-semibold"
+                className="px-3.5 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white font-semibold"
               >
                 {busy ? '...' : L('হ্যাঁ, মুছুন', 'Delete', 'हटाएं', 'حذف کریں')}
               </button>

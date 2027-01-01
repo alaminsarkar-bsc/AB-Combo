@@ -907,7 +907,7 @@ export function InventoryAnalyticsPanel({
                   <td className="px-3 py-2 text-end font-mono tabular-nums">{r.product.stockQty}</td>
                   <td className="px-3 py-2 text-end font-mono tabular-nums">
                     <div>{r.qtySold}</div>
-                    <div className="text-[10px] text-slate-400">{r.avgDailySales.toFixed(1)}/d</div>
+                    <div className="text-[10px] text-slate-500 dark:text-slate-400">{r.avgDailySales.toFixed(1)}/d</div>
                   </td>
                   <td className={`px-3 py-2 text-end font-mono tabular-nums font-semibold ${
                     r.daysOfCover === null
@@ -1153,6 +1153,9 @@ export function ProductBundlesPanel({
               placeholder={L('খুচরা বান্ডেল দাম (ঐচ্ছিক)', 'Retail Kit Price (optional)', 'खुदरा किट कीमत (वैकल्पिक)', 'ریٹیل کٹ قیمت (اختیاری)')}
               className="w-48 px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
             />
+            <p className="w-full text-[10px] text-slate-500 dark:text-slate-400 leading-snug -mt-1">
+              {L('কম্বো নাম ও পাইকারি দাম আবশ্যক; SKU ও খুচরা দাম ঐচ্ছিক। নিচে তালিকা থেকে ভেতরের পণ্যগুলো ও সংখ্যা যোগ করুন।', 'Bundle name & wholesale price are required. SKU & retail price are optional.')}
+            </p>
             <div className="flex items-center gap-2">
               {editingId && (
                 <button
@@ -1211,7 +1214,7 @@ export function ProductBundlesPanel({
               <div key={b.id} className="py-3 flex flex-wrap items-center justify-between gap-3 text-xs">
                 <div className="space-y-0.5 min-w-0">
                   <div className="font-semibold text-slate-900 dark:text-white">
-                    {b.name} <span className="font-mono text-slate-400 font-normal">· {b.sku}</span>
+                    {b.name} <span className="font-mono text-slate-500 dark:text-slate-400 font-normal">· {b.sku}</span>
                   </div>
                   <div className="text-[11px] text-slate-500">
                     {b.components.map((c) => `${c.brand} ${c.modelName} ×${c.qty}`).join(' · ')}

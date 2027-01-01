@@ -523,6 +523,9 @@ export function ShopSetupWizard({
                       placeholder="e.g. Metro Display House"
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('আবশ্যক: মেমো ও ড্যাশবোর্ডে এই নাম দেখাবে।', 'Required: shown on memos & dashboard.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
@@ -544,6 +547,9 @@ export function ShopSetupWizard({
                       )}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('ঐচ্ছিক: বাংলা মেমোতে দেখাতে চাইলে লিখুন।', 'Optional local-script shop name.')}
+                    </p>
                   </div>
                 </div>
 
@@ -558,6 +564,9 @@ export function ShopSetupWizard({
                       onChange={(e) => setOwnerName(e.target.value)}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('আবশ্যক: মালিক বা পরিচালকের নাম।', 'Required: owner full name.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
@@ -570,6 +579,9 @@ export function ShopSetupWizard({
                       placeholder={activeCountry.phonePlaceholder}
                       className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('আবশ্যক: মেমো ও সাপোর্টের জন্য সক্রিয় নম্বর।', 'Required: active contact phone.')}
+                    </p>
                   </div>
                 </div>
 
@@ -589,6 +601,9 @@ export function ShopSetupWizard({
                         </option>
                       ))}
                     </select>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('আপনার দোকান যে শহর/জেলায়।', 'City or region of your store.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
@@ -600,6 +615,9 @@ export function ShopSetupWizard({
                       placeholder="Market / Shop No / Road"
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('ঐচ্ছিক: মার্কেট ও দোকান নম্বর; মেমোতে ছাপবে।', 'Optional street/market address.')}
+                    </p>
                   </div>
                 </div>
 
@@ -619,6 +637,9 @@ export function ShopSetupWizard({
                     placeholder="e.g. HD-4K8P2M"
                     className="w-full px-3 py-2 font-mono uppercase border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: কেউ রেফার করলে কোড দিন; না থাকলে ফাঁকা রাখুন।', 'Optional referral code; safe to leave blank.')}
+                  </p>
                 </div>
 
                 <div className="pt-2 flex justify-end">
@@ -658,6 +679,9 @@ export function ShopSetupWizard({
                         </option>
                       ))}
                     </select>
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('দেশি পণ্য হলে Local বাছুন।', 'Pick Local or main import origin.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
@@ -675,6 +699,9 @@ export function ShopSetupWizard({
                       onChange={(e) => setDefaultRmbRate(Number(e.target.value) || 1)}
                       className="w-full px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('বিদেশি মুদ্রা থেকে অটো ল্যান্ডেড দর বের করতে লাগে।', 'FX rate for auto landed-cost conversion.')}
+                    </p>
                   </div>
                 </div>
 
@@ -690,6 +717,9 @@ export function ShopSetupWizard({
                       placeholder="HD"
                       className="w-full px-3 py-2 font-mono uppercase border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('মেমো নম্বরের শুরুতে বসবে (যেমন HD-1001)।', 'Prefix added to memo numbers.')}
+                    </p>
                   </div>
                   <div>
                     <label className="block font-medium mb-1">
@@ -700,6 +730,9 @@ export function ShopSetupWizard({
                       onChange={(e) => setTagline(e.target.value)}
                       className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                     />
+                    <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L('ঐচ্ছিক: দোকানের নামের নিচে ছোট পরিচিতি।', 'Optional subtitle on memos.')}
+                    </p>
                   </div>
                 </div>
 
@@ -719,6 +752,9 @@ export function ShopSetupWizard({
                     placeholder={activeCountry.paymentPlaceholder}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: মেমো ও হোয়াটসঅ্যাপে পেমেন্ট নম্বর দেখাবে।', 'Optional payment info printed on memos.')}
+                  </p>
                 </div>
 
                 <div>
@@ -732,6 +768,9 @@ export function ShopSetupWizard({
                     onChange={(e) => setWarrantyNotice(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: মেমোর নিচে ওয়ারেন্টির নিয়ম ছাপবে।', 'Optional warranty rules printed on memo.')}
+                  </p>
                 </div>
 
                 <div>
@@ -744,6 +783,9 @@ export function ShopSetupWizard({
                     onChange={(e) => setMemoFooterText(e.target.value)}
                     className="w-full px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
                   />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: মেমোর একদম নিচে ধন্যবাদ বার্তা।', 'Optional thank-you line.')}
+                  </p>
                 </div>
 
                 <div className="pt-2 flex items-center justify-between gap-3">
@@ -784,28 +826,28 @@ export function ShopSetupWizard({
                   )}
                   <div className="grid grid-cols-2 gap-2 pt-1 text-slate-600 dark:text-slate-400">
                     <div>
-                      <span className="text-slate-400">{L('দেশ:', 'Country:', 'देश:', 'ملک:')}</span>{' '}
+                      <span className="text-slate-500 dark:text-slate-400">{L('দেশ:', 'Country:', 'देश:', 'ملک:')}</span>{' '}
                       {getCountryLabel(activeCountry, lang)} ({activeCountry.currencySymbol} {activeCountry.currencyCode})
                     </div>
                     <div>
-                      <span className="text-slate-400">{L('ইমপোর্ট:', 'Import:', 'इम्पोर्ट:', 'امپورٹ:')}</span>{' '}
+                      <span className="text-slate-500 dark:text-slate-400">{L('ইমপোর্ট:', 'Import:', 'इम्पोर्ट:', 'امپورٹ:')}</span>{' '}
                       {getOriginLabel(activeOrigin, lang)}
                     </div>
                     <div>
-                      <span className="text-slate-400">{L('ব্যবসা:', 'Business:', 'व्यवसाय:', 'کاروبار:')}</span>{' '}
+                      <span className="text-slate-500 dark:text-slate-400">{L('ব্যবসা:', 'Business:', 'व्यवसाय:', 'کاروبار:')}</span>{' '}
                       {getPresetShort(activePreset, lang)}
                     </div>
                     <div>
-                      <span className="text-slate-400">{L('মালিক:', 'Owner:', 'मालिक:', 'مالک:')}</span> {ownerName}
+                      <span className="text-slate-500 dark:text-slate-400">{L('মালিক:', 'Owner:', 'मालिक:', 'مالک:')}</span> {ownerName}
                     </div>
                     <div className="font-mono">
-                      <span className="text-slate-400">{L('ফোন:', 'Phone:', 'फ़ोन:', 'فون:')}</span> {phone}
+                      <span className="text-slate-500 dark:text-slate-400">{L('ফোন:', 'Phone:', 'फ़ोन:', 'فون:')}</span> {phone}
                     </div>
                     <div>
-                      <span className="text-slate-400">{L('শহর:', 'City:', 'शहर:', 'شہر:')}</span> {district}
+                      <span className="text-slate-500 dark:text-slate-400">{L('শহর:', 'City:', 'शहर:', 'شہر:')}</span> {district}
                     </div>
                     <div className="font-mono col-span-2">
-                      <span className="text-slate-400">Memo:</span> {(memoPrefix || activePreset.defaultSkuPrefix || 'HD').toUpperCase()}-1001
+                      <span className="text-slate-500 dark:text-slate-400">Memo:</span> {(memoPrefix || activePreset.defaultSkuPrefix || 'HD').toUpperCase()}-1001
                     </div>
                   </div>
                 </div>
@@ -950,7 +992,7 @@ export function ShopSetupWizard({
               </a>
             </div>
           </div>
-          <div className="text-center text-slate-400">
+          <div className="text-center text-slate-500 dark:text-slate-400">
             © {new Date().getFullYear()} Al Amin Hardware Academy · Software by{' '}
             <span className="font-semibold text-slate-600 dark:text-slate-300">RaheeliTbd</span>
           </div>

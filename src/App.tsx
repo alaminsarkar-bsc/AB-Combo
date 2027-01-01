@@ -303,6 +303,7 @@ export default function App() {
   const [staffPreview, setStaffPreview] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricLocked, setBiometricLocked] = useState(false);
+  const [securityChecking, setSecurityChecking] = useState(false);
   const [userSecurity, setUserSecurity] = useState<UserSecurityRecord | null>(null);
   const [pinSetupPromptOpen, setPinSetupPromptOpen] = useState(false);
   const biometricBootCheckedUidRef = useRef<string | null>(null);
@@ -1007,6 +1008,7 @@ export default function App() {
         biometricBootCheckedUidRef.current = null;
         setBiometricEnabled(false);
         setBiometricLocked(false);
+        setSecurityChecking(false);
         setUserSecurity(null);
         setPinSetupPromptOpen(false);
       }
@@ -1026,11 +1028,13 @@ export default function App() {
     const isFreshLogin = freshGoogleSignInRef.current;
     freshGoogleSignInRef.current = false;
 
-    // Immediate local lock on reopen/reload if local biometric exists
-    if (localEnabled && !isFreshLogin) {
+    // Immediate local lock on reopen/reload/re-login if local biometric exists
+    if (localEnabled) {
       setBiometricLocked(true);
     }
 
+    // Hold workspace behind a brief security verification overlay so dashboard never flashes
+    setSecurityChecking(true);
     let active = true;
     void fetchUserSecurity(uid, true)
       .then((sec) => {
@@ -1038,14 +1042,22 @@ export default function App() {
         setUserSecurity(sec);
         const anyEnabled = Boolean(sec.pinEnabled || sec.passkeys.length > 0 || localEnabled);
         setBiometricEnabled(anyEnabled);
-        if (anyEnabled && !isFreshLogin) {
+        if (anyEnabled) {
+          // Always require PIN / Passkey on sign-in, re-login, and app reopen when configured
           setBiometricLocked(true);
-        } else if (isFreshLogin && !sec.pinEnabled && !sec.pinPromptDismissed) {
-          setPinSetupPromptOpen(true);
+          setPinSetupPromptOpen(false);
+        } else {
+          setBiometricLocked(false);
+          if (isFreshLogin && !sec.pinPromptDismissed) {
+            setPinSetupPromptOpen(true);
+          }
         }
       })
       .catch(() => {
         // Keep graceful offline fallback if security doc unreachable
+      })
+      .finally(() => {
+        if (active) setSecurityChecking(false);
       });
 
     return () => {
@@ -1129,6 +1141,7 @@ export default function App() {
     setLockedDeleteOpen(false);
     setBiometricLocked(false);
     setBiometricEnabled(false);
+    setSecurityChecking(false);
     setUserSecurity(null);
     setPinSetupPromptOpen(false);
     biometricBootCheckedUidRef.current = null;
@@ -3085,7 +3098,7 @@ export default function App() {
       />
 
       <OptionalPinSetupModal
-        open={pinSetupPromptOpen && !biometricLocked && canAccessWorkspace}
+        open={pinSetupPromptOpen && !biometricLocked && !securityChecking && canAccessWorkspace}
         lang={lang}
         uid={firebaseUser.uid}
         security={userSecurity}
@@ -3099,6 +3112,22 @@ export default function App() {
           setPinSetupPromptOpen(false);
         }}
       />
+
+      {securityChecking && !biometricLocked && (
+        <div className="fixed inset-0 z-[95] bg-slate-950/95 flex items-center justify-center p-4">
+          <div className="flex flex-col items-center gap-3 text-white">
+            <HishabDeskLogo size="lg" />
+            <p className="text-xs text-slate-300 font-medium">
+              {L(
+                'নিরাপত্তা যাচাই হচ্ছে...',
+                'Checking account security...',
+                'सुरक्षा की जाँच हो रही है...',
+                'اکاؤنٹ سیکیورٹی چیک ہو رہی ہے...'
+              )}
+            </p>
+          </div>
+        </div>
+      )}
 
       <BiometricLockModal
         open={biometricLocked && biometricEnabled}

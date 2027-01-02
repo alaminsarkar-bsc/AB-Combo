@@ -4,18 +4,20 @@ import { AlertTriangle, RefreshCw } from 'lucide-react';
 interface State {
   hasError: boolean;
   message: string;
+  detail: string;
 }
 
 export class ErrorBoundary extends React.Component<{ children: React.ReactNode }, State> {
   constructor(props: { children: React.ReactNode }) {
     super(props);
-    this.state = { hasError: false, message: '' };
+    this.state = { hasError: false, message: '', detail: '' };
   }
 
-  static getDerivedStateFromError(): State {
+  static getDerivedStateFromError(error: Error): State {
     return {
       hasError: true,
       message: 'Something unexpected happened while loading this screen. Please reload to continue.',
+      detail: error?.message ? String(error.message).slice(0, 220) : '',
     };
   }
 
@@ -35,6 +37,14 @@ export class ErrorBoundary extends React.Component<{ children: React.ReactNode }
             <p className="text-sm text-slate-600 dark:text-slate-300">
               {this.state.message}
             </p>
+            {this.state.detail && (
+              <p
+                dir="ltr"
+                className="text-xs font-mono text-red-700 dark:text-red-300 bg-red-50 dark:bg-red-950/40 border border-red-200/80 dark:border-red-900/60 rounded-lg px-3 py-2 break-words"
+              >
+                {this.state.detail}
+              </p>
+            )}
             <button
               onClick={() => window.location.reload()}
               className="inline-flex items-center gap-2 px-4 py-2 bg-slate-900 dark:bg-blue-600 text-white text-sm font-medium rounded-lg hover:opacity-90 transition-opacity"

@@ -243,18 +243,29 @@ export function useRootMobileBack({
       invokeNativeBack;
 
     let removeCapBack: (() => void) | null = null;
-    const capApp = getCapacitorAppPlugin();
-    if (capApp?.addListener) {
-      capApp
-        .addListener('backButton', () => {
+    try {
+      const capApp = getCapacitorAppPlugin();
+      if (capApp?.addListener) {
+        const subOrPromise = capApp.addListener('backButton', () => {
           invokeNativeBack();
-        })
-        .then((sub) => {
-          removeCapBack = () => {
-            void sub.remove().catch(() => {});
-          };
-        })
-        .catch(() => {});
+        });
+        void Promise.resolve(subOrPromise)
+          .then((sub) => {
+            if (sub && typeof sub.remove === 'function') {
+              const removeFn = sub.remove.bind(sub);
+              removeCapBack = () => {
+                try {
+                  void Promise.resolve(removeFn()).catch(() => {});
+                } catch {
+                  // Ignore cleanup error
+                }
+              };
+            }
+          })
+          .catch(() => {});
+      }
+    } catch {
+      // MainActivity __hdHandleNativeBack bridge remains active even if plugin listener fails
     }
 
     window.addEventListener('popstate', handlePopState);

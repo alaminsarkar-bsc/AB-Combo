@@ -13,11 +13,13 @@ interface CapacitorPluginBridge {
     open?: (opts: { url: string }) => Promise<void>;
   };
   App?: {
-    exitApp?: () => Promise<void>;
+    exitApp?: () => Promise<void> | void;
     addListener?: (
       eventName: 'backButton',
       listener: (data: { canGoBack: boolean }) => void
-    ) => Promise<{ remove: () => Promise<void> }>;
+    ) =>
+      | { remove?: () => Promise<void> | void }
+      | Promise<{ remove?: () => Promise<void> | void }>;
   };
   FirebaseAuthentication?: {
     signInWithGoogle?: (opts?: {
@@ -90,11 +92,13 @@ export function syncNativeStatusBar(darkMode: boolean): void {
   if (!statusBar) return;
   try {
     // DARK style = light/white icons (for dark background), LIGHT style = dark icons (for light background)
-    statusBar.setStyle?.({ style: darkMode ? 'DARK' : 'LIGHT' }).catch(() => {});
-    statusBar
-      .setBackgroundColor?.({ color: darkMode ? '#020617' : '#ffffff' })
-      .catch(() => {});
-    statusBar.setOverlaysWebView?.({ overlay: false }).catch(() => {});
+    void Promise.resolve(statusBar.setStyle?.({ style: darkMode ? 'DARK' : 'LIGHT' })).catch(
+      () => {}
+    );
+    void Promise.resolve(
+      statusBar.setBackgroundColor?.({ color: darkMode ? '#020617' : '#ffffff' })
+    ).catch(() => {});
+    void Promise.resolve(statusBar.setOverlaysWebView?.({ overlay: false })).catch(() => {});
   } catch {
     // Ignore on web or unsupported OS versions
   }
@@ -108,7 +112,7 @@ export function hideNativeSplashScreen(): void {
   const splash = win?.Capacitor?.Plugins?.SplashScreen;
   if (!splash?.hide) return;
   try {
-    splash.hide({ fadeOutDuration: 220 }).catch(() => {});
+    void Promise.resolve(splash.hide({ fadeOutDuration: 220 })).catch(() => {});
   } catch {
     // Ignore on web
   }

@@ -89,6 +89,7 @@ jobs:
 
       - name: Build web bundle
         env:
+          NODE_ENV: production
           GITHUB_REPOSITORY: ''
           VITE_IS_NATIVE_APP: 'true'
           VITE_APP_VERSION: ${{ needs.prepare-version.outputs.display_version }}
@@ -181,7 +182,7 @@ jobs:
           VITE_APP_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
-          npm run build
+          NODE_ENV=production npm run build
 
       - name: Wrap with Capacitor Android & compile APK
         env:
@@ -207,22 +208,22 @@ jobs:
               "hostname": "localhost"
             },
             "android": {
-              "backgroundColor": "#0f172a",
+              "backgroundColor": "#f8fafc",
               "allowMixedContent": false,
               "captureInput": true
             },
             "plugins": {
               "SplashScreen": {
-                "launchShowDuration": 1800,
+                "launchShowDuration": 1200,
                 "launchAutoHide": true,
-                "backgroundColor": "#0f172a",
+                "backgroundColor": "#f8fafc",
                 "androidScaleType": "CENTER_CROP",
                 "showSpinner": false
               },
               "StatusBar": {
                 "overlaysWebView": false,
-                "style": "DARK",
-                "backgroundColor": "#0f172a"
+                "style": "LIGHT",
+                "backgroundColor": "#f8fafc"
               },
               "FirebaseAuthentication": {
                 "skipNativeAuth": true,
@@ -379,11 +380,11 @@ jobs:
 
                   // Keep WebView safely inside system bars (prevents status bar / nav overlap on Android 15+)
                   WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
-                  getWindow().setStatusBarColor(Color.parseColor("#0f172a"));
+                  getWindow().setStatusBarColor(Color.parseColor("#f8fafc"));
 
                   if (getBridge() != null && getBridge().getWebView() != null) {
                       WebView webView = getBridge().getWebView();
-                      webView.setBackgroundColor(Color.parseColor("#0f172a"));
+                      webView.setBackgroundColor(Color.parseColor("#f8fafc"));
                       WebSettings settings = webView.getSettings();
                       settings.setDomStorageEnabled(true);
                       settings.setDatabaseEnabled(true);

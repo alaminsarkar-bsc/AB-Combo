@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>HishabDesk — Multi-Branch Wholesale, Retail POS &amp; Import ERP</title>
     <meta name="description" content="HishabDesk by RaheeliTbd (Developer: Al Amin Hardware Academy) — Multi-branch wholesale, retail POS, branch seller Gmail access, barcode scanning, import costing (China, India & global), shared dealer ledger, and RMA warranty ERP in Bengali, English, Hindi & Urdu." />
-    <meta name="theme-color" content="#0f172a" />
+    <meta name="theme-color" content="#f8fafc" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -24,10 +24,22 @@
       <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;500;600;700&family=Inter:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Bengali:wght@400;500;600;700&family=Noto+Sans+Devanagari:wght@400;500;600;700&family=Noto+Serif+Bengali:wght@400;500;600;700&display=swap" rel="stylesheet" />
     </noscript>
     <style>
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        min-height: 100%;
+        background: #f8fafc;
+        overflow-x: hidden;
+      }
+      html.dark, html.dark body {
+        background: #020617;
+      }
       @keyframes hd-spin { to { transform: rotate(360deg); } }
       #hd-boot-splash {
         min-height: 100vh;
         min-height: 100dvh;
+        width: 100%;
         box-sizing: border-box;
         display: flex;
         flex-direction: column;
@@ -55,6 +67,12 @@
     </style>
     <script>
       (function () {
+        // Polyfill Object.hasOwn for older Android WebView versions (Chrome <93) used by Firebase 13
+        if (typeof Object.hasOwn !== 'function') {
+          Object.hasOwn = function (obj, prop) {
+            return Object.prototype.hasOwnProperty.call(obj, prop);
+          };
+        }
         try {
           var isDark = localStorage.getItem('hishabdesk_dark_mode') === 'true';
           if (isDark) {
@@ -108,7 +126,14 @@
         }
 
         window.addEventListener('error', function (ev) {
-          if (ev && ev.target && ev.target !== window) return;
+          if (ev && ev.target && ev.target !== window) {
+            var tag = ev.target.tagName ? String(ev.target.tagName).toUpperCase() : '';
+            if (tag === 'SCRIPT') {
+              var src = ev.target.src || 'app bundle';
+              showBootError('Failed to load script: ' + src);
+            }
+            return;
+          }
           var detail = ev && ev.message ? String(ev.message) : '';
           if (isBenignBootNoise(detail)) return;
           showBootError(detail ? ('Startup error: ' + detail) : '');

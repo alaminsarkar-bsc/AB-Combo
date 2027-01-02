@@ -30,29 +30,24 @@ export default defineConfig(() => {
     },
   };
 
+  // Strip crossorigin/modulepreload attributes from native APK/EXE index.html
+  // so Android WebView loads local bundled assets without CORS or preload quirks.
+  const stripNativeCrossorigin = {
+    name: 'strip-native-crossorigin',
+    apply: 'build' as const,
+    transformIndexHtml(html: string) {
+      if (!isNativeBuild) return html;
+      return html
+        .replace(/\s+crossorigin(?:="[^"]*")?/g, '')
+        .replace(/<link\s+rel="modulepreload"[^>]*>\s*/g, '');
+    },
+  };
+
   return {
     base: githubRepo ? `/${githubRepo}/` : './',
     build: {
       target: 'es2020',
-      rollupOptions: {
-        output: {
-          manualChunks(id: string) {
-            if (id.includes('node_modules/react') || id.includes('node_modules/react-dom')) {
-              return 'vendor-react';
-            }
-            if (id.includes('node_modules/firebase') || id.includes('node_modules/@firebase')) {
-              return 'vendor-firebase';
-            }
-            if (id.includes('node_modules/tesseract.js')) {
-              return 'vendor-ocr';
-            }
-            if (id.includes('node_modules/html5-qrcode') || id.includes('node_modules/jsbarcode') || id.includes('node_modules/qrcode.react')) {
-              return 'vendor-barcode';
-            }
-            return undefined;
-          },
-        },
-      },
+      modulePreload: isNativeBuild ? false : undefined,
     },
     define: {
       __APP_VERSION__: JSON.stringify(appVersion),
@@ -60,6 +55,7 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      stripNativeCrossorigin,
       isNativeBuild
         ? nativePwaStub
         : VitePWA({

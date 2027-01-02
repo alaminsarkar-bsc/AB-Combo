@@ -19,6 +19,18 @@ interface CapacitorPluginBridge {
       listener: (data: { canGoBack: boolean }) => void
     ) => Promise<{ remove: () => Promise<void> }>;
   };
+  FirebaseAuthentication?: {
+    signInWithGoogle?: (opts?: {
+      useCredentialManager?: boolean;
+      scopes?: string[];
+    }) => Promise<{
+      credential?: {
+        idToken?: string | null;
+        accessToken?: string | null;
+      } | null;
+    }>;
+    signOut?: () => Promise<void>;
+  };
 }
 
 interface CapacitorWindow extends Window {
@@ -150,4 +162,47 @@ export function exitNativeApp(): boolean {
 
 export function getCapacitorAppPlugin(): CapacitorPluginBridge['App'] | null {
   return getCapWindow()?.Capacitor?.Plugins?.App ?? null;
+}
+
+export function hasNativeGoogleSignIn(): boolean {
+  return Boolean(
+    isCapacitorNative() &&
+      getCapWindow()?.Capacitor?.Plugins?.FirebaseAuthentication?.signInWithGoogle
+  );
+}
+
+/**
+ * Triggers the native Android Credential Manager / Google Account Picker via
+ * @capacitor-firebase/authentication and returns the Google ID token for
+ * Firebase JS SDK signInWithCredential().
+ */
+export async function signInWithNativeGoogle(): Promise<{
+  idToken: string;
+  accessToken?: string;
+}> {
+  const plugin = getCapWindow()?.Capacitor?.Plugins?.FirebaseAuthentication;
+  if (!plugin?.signInWithGoogle) {
+    throw new Error('Native Google Sign-In plugin is not available.');
+  }
+  const result = await plugin.signInWithGoogle({
+    useCredentialManager: true,
+  });
+  const idToken = result?.credential?.idToken;
+  if (!idToken) {
+    throw new Error('Google Sign-In did not return a valid token.');
+  }
+  return {
+    idToken,
+    ...(result?.credential?.accessToken ? { accessToken: result.credential.accessToken } : {}),
+  };
+}
+
+export async function signOutNativeGoogle(): Promise<void> {
+  const plugin = getCapWindow()?.Capacitor?.Plugins?.FirebaseAuthentication;
+  if (!plugin?.signOut) return;
+  try {
+    await plugin.signOut();
+  } catch {
+    // Ignore native sign-out errors
+  }
 }

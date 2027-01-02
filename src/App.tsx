@@ -1,6 +1,8 @@
 import {
   getRedirectResult,
+  GoogleAuthProvider,
   onAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signInWithRedirect,
   signOut,
@@ -112,11 +114,14 @@ import {
 import { useBackHandler, useRootMobileBack } from './hooks/useMobileBack';
 import { formatUserError } from './utils/friendlyError';
 import {
+  hasNativeGoogleSignIn,
   hideNativeSplashScreen,
   isAndroidWebView,
   isNativeAppShell,
   LIVE_WEB_APP_URL,
   openExternalUrl,
+  signInWithNativeGoogle,
+  signOutNativeGoogle,
   syncNativeStatusBar,
 } from './utils/platform';
 import {
@@ -1031,8 +1036,34 @@ export default function App() {
     setAuthError('');
     setNeedsExternalAuth(false);
 
-    // Google blocks OAuth inside embedded Android WebView (; wv) with 403 disallowed_useragent
-    // and popups hang silently in APKs without multi-window support.
+    // 1. Native Android APK path: use Android Credential Manager + Firebase signInWithCredential()
+    if (hasNativeGoogleSignIn()) {
+      setSigningIn(true);
+      freshGoogleSignInRef.current = true;
+      const safetyReset = window.setTimeout(() => {
+        setSigningIn(false);
+      }, 25000);
+      try {
+        const { idToken } = await signInWithNativeGoogle();
+        const credential = GoogleAuthProvider.credential(idToken);
+        await signInWithCredential(auth, credential);
+      } catch (err) {
+        freshGoogleSignInRef.current = false;
+        const msg = err instanceof Error ? err.message : String(err || '');
+        const lower = msg.toLowerCase();
+        // Benign user cancellation from native Google account picker
+        if (lower.includes('cancel') || lower.includes('12501')) {
+          return;
+        }
+        setAuthError(formatUserError(err, lang));
+      } finally {
+        window.clearTimeout(safetyReset);
+        setSigningIn(false);
+      }
+      return;
+    }
+
+    // 2. Embedded Android WebView without native plugin: guide user to Chrome safely
     if (isNativeAppShell() && isAndroidWebView()) {
       setNeedsExternalAuth(true);
       setAuthError(
@@ -1046,6 +1077,7 @@ export default function App() {
       return;
     }
 
+    // 3. Standard Web / Desktop EXE popup flow with redirect fallback
     setSigningIn(true);
     freshGoogleSignInRef.current = true;
     const safetyReset = window.setTimeout(() => {
@@ -1233,6 +1265,7 @@ export default function App() {
     clearGoogleAccessToken();
     clearOfflineSessionSnapshot();
     clearMemoryDeltaCache();
+    await signOutNativeGoogle();
     await signOut(auth);
     resetClientWorkspaceState();
   };

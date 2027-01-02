@@ -187,8 +187,13 @@ jobs:
         env:
           APP_DISPLAY_VER: ${{ needs.prepare-version.outputs.display_version }}
           APP_ANDROID_CODE: ${{ needs.prepare-version.outputs.android_code }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/status-bar@8 @capacitor/splash-screen@8 @capacitor/browser@8
+          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/status-bar@8 @capacitor/splash-screen@8 @capacitor/browser@8 @capacitor-firebase/authentication@8
           rm -f capacitor.config.json capacitor.config.ts
           rm -rf android
           cat > capacitor.config.json <<'EOF'
@@ -218,6 +223,10 @@ jobs:
                 "overlaysWebView": false,
                 "style": "DARK",
                 "backgroundColor": "#0f172a"
+              },
+              "FirebaseAuthentication": {
+                "skipNativeAuth": true,
+                "providers": ["google.com"]
               }
             }
           }
@@ -415,8 +424,117 @@ jobs:
           }
           JAVAEOF
           npx cap sync android
-          cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
-          cp app/build/outputs/apk/debug/app-debug.apk ../HishabDesk-Android.apk
+
+          # Write google-services.json & enable Google Sign-In Credential Manager dependencies if secret is configured
+          HAS_GS=false
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then
+            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
+            HAS_GS=true
+            echo "Injected android/app/google-services.json"
+          fi
+
+          node <<'GSEOF'
+          const fs = require('fs');
+          const varsPath = 'android/variables.gradle';
+          if (fs.existsSync(varsPath)) {
+            let v = fs.readFileSync(varsPath, 'utf8');
+            if (!v.includes('rgcfaIncludeGoogle')) {
+              v = v.replace('ext {', 'ext {\n    rgcfaIncludeGoogle = true');
+            } else {
+              v = v.replace(/rgcfaIncludeGoogle\s*=\s*(true|false)/, 'rgcfaIncludeGoogle = true');
+            }
+            if (!v.includes('androidxCredentialsVersion')) {
+              v = v.replace('ext {', "ext {\n    androidxCredentialsVersion = '1.3.0'");
+            }
+            fs.writeFileSync(varsPath, v);
+            console.log('Enabled rgcfaIncludeGoogle in android/variables.gradle');
+          }
+
+          if (fs.existsSync('android/app/google-services.json')) {
+            const rootGradle = 'android/build.gradle';
+            if (fs.existsSync(rootGradle)) {
+              let rg = fs.readFileSync(rootGradle, 'utf8');
+              if (!rg.includes('com.google.gms:google-services')) {
+                rg = rg.replace(
+                  /dependencies\s*\{/,
+                  "dependencies {\n        classpath 'com.google.gms:google-services:4.4.2'"
+                );
+                fs.writeFileSync(rootGradle, rg);
+                console.log('Added com.google.gms:google-services classpath');
+              }
+            }
+            const appGradle = 'android/app/build.gradle';
+            if (fs.existsSync(appGradle)) {
+              let ag = fs.readFileSync(appGradle, 'utf8');
+              if (!ag.includes('com.google.gms.google-services')) {
+                ag += "\napply plugin: 'com.google.gms.google-services'\n";
+                fs.writeFileSync(appGradle, ag);
+                console.log('Applied com.google.gms.google-services plugin');
+              }
+            }
+          }
+          GSEOF
+
+          # Decode fixed release keystore & configure release signing when GitHub Secrets are present
+          BUILD_SIGNED_RELEASE=false
+          if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
+            python3 <<'KSDECODE'
+          import base64, os, re
+          raw = os.environ.get('KEYSTORE_B64', '')
+          # Strip any accidental PEM header/footer lines and whitespace from certutil output
+          cleaned = re.sub(r'-----[^-]+-----', '', raw)
+          cleaned = re.sub(r'\s+', '', cleaned)
+          data = base64.b64decode(cleaned)
+          out_path = 'android/app/hishabdesk-release.jks'
+          with open(out_path, 'wb') as f:
+              f.write(data)
+          print(f'Decoded release keystore ({len(data)} bytes) -> {out_path}')
+          KSDECODE
+            if [ -s android/app/hishabdesk-release.jks ]; then
+              EFFECTIVE_KEY_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
+              export EFFECTIVE_KEY_PASS
+              node <<'SIGNEOF'
+          const fs = require('fs');
+          const p = 'android/app/build.gradle';
+          let g = fs.readFileSync(p, 'utf8');
+          if (!g.includes('signingConfigs')) {
+            const signingBlock = `
+              signingConfigs {
+                  release {
+                      storeFile file('hishabdesk-release.jks')
+                      storePassword System.getenv('KEYSTORE_PASS')
+                      keyAlias System.getenv('KEY_ALIAS')
+                      keyPassword System.getenv('EFFECTIVE_KEY_PASS')
+                  }
+              }`;
+            g = g.replace(/buildTypes\s*\{/, `${signingBlock}\n    buildTypes {`);
+          }
+          g = g.replace(
+            /release\s*\{([^}]*)\}/,
+            `release {
+                      signingConfig signingConfigs.release
+                      minifyEnabled false
+                      shrinkResources false
+                      proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
+                  }`
+          );
+          fs.writeFileSync(p, g);
+          console.log('Configured signed release buildType in android/app/build.gradle');
+          SIGNEOF
+              BUILD_SIGNED_RELEASE=true
+            fi
+          fi
+
+          cd android && chmod +x gradlew
+          if [ "$BUILD_SIGNED_RELEASE" = "true" ]; then
+            echo "Building SIGNED Release APK (has google-services.json=$HAS_GS)..."
+            ./gradlew assembleRelease --no-daemon
+            cp app/build/outputs/apk/release/app-release.apk ../HishabDesk-Android.apk
+          else
+            echo "Signing secrets incomplete — falling back to Debug APK (has google-services.json=$HAS_GS)..."
+            ./gradlew assembleDebug --no-daemon
+            cp app/build/outputs/apk/debug/app-debug.apk ../HishabDesk-Android.apk
+          fi
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4

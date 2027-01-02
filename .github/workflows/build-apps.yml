@@ -200,7 +200,7 @@ jobs:
           KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
           GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
         run: |
-          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/status-bar@8 @capacitor/splash-screen@8 @capacitor/browser@8 @capacitor-firebase/authentication@8
+          npm install --legacy-peer-deps --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/status-bar@8 @capacitor/splash-screen@8 @capacitor/browser@8 @capacitor-firebase/authentication@8
           rm -f capacitor.config.json capacitor.config.ts
           rm -rf android
           cat > capacitor.config.json <<'EOF'
@@ -431,6 +431,12 @@ jobs:
           }
           JAVAEOF
           npx cap sync android
+          echo "=== Registered Capacitor Plugins ==="
+          cat android/app/src/main/assets/capacitor.plugins.json
+          if ! grep -q 'FirebaseAuthentication' android/app/src/main/assets/capacitor.plugins.json; then
+            echo "ERROR: FirebaseAuthentication plugin was NOT registered in capacitor.plugins.json!"
+            exit 1
+          fi
 
           # Validate & write google-services.json only if it matches com.raheelitbd.hishabdesk
           HAS_GS=false
@@ -561,7 +567,7 @@ jobs:
 
           # Final sanity check inside the compiled APK
           python3 <<'APKCHECK'
-          import sys, zipfile
+          import json, sys, zipfile
           with zipfile.ZipFile('HishabDesk-Android.apk') as z:
               html = z.read('assets/public/index.html').decode('utf-8', 'replace')
               if '/AB-Combo/' in html:
@@ -570,7 +576,14 @@ jobs:
               if './assets/' not in html:
                   print('ERROR: Compiled APK does not reference ./assets/!')
                   sys.exit(1)
-              print('Verified APK assets/public/index.html references ./assets/ cleanly!')
+              plugins = json.loads(z.read('assets/capacitor.plugins.json').decode('utf-8', 'replace'))
+              plugin_names = [p.get('pkg', '') for p in plugins]
+              plugin_classes = [p.get('classpath', '') for p in plugins]
+              print('APK registered plugins:', plugin_names)
+              if not any('FirebaseAuthentication' in c for c in plugin_classes):
+                  print('ERROR: FirebaseAuthentication missing in APK assets/capacitor.plugins.json!')
+                  sys.exit(1)
+              print('Verified APK assets/public/index.html & capacitor.plugins.json cleanly!')
           APKCHECK
           ls -lh HishabDesk-Android.apk
 

@@ -184,9 +184,23 @@ export async function signInWithNativeGoogle(): Promise<{
   if (!plugin?.signInWithGoogle) {
     throw new Error('Native Google Sign-In plugin is not available.');
   }
-  const result = await plugin.signInWithGoogle({
-    useCredentialManager: true,
-  });
+  let result;
+  try {
+    result = await plugin.signInWithGoogle({
+      useCredentialManager: true,
+    });
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err || '');
+    const lower = msg.toLowerCase();
+    // Respect explicit user cancellation immediately without popping up a second dialog
+    if (lower.includes('cancel') || lower.includes('12501')) {
+      throw err;
+    }
+    // Fallback to classic Google Play Services picker on older Android / WebView environments
+    result = await plugin.signInWithGoogle({
+      useCredentialManager: false,
+    });
+  }
   const idToken = result?.credential?.idToken;
   if (!idToken) {
     throw new Error('Google Sign-In did not return a valid token.');

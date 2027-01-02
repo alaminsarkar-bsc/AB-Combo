@@ -44,7 +44,7 @@ export default defineConfig(() => {
   };
 
   return {
-    base: githubRepo ? `/${githubRepo}/` : './',
+    base: isNativeBuild ? './' : githubRepo ? `/${githubRepo}/` : './',
     build: {
       target: 'es2020',
       modulePreload: isNativeBuild ? false : undefined,

@@ -258,8 +258,6 @@ export function AppInstallModal({
   const [copiedApkCmd, setCopiedApkCmd] = useState(false);
   const [installDone, setInstallDone] = useState(false);
   const [kitDownloaded, setKitDownloaded] = useState(false);
-  const [apkStarted, setApkStarted] = useState(false);
-  const [apkChecking, setApkChecking] = useState(false);
   const [exeStarted, setExeStarted] = useState(false);
   const [exeChecking, setExeChecking] = useState(false);
   const [releaseUnavailable, setReleaseUnavailable] = useState(false);
@@ -348,32 +346,18 @@ export function AppInstallModal({
               </div>
             )}
 
-            <button
-              type="button"
-              disabled={apkChecking}
-              onClick={async () => {
-                setApkChecking(true);
-                setReleaseUnavailable(false);
-                const started = await triggerApkDownload(() => {
-                  setReleaseUnavailable(true);
-                });
-                setApkChecking(false);
-                if (started) {
-                  setApkStarted(true);
-                  setTimeout(() => setApkStarted(false), 3000);
-                }
-              }}
-              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white text-sm font-semibold rounded-xl transition-colors"
+            <a
+              href={DIRECT_APK_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              download="HishabDesk-Android.apk"
+              className="w-full min-h-[48px] inline-flex items-center justify-center gap-2 px-5 py-3 bg-blue-600 hover:bg-blue-700 text-white text-sm font-semibold rounded-xl transition-colors"
             >
               <Smartphone className="w-4 h-4 shrink-0" />
               <span>
-                {apkChecking
-                  ? L('চেক করা হচ্ছে...', 'Checking...', 'जांच हो रही है...', 'چیک ہو رہا ہے...')
-                  : apkStarted
-                  ? L('APK ডাউনলোড শুরু হয়েছে...', 'APK Download Started...', 'APK डाउनलोड शुरू...', 'APK ڈاؤن لوڈ شروع...')
-                  : L('Android APK ডাউনলোড করুন', 'Download Android APK', 'Android APK डाउनलोड करें', 'Android APK ڈاؤن لوڈ کریں')}
+                {L('Android APK ডাউনলোড করুন', 'Download Android APK', 'Android APK डाउनलोड करें', 'Android APK ڈاؤن لوڈ کریں')}
               </span>
-            </button>
+            </a>
 
             <button
               type="button"
@@ -536,30 +520,16 @@ export function AppInstallModal({
             </div>
           )}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
-            <button
-              type="button"
-              disabled={apkChecking}
-              onClick={async () => {
-                setApkChecking(true);
-                setReleaseUnavailable(false);
-                const started = await triggerApkDownload(() => setReleaseUnavailable(true));
-                setApkChecking(false);
-                if (started) {
-                  setApkStarted(true);
-                  setTimeout(() => setApkStarted(false), 3000);
-                }
-              }}
-              className="min-h-[42px] inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 disabled:opacity-70 text-white font-semibold rounded-xl"
+            <a
+              href={DIRECT_APK_DOWNLOAD_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              download="HishabDesk-Android.apk"
+              className="min-h-[42px] inline-flex items-center justify-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl"
             >
               <Smartphone className="w-4 h-4 shrink-0" />
-              <span>
-                {apkChecking
-                  ? L('চেক হচ্ছে...', 'Checking...')
-                  : apkStarted
-                  ? L('APK শুরু হয়েছে...', 'APK Started...')
-                  : L('লেটেস্ট Android (.apk)', 'Latest Android (.apk)')}
-              </span>
-            </button>
+              <span>{L('লেটেস্ট Android (.apk)', 'Latest Android (.apk)')}</span>
+            </a>
             <button
               type="button"
               disabled={exeChecking}
@@ -877,31 +847,36 @@ export function PWAInstallButton({
   onOpenCenter,
 }: PWAInstallButtonProps) {
   const L = makeL(lang);
-  const { isInstallable, isInstalled, isIOS, install } = usePWAInstall();
-
-  const handleClick = async () => {
-    if (isSuperAdmin) {
-      onOpenCenter();
-      return;
-    }
-    if (isIOS) {
-      onOpenCenter();
-      return;
-    }
-    if (isInstallable && !isInstalled) {
-      await install();
-      return;
-    }
-    await triggerApkDownload(() => {
-      onOpenCenter();
-    });
-  };
+  const { isIOS } = usePWAInstall();
+  const useDirectApkLink = !isSuperAdmin && !isIOS;
 
   if (variant === 'full') {
+    if (useDirectApkLink) {
+      return (
+        <a
+          href={DIRECT_APK_DOWNLOAD_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          download="HishabDesk-Android.apk"
+          className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold rounded-xl transition-colors"
+        >
+          <Download className="w-4 h-4 text-blue-400 shrink-0" />
+          <span>
+            {L(
+              'Android অ্যাপ (APK) ডাউনলোড',
+              'Download Android APK',
+              'Android APK डाउनलोड',
+              'Android APK ڈاؤن لوڈ'
+            )}
+          </span>
+        </a>
+      );
+    }
+
     return (
       <button
         type="button"
-        onClick={handleClick}
+        onClick={onOpenCenter}
         className="w-full min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white text-xs font-semibold rounded-xl transition-colors"
       >
         <Download className="w-4 h-4 text-blue-400 shrink-0" />
@@ -924,10 +899,29 @@ export function PWAInstallButton({
     );
   }
 
+  if (useDirectApkLink) {
+    return (
+      <a
+        href={DIRECT_APK_DOWNLOAD_URL}
+        target="_blank"
+        rel="noopener noreferrer"
+        download="HishabDesk-Android.apk"
+        aria-label={L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}
+        title={L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}
+        className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 whitespace-nowrap shrink-0"
+      >
+        <Download className="w-3.5 h-3.5 shrink-0" />
+        <span className="hidden sm:inline">
+          {L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK')}
+        </span>
+      </a>
+    );
+  }
+
   return (
     <button
       type="button"
-      onClick={handleClick}
+      onClick={onOpenCenter}
       aria-label={isSuperAdmin ? L('অ্যাপ সেন্টার', 'App Center', 'ऐप सेंटर', 'ایپ سینٹر') : L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}
       title={isSuperAdmin ? L('অ্যাপ সেন্টার', 'App Center', 'ऐप सेंटर', 'ایپ سینٹر') : L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}
       className="min-h-[36px] min-w-[36px] inline-flex items-center justify-center gap-1.5 px-2 sm:px-3 py-1.5 text-xs font-semibold bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200 dark:border-blue-800 rounded-lg hover:bg-blue-100 dark:hover:bg-blue-900/50 whitespace-nowrap shrink-0"

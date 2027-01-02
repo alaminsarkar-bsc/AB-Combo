@@ -183,6 +183,12 @@ jobs:
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
           NODE_ENV=production npm run build
+          if grep -qE '/AB-Combo/|crossorigin|modulepreload' dist/index.html; then
+            echo "ERROR: Native dist/index.html contains invalid web path or attributes:"
+            cat dist/index.html
+            exit 1
+          fi
+          echo "Verified native dist/index.html uses relative ./assets/ paths with no crossorigin/modulepreload."
 
       - name: Wrap with Capacitor Android & compile APK
         env:
@@ -426,12 +432,32 @@ jobs:
           JAVAEOF
           npx cap sync android
 
-          # Write google-services.json & enable Google Sign-In Credential Manager dependencies if secret is configured
+          # Validate & write google-services.json only if it matches com.raheelitbd.hishabdesk
           HAS_GS=false
           if [ -n "$GOOGLE_SERVICES_JSON" ]; then
-            printf '%s' "$GOOGLE_SERVICES_JSON" > android/app/google-services.json
-            HAS_GS=true
-            echo "Injected android/app/google-services.json"
+            python3 <<'GSVAL'
+          import json, os, sys
+          raw = os.environ.get('GOOGLE_SERVICES_JSON', '').lstrip('\ufeff').strip()
+          try:
+              data = json.loads(raw)
+          except Exception as e:
+              print(f'::warning::GOOGLE_SERVICES_JSON is not valid JSON ({e}) — skipping plugin.')
+              sys.exit(0)
+          clients = data.get('client') or []
+          matched = any(
+              ((c.get('client_info') or {}).get('android_client_info') or {}).get('package_name') == 'com.raheelitbd.hishabdesk'
+              for c in clients
+          )
+          if not matched:
+              print('::warning::GOOGLE_SERVICES_JSON has no client for com.raheelitbd.hishabdesk — skipping plugin.')
+              sys.exit(0)
+          with open('android/app/google-services.json', 'w', encoding='utf-8') as f:
+              json.dump(data, f, indent=2)
+          print('Validated and wrote android/app/google-services.json for com.raheelitbd.hishabdesk')
+          GSVAL
+            if [ -s android/app/google-services.json ]; then
+              HAS_GS=true
+            fi
           fi
 
           node <<'GSEOF'
@@ -443,9 +469,6 @@ jobs:
               v = v.replace('ext {', 'ext {\n    rgcfaIncludeGoogle = true');
             } else {
               v = v.replace(/rgcfaIncludeGoogle\s*=\s*(true|false)/, 'rgcfaIncludeGoogle = true');
-            }
-            if (!v.includes('androidxCredentialsVersion')) {
-              v = v.replace('ext {', "ext {\n    androidxCredentialsVersion = '1.3.0'");
             }
             fs.writeFileSync(varsPath, v);
             console.log('Enabled rgcfaIncludeGoogle in android/variables.gradle');
@@ -476,30 +499,30 @@ jobs:
           }
           GSEOF
 
-          # Decode fixed release keystore & configure release signing when GitHub Secrets are present
+          # Decode fixed release keystore & configure release signing safely (no fragile regex!)
           BUILD_SIGNED_RELEASE=false
           if [ -n "$KEYSTORE_B64" ] && [ -n "$KEYSTORE_PASS" ] && [ -n "$KEY_ALIAS" ]; then
             python3 <<'KSDECODE'
-          import base64, os, re
+          import base64, os, re, sys
           raw = os.environ.get('KEYSTORE_B64', '')
-          # Strip any accidental PEM header/footer lines and whitespace from certutil output
           cleaned = re.sub(r'-----[^-]+-----', '', raw)
-          cleaned = re.sub(r'\s+', '', cleaned)
-          data = base64.b64decode(cleaned)
+          cleaned = re.sub(r'[^A-Za-z0-9+/=]', '', cleaned)
+          try:
+              data = base64.b64decode(cleaned)
+          except Exception as e:
+              print(f'::warning::Could not base64-decode ANDROID_KEYSTORE_BASE64 ({e}).')
+              sys.exit(0)
           out_path = 'android/app/hishabdesk-release.jks'
           with open(out_path, 'wb') as f:
               f.write(data)
           print(f'Decoded release keystore ({len(data)} bytes) -> {out_path}')
           KSDECODE
-            if [ -s android/app/hishabdesk-release.jks ]; then
+            if [ -s android/app/hishabdesk-release.jks ] && keytool -list -keystore android/app/hishabdesk-release.jks -storepass "$KEYSTORE_PASS" -alias "$KEY_ALIAS" >/dev/null 2>&1; then
               EFFECTIVE_KEY_PASS="${KEY_PASS:-$KEYSTORE_PASS}"
               export EFFECTIVE_KEY_PASS
-              node <<'SIGNEOF'
-          const fs = require('fs');
-          const p = 'android/app/build.gradle';
-          let g = fs.readFileSync(p, 'utf8');
-          if (!g.includes('signingConfigs')) {
-            const signingBlock = `
+              cat >> android/app/build.gradle <<'SIGNEOF'
+
+          android {
               signingConfigs {
                   release {
                       storeFile file('hishabdesk-release.jks')
@@ -507,35 +530,49 @@ jobs:
                       keyAlias System.getenv('KEY_ALIAS')
                       keyPassword System.getenv('EFFECTIVE_KEY_PASS')
                   }
-              }`;
-            g = g.replace(/buildTypes\s*\{/, `${signingBlock}\n    buildTypes {`);
-          }
-          g = g.replace(
-            /release\s*\{([^}]*)\}/,
-            `release {
+              }
+              buildTypes {
+                  release {
                       signingConfig signingConfigs.release
                       minifyEnabled false
                       shrinkResources false
-                      proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
-                  }`
-          );
-          fs.writeFileSync(p, g);
-          console.log('Configured signed release buildType in android/app/build.gradle');
+                  }
+              }
+          }
           SIGNEOF
               BUILD_SIGNED_RELEASE=true
+              echo "Verified keystore & appended signed release block to android/app/build.gradle"
+            else
+              echo "::warning::Keystore decode/validation failed (check ANDROID_KEYSTORE_BASE64 / PASSWORD / ALIAS) — falling back to Debug APK."
             fi
           fi
 
           cd android && chmod +x gradlew
           if [ "$BUILD_SIGNED_RELEASE" = "true" ]; then
             echo "Building SIGNED Release APK (has google-services.json=$HAS_GS)..."
-            ./gradlew assembleRelease --no-daemon
+            ./gradlew assembleRelease --no-daemon --stacktrace
             cp app/build/outputs/apk/release/app-release.apk ../HishabDesk-Android.apk
           else
-            echo "Signing secrets incomplete — falling back to Debug APK (has google-services.json=$HAS_GS)..."
-            ./gradlew assembleDebug --no-daemon
+            echo "Building Debug APK (has google-services.json=$HAS_GS)..."
+            ./gradlew assembleDebug --no-daemon --stacktrace
             cp app/build/outputs/apk/debug/app-debug.apk ../HishabDesk-Android.apk
           fi
+          cd ..
+
+          # Final sanity check inside the compiled APK
+          python3 <<'APKCHECK'
+          import sys, zipfile
+          with zipfile.ZipFile('HishabDesk-Android.apk') as z:
+              html = z.read('assets/public/index.html').decode('utf-8', 'replace')
+              if '/AB-Combo/' in html:
+                  print('ERROR: Compiled APK still references /AB-Combo/!')
+                  sys.exit(1)
+              if './assets/' not in html:
+                  print('ERROR: Compiled APK does not reference ./assets/!')
+                  sys.exit(1)
+              print('Verified APK assets/public/index.html references ./assets/ cleanly!')
+          APKCHECK
+          ls -lh HishabDesk-Android.apk
 
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4

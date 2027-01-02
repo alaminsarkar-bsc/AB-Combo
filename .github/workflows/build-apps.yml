@@ -90,6 +90,7 @@ jobs:
       - name: Build web bundle
         env:
           GITHUB_REPOSITORY: ''
+          VITE_IS_NATIVE_APP: 'true'
           VITE_APP_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: npm run build
 
@@ -176,6 +177,7 @@ jobs:
       - name: Install dependencies & build web
         env:
           GITHUB_REPOSITORY: ''
+          VITE_IS_NATIVE_APP: 'true'
           VITE_APP_VERSION: ${{ needs.prepare-version.outputs.display_version }}
         run: |
           npm install --legacy-peer-deps --no-audit --no-fund
@@ -186,7 +188,7 @@ jobs:
           APP_DISPLAY_VER: ${{ needs.prepare-version.outputs.display_version }}
           APP_ANDROID_CODE: ${{ needs.prepare-version.outputs.android_code }}
         run: |
-          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8
+          npm install --legacy-peer-deps --no-save --no-audit --no-fund @capacitor/core@8 @capacitor/cli@8 @capacitor/android@8 @capacitor/app@8 @capacitor/status-bar@8 @capacitor/splash-screen@8 @capacitor/browser@8
           rm -f capacitor.config.json capacitor.config.ts
           rm -rf android
           cat > capacitor.config.json <<'EOF'
@@ -194,13 +196,29 @@ jobs:
             "appId": "com.raheelitbd.hishabdesk",
             "appName": "HishabDesk",
             "webDir": "dist",
+            "appendUserAgent": "HishabDeskAndroid",
             "server": {
               "androidScheme": "https",
               "hostname": "localhost"
             },
             "android": {
-              "backgroundColor": "#1c2c45",
-              "allowMixedContent": false
+              "backgroundColor": "#0f172a",
+              "allowMixedContent": false,
+              "captureInput": true
+            },
+            "plugins": {
+              "SplashScreen": {
+                "launchShowDuration": 1800,
+                "launchAutoHide": true,
+                "backgroundColor": "#0f172a",
+                "androidScaleType": "CENTER_CROP",
+                "showSpinner": false
+              },
+              "StatusBar": {
+                "overlaysWebView": false,
+                "style": "DARK",
+                "backgroundColor": "#0f172a"
+              }
             }
           }
           EOF
@@ -290,8 +308,113 @@ jobs:
           fs.writeFileSync(p, g);
           const match = g.match(/versionCode\s+\d+|versionName\s+"[^"]+"/g);
           console.log('Patched build.gradle:', match);
+
+          // Patch AndroidManifest.xml with camera/network permissions, queries, and adjustResize
+          const manifestPath = 'android/app/src/main/AndroidManifest.xml';
+          if (fs.existsSync(manifestPath)) {
+            let m = fs.readFileSync(manifestPath, 'utf8');
+            const perms = [
+              '<uses-permission android:name="android.permission.INTERNET" />',
+              '<uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />',
+              '<uses-permission android:name="android.permission.CAMERA" />',
+              '<uses-feature android:name="android.hardware.camera" android:required="false" />',
+            ];
+            for (const perm of perms) {
+              const nameMatch = perm.match(/android:name="([^"]+)"/);
+              if (nameMatch && !m.includes(nameMatch[1])) {
+                m = m.replace('</manifest>', `    ${perm}\n</manifest>`);
+              }
+            }
+            if (!m.includes('<queries>')) {
+              const queriesBlock = [
+                '    <queries>',
+                '        <intent>',
+                '            <action android:name="android.intent.action.VIEW" />',
+                '            <data android:scheme="https" />',
+                '        </intent>',
+                '        <intent>',
+                '            <action android:name="android.intent.action.DIAL" />',
+                '            <data android:scheme="tel" />',
+                '        </intent>',
+                '        <package android:name="com.whatsapp" />',
+                '    </queries>',
+              ].join('\n');
+              m = m.replace('</manifest>', `${queriesBlock}\n</manifest>`);
+            }
+            if (!m.includes('windowSoftInputMode')) {
+              m = m.replace(
+                'android:name=".MainActivity"',
+                'android:name=".MainActivity"\n            android:windowSoftInputMode="adjustResize"\n            android:hardwareAccelerated="true"'
+              );
+            }
+            fs.writeFileSync(manifestPath, m);
+            console.log('Patched AndroidManifest.xml with permissions & adjustResize');
+          }
           EOF
-          npx cap copy android
+          mkdir -p android/app/src/main/java/com/raheelitbd/hishabdesk
+          cat > android/app/src/main/java/com/raheelitbd/hishabdesk/MainActivity.java <<'JAVAEOF'
+          package com.raheelitbd.hishabdesk;
+
+          import android.graphics.Color;
+          import android.os.Bundle;
+          import android.webkit.WebSettings;
+          import android.webkit.WebView;
+          import androidx.activity.OnBackPressedCallback;
+          import androidx.core.view.WindowCompat;
+          import com.getcapacitor.BridgeActivity;
+
+          public class MainActivity extends BridgeActivity {
+              @Override
+              public void onCreate(Bundle savedInstanceState) {
+                  super.onCreate(savedInstanceState);
+
+                  // Keep WebView safely inside system bars (prevents status bar / nav overlap on Android 15+)
+                  WindowCompat.setDecorFitsSystemWindows(getWindow(), true);
+                  getWindow().setStatusBarColor(Color.parseColor("#0f172a"));
+
+                  if (getBridge() != null && getBridge().getWebView() != null) {
+                      WebView webView = getBridge().getWebView();
+                      webView.setBackgroundColor(Color.parseColor("#0f172a"));
+                      WebSettings settings = webView.getSettings();
+                      settings.setDomStorageEnabled(true);
+                      settings.setDatabaseEnabled(true);
+                      settings.setJavaScriptEnabled(true);
+                      settings.setMediaPlaybackRequiresUserGesture(false);
+                      settings.setTextZoom(100);
+                      settings.setSupportZoom(false);
+                      settings.setBuiltInZoomControls(false);
+                      settings.setDisplayZoomControls(false);
+                  }
+
+                  // Forward native Android hardware/gesture Back press to HishabDesk's modal/tab stack
+                  getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
+                      @Override
+                      public void handleOnBackPressed() {
+                          if (getBridge() != null && getBridge().getWebView() != null) {
+                              WebView webView = getBridge().getWebView();
+                              webView.evaluateJavascript(
+                                  "(function(){ try { if (typeof window.__hdHandleNativeBack === 'function') { return window.__hdHandleNativeBack() ? 'handled' : 'exit'; } } catch(e){} return 'exit'; })()",
+                                  result -> {
+                                      if (result == null || !result.contains("handled")) {
+                                          if (webView.canGoBack()) {
+                                              webView.goBack();
+                                          } else {
+                                              setEnabled(false);
+                                              getOnBackPressedDispatcher().onBackPressed();
+                                              setEnabled(true);
+                                          }
+                                      }
+                                  }
+                              );
+                          } else {
+                              finish();
+                          }
+                      }
+                  });
+              }
+          }
+          JAVAEOF
+          npx cap sync android
           cd android && chmod +x gradlew && ./gradlew assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk ../HishabDesk-Android.apk
 

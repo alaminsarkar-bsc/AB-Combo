@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { NavTab } from '../pages/DashboardPage';
+import { exitNativeApp, getCapacitorAppPlugin } from '../utils/platform';
 
 interface BackHandlerEntry {
   id: number;
@@ -152,21 +153,17 @@ export function useRootMobileBack({
       ensureHistoryGuard();
     };
 
-    const handlePopState = (ev: PopStateEvent) => {
-      if (exitingRef.current) return;
-
-      const state = ev.state as Record<string, unknown> | null;
-      // Ignore forward navigation landing back onto the guard entry
-      if (state && state[GUARD_FLAG]) return;
+    const handleBackAction = (fromNative: boolean): boolean => {
+      if (exitingRef.current) return false;
 
       // 1. Close topmost modal / drawer / scanner / print preview
       const top = backStack.pop();
       if (top) {
         lastExitAttemptRef.current = 0;
         setShowExitToast(false);
-        rearmGuard();
+        if (!fromNative) rearmGuard();
         top.fn();
-        return;
+        return true;
       }
 
       // 2. Pop previous tab from history stack
@@ -178,9 +175,9 @@ export function useRootMobileBack({
             lastExitAttemptRef.current = 0;
             setShowExitToast(false);
             navigatingBackTabRef.current = true;
-            rearmGuard();
+            if (!fromNative) rearmGuard();
             onNavigateRef.current(target);
-            return;
+            return true;
           }
         }
 
@@ -189,9 +186,9 @@ export function useRootMobileBack({
           lastExitAttemptRef.current = 0;
           setShowExitToast(false);
           navigatingBackTabRef.current = true;
-          rearmGuard();
+          if (!fromNative) rearmGuard();
           onNavigateRef.current('dashboard');
-          return;
+          return true;
         }
       }
 
@@ -205,8 +202,14 @@ export function useRootMobileBack({
           exitTimerRef.current = null;
         }
         exitingRef.current = true;
+        if (fromNative && exitNativeApp()) {
+          return true;
+        }
+        if (exitNativeApp()) {
+          return true;
+        }
         window.history.back();
-        return;
+        return true;
       }
 
       lastExitAttemptRef.current = now;
@@ -217,8 +220,42 @@ export function useRootMobileBack({
         lastExitAttemptRef.current = 0;
         exitTimerRef.current = null;
       }, EXIT_WINDOW_MS);
-      rearmGuard();
+      if (!fromNative) rearmGuard();
+      return true;
     };
+
+    const handlePopState = (ev: PopStateEvent) => {
+      const state = ev.state as Record<string, unknown> | null;
+      // Ignore forward navigation landing back onto the guard entry
+      if (state && state[GUARD_FLAG]) return;
+      handleBackAction(false);
+    };
+
+    // Native Android MainActivity bridge (deduplicated against Capacitor plugin listener)
+    let lastNativeBackAt = 0;
+    const invokeNativeBack = (): boolean => {
+      const now = Date.now();
+      if (now - lastNativeBackAt < 180) return true;
+      lastNativeBackAt = now;
+      return handleBackAction(true);
+    };
+    (window as Window & { __hdHandleNativeBack?: () => boolean }).__hdHandleNativeBack =
+      invokeNativeBack;
+
+    let removeCapBack: (() => void) | null = null;
+    const capApp = getCapacitorAppPlugin();
+    if (capApp?.addListener) {
+      capApp
+        .addListener('backButton', () => {
+          invokeNativeBack();
+        })
+        .then((sub) => {
+          removeCapBack = () => {
+            void sub.remove().catch(() => {});
+          };
+        })
+        .catch(() => {});
+    }
 
     window.addEventListener('popstate', handlePopState);
     window.addEventListener('pointerdown', armOnInteract, { passive: true });
@@ -228,6 +265,11 @@ export function useRootMobileBack({
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('pointerdown', armOnInteract);
       window.removeEventListener('pageshow', handlePageShow);
+      removeCapBack?.();
+      const win = window as Window & { __hdHandleNativeBack?: () => boolean };
+      if (win.__hdHandleNativeBack === invokeNativeBack) {
+        delete win.__hdHandleNativeBack;
+      }
       if (exitTimerRef.current) {
         clearTimeout(exitTimerRef.current);
         exitTimerRef.current = null;

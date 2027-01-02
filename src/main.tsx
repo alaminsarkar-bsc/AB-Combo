@@ -5,22 +5,23 @@ import App from './App.tsx';
 import { ErrorBoundary } from './components/ErrorBoundary.tsx';
 import './index.css';
 import { installSmartNumberInputs } from './utils/numberInputFix.ts';
+import {
+  hideNativeSplashScreen,
+  isNativeAppShell,
+  isStandaloneDisplay,
+} from './utils/platform.ts';
 
 installSmartNumberInputs();
 
-function isCapacitorNative(): boolean {
-  if (typeof window === 'undefined') return false;
-  const cap = (window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-  if (cap?.isNativePlatform?.()) return true;
-  const proto = window.location.protocol;
-  return proto === 'capacitor:' || proto === 'ionic:';
-}
+const runningInNativeShell = isNativeAppShell();
 
-const runningInNativeShell = isCapacitorNative();
+if (runningInNativeShell) {
+  document.documentElement.dataset.nativeShell = 'true';
+}
 
 if ('serviceWorker' in navigator) {
   if (runningInNativeShell) {
-    // Capacitor WebView serves bundled assets locally; active SW navigation routing can cause blank screens.
+    // Native Android WebView & Desktop EXE serve local bundled assets; active SW navigation routing causes blank screens.
     navigator.serviceWorker
       .getRegistrations()
       .then((regs) => {
@@ -98,10 +99,7 @@ document.addEventListener('keydown', (e) => {
 });
 
 // App-style zoom lock: prevent pinch, gesture, and Ctrl/Cmd zoom when live/installed
-const isStandaloneApp =
-  window.matchMedia('(display-mode: standalone)').matches ||
-  window.matchMedia('(display-mode: fullscreen)').matches ||
-  (window.navigator as Navigator & { standalone?: boolean }).standalone === true;
+const isStandaloneApp = isStandaloneDisplay();
 
 if (isStandaloneApp) {
   document.documentElement.dataset.standalone = 'true';
@@ -158,3 +156,10 @@ createRoot(document.getElementById('root')!).render(
     </ErrorBoundary>
   </StrictMode>
 );
+
+// Dismiss native splash screen on the next animation frame once React renders the first screen.
+if (runningInNativeShell) {
+  window.requestAnimationFrame(() => {
+    window.setTimeout(hideNativeSplashScreen, 120);
+  });
+}

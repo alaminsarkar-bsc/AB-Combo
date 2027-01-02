@@ -78,6 +78,20 @@ export function formatUserError(
     console.error('[HishabDesk]', err);
   }
 
+  if (
+    combined.includes('disallowed_useragent') ||
+    combined.includes('operation-not-supported-in-this-environment') ||
+    combined.includes('web-storage-unsupported')
+  ) {
+    return pickLang(
+      lang,
+      'নিরাপত্তার কারণে এই অ্যাপ ভিউর ভেতরে সরাসরি Google লগইন অনুমোদিত নয়। অনুগ্রহ করে নিচের "Chrome ব্রাউজারে খুলুন" বাটন দিয়ে লগইন করুন।',
+      'For security, Google sign-in cannot complete inside this embedded app view. Please tap "Open in Chrome" below to sign in.',
+      'सुरक्षा कारणों से इस ऐप व्यू में सीधा Google लॉगिन अनुमत नहीं है। कृपया नीचे "Chrome में खोलें" बटन से लॉगिन करें।',
+      'حفاظتی وجوہات کی بنا پر اس ایپ ویو کے اندر براہ راست Google لاگ ان ممکن نہیں۔ براہ کرم نیچے "Chrome میں کھولیں" بٹن استعمال کریں۔'
+    );
+  }
+
   if (combined.includes('popup-blocked')) {
     return pickLang(
       lang,

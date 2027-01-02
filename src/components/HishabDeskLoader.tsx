@@ -1,4 +1,5 @@
-import { Check } from 'lucide-react';
+import { Check, RefreshCw } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { makeL } from '../i18n';
 import type { LangCode } from '../types';
 import { HishabDeskLogo } from './HishabDeskLogo';
@@ -25,6 +26,15 @@ export function HishabDeskLoader({
   signOutLabel,
 }: HishabDeskLoaderProps) {
   const L = makeL(lang);
+  const [takingLong, setTakingLong] = useState(false);
+
+  useEffect(() => {
+    setTakingLong(false);
+    const timer = window.setTimeout(() => {
+      setTakingLong(true);
+    }, 7000);
+    return () => window.clearTimeout(timer);
+  }, [mode]);
 
   const stageIndex = mode === 'boot' ? 0 : mode === 'profile' ? 1 : 2;
   const hasRealProgress =
@@ -95,7 +105,7 @@ export function HishabDeskLoader({
     <div
       role="status"
       aria-live="polite"
-      className="no-print min-h-screen w-full relative overflow-hidden bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-5 sm:p-8"
+      className="no-print min-h-[100dvh] w-full relative overflow-hidden bg-slate-50 dark:bg-slate-950 flex flex-col items-center justify-center p-5 sm:p-8 pt-[max(1.25rem,env(safe-area-inset-top,0px))] pb-[max(1.25rem,env(safe-area-inset-bottom,0px))]"
     >
       {/* Subtle architectural ledger-grid backdrop */}
       <div
@@ -216,6 +226,28 @@ export function HishabDeskLoader({
               );
             })}
           </div>
+
+          {/* Safety reload escape when connection/WebView stalls */}
+          {takingLong && (
+            <div className="pt-3 border-t border-slate-100 dark:border-slate-800/80 space-y-2">
+              <p className="text-[11px] text-amber-700 dark:text-amber-300">
+                {L(
+                  'লোড হতে স্বাভাবিকের চেয়ে একটু বেশি সময় লাগছে। ইন্টারনেট চেক করে রিলোড করুন।',
+                  'Taking longer than usual. Check your connection or reload.',
+                  'लोड होने में ज़्यादा समय लग रहा है। इंटरनेट जांचें या रीलोड करें।',
+                  'لوڈ ہونے میں معمول سے زیادہ وقت لگ رہا ہے۔ انٹرنیٹ چیک کریں یا ری لوڈ کریں۔'
+                )}
+              </p>
+              <button
+                type="button"
+                onClick={() => window.location.reload()}
+                className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition-colors"
+              >
+                <RefreshCw className="w-3.5 h-3.5" />
+                <span>{L('আবার চেষ্টা করুন', 'Reload App', 'रीलोड करें', 'دوبارہ لوڈ کریں')}</span>
+              </button>
+            </div>
+          )}
 
           {/* Account escape action during profile sync */}
           {email && (

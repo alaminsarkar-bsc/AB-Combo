@@ -13,9 +13,11 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   type Firestore,
 } from 'firebase/firestore';
 import firebaseConfig from '../firebase-applet-config.json';
+import { isNativeAppShell } from './utils/platform';
 
 const app = initializeApp(firebaseConfig);
 
@@ -26,12 +28,14 @@ const firestoreDbId =
 function createSyncedFirestore(): Firestore {
   try {
     if (typeof window !== 'undefined' && 'indexedDB' in window && window.indexedDB) {
+      // Android WebView / single-window native shells can hang on multi-tab IndexedDB locks.
+      const tabManager = isNativeAppShell()
+        ? persistentSingleTabManager({ forceOwnership: true })
+        : persistentMultipleTabManager();
       return initializeFirestore(
         app,
         {
-          localCache: persistentLocalCache({
-            tabManager: persistentMultipleTabManager(),
-          }),
+          localCache: persistentLocalCache({ tabManager }),
         },
         firestoreDbId
       );
@@ -178,6 +182,7 @@ export function handleFirestoreError(
 }
 
 async function testConnection() {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
   try {
     await getDocFromServer(doc(db, 'test', 'connection'));
   } catch (error) {
@@ -186,4 +191,8 @@ async function testConnection() {
     }
   }
 }
-testConnection();
+if (typeof window !== 'undefined' && !isNativeAppShell()) {
+  window.setTimeout(() => {
+    void testConnection();
+  }, 1500);
+}

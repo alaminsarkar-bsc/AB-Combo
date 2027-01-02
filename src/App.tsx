@@ -1,4 +1,11 @@
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
+import {
+  getRedirectResult,
+  onAuthStateChanged,
+  signInWithPopup,
+  signInWithRedirect,
+  signOut,
+  type User,
+} from 'firebase/auth';
 import { collection, doc, onSnapshot } from 'firebase/firestore';
 import {
   BarChart3,
@@ -8,10 +15,12 @@ import {
   CloudUpload,
   CreditCard,
   Download,
+  ExternalLink,
   Fingerprint,
   Headphones,
   KeyRound,
   LayoutDashboard,
+  Loader2,
   LogOut,
   Menu,
   MessageCircle,
@@ -102,6 +111,14 @@ import {
 } from './utils/dailyAutoBackup';
 import { useBackHandler, useRootMobileBack } from './hooks/useMobileBack';
 import { formatUserError } from './utils/friendlyError';
+import {
+  hideNativeSplashScreen,
+  isAndroidWebView,
+  isNativeAppShell,
+  LIVE_WEB_APP_URL,
+  openExternalUrl,
+  syncNativeStatusBar,
+} from './utils/platform';
 import {
   clearOfflineSessionSnapshot,
   flushPendingOfflineWrites,
@@ -300,6 +317,8 @@ export default function App() {
   const [shopTenant, setShopTenant] = useState<ShopTenant | null>(null);
   const [paymentConfig, setPaymentConfig] = useState<PlatformPaymentConfig | null>(null);
   const [authError, setAuthError] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+  const [needsExternalAuth, setNeedsExternalAuth] = useState(false);
   const [staffPreview, setStaffPreview] = useState(false);
   const [biometricEnabled, setBiometricEnabled] = useState(false);
   const [biometricLocked, setBiometricLocked] = useState(false);
@@ -449,6 +468,7 @@ export default function App() {
     if (metaTheme) {
       metaTheme.setAttribute('content', darkMode ? '#020617' : '#f8fafc');
     }
+    syncNativeStatusBar(darkMode);
     try {
       localStorage.setItem('hishabdesk_dark_mode', String(darkMode));
     } catch {
@@ -561,6 +581,19 @@ export default function App() {
       setAuthReady(true);
     }
 
+    // Recover redirect sign-in results (non-blocking) if returning from OAuth redirect
+    if (typeof navigator === 'undefined' || navigator.onLine) {
+      getRedirectResult(auth)
+        .then((res) => {
+          if (res?.user) {
+            freshGoogleSignInRef.current = true;
+          }
+        })
+        .catch(() => {
+          // Ignore benign empty redirect results
+        });
+    }
+
     const fallbackTimer = setTimeout(() => {
       if (!settled) {
         const savedSnap = loadAnyOfflineSessionSnapshot();
@@ -571,6 +604,7 @@ export default function App() {
           setProfileLoading(false);
         }
         setAuthReady(true);
+        hideNativeSplashScreen();
       }
     }, 2200);
 
@@ -602,6 +636,7 @@ export default function App() {
         }
         setFirebaseUser(user);
         setAuthReady(true);
+        hideNativeSplashScreen();
         await syncCurrentUserProfile(user);
       },
       (err) => {
@@ -992,13 +1027,59 @@ export default function App() {
   }, [authReady, canAccessWorkspace, profile?.orgId]);
 
   const handleGoogleSignIn = async () => {
+    if (signingIn) return;
     setAuthError('');
+    setNeedsExternalAuth(false);
+
+    // Google blocks OAuth inside embedded Android WebView (; wv) with 403 disallowed_useragent
+    // and popups hang silently in APKs without multi-window support.
+    if (isNativeAppShell() && isAndroidWebView()) {
+      setNeedsExternalAuth(true);
+      setAuthError(
+        L(
+          'Google-এর নিরাপত্তার কারণে Android APK WebView-এর ভেতরে সরাসরি Google পপআপ লগইন ব্লক থাকে। নিচের "Chrome ব্রাউজারে খুলুন" বাটনে ট্যাপ করে নিরাপদে লগইন করুন অথবা সরাসরি ফোন অ্যাপ হিসেবে ইনস্টল করুন।',
+          'For security, Google blocks sign-in popups inside embedded Android WebView APKs. Tap "Open in Chrome" below to sign in safely or install directly as a web app.',
+          'सुरक्षा कारणों से Google Android WebView APK के अंदर साइन-इन पॉपअप ब्लॉक करता है। सुरक्षित लॉगिन के लिए नीचे "Chrome में खोलें" पर टैप करें।',
+          'سیکیورٹی کی وجہ سے Google Android WebView APK کے اندر سائن ان پاپ اپ بلاک کرتا ہے۔ محفوظ لاگ ان کے لیے نیچے "Chrome میں کھولیں" پر ٹیپ کریں۔'
+        )
+      );
+      return;
+    }
+
+    setSigningIn(true);
     freshGoogleSignInRef.current = true;
+    const safetyReset = window.setTimeout(() => {
+      setSigningIn(false);
+    }, 15000);
     try {
       await signInWithPopup(auth, googleProvider);
     } catch (err) {
       freshGoogleSignInRef.current = false;
+      const code =
+        err && typeof err === 'object' && 'code' in err
+          ? String((err as { code?: unknown }).code || '')
+          : '';
+      const msg = err instanceof Error ? err.message : String(err || '');
+      const combined = `${code} ${msg}`.toLowerCase();
+
+      if (
+        combined.includes('disallowed_useragent') ||
+        combined.includes('operation-not-supported-in-this-environment')
+      ) {
+        setNeedsExternalAuth(true);
+      } else if (combined.includes('popup-blocked')) {
+        try {
+          await signInWithRedirect(auth, googleProvider);
+          return;
+        } catch (redirectErr) {
+          setAuthError(formatUserError(redirectErr, lang));
+          return;
+        }
+      }
       setAuthError(formatUserError(err, lang));
+    } finally {
+      window.clearTimeout(safetyReset);
+      setSigningIn(false);
     }
   };
 
@@ -1336,7 +1417,7 @@ export default function App() {
   // 1. Unauthenticated Commercial SaaS Landing & Sign-In Screen
   if (!firebaseUser) {
     return (
-      <div className="min-h-screen bg-slate-100/80 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6 lg:p-10">
+      <div className="min-h-[100dvh] bg-slate-100/80 dark:bg-slate-950 flex items-center justify-center p-4 sm:p-6 lg:p-10 pt-[max(1rem,env(safe-area-inset-top,0px))] pb-[max(1rem,env(safe-area-inset-bottom,0px))]">
         <div className="max-w-6xl w-full grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-stretch">
           {/* Left: Interactive Live Prototype Carousel */}
           <LoginShowcase
@@ -1400,23 +1481,49 @@ export default function App() {
               </div>
 
               {authError && (
-                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 break-words">
-                  {authError}
+                <div className="p-3 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-300 break-words space-y-2.5">
+                  <div>{authError}</div>
+                  {needsExternalAuth && (
+                    <button
+                      type="button"
+                      onClick={() => void openExternalUrl(LIVE_WEB_APP_URL)}
+                      className="w-full min-h-[40px] py-2 px-3 bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold rounded-lg inline-flex items-center justify-center gap-2 transition-colors"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                      <span>
+                        {L(
+                          'Chrome ব্রাউজারে খুলুন (লগইন ও অ্যাপ ইনস্টল)',
+                          'Open in Chrome (Sign In & Install App)',
+                          'Chrome में खोलें (लॉगिन व इंस्टॉल)',
+                          'Chrome میں کھولیں (لاگ ان اور انسٹال)'
+                        )}
+                      </span>
+                    </button>
+                  )}
                 </div>
               )}
 
               <button
                 type="button"
+                disabled={signingIn}
                 onClick={handleGoogleSignIn}
-                className="w-full min-h-[48px] py-3 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2.5 transition-colors"
+                className="w-full min-h-[48px] py-3 px-4 bg-slate-900 hover:bg-slate-800 dark:bg-blue-600 dark:hover:bg-blue-700 disabled:opacity-70 text-white text-sm font-semibold rounded-xl inline-flex items-center justify-center gap-2.5 transition-colors"
               >
-                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-                  <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
-                  <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
-                  <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
-                  <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
-                </svg>
-                <span>{t.signInBtn}</span>
+                {signingIn ? (
+                  <Loader2 className="w-4 h-4 shrink-0 animate-spin" />
+                ) : (
+                  <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                    <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z" />
+                    <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                    <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z" />
+                    <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  </svg>
+                )}
+                <span>
+                  {signingIn
+                    ? L('Google সাইন-ইন খোলা হচ্ছে...', 'Opening Google Sign-In...', 'Google साइन-इन खुल रहा है...', 'Google سائن ان کھل رہا ہے...')
+                    : t.signInBtn}
+                </span>
               </button>
 
               {(() => {

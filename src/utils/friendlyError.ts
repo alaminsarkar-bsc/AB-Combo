@@ -130,6 +130,20 @@ export function formatUserError(
     );
   }
 
+  if (combined.includes('unauthorized-domain')) {
+    const host =
+      typeof window !== 'undefined' && window.location?.hostname
+        ? window.location.hostname
+        : 'localhost';
+    return pickLang(
+      lang,
+      `এই ডোমেইনটি (${host}) লগইনের জন্য এখনো অনুমোদিত নয়। অনুগ্রহ করে Authentication → Settings → Authorized domains-এ "${host}" যোগ করুন।`,
+      `This domain (${host}) is not authorized for sign-in yet. Please add "${host}" under Authentication → Settings → Authorized domains.`,
+      `यह डोमेन (${host}) लॉगिन के लिए अभी अधिकृत नहीं है। कृपया Authentication → Settings → Authorized domains में "${host}" जोड़ें।`,
+      `یہ ڈومین (${host}) لاگ ان کے لیے ابھی مجاز نہیں ہے۔ براہ کرم Authentication → Settings → Authorized domains میں "${host}" شامل کریں۔`
+    );
+  }
+
   if (
     combined.includes('permission-denied') ||
     combined.includes('missing or insufficient permissions') ||

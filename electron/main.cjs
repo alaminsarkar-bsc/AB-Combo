@@ -1,4 +1,4 @@
-const { app, BrowserWindow, shell } = require('electron');
+const { app, BrowserWindow, session, shell } = require('electron');
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -18,6 +18,26 @@ const MIME_TYPES = {
 };
 
 let localServer = null;
+
+function isAllowedAuthPopupUrl(url) {
+  if (!url || url === 'about:blank') return true;
+  try {
+    const parsed = new URL(url);
+    const host = parsed.hostname.toLowerCase();
+    return (
+      host === 'localhost' ||
+      host === '127.0.0.1' ||
+      host === 'accounts.google.com' ||
+      host === 'apis.google.com' ||
+      host.endsWith('.google.com') ||
+      host.endsWith('.googleusercontent.com') ||
+      host.endsWith('.firebaseapp.com') ||
+      host.endsWith('.web.app')
+    );
+  } catch {
+    return false;
+  }
+}
 
 function startLocalStaticServer() {
   return new Promise((resolve) => {
@@ -54,6 +74,16 @@ async function createWindow() {
   if (process.platform === 'win32') {
     app.setAppUserModelId('com.raheelitbd.hishabdesk');
   }
+
+  // Strip the Electron/... token from User-Agent so Google OAuth popups treat desktop app like Chrome
+  const cleanUA = session.defaultSession
+    .getUserAgent()
+    .replace(/\s*Electron\/[^\s]+/i, '')
+    .trim();
+  if (cleanUA) {
+    session.defaultSession.setUserAgent(cleanUA);
+  }
+
   const startUrl = await startLocalStaticServer();
   const iconPath = resolveWindowIcon();
 
@@ -72,12 +102,19 @@ async function createWindow() {
   });
 
   win.webContents.setWindowOpenHandler(({ url }) => {
-    if (
-      url.startsWith('https://accounts.google.com') ||
-      url.includes('firebaseapp.com/__/auth') ||
-      url.startsWith('http://localhost')
-    ) {
-      return { action: 'allow' };
+    if (isAllowedAuthPopupUrl(url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: {
+          width: 520,
+          height: 680,
+          autoHideMenuBar: true,
+          webPreferences: {
+            contextIsolation: true,
+            nodeIntegration: false,
+          },
+        },
+      };
     }
     shell.openExternal(url);
     return { action: 'deny' };

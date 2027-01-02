@@ -300,7 +300,7 @@ service cloud.firestore {
 
     function isValidStoreSettings(data) {
       return data.keys().hasAll(['orgId', 'shopName', 'address', 'phone', 'defaultRmbRate', 'nextMemoSeq', 'updatedBy', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'businessType', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'vatEnabled', 'vatPercent', 'vatLabel', 'subDealerDiscountPct', 'technicianDiscountPct', 'loyaltyEnabled', 'loyaltySpendPerPoint', 'loyaltyPointValueBdt', 'countryCode', 'currencyCode', 'currencySymbol', 'phoneDialCode', 'defaultImportCountry', 'defaultImportCurrency', 'defaultImportRate', 'minMarginPercent', 'blockBelowCostSale', 'requireAdminPinForLowMargin', 'adminOverridePinHash', 'updatedBy', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'businessType', 'shopName', 'shopNameBn', 'tagline', 'address', 'phone', 'tradeLicense', 'defaultRmbRate', 'warrantyNotice', 'nextMemoSeq', 'memoPrefix', 'wholesaleMemoTitle', 'retailMemoTitle', 'memoFooterText', 'paymentBkashNagad', 'signLeftLabel', 'signRightLabel', 'vatEnabled', 'vatPercent', 'vatLabel', 'subDealerDiscountPct', 'technicianDiscountPct', 'loyaltyEnabled', 'loyaltySpendPerPoint', 'loyaltyPointValueBdt', 'installmentEnabled', 'countryCode', 'currencyCode', 'currencySymbol', 'phoneDialCode', 'defaultImportCountry', 'defaultImportCurrency', 'defaultImportRate', 'minMarginPercent', 'blockBelowCostSale', 'requireAdminPinForLowMargin', 'adminOverridePinHash', 'updatedBy', 'updatedAt'])
         && isValidId(data.orgId)
         && (!('businessType' in data) || (data.businessType is string && data.businessType.size() <= 40))
         && data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 120
@@ -327,6 +327,7 @@ service cloud.firestore {
         && (!('loyaltyEnabled' in data) || data.loyaltyEnabled is bool)
         && (!('loyaltySpendPerPoint' in data) || (data.loyaltySpendPerPoint is number && data.loyaltySpendPerPoint >= 1 && data.loyaltySpendPerPoint <= 100000))
         && (!('loyaltyPointValueBdt' in data) || (data.loyaltyPointValueBdt is number && data.loyaltyPointValueBdt >= 0 && data.loyaltyPointValueBdt <= 10000))
+        && (!('installmentEnabled' in data) || data.installmentEnabled is bool)
         && (!('countryCode' in data) || (data.countryCode in ['BD', 'IN', 'PK', 'OTHER']))
         && (!('currencyCode' in data) || (data.currencyCode is string && data.currencyCode.size() <= 8))
         && (!('currencySymbol' in data) || (data.currencySymbol is string && data.currencySymbol.size() <= 8))
@@ -402,7 +403,7 @@ service cloud.firestore {
 
     function isValidSaleMemo(data) {
       return data.keys().hasAll(['orgId', 'memoNo', 'saleType', 'customerName', 'items', 'subtotal', 'discount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'createdBy', 'createdAt', 'updatedAt'])
-        && data.keys().hasOnly(['orgId', 'memoNo', 'saleType', 'branchId', 'branchName', 'customerId', 'customerName', 'customerShop', 'customerPhone', 'district', 'courierName', 'courierSlipNo', 'cartonCount', 'courierConditionAmount', 'codStatus', 'codGrossReceived', 'codDeliveryCharge', 'codFeeCharge', 'codReturnCharge', 'codOtherCharge', 'codNetReceived', 'codSettlementId', 'codSettledAt', 'codNotes', 'items', 'subtotal', 'discount', 'vatPercent', 'vatAmount', 'loyaltyPointsEarned', 'loyaltyPointsRedeemed', 'loyaltyDiscountAmount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['orgId', 'memoNo', 'saleType', 'branchId', 'branchName', 'customerId', 'customerName', 'customerShop', 'customerPhone', 'district', 'courierName', 'courierSlipNo', 'cartonCount', 'courierConditionAmount', 'codStatus', 'codGrossReceived', 'codDeliveryCharge', 'codFeeCharge', 'codReturnCharge', 'codOtherCharge', 'codNetReceived', 'codSettlementId', 'codSettledAt', 'codNotes', 'items', 'subtotal', 'discount', 'vatPercent', 'vatAmount', 'loyaltyPointsEarned', 'loyaltyPointsRedeemed', 'loyaltyDiscountAmount', 'courierCharge', 'previousDue', 'grandTotal', 'paidAmount', 'dueAmount', 'totalLandedCost', 'paymentMethod', 'paymentStatus', 'installmentPlan', 'notes', 'createdBy', 'createdByName', 'createdAt', 'updatedAt'])
         && isValidId(data.orgId)
         && data.memoNo is string && data.memoNo.size() >= 3 && data.memoNo.size() <= 40
         && data.saleType in ['wholesale', 'retail']
@@ -443,6 +444,22 @@ service cloud.firestore {
         && data.totalLandedCost is number && data.totalLandedCost >= 0
         && data.paymentMethod in ['Cash', 'bKash', 'Nagad', 'Rocket', 'UPI', 'Paytm / PhonePe', 'JazzCash', 'Easypaisa', 'Bank Transfer', 'Card', 'Due / Credit', 'Mixed']
         && data.paymentStatus in ['paid', 'partial', 'due', 'returned']
+        && (!('installmentPlan' in data) || (
+          data.installmentPlan is map
+          && data.installmentPlan.keys().hasAll(['frequency', 'count', 'startDate', 'serviceChargePct', 'serviceChargeAmount', 'principalDue', 'totalPayableDue', 'rows'])
+          && data.installmentPlan.keys().hasOnly(['frequency', 'count', 'startDate', 'serviceChargePct', 'serviceChargeAmount', 'principalDue', 'totalPayableDue', 'guarantorName', 'guarantorPhone', 'customerNid', 'rows'])
+          && data.installmentPlan.frequency in ['weekly', 'biweekly', 'monthly']
+          && data.installmentPlan.count is int && data.installmentPlan.count >= 1 && data.installmentPlan.count <= 36
+          && data.installmentPlan.startDate is string && data.installmentPlan.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
+          && data.installmentPlan.serviceChargePct is number && data.installmentPlan.serviceChargePct >= 0 && data.installmentPlan.serviceChargePct <= 100
+          && data.installmentPlan.serviceChargeAmount is number && data.installmentPlan.serviceChargeAmount >= 0
+          && data.installmentPlan.principalDue is number && data.installmentPlan.principalDue >= 0
+          && data.installmentPlan.totalPayableDue is number && data.installmentPlan.totalPayableDue >= 0
+          && (!('guarantorName' in data.installmentPlan) || (data.installmentPlan.guarantorName is string && data.installmentPlan.guarantorName.size() <= 100))
+          && (!('guarantorPhone' in data.installmentPlan) || (data.installmentPlan.guarantorPhone is string && data.installmentPlan.guarantorPhone.size() <= 30))
+          && (!('customerNid' in data.installmentPlan) || (data.installmentPlan.customerNid is string && data.installmentPlan.customerNid.size() <= 40))
+          && data.installmentPlan.rows is list && data.installmentPlan.rows.size() >= 1 && data.installmentPlan.rows.size() <= 36 && data.installmentPlan.rows[0] is map
+        ))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
         && isValidId(data.createdBy)
         && (!('createdByName' in data) || (data.createdByName is string && data.createdByName.size() <= 120))

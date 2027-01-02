@@ -28,6 +28,7 @@ import { normalizeReferralCode, REFERRAL_COMMISSION_RATE } from '../utils/digita
 import { getCategoryDemoDataset } from '../config/categoryDemoData';
 import { getPlanPrice, isPaidPlan } from '../config/subscriptionPlans';
 import { getActiveCurrencySymbol } from '../utils/format';
+import { getTodayIsoLocal, sanitizeInstallmentPlan } from '../utils/installments';
 import {
   clearDeltaCacheForOrg,
   removeDocByIdFromDeltaCache,
@@ -1266,6 +1267,9 @@ export async function saveSettings(
           10000,
           Math.max(0, Number(settings.loyaltyPointValueBdt) || 1)
         ),
+        ...(typeof settings.installmentEnabled === 'boolean'
+          ? { installmentEnabled: settings.installmentEnabled }
+          : {}),
         ...(settings.countryCode ? { countryCode: settings.countryCode } : {}),
         ...(settings.currencyCode ? { currencyCode: settings.currencyCode.slice(0, 8) } : {}),
         ...(settings.currencySymbol ? { currencySymbol: settings.currencySymbol.slice(0, 8) } : {}),
@@ -1993,6 +1997,9 @@ export async function commitSaleMemo(
       totalLandedCost: Math.max(0, Number(memoInput.totalLandedCost) || 0),
       paymentMethod: memoInput.paymentMethod,
       paymentStatus: memoInput.paymentStatus,
+      ...(memoInput.installmentPlan && memoInput.installmentPlan.rows.length > 0
+        ? { installmentPlan: sanitizeInstallmentPlan(memoInput.installmentPlan) }
+        : {}),
       notes: (memoInput.notes || '').slice(0, 300),
       createdBy: memoInput.createdBy,
       createdByName: (memoInput.createdByName || '').slice(0, 120),
@@ -2114,13 +2121,18 @@ export async function commitSaleMemo(
     }
 
     if (memoInput.customerId) {
+      const installmentCharge = Math.max(
+        0,
+        Number(memoInput.installmentPlan?.serviceChargeAmount) || 0
+      );
       const currentBillNet = Math.max(
         0,
         rawSubtotal -
           cleanDiscount -
           loyaltyDiscountAmount +
           vatAmount +
-          Math.max(0, Number(memoInput.courierCharge) || 0)
+          Math.max(0, Number(memoInput.courierCharge) || 0) +
+          installmentCharge
       );
       const netPtsDelta = loyaltyEarned - loyaltyRedeemed;
       // Atomic delta avoids overwriting concurrent dealer payments made on another device
@@ -2192,6 +2204,108 @@ export async function updateSaleDispatchOrPayment(
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.UPDATE, `sales/${sale.id}`);
+  }
+}
+
+export async function collectInstallmentPayment(
+  orgId: string,
+  params: {
+    sale: SaleMemo;
+    rowNo: number;
+    amount: number;
+    paymentMethod: LedgerPaymentMethod;
+    referenceNo?: string;
+    note?: string;
+    actorUid: string;
+    actorName?: string;
+  }
+): Promise<void> {
+  const { sale, rowNo, paymentMethod, referenceNo, note, actorUid, actorName } = params;
+  const plan = sale.installmentPlan;
+  if (!plan || !Array.isArray(plan.rows) || plan.rows.length === 0) {
+    throw new Error('No installment plan found on this memo.');
+  }
+  const collectAmt = Math.max(0, Math.round((Number(params.amount) || 0) * 100) / 100);
+  if (collectAmt <= 0) {
+    throw new Error('Collection amount must be greater than zero.');
+  }
+
+  const paidDate = getTodayIsoLocal();
+  const cleanNote = (note || '').trim().slice(0, 120);
+  let remainingToApply = collectAmt;
+
+  // Apply to target row first; carry any overpayment cleanly to subsequent unpaid rows
+  const nextRows = plan.rows.map((r) => ({ ...r }));
+  const targetIdx = nextRows.findIndex((r) => r.no === rowNo);
+  const startIdx = targetIdx >= 0 ? targetIdx : 0;
+
+  for (let i = startIdx; i < nextRows.length && remainingToApply > 0.009; i++) {
+    const row = nextRows[i];
+    const rowDue = Math.max(0, Math.round((row.amount - row.paidAmount) * 100) / 100);
+    if (rowDue <= 0) continue;
+    const applyAmt = Math.min(rowDue, remainingToApply);
+    row.paidAmount = Math.round((row.paidAmount + applyAmt) * 100) / 100;
+    row.paidDate = paidDate;
+    row.paymentMethod = paymentMethod;
+    if (cleanNote && i === startIdx) row.note = cleanNote;
+    remainingToApply = Math.round((remainingToApply - applyAmt) * 100) / 100;
+  }
+
+  const sanitizedPlan = sanitizeInstallmentPlan({ ...plan, rows: nextRows });
+  const newPaid = Math.round((sale.paidAmount + collectAmt) * 100) / 100;
+  const newDue = Math.max(0, Math.round((sale.grandTotal - newPaid) * 100) / 100);
+  const newStatus: SaleMemo['paymentStatus'] =
+    newDue <= 0.01 ? 'paid' : newPaid > 0 ? 'partial' : 'due';
+
+  const ledgerId = makeId('led');
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'sales', sale.id), {
+      installmentPlan: sanitizedPlan,
+      paidAmount: newPaid,
+      dueAmount: newDue,
+      paymentStatus: newStatus,
+      updatedAt: serverTimestamp(),
+    });
+
+    if (sale.customerId) {
+      batch.update(doc(db, 'dealers', sale.customerId), {
+        currentDue: increment(-collectAmt),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    batch.set(doc(db, 'ledger', ledgerId), {
+      orgId,
+      entryType: 'dealer_payment',
+      ...(sale.customerId ? { dealerId: sale.customerId } : {}),
+      dealerName: (sale.customerShop || sale.customerName).slice(0, 120),
+      category: 'Installment / Kisti Collection',
+      amount: collectAmt,
+      paymentMethod,
+      referenceNo: (referenceNo?.trim() || `${sale.memoNo} #${rowNo}`).slice(0, 80),
+      notes: (cleanNote || `Installment #${rowNo}/${plan.rows.length} · ${sale.memoNo}`).slice(0, 250),
+      createdBy: actorUid,
+      createdByName: (actorName || 'Store Staff').slice(0, 120),
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+
+    appendAuditToBatch(batch, {
+      orgId,
+      actorUid,
+      actorName: actorName || 'Store Staff',
+      action: 'INSTALLMENT_COLLECTED',
+      targetName: `${sale.memoNo} #${rowNo} (${sale.customerShop || sale.customerName})`,
+      details: `Collected ${getActiveCurrencySymbol()}${Math.round(collectAmt)} (${paymentMethod}) · Remaining due ${getActiveCurrencySymbol()}${Math.round(newDue)}`,
+    });
+
+    await commitBatchOfflineSafe(batch, {
+      kind: 'payment',
+      label: `Kisti ${sale.memoNo} #${rowNo}`,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `sales/${sale.id}`);
   }
 }
 

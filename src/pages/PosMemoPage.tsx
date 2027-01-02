@@ -2,6 +2,7 @@ import {
   AlertCircle,
   Bookmark,
   Building2,
+  CalendarClock,
   Camera,
   CheckCircle2,
   ClipboardList,
@@ -27,6 +28,7 @@ import {
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CameraScannerModal, useBarcodeWedge } from '../components/BarcodeTools';
 import { CsvImportModal } from '../components/CsvImportModal';
+import { InstallmentsPanel } from '../components/InstallmentsPanel';
 import type { PrintFormat } from '../components/PrintCenter';
 import { QuotationsPanel } from '../components/QuotationsPanel';
 import { SaleReturnModal, SaleReturnsArchive } from '../components/SaleReturnPanel';
@@ -45,12 +47,14 @@ import type {
   Branch,
   Dealer,
   HeldPosBill,
+  InstallmentFrequency,
   LangCode,
   PaymentMethod,
   PriceBookRule,
   Product,
   ProductBundle,
   Quotation,
+  SaleInstallmentPlan,
   SaleMemo,
   SaleMemoItem,
   SaleReturn,
@@ -72,6 +76,11 @@ import {
   getLocalDateStr,
 } from '../utils/format';
 import { formatUserError } from '../utils/friendlyError';
+import {
+  buildInstallmentRows,
+  getDefaultStartDate,
+  sanitizeInstallmentPlan,
+} from '../utils/installments';
 import {
   computeBundleMaxQty,
   getTierUnitPrice,
@@ -126,7 +135,7 @@ export function PosMemoPage({
   const countryPreset = getCountryPreset(settings.countryCode || getActiveCountryCode());
   const curSym = getActiveCurrencySymbol();
   const availableCouriers = countryPreset.couriers;
-  const [subTab, setSubTab] = useState<'create' | 'quotations' | 'returns' | 'history'>('create');
+  const [subTab, setSubTab] = useState<'create' | 'quotations' | 'returns' | 'installments' | 'history'>('create');
   const [savingQuote, setSavingQuote] = useState(false);
   const [partialReturnSale, setPartialReturnSale] = useState<SaleMemo | null>(null);
   const [saleType, setSaleType] = useState<'wholesale' | 'retail'>('wholesale');
@@ -224,6 +233,15 @@ export function PosMemoPage({
     Boolean(settings.vatEnabled && (settings.vatPercent || 0) > 0)
   );
   const [redeemPoints, setRedeemPoints] = useState(0);
+  // Optional Installment / Payment Terms state
+  const [enableInstallment, setEnableInstallment] = useState(false);
+  const [instFrequency, setInstFrequency] = useState<InstallmentFrequency>('monthly');
+  const [instCount, setInstCount] = useState(3);
+  const [instStartDate, setInstStartDate] = useState(() => getDefaultStartDate('monthly'));
+  const [instServiceChargePct, setInstServiceChargePct] = useState(0);
+  const [instCustomerNid, setInstCustomerNid] = useState('');
+  const [instGuarantorName, setInstGuarantorName] = useState('');
+  const [instGuarantorPhone, setInstGuarantorPhone] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   // Desktop POS keyboard-shortcut refs
@@ -541,9 +559,40 @@ export function PosMemoPage({
     subtotal - cleanDiscount - loyaltyDiscountAmount + vatAmount + (saleType === 'wholesale' ? courierCharge : 0)
   );
   const previousDue = saleType === 'wholesale' && selectedDealer ? selectedDealer.currentDue : 0;
-  const grandTotal = currentBillNet + previousDue;
-  const closingDue = Math.max(0, grandTotal - paidAmount);
-  const overpaymentAmount = Math.max(0, paidAmount - grandTotal);
+  const baseGrandTotal = currentBillNet + previousDue;
+  const baseClosingDue = Math.max(0, baseGrandTotal - paidAmount);
+  const installmentAllowed = settings.installmentEnabled !== false;
+  const installmentActive = installmentAllowed && enableInstallment && baseClosingDue > 0;
+  const instChargePctClean = Math.min(100, Math.max(0, Number(instServiceChargePct) || 0));
+  const instChargeAmount = installmentActive
+    ? Math.round((baseClosingDue * instChargePctClean) / 100)
+    : 0;
+  const grandTotal = baseGrandTotal + instChargeAmount;
+  const closingDue = baseClosingDue + instChargeAmount;
+  const installmentRows = useMemo(
+    () =>
+      installmentActive
+        ? buildInstallmentRows({
+            totalDue: closingDue,
+            count: instCount,
+            frequency: instFrequency,
+            startDate: instStartDate,
+          })
+        : [],
+    [installmentActive, closingDue, instCount, instFrequency, instStartDate]
+  );
+  const activeInstallmentCount = useMemo(
+    () =>
+      sales.filter(
+        (s) =>
+          s.paymentStatus !== 'returned' &&
+          s.paymentStatus !== 'paid' &&
+          s.installmentPlan &&
+          s.installmentPlan.rows.length > 0
+      ).length,
+    [sales]
+  );
+  const overpaymentAmount = Math.max(0, paidAmount - baseGrandTotal);
   const totalLandedCost = cart.reduce((s, it) => s + it.landedCost * it.qty, 0);
 
   const memoPrefix = (settings.memoPrefix || 'DP').trim() || 'DP';
@@ -646,6 +695,23 @@ export function PosMemoPage({
         totalLandedCost,
         paymentMethod,
         paymentStatus,
+        ...(installmentActive && installmentRows.length > 0
+          ? {
+              installmentPlan: sanitizeInstallmentPlan({
+                frequency: instFrequency,
+                count: instCount,
+                startDate: instStartDate,
+                serviceChargePct: instChargePctClean,
+                serviceChargeAmount: instChargeAmount,
+                principalDue: baseClosingDue,
+                totalPayableDue: closingDue,
+                customerNid: instCustomerNid,
+                guarantorName: instGuarantorName,
+                guarantorPhone: instGuarantorPhone,
+                rows: installmentRows,
+              } satisfies SaleInstallmentPlan),
+            }
+          : {}),
         notes,
         createdBy: uid,
         createdByName: userName,
@@ -668,6 +734,11 @@ export function PosMemoPage({
       setCourierSlipNo('');
       setCourierConditionAmount(0);
       setNotes('');
+      setEnableInstallment(false);
+      setInstServiceChargePct(0);
+      setInstCustomerNid('');
+      setInstGuarantorName('');
+      setInstGuarantorPhone('');
       if (wasOffline) {
         setScanToast(
           L(
@@ -1052,6 +1123,23 @@ export function PosMemoPage({
               `ریٹرن / CN (${saleReturns.length})`
             )}
           </button>
+          {(installmentAllowed || activeInstallmentCount > 0) && (
+            <button
+              type="button"
+              onClick={() => setSubTab('installments')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-semibold rounded-md transition-colors ${
+                subTab === 'installments'
+                  ? 'bg-white dark:bg-slate-800 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-400'
+              }`}
+            >
+              <CalendarClock className="w-3.5 h-3.5" />
+              {L(
+                `কিস্তি (${activeInstallmentCount})`,
+                `Installments (${activeInstallmentCount})`
+              )}
+            </button>
+          )}
         </div>
 
         {subTab === 'create' && (
@@ -1967,6 +2055,202 @@ export function PosMemoPage({
               </div>
             ) : null}
 
+            {/* Optional Installment / Payment Terms Builder */}
+            {installmentAllowed && baseClosingDue > 0 && cart.length > 0 && (
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-950/60 p-3 space-y-2.5 text-xs">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <label className="inline-flex items-center gap-2 cursor-pointer font-semibold text-slate-800 dark:text-slate-100 select-none">
+                    <input
+                      type="checkbox"
+                      checked={enableInstallment}
+                      onChange={(e) => {
+                        setEnableInstallment(e.target.checked);
+                        if (e.target.checked && !instStartDate) {
+                          setInstStartDate(getDefaultStartDate(instFrequency));
+                        }
+                      }}
+                      className="rounded border-slate-300"
+                    />
+                    <CalendarClock className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400" />
+                    <span>
+                      {L(
+                        'কিস্তি / পেমেন্ট শিডিউল (Payment Terms)',
+                        'Installment / Payment Terms'
+                      )}
+                    </span>
+                  </label>
+                  {installmentActive && (
+                    <span className="font-mono text-[11px] font-bold text-blue-600 dark:text-blue-400">
+                      {instCount}× ≈ {formatBdt(installmentRows[0]?.amount || 0)}
+                    </span>
+                  )}
+                </div>
+
+                {enableInstallment && (
+                  <div className="space-y-2.5 pt-1 border-t border-slate-200 dark:border-slate-800">
+                    {/* Quick ERP presets */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {(
+                        [
+                          ['Net 30', 1, 'monthly'],
+                          [L('৩ মাস', '3 Mo'), 3, 'monthly'],
+                          [L('৬ মাস', '6 Mo'), 6, 'monthly'],
+                          [L('১২ মাস', '12 Mo'), 12, 'monthly'],
+                          [L('৪ সপ্তাহ', '4 Wk'), 4, 'weekly'],
+                        ] as const
+                      ).map(([label, cnt, freq]) => (
+                        <button
+                          key={label}
+                          type="button"
+                          onClick={() => {
+                            setInstCount(cnt);
+                            setInstFrequency(freq);
+                            setInstStartDate(getDefaultStartDate(freq));
+                          }}
+                          className={`px-2.5 py-1 rounded-md text-[11px] font-semibold border transition-colors ${
+                            instCount === cnt && instFrequency === freq
+                              ? 'bg-blue-600 text-white border-blue-600'
+                              : 'bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800'
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+                          {L('ধরন', 'Frequency')}
+                        </label>
+                        <select
+                          value={instFrequency}
+                          onChange={(e) => {
+                            const f = e.target.value as InstallmentFrequency;
+                            setInstFrequency(f);
+                            setInstStartDate(getDefaultStartDate(f));
+                          }}
+                          className="w-full px-2 py-1.5 text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                        >
+                          <option value="monthly">{L('মাসিক', 'Monthly')}</option>
+                          <option value="biweekly">{L('পাক্ষিক (১৫ দিন)', 'Bi-weekly')}</option>
+                          <option value="weekly">{L('সাপ্তাহিক', 'Weekly')}</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+                          {L('কিস্তির সংখ্যা', 'Installments')}
+                        </label>
+                        <input
+                          type="number"
+                          min={1}
+                          max={36}
+                          value={instCount}
+                          onChange={(e) =>
+                            setInstCount(Math.min(36, Math.max(1, Math.round(Number(e.target.value) || 1))))
+                          }
+                          className="w-full px-2 py-1.5 text-[11px] font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+                          {L('১ম কিস্তির তারিখ', 'First Due Date')}
+                        </label>
+                        <input
+                          type="date"
+                          value={instStartDate}
+                          onChange={(e) => setInstStartDate(e.target.value)}
+                          className="w-full px-2 py-1.5 text-[11px] font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+                          {L('সার্ভিস চার্জ (%)', 'Service Charge %')}
+                        </label>
+                        <input
+                          type="number"
+                          min={0}
+                          max={100}
+                          step="0.5"
+                          value={instServiceChargePct}
+                          onChange={(e) =>
+                            setInstServiceChargePct(Math.min(100, Math.max(0, Number(e.target.value) || 0)))
+                          }
+                          className="w-full px-2 py-1.5 text-[11px] font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+                          {L('ক্রেতার NID (ঐচ্ছিক)', 'Customer NID (Opt.)')}
+                        </label>
+                        <input
+                          value={instCustomerNid}
+                          onChange={(e) => setInstCustomerNid(e.target.value)}
+                          placeholder="NID / ID number..."
+                          className="w-full px-2 py-1.5 text-[11px] font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+                          {L('জামিনদারের নাম (ঐচ্ছিক)', 'Guarantor Name (Opt.)')}
+                        </label>
+                        <input
+                          value={instGuarantorName}
+                          onChange={(e) => setInstGuarantorName(e.target.value)}
+                          placeholder={L('নাম...', 'Full name...')}
+                          className="w-full px-2 py-1.5 text-[11px] border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[10px] font-medium text-slate-600 dark:text-slate-400 mb-0.5">
+                          {L('জামিনদারের ফোন (ঐচ্ছিক)', 'Guarantor Phone (Opt.)')}
+                        </label>
+                        <input
+                          value={instGuarantorPhone}
+                          onChange={(e) => setInstGuarantorPhone(e.target.value)}
+                          placeholder="01XXXXXXXXX"
+                          className="w-full px-2 py-1.5 text-[11px] font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-900"
+                        />
+                      </div>
+                    </div>
+
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                      {L(
+                        'সাধারণ ০% কিস্তি রাখতে সার্ভিস চার্জ ০ রাখুন। চার্জ বসালে তা বাকি টাকার সাথে যোগ হয়ে মেমো ও কিস্তি সূচিতে ছাপা হবে।',
+                        'Leave Service Charge at 0 for 0% payment terms. NID and guarantor fields are optional.'
+                      )}
+                    </p>
+
+                    {installmentRows.length > 0 && (
+                      <div className="max-h-32 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900">
+                        <table className="w-full text-[10px] font-mono">
+                          <thead className="bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 sticky top-0">
+                            <tr>
+                              <th className="px-2 py-1 text-left">#</th>
+                              <th className="px-2 py-1 text-left">{L('তারিখ', 'Due Date')}</th>
+                              <th className="px-2 py-1 text-right">{L('পরিমাণ', 'Amount')}</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                            {installmentRows.map((r) => (
+                              <tr key={r.no}>
+                                <td className="px-2 py-1">{r.no}</td>
+                                <td className="px-2 py-1">{r.dueDate}</td>
+                                <td className="px-2 py-1 text-right font-semibold">{formatBdt(r.amount)}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Financial Breakdown */}
             <div className="bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 rounded-lg p-3 space-y-1 text-xs font-mono tabular-nums">
               {loyaltyDiscountAmount > 0 && (
@@ -1989,6 +2273,12 @@ export function PosMemoPage({
                 <div className="flex justify-between text-slate-600 dark:text-slate-400">
                   <span>{L('সাবেক বকেয়া:', 'Previous Due:', 'पिछला बकाया:', 'پچھلا واجب الادا:')}</span>
                   <span>{formatBdt(previousDue)}</span>
+                </div>
+              )}
+              {instChargeAmount > 0 && (
+                <div className="flex justify-between text-blue-600 dark:text-blue-400">
+                  <span>{L(`কিস্তি সার্ভিস চার্জ (${instChargePctClean}%):`, `Installment Charge (${instChargePctClean}%):`)}</span>
+                  <span>+{formatBdt(instChargeAmount)}</span>
                 </div>
               )}
               <div className="flex justify-between font-bold text-sm text-slate-900 dark:text-white pt-1 border-t border-slate-200 dark:border-slate-800">
@@ -2150,6 +2440,17 @@ export function PosMemoPage({
           settings={settings}
           saleReturns={saleReturns}
           onRefresh={onRefresh}
+        />
+      ) : subTab === 'installments' ? (
+        <InstallmentsPanel
+          lang={lang}
+          orgId={orgId}
+          uid={uid}
+          userName={userName}
+          settings={settings}
+          sales={sales}
+          onRefresh={onRefresh}
+          onPrintSale={(s) => onPrintSale(s, 'a4', false)}
         />
       ) : (
         /* Memo Archive */

@@ -576,6 +576,64 @@ export function PrintMemoModal({
             </div>
           </div>
 
+          {/* Optional Installment / Payment Terms Schedule */}
+          {!isQuotation && sale.installmentPlan && sale.installmentPlan.rows.length > 0 && (
+            <div className="print-avoid-break border border-slate-400 rounded overflow-hidden text-[10px]">
+              <div className="bg-slate-100 px-3 py-1.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-300">
+                <span className="font-bold text-slate-900">
+                  Installment / Payment Schedule (কিস্তি পরিশোধের সূচি) · {sale.installmentPlan.rows.length}× ({sale.installmentPlan.frequency})
+                </span>
+                <span className="font-mono text-slate-700">
+                  {sale.installmentPlan.serviceChargeAmount > 0
+                    ? `Service Charge: ${formatBdt(sale.installmentPlan.serviceChargeAmount)} (${sale.installmentPlan.serviceChargePct}%)`
+                    : '0% Service Charge'}
+                </span>
+              </div>
+              {(sale.installmentPlan.customerNid || sale.installmentPlan.guarantorName) && (
+                <div className="px-3 py-1 bg-slate-50 border-b border-slate-200 flex flex-wrap gap-4 text-[10px] text-slate-700">
+                  {sale.installmentPlan.customerNid && (
+                    <span>NID: <strong className="font-mono">{sale.installmentPlan.customerNid}</strong></span>
+                  )}
+                  {sale.installmentPlan.guarantorName && (
+                    <span>
+                      Guarantor (জামিনদার): <strong>{sale.installmentPlan.guarantorName}</strong>
+                      {sale.installmentPlan.guarantorPhone ? ` (${sale.installmentPlan.guarantorPhone})` : ''}
+                    </span>
+                  )}
+                </div>
+              )}
+              <table className="w-full text-left font-mono">
+                <thead className="bg-slate-50 text-slate-600 border-b border-slate-200">
+                  <tr>
+                    <th className="px-2.5 py-1">#</th>
+                    <th className="px-2.5 py-1">Due Date</th>
+                    <th className="px-2.5 py-1 text-right">Amount</th>
+                    <th className="px-2.5 py-1 text-right">Paid</th>
+                    <th className="px-2.5 py-1 text-right">Balance</th>
+                    <th className="px-2.5 py-1 text-center">Status</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {sale.installmentPlan.rows.map((r) => {
+                    const bal = Math.max(0, Math.round((r.amount - r.paidAmount) * 100) / 100);
+                    return (
+                      <tr key={r.no}>
+                        <td className="px-2.5 py-1">{r.no}</td>
+                        <td className="px-2.5 py-1">{r.dueDate}</td>
+                        <td className="px-2.5 py-1 text-right tabular-nums">{formatBdt(r.amount)}</td>
+                        <td className="px-2.5 py-1 text-right tabular-nums text-emerald-700">{formatBdt(r.paidAmount)}</td>
+                        <td className="px-2.5 py-1 text-right tabular-nums font-semibold">{formatBdt(bal)}</td>
+                        <td className="px-2.5 py-1 text-center font-sans font-semibold">
+                          {bal <= 0.01 ? 'PAID' : r.paidAmount > 0 ? 'PARTIAL' : 'DUE'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
+
           {/* Signatures */}
           <div className={`print-avoid-break ${format === 'a5' ? 'pt-6' : 'pt-8'} flex justify-between items-end gap-3`}>
             <div className="text-center w-44 border-t border-slate-400 pt-1 text-[11px]">
@@ -691,6 +749,27 @@ export function PrintMemoModal({
               <div className="flex justify-between text-[10px]">
                 <span>Points Earned:</span>
                 <span>+{sale.loyaltyPointsEarned} pts</span>
+              </div>
+            )}
+            {sale.installmentPlan && sale.installmentPlan.rows.length > 0 && (
+              <div className="mt-1.5 pt-1.5 border-t border-dashed border-black text-[9px] space-y-0.5">
+                <div className="font-bold text-center">
+                  INSTALLMENT SCHEDULE ({sale.installmentPlan.rows.length}× {sale.installmentPlan.frequency})
+                </div>
+                {sale.installmentPlan.rows.slice(0, 12).map((r) => {
+                  const bal = Math.max(0, r.amount - r.paidAmount);
+                  return (
+                    <div key={r.no} className="flex justify-between">
+                      <span>#{r.no} {r.dueDate}</span>
+                      <span>{bal <= 0.01 ? 'PAID' : formatBdt(bal)}</span>
+                    </div>
+                  );
+                })}
+                {sale.installmentPlan.guarantorName && (
+                  <div className="pt-0.5 text-[8px]">
+                    Guarantor: {sale.installmentPlan.guarantorName} {sale.installmentPlan.guarantorPhone || ''}
+                  </div>
+                )}
               </div>
             )}
           </div>

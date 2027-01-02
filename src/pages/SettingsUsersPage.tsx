@@ -258,6 +258,9 @@ export function SettingsUsersPage({
   const [loyaltyPointValueBdt, setLoyaltyPointValueBdt] = useState(
     Number(settings.loyaltyPointValueBdt) || 1
   );
+  const [installmentEnabled, setInstallmentEnabled] = useState(
+    settings.installmentEnabled !== false
+  );
   const [saving, setSaving] = useState(false);
   const [savedMsg, setSavedMsg] = useState('');
 
@@ -346,6 +349,7 @@ export function SettingsUsersPage({
     setLoyaltyEnabled(Boolean(settings.loyaltyEnabled));
     setLoyaltySpendPerPoint(Number(settings.loyaltySpendPerPoint) || 100);
     setLoyaltyPointValueBdt(Number(settings.loyaltyPointValueBdt) || 1);
+    setInstallmentEnabled(settings.installmentEnabled !== false);
   }, [settings, shopTenant?.businessType, shopTenant?.countryCode]);
 
   const loadUsersAndInvites = async () => {
@@ -470,6 +474,7 @@ export function SettingsUsersPage({
         loyaltyEnabled,
         loyaltySpendPerPoint: Math.max(1, Number(loyaltySpendPerPoint) || 100),
         loyaltyPointValueBdt: Math.max(0.1, Number(loyaltyPointValueBdt) || 1),
+        installmentEnabled,
         updatedBy: uid,
       });
       setActiveStoreLocale({
@@ -1926,6 +1931,31 @@ export function SettingsUsersPage({
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Installments / Payment Terms */}
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-1">
+                  <label className="inline-flex items-center gap-2 cursor-pointer font-medium">
+                    <input
+                      type="checkbox"
+                      disabled={!isActualAdmin}
+                      checked={installmentEnabled}
+                      onChange={(e) => setInstallmentEnabled(e.target.checked)}
+                      className="rounded border-slate-300"
+                    />
+                    <span>
+                      {L(
+                        'কিস্তি / পেমেন্ট শিডিউল (EMI / Payment Terms) চালু করুন',
+                        'Enable Installments / Payment Terms (EMI)'
+                      )}
+                    </span>
+                  </label>
+                  <p className="text-[10px] text-slate-500 dark:text-slate-400 leading-snug ps-6">
+                    {L(
+                      'চালু থাকলে POS মেমোতে বাকি টাকা ধাপে ধাপে ভাগ করা, সার্ভিস চার্জ ও জামিনদার যোগ করা এবং আলাদা কিস্তি ট্যাব দেখা যাবে। বন্ধ রাখলে স্ক্রিন আরও হালকা থাকবে।',
+                      'Allows splitting due memos into scheduled installments with optional service charge and guarantor info.'
+                    )}
+                  </p>
                 </div>
               </div>
             </div>

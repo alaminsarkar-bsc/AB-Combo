@@ -183,6 +183,7 @@ export interface StoreSettings {
   loyaltyEnabled?: boolean;
   loyaltySpendPerPoint?: number;
   loyaltyPointValueBdt?: number;
+  installmentEnabled?: boolean;
   countryCode?: CountryCode;
   currencyCode?: string;
   currencySymbol?: string;
@@ -326,11 +327,38 @@ export interface SaleMemo {
   totalLandedCost: number;
   paymentMethod: PaymentMethod;
   paymentStatus: 'paid' | 'partial' | 'due' | 'returned';
+  installmentPlan?: SaleInstallmentPlan;
   notes?: string;
   createdBy: string;
   createdByName?: string;
   createdAt?: Timestamp;
   updatedAt?: Timestamp;
+}
+
+export type InstallmentFrequency = 'weekly' | 'biweekly' | 'monthly';
+
+export interface InstallmentRow {
+  no: number;
+  dueDate: string; // YYYY-MM-DD
+  amount: number;
+  paidAmount: number;
+  paidDate?: string; // YYYY-MM-DD
+  paymentMethod?: LedgerPaymentMethod;
+  note?: string;
+}
+
+export interface SaleInstallmentPlan {
+  frequency: InstallmentFrequency;
+  count: number;
+  startDate: string; // YYYY-MM-DD
+  serviceChargePct: number;
+  serviceChargeAmount: number;
+  principalDue: number;
+  totalPayableDue: number;
+  guarantorName?: string;
+  guarantorPhone?: string;
+  customerNid?: string;
+  rows: InstallmentRow[];
 }
 
 export interface ShipmentItem {

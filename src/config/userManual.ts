@@ -713,8 +713,8 @@ export const TAB_MANUALS: Record<NavTab, TabManualEntry> = {
       {
         buttonBn: 'অফলাইন-ফার্স্ট, ডার্ক/লাইট মোড ও আপডেট (v26.x)',
         buttonEn: 'Offline Mode, Theme & App Updates',
-        howToBn: 'নেট বন্ধ থাকলেও অ্যাপ সরাসরি লোড হয়ে শেষ সিঙ্ক করা ডেটা দেখায় এবং নেট ফিরলেই অটো সিঙ্ক হয়। লগইন স্ক্রিন থেকেই Light/Dark মোড বদলানো যায়; PWA ব্রাউজার অ্যাপ অটো আপডেট হয় ও Windows .exe পাওয়া যায় রিলিজ পেজে।',
-        howToEn: 'Works offline from cold start and auto-syncs when online. Switch Light/Dark mode from Login or top bar; PWA auto-updates and Windows .exe downloads come from GitHub Releases (v26.x).',
+        howToBn: 'নেট বন্ধ থাকলেও অ্যাপ সরাসরি লোড হয়ে শেষ সিঙ্ক করা ডেটা দেখায় এবং নেট ফিরলেই অটো সিঙ্ক হয়। লগইন স্ক্রিন থেকেই Light/Dark মোড বদলানো যায়; উপরের "APK / EXE" বাটন থেকে সরাসরি সর্বশেষ Android (.apk) ও Windows (.exe) ডাউনলোড করা যায়।',
+        howToEn: 'Works offline from cold start and auto-syncs when online. Switch Light/Dark mode from Login or top bar; download the latest Android (.apk) and Windows (.exe) directly from the header APK / EXE button.',
         benefitBn: 'ইন্টারনেট সমস্যায় ব্যবসা থামবে না এবং সবসময় সর্বশেষ ফিচার ও ভার্সন পাওয়া যাবে।',
         benefitEn: 'Uninterrupted billing during outages and effortless latest-version updates.',
       },

@@ -36,7 +36,6 @@ import {
   SUPPORT_WHATSAPP_HREF,
 } from '../components/HishabDeskLogo';
 import {
-  RELEASES_PAGE_URL,
   triggerApkDownload,
   triggerExeDownload,
 } from '../components/AppInstallCenter';
@@ -2256,58 +2255,35 @@ export function SettingsUsersPage({
             </div>
             <div className="space-y-0.5">
               <div className="font-bold text-slate-900 dark:text-white text-sm">
-                {isSuperAdmin
-                  ? L('মোবাইল অ্যাপ (Android APK / PWA) ও ডেস্কটপ EXE বিল্ড কিট', 'Mobile App (Android APK) & Desktop EXE Builder Kit', 'मोबाइल ऐप और डेस्कटॉप EXE किट', 'موبائل ایپ اور ڈیسک ٹاپ EXE کٹ')
-                  : L('Android মোবাইল অ্যাপ (APK)', 'Android Mobile App (APK)', 'Android मोबाइल ऐप (APK)', 'Android موبائل ایپ (APK)')}
+                {L('Android অ্যাপ (.apk) ও Windows সফটওয়্যার (.exe)', 'Android App (.apk) & Windows Desktop (.exe)', 'Android ऐप (.apk) व Windows (.exe)', 'Android ایپ (.apk) اور Windows (.exe)')}
               </div>
               <p className="text-slate-500">
-                {isSuperAdmin
-                  ? L('সুপার অ্যাডমিনের জন্য APK তৈরি, PWABuilder ও Windows EXE বিল্ড কিট।', 'Admin-only APK tools, PWABuilder & Windows EXE builder kit.', 'एडमिन के लिए APK टूल्स व Windows EXE बिल्ड किट।', 'ایڈمن کے لیے APK ٹولز اور Windows EXE بلڈ کٹ۔')
-                  : L('ফোনে সরাসরি HishabDesk Android APK ডাউনলোড করুন।', 'Download the HishabDesk Android APK directly to your phone.', 'फ़ोन पर सीधे HishabDesk Android APK डाउनलोड करें।', 'فون پر براہ راست HishabDesk Android APK ڈاؤن لوڈ کریں۔')}
+                {L('আপনার মোবাইল বা কম্পিউটারে সরাসরি অফিসিয়াল অ্যাপ ডাউনলোড করুন।', 'Download the official HishabDesk app directly for your phone or PC.', 'अपने मोबाइल या कंप्यूटर पर सीधे ऑफ़िशियल ऐप डाउनलोड करें।', 'اپنے موبائل یا کمپیوٹر پر براہ راست آفیشل ایپ ڈاؤن لوڈ کریں۔')}
               </p>
             </div>
           </div>
-          {isSuperAdmin && onOpenInstallModal ? (
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={onOpenInstallModal}
-              className="min-h-[42px] inline-flex items-center gap-2 px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl whitespace-nowrap"
+              onClick={() => {
+                void triggerApkDownload(() => onOpenInstallModal?.());
+              }}
+              className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl whitespace-nowrap"
             >
               <Download className="w-4 h-4" />
-              <span>{L('অ্যাডমিন অ্যাপ কিট (APK / EXE)', 'Open Admin App Kit', 'एडमिन ऐप किट खोलें', 'ایڈمن ایپ کٹ کھولیں')}</span>
+              <span>{L('Android APK', 'Android APK', 'Android APK', 'Android APK')}</span>
             </button>
-          ) : (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  void triggerApkDownload(() => onOpenInstallModal?.());
-                }}
-                className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-xl whitespace-nowrap"
-              >
-                <Download className="w-4 h-4" />
-                <span>{L('Android APK', 'Android APK', 'Android APK', 'Android APK')}</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void triggerExeDownload(() => onOpenInstallModal?.());
-                }}
-                className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold rounded-xl whitespace-nowrap"
-              >
-                <Download className="w-4 h-4" />
-                <span>{L('Windows EXE', 'Windows EXE', 'Windows EXE', 'Windows EXE')}</span>
-              </button>
-              <a
-                href={RELEASES_PAGE_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[42px] inline-flex items-center gap-1.5 px-3 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold rounded-xl whitespace-nowrap"
-              >
-                <span>{L('রিলিজ পেজ', 'Releases', 'रिलीज़', 'ریلیز')}</span>
-              </a>
-            </div>
-          )}
+            <button
+              type="button"
+              onClick={() => {
+                void triggerExeDownload(() => onOpenInstallModal?.());
+              }}
+              className="min-h-[42px] inline-flex items-center gap-2 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 dark:bg-slate-800 dark:hover:bg-slate-700 text-white font-semibold rounded-xl whitespace-nowrap"
+            >
+              <Download className="w-4 h-4" />
+              <span>{L('Windows EXE', 'Windows EXE', 'Windows EXE', 'Windows EXE')}</span>
+            </button>
+          </div>
         </div>
       )}
 

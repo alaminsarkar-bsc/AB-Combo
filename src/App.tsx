@@ -43,7 +43,6 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AppInstallModal,
-  DIRECT_APK_DOWNLOAD_URL,
   OfflineIndicator,
   PWAInstallButton,
 } from './components/AppInstallCenter';
@@ -2483,31 +2482,17 @@ export default function App() {
                   {L(`হেল্প ডেস্ক & WhatsApp · ${SUPPORT_PHONE_RAW}`, `Help Desk & WhatsApp · ${SUPPORT_PHONE_RAW}`, `सहायता व WhatsApp · ${SUPPORT_PHONE_RAW}`, `سپورٹ اور WhatsApp · ${SUPPORT_PHONE_RAW}`)}
                 </span>
               </button>
-              {isSuperAdmin ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setMobileMenuOpen(false);
-                    setInstallModalOpen(true);
-                  }}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>{L('APK / EXE কিট', 'App Kit', 'ऐप किट', 'ایپ کٹ')}</span>
-                </button>
-              ) : (
-                <a
-                  href={DIRECT_APK_DOWNLOAD_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download="HishabDesk-Android.apk"
-                  onClick={() => setMobileMenuOpen(false)}
-                  className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"
-                >
-                  <Download className="w-4 h-4" />
-                  <span>{L('APK ডাউনলোড', 'Download APK', 'APK डाउनलोड', 'APK ڈاؤن لوڈ')}</span>
-                </a>
-              )}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  setInstallModalOpen(true);
+                }}
+                className="min-h-[44px] inline-flex items-center justify-center gap-2 px-3 py-2 bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800 text-blue-700 dark:text-blue-300 rounded-xl text-xs font-semibold"
+              >
+                <Download className="w-4 h-4" />
+                <span>{L('APK / EXE', 'APK / EXE', 'APK / EXE', 'APK / EXE')}</span>
+              </button>
               <select
                 value={lang}
                 onChange={(e) => setLang(e.target.value as LangCode)}
@@ -2576,7 +2561,6 @@ export default function App() {
             <PWAInstallButton
               lang={lang}
               variant="compact"
-              isSuperAdmin={isSuperAdmin}
               onOpenCenter={() => setInstallModalOpen(true)}
             />
             <button
@@ -3178,7 +3162,6 @@ export default function App() {
         open={installModalOpen}
         onClose={() => setInstallModalOpen(false)}
         lang={lang}
-        isSuperAdmin={isSuperAdmin}
       />
 
       <PublicInfoModal

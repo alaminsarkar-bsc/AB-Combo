@@ -823,10 +823,10 @@ export function PublicInfoModal({
                       <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
                       <span>
                         {L(
-                          'অফলাইন-ফার্স্ট PWA মোবাইল অ্যাপ (অটো আপডেট), লগইন থেকে ডার্ক/লাইট মোড এবং GitHub Releases-এর অটো-ভার্সনড Windows Desktop EXE (v26.x)।',
-                          'Offline-first installable PWA (auto-updates), full Light/Dark mode from Login Screen, and auto-versioned Windows Desktop EXE (v26.x) via GitHub Releases.',
-                          'ऑफ़लाइन-फ़र्स्ट PWA मोबाइल ऐप (ऑटो अपडेट), लॉगिन से लाइट/डार्क मोड और ऑटो-वर्ज़न्ड Windows Desktop EXE (v26.x)।',
-                          'آف لائن فرسٹ PWA موبائل ایپ (آٹو اپ ڈیٹس)، لاگ ان سے لائٹ/ڈارک موڈ اور آٹو ورژنڈ Windows Desktop EXE (v26.x)۔'
+                          'অফলাইন-ফার্স্ট মোবাইল অ্যাপ (Android APK), লগইন থেকে ডার্ক/লাইট মোড এবং সরাসরি Windows Desktop EXE ডাউনলোড সুবিধা।',
+                          'Offline-first Android APK, full Light/Dark mode from Login Screen, and direct Windows Desktop EXE installer downloads.',
+                          'ऑफ़लाइन-फ़र्स्ट Android APK, लॉगिन से लाइट/डार्क मोड और सीधा Windows Desktop EXE डाउनलोड।',
+                          'آف لائن فرسٹ Android APK، لاگ ان سے لائٹ/ڈارک موڈ اور براہ راست Windows Desktop EXE ڈاؤن لوڈ۔'
                         )}
                       </span>
                     </li>

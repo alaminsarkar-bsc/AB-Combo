@@ -9,7 +9,9 @@ import {
   FilePlus2,
   HardDrive,
   RefreshCw,
+  RotateCcw,
   Trash2,
+  Upload,
   X,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -22,6 +24,7 @@ import {
   deleteDriveBackupFile,
   downloadDriveBackupFile,
   DriveAuthExpiredError,
+  fetchDriveBackupContent,
   findExistingShopBackup,
   listDriveBackups,
   uploadShopBackupToDrive,
@@ -32,6 +35,12 @@ import {
   mergeAndDownloadShopBackupJson,
   type BackupFallbackSnapshot,
 } from '../services/erpService';
+import {
+  inspectBackupPayload,
+  restoreShopBackupToFirestore,
+  type BackupPreviewInfo,
+  type RestoreProgress,
+} from '../services/restoreService';
 import { makeL } from '../i18n';
 import {
   formatLastBackupTime,
@@ -82,6 +91,7 @@ export function BackupCenterModal({
 }: BackupCenterModalProps) {
   const L = makeL(lang);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const restoreFileInputRef = useRef<HTMLInputElement | null>(null);
 
   // Google Drive State
   const [connected, setConnected] = useState<boolean>(Boolean(getGoogleAccessToken()));
@@ -94,8 +104,19 @@ export function BackupCenterModal({
   const [confirmMergeFile, setConfirmMergeFile] = useState<DriveBackupFile | null>(null);
   const [confirmDeleteFile, setConfirmDeleteFile] = useState<DriveBackupFile | null>(null);
 
+  // Restore State (Google Drive or Local JSON)
+  const [pendingRestore, setPendingRestore] = useState<{
+    source: 'drive' | 'local';
+    fileName: string;
+    preview: BackupPreviewInfo;
+    data: Record<string, unknown>;
+  } | null>(null);
+  const [restoreSettingsToo, setRestoreSettingsToo] = useState(false);
+  const [restoring, setRestoring] = useState(false);
+  const [restoreProgress, setRestoreProgress] = useState<RestoreProgress | null>(null);
+
   // Local / Fallback JSON State
-  const [localBusy, setLocalBusy] = useState<'download' | 'merge' | 'sync' | null>(null);
+  const [localBusy, setLocalBusy] = useState<'download' | 'merge' | 'sync' | 'restore' | null>(null);
   const [copiedJson, setCopiedJson] = useState(false);
   const [readyFile, setReadyFile] = useState<ReadyBackupDownload | null>(null);
 
@@ -133,6 +154,9 @@ export function BackupCenterModal({
     setErrorMsg('');
     setConfirmMergeFile(null);
     setConfirmDeleteFile(null);
+    setPendingRestore(null);
+    setRestoreSettingsToo(false);
+    setRestoreProgress(null);
     setCopiedJson(false);
     setDailyEnabled(getDailyBackupEnabled(orgId));
     setLastBackupAt(getLastDriveBackupAt(orgId));
@@ -335,6 +359,147 @@ export function BackupCenterModal({
       );
     } finally {
       setBusyFileId(null);
+    }
+  };
+
+  const handlePrepareDriveRestore = async (file: DriveBackupFile) => {
+    setBusyFileId(file.id);
+    setErrorMsg('');
+    setStatusMsg('');
+    setConfirmMergeFile(null);
+    setConfirmDeleteFile(null);
+    try {
+      let token = getGoogleAccessToken();
+      if (!token) {
+        token = await ensureToken(false);
+      }
+      let data: Record<string, unknown>;
+      try {
+        data = await fetchDriveBackupContent(token, file.id);
+      } catch (err) {
+        if (err instanceof DriveAuthExpiredError) {
+          token = await ensureToken(true);
+          data = await fetchDriveBackupContent(token, file.id);
+        } else {
+          throw err;
+        }
+      }
+      const preview = inspectBackupPayload(data);
+      setRestoreSettingsToo(false);
+      setPendingRestore({
+        source: 'drive',
+        fileName: file.name,
+        preview,
+        data,
+      });
+    } catch (err) {
+      if (err instanceof DriveAuthExpiredError) {
+        clearGoogleAccessToken();
+        setConnected(false);
+      }
+      setErrorMsg(
+        formatDriveError(
+          err,
+          'Google Drive ব্যাকআপ ফাইলটি পড়া যায়নি।',
+          'Could not read the selected Google Drive backup file.'
+        )
+      );
+    } finally {
+      setBusyFileId(null);
+    }
+  };
+
+  const handleSelectLocalRestoreFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setLocalBusy('restore');
+    setErrorMsg('');
+    setStatusMsg('');
+    setConfirmMergeFile(null);
+    setConfirmDeleteFile(null);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text) as unknown;
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        throw new Error('Selected file is not a valid HishabDesk JSON backup.');
+      }
+      const data = parsed as Record<string, unknown>;
+      const preview = inspectBackupPayload(data);
+      setRestoreSettingsToo(false);
+      setPendingRestore({
+        source: 'local',
+        fileName: file.name,
+        preview,
+        data,
+      });
+    } catch (err) {
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L(
+            'নির্বাচিত JSON ব্যাকআপ ফাইলটি সঠিক নয়।',
+            'Selected file is not a valid HishabDesk backup JSON.',
+            'चुनी गई फ़ाइल मान्य HishabDesk बैकअप नहीं है।',
+            'منتخب فائل درست HishabDesk بیک اپ نہیں ہے۔'
+          )
+        )
+      );
+    } finally {
+      setLocalBusy(null);
+    }
+  };
+
+  const handleExecuteRestore = async () => {
+    if (!pendingRestore || restoring) return;
+    setRestoring(true);
+    setErrorMsg('');
+    setStatusMsg('');
+    setRestoreProgress({ collectionName: '', processed: 0, total: pendingRestore.preview.totalRecords });
+    try {
+      const result = await restoreShopBackupToFirestore({
+        orgId,
+        backupData: pendingRestore.data,
+        restoreSettings: restoreSettingsToo,
+        onProgress: (prog) => setRestoreProgress(prog),
+      });
+      await onRefreshSync().catch(() => {});
+      const sourceName = pendingRestore.fileName;
+      setPendingRestore(null);
+      setRestoreProgress(null);
+      const partialNote =
+        result.failedCollections.length > 0
+          ? L(
+              ` (কিছু রেকর্ড স্কিপ: ${result.skippedCount})`,
+              ` (${result.skippedCount} skipped)`,
+              ` (${result.skippedCount} स्किप)`,
+              ` (${result.skippedCount} سکپ)`
+            )
+          : '';
+      setStatusMsg(
+        L(
+          `"${sourceName}" থেকে রিস্টোর সম্পন্ন! নতুন ${result.createdCount}টি যোগ ও ${result.updatedCount}টি আপডেট হয়েছে${result.settingsRestored ? ' (সেটিংস সহ)' : ''}${partialNote}।`,
+          `Restored from "${sourceName}"! Added ${result.createdCount} & updated ${result.updatedCount} record(s)${result.settingsRestored ? ' (including settings)' : ''}${partialNote}.`,
+          `"${sourceName}" से रीस्टोर पूरा! ${result.createdCount} नए और ${result.updatedCount} अपडेट हुए${partialNote}।`,
+          `"${sourceName}" سے بحالی مکمل! ${result.createdCount} نئے اور ${result.updatedCount} اپ ڈیٹ ہوئے${partialNote}۔`
+        )
+      );
+    } catch (err) {
+      setErrorMsg(
+        formatUserError(
+          err,
+          lang,
+          L(
+            'ব্যাকআপ রিস্টোর করা যায়নি। ইন্টারনেট চেক করে আবার চেষ্টা করুন।',
+            'Backup restore failed. Please check your connection and try again.',
+            'बैकअप रीस्टोर विफल रहा।',
+            'بیک اپ بحال نہیں ہو سکا۔'
+          )
+        )
+      );
+    } finally {
+      setRestoring(false);
     }
   };
 
@@ -638,14 +803,14 @@ export function BackupCenterModal({
             </div>
           </div>
 
-          {/* Local Master JSON & Merge Section */}
+          {/* Local Master JSON, Merge & Restore Section */}
           <div className="p-3.5 rounded-xl border border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2.5">
             <div className="text-[11px] text-slate-600 dark:text-slate-400">
               {L(
-                'অথবা ডিভাইসে মাস্টার JSON ফাইল ডাউনলোড / আগের ফাইলের সাথে মার্জ করুন:',
-                'Or export / merge locally as a Master JSON file:',
-                'या डिवाइस में मास्टर JSON फ़ाइल डाउनलोड / मर्ज करें:',
-                'یا ڈیوائس پر ماسٹر JSON فائل ڈاؤن لوڈ / مرج کریں:'
+                'অথবা ডিভাইসে মাস্টার JSON ফাইল ডাউনলোড, মার্জ বা রিস্টোর করুন:',
+                'Or export, merge, or restore from a local JSON backup:',
+                'या डिवाइस में JSON बैकअप डाउनलोड, मर्ज या रीस्टोर करें:',
+                'یا ڈیوائس پر JSON بیک اپ ڈاؤن لوڈ، مرج یا بحال کریں:'
               )}
             </div>
             <input
@@ -655,11 +820,18 @@ export function BackupCenterModal({
               onChange={handleMergePreviousLocalFile}
               className="hidden"
             />
+            <input
+              ref={restoreFileInputRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleSelectLocalRestoreFile}
+              className="hidden"
+            />
             <div className="flex flex-wrap items-center gap-2">
               <button
                 type="button"
                 onClick={handleFreshLocalDownload}
-                disabled={localBusy !== null || uploadingDrive}
+                disabled={localBusy !== null || uploadingDrive || restoring}
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 font-semibold rounded-lg disabled:opacity-50"
               >
                 <Download className="w-3.5 h-3.5" />
@@ -672,7 +844,7 @@ export function BackupCenterModal({
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
-                disabled={localBusy !== null || uploadingDrive}
+                disabled={localBusy !== null || uploadingDrive || restoring}
                 className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-slate-900 dark:bg-slate-800 hover:bg-slate-800 text-white font-semibold rounded-lg disabled:opacity-50"
               >
                 <FilePlus2 className="w-3.5 h-3.5" />
@@ -680,6 +852,19 @@ export function BackupCenterModal({
                   {localBusy === 'merge'
                     ? '...'
                     : L('আগের JSON মার্জ', 'Merge JSON File', 'JSON फ़ाइल मर्ज', 'JSON فائل مرج')}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => restoreFileInputRef.current?.click()}
+                disabled={localBusy !== null || uploadingDrive || restoring}
+                className="min-h-[38px] inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg disabled:opacity-50"
+              >
+                <Upload className="w-3.5 h-3.5" />
+                <span>
+                  {localBusy === 'restore'
+                    ? '...'
+                    : L('JSON থেকে রিস্টোর', 'Restore JSON', 'JSON रीस्टोर', 'JSON بحال کریں')}
                 </span>
               </button>
             </div>
@@ -830,6 +1015,133 @@ export function BackupCenterModal({
             </div>
           )}
 
+          {/* Explicit Safe Restore Preview & Progress Card */}
+          {pendingRestore && (
+            <div className="p-4 rounded-xl bg-emerald-50 dark:bg-emerald-950/35 border border-emerald-300 dark:border-emerald-800 space-y-3">
+              <div className="flex items-start gap-2.5 text-emerald-950 dark:text-emerald-100">
+                <RotateCcw className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                <div className="min-w-0 flex-1 space-y-1.5">
+                  <div className="font-bold">
+                    {L(
+                      'ব্যাকআপ থেকে ডাটা রিস্টোর নিশ্চিত করুন (Safe Merge)',
+                      'Confirm Backup Restore (Safe Merge)',
+                      'बैकअप रीस्टोर की पुष्टि करें (Safe Merge)',
+                      'بیک اپ بحالی کی تصدیق کریں (Safe Merge)'
+                    )}
+                  </div>
+                  <div className="text-[11px] font-mono text-emerald-800 dark:text-emerald-200 break-all">
+                    {pendingRestore.source === 'drive' ? 'Google Drive: ' : 'File: '}
+                    {pendingRestore.fileName}
+                    {pendingRestore.preview.exportedAt
+                      ? ` · ${new Date(pendingRestore.preview.exportedAt).toLocaleString('en-GB')}`
+                      : ''}
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 pt-1 text-[11px]">
+                    <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-200/80 dark:border-emerald-900 px-2.5 py-1.5">
+                      <span className="text-slate-500 block">{L('মোট রেকর্ড', 'Total', 'कुल', 'کل')}</span>
+                      <span className="font-bold font-mono text-slate-900 dark:text-white">
+                        {pendingRestore.preview.totalRecords}
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-200/80 dark:border-emerald-900 px-2.5 py-1.5">
+                      <span className="text-slate-500 block">{L('পণ্য (SKU)', 'Products', 'उत्पाद', 'مصنوعات')}</span>
+                      <span className="font-bold font-mono text-slate-900 dark:text-white">
+                        {pendingRestore.preview.counts.products || 0}
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-200/80 dark:border-emerald-900 px-2.5 py-1.5">
+                      <span className="text-slate-500 block">{L('বিক্রয় মেমো', 'Sales', 'बिक्री', 'فروخت')}</span>
+                      <span className="font-bold font-mono text-slate-900 dark:text-white">
+                        {pendingRestore.preview.counts.sales || 0}
+                      </span>
+                    </div>
+                    <div className="rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-200/80 dark:border-emerald-900 px-2.5 py-1.5">
+                      <span className="text-slate-500 block">{L('ডিলার/কাস্টমার', 'Dealers', 'डीलर', 'ڈیلرز')}</span>
+                      <span className="font-bold font-mono text-slate-900 dark:text-white">
+                        {pendingRestore.preview.counts.dealers || 0}
+                      </span>
+                    </div>
+                  </div>
+                  <p className="text-[11px] text-emerald-800 dark:text-emerald-200 leading-relaxed pt-0.5">
+                    {L(
+                      'নিরাপদ মার্জ মোড: আপনার বর্তমান নতুন কোনো ডাটা মুছে যাবে না—শুধু ব্যাকআপের রেকর্ডগুলো ফিরিয়ে আনা বা আপডেট করা হবে।',
+                      'Safe Merge Mode: Existing newer records will NOT be deleted—backup records will be safely added or updated.',
+                      'सुरक्षित मर्ज मोड: आपका नया डेटा नहीं मिटेगा, केवल बैकअप रिकॉर्ड वापस आएंगे।',
+                      'محفوظ مرج موڈ: موجودہ نیا ڈیٹا حذف نہیں ہوگا، صرف بیک اپ ریکارڈز واپس آئیں گے۔'
+                    )}
+                  </p>
+                  {pendingRestore.preview.hasSettings && (
+                    <label className="inline-flex items-center gap-2 pt-1 cursor-pointer text-[11px] font-medium text-emerald-900 dark:text-emerald-100">
+                      <input
+                        type="checkbox"
+                        checked={restoreSettingsToo}
+                        disabled={restoring}
+                        onChange={(e) => setRestoreSettingsToo(e.target.checked)}
+                        className="rounded border-emerald-400 text-emerald-600 focus:ring-emerald-500"
+                      />
+                      <span>
+                        {L(
+                          'ব্যাকআপ থেকে দোকানের সেটিংসও রিস্টোর করুন (দোকানের নাম/মেমো ফরম্যাট)',
+                          'Also restore store settings (shop name, invoice format, etc.)',
+                          'दुकान की सेटिंग्स भी रीस्टोर करें',
+                          'دکان کی سیٹنگز بھی بحال کریں'
+                        )}
+                      </span>
+                    </label>
+                  )}
+                  {restoring && restoreProgress && (
+                    <div className="pt-2 space-y-1">
+                      <div className="flex justify-between text-[11px] font-mono text-emerald-800 dark:text-emerald-200">
+                        <span>{restoreProgress.collectionName || L('প্রস্তুত হচ্ছে...', 'Preparing...')}</span>
+                        <span>
+                          {restoreProgress.processed}/{restoreProgress.total}
+                        </span>
+                      </div>
+                      <div className="h-2 w-full rounded-full bg-emerald-200/70 dark:bg-emerald-900 overflow-hidden">
+                        <div
+                          className="h-full bg-emerald-600 transition-all duration-200"
+                          style={{
+                            width: `${
+                              restoreProgress.total > 0
+                                ? Math.min(100, Math.round((restoreProgress.processed / restoreProgress.total) * 100))
+                                : 10
+                            }%`,
+                          }}
+                        />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPendingRestore(null);
+                    setRestoreProgress(null);
+                  }}
+                  disabled={restoring}
+                  className="px-3.5 py-1.5 border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 rounded-lg font-medium disabled:opacity-50"
+                >
+                  {L('বাতিল', 'Cancel', 'रद्द करें', 'منسوخ')}
+                </button>
+                <button
+                  type="button"
+                  onClick={handleExecuteRestore}
+                  disabled={restoring}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold disabled:opacity-50"
+                >
+                  <RotateCcw className={`w-3.5 h-3.5 ${restoring ? 'animate-spin' : ''}`} />
+                  <span>
+                    {restoring
+                      ? L('রিস্টোর হচ্ছে...', 'Restoring...', 'रीस्टोर हो रहा है...', 'بحال ہو رہا ہے...')
+                      : L('হ্যাঁ, এখনই রিস্টোর করুন', 'Restore Now', 'अभी रीस्टोर करें', 'ابھی بحال کریں')}
+                  </span>
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* Stored Google Drive Backups List */}
           <div className="border border-slate-200 dark:border-slate-800 rounded-xl overflow-hidden">
             <div className="px-4 py-3 bg-slate-50 dark:bg-slate-950/60 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
@@ -901,8 +1213,18 @@ export function BackupCenterModal({
                     <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         type="button"
+                        onClick={() => handlePrepareDriveRestore(f)}
+                        disabled={busyFileId === f.id || restoring}
+                        className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold disabled:opacity-50"
+                        title={L('এই ব্যাকআপ থেকে রিস্টোর করুন', 'Restore from this backup')}
+                      >
+                        <RotateCcw className="w-3 h-3" />
+                        <span>{L('রিস্টোর', 'Restore', 'रीस्टोर', 'بحال')}</span>
+                      </button>
+                      <button
+                        type="button"
                         onClick={() => handleDownloadDriveFile(f)}
-                        disabled={busyFileId === f.id}
+                        disabled={busyFileId === f.id || restoring}
                         className="inline-flex items-center gap-1 px-2.5 py-1 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 font-medium"
                       >
                         <Download className="w-3 h-3" />

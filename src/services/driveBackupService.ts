@@ -446,6 +446,25 @@ export async function downloadDriveBackupFile(
   window.setTimeout(() => URL.revokeObjectURL(url), 15000);
 }
 
+export async function fetchDriveBackupContent(
+  accessToken: string,
+  fileId: string
+): Promise<Record<string, unknown>> {
+  const res = await driveFetch(
+    `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?alt=media`,
+    accessToken
+  );
+  const text = await res.text();
+  if (!text.trim()) {
+    throw new Error('The selected Google Drive backup file is empty.');
+  }
+  const parsed = JSON.parse(text) as unknown;
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Invalid JSON structure inside the selected backup file.');
+  }
+  return parsed as Record<string, unknown>;
+}
+
 export async function deleteDriveBackupFile(accessToken: string, fileId: string): Promise<void> {
   await driveFetch(
     `https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}`,

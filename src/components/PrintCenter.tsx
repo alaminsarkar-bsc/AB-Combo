@@ -26,7 +26,7 @@ import { useBackHandler } from '../hooks/useMobileBack';
 import { BarcodeSvg } from './BarcodeTools';
 import { DigitalMemoVerifyView } from './DigitalMemoVerifyView';
 
-export type PrintFormat = 'a4' | 'a5' | 'thermal' | 'thermal58' | 'courier' | 'challan';
+export type PrintFormat = 'a4' | 'a5' | 'thermal' | 'thermal58' | 'courier' | 'challan' | 'kisti';
 
 const PAGE_CSS_BY_FORMAT: Record<PrintFormat, string> = {
   a4: '@media print { @page { size: A4 portrait; margin: 8mm; } }',
@@ -35,6 +35,7 @@ const PAGE_CSS_BY_FORMAT: Record<PrintFormat, string> = {
   thermal58: '@media print { @page { size: 58mm auto; margin: 1.5mm; } }',
   courier: '@media print { @page { size: 100mm 150mm; margin: 3mm; } }',
   challan: '@media print { @page { size: A4 portrait; margin: 8mm; } }',
+  kisti: '@media print { @page { size: A4 portrait; margin: 8mm; } }',
 };
 
 interface PrintMemoModalProps {
@@ -177,6 +178,20 @@ export function PrintMemoModal({
             <Truck className="w-3.5 h-3.5" />
             Delivery Challan
           </button>
+          {sale.installmentPlan && sale.installmentPlan.rows.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setFormat('kisti')}
+              className={`px-2.5 py-1.5 text-xs font-medium rounded-md transition-colors whitespace-nowrap shrink-0 flex items-center gap-1.5 ${
+                format === 'kisti'
+                  ? 'bg-white dark:bg-slate-950 text-slate-900 dark:text-white shadow-xs'
+                  : 'text-slate-600 dark:text-slate-300'
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5 text-blue-600" />
+              Kisti Card / EMI
+            </button>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -343,6 +358,196 @@ export function PrintMemoModal({
           </div>
         )}
       </div>
+
+      {/* Printable Surface: Formal EMI Agreement & Kisti Card */}
+      {format === 'kisti' && sale.installmentPlan && sale.installmentPlan.rows.length > 0 && (
+        <div className="print-sheet print-a4 max-w-[210mm] p-6 space-y-4 text-xs bg-white text-slate-900 mx-auto border border-slate-400 print:border-none rounded-lg print:rounded-none">
+          {/* Header */}
+          <div className="flex items-start justify-between gap-6 border-b-2 border-slate-900 pb-3">
+            <div className="space-y-0.5">
+              <h1 className="text-xl font-bold tracking-tight text-slate-900">{settings.shopName}</h1>
+              {settings.shopNameBn && (
+                <p className="text-sm font-semibold text-slate-700">{settings.shopNameBn}</p>
+              )}
+              <p className="text-[11px] text-slate-700 max-w-md">{settings.address}</p>
+              <p className="text-[11px] font-mono text-slate-800">
+                Hotline: {settings.phone}
+                {settings.tradeLicense ? ` · Trade License: ${settings.tradeLicense}` : ''}
+              </p>
+            </div>
+            <div className="text-right space-y-1 shrink-0">
+              <div className="inline-block px-3 py-1 bg-slate-900 text-white font-bold uppercase tracking-wider text-[11px]">
+                EMI AGREEMENT &amp; KISTI CARD
+              </div>
+              <p className="text-[11px] font-semibold text-slate-800">কিস্তি চুক্তিপত্র ও পরিশোধ কার্ড</p>
+              <p className="font-mono text-xs font-bold">Memo / ID: {sale.memoNo}</p>
+              {sale.installmentPlan.agreementRef && (
+                <p className="font-mono text-[10px] text-slate-700">
+                  Cheque / Contract Ref: <strong>{sale.installmentPlan.agreementRef}</strong>
+                </p>
+              )}
+              <p className="text-[10px] text-slate-600">{formatDateTime(sale.createdAt)}</p>
+            </div>
+          </div>
+
+          {/* Buyer & Guarantor KYC Grid */}
+          <div className="grid grid-cols-2 gap-3 text-[11px]">
+            <div className="border border-slate-300 rounded p-2.5 space-y-0.5">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                Customer / Buyer (ক্রেতার তথ্য)
+              </p>
+              <p className="font-bold text-slate-900">{sale.customerShop || sale.customerName}</p>
+              {sale.customerShop && <p>Name: {sale.customerName}</p>}
+              <p className="font-mono">Phone: {sale.customerPhone || '—'}</p>
+              {sale.installmentPlan.customerNid && (
+                <p className="font-mono">NID / ID: <strong>{sale.installmentPlan.customerNid}</strong></p>
+              )}
+              <p>Address: {sale.installmentPlan.customerAddress || sale.district || '—'}</p>
+            </div>
+            <div className="border border-slate-300 rounded p-2.5 space-y-0.5">
+              <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                Guarantor (জামিনদারের তথ্য)
+              </p>
+              <p className="font-bold text-slate-900">{sale.installmentPlan.guarantorName || '—'}</p>
+              <p className="font-mono">Phone: {sale.installmentPlan.guarantorPhone || '—'}</p>
+              {sale.installmentPlan.guarantorRelation && (
+                <p>Relation: {sale.installmentPlan.guarantorRelation}</p>
+              )}
+              {sale.installmentPlan.guarantorNid && (
+                <p className="font-mono">NID / ID: <strong>{sale.installmentPlan.guarantorNid}</strong></p>
+              )}
+            </div>
+          </div>
+
+          {/* Product Summary & Financial Terms */}
+          <div className="grid grid-cols-12 gap-3 text-[10px]">
+            <div className="col-span-7 border border-slate-300 rounded overflow-hidden">
+              <div className="bg-slate-100 px-2.5 py-1 font-bold border-b border-slate-300">
+                Product / Item Details (পণ্য বিবরণ)
+              </div>
+              <table className="w-full text-left">
+                <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                  <tr>
+                    <th className="px-2 py-1">Item / Model</th>
+                    <th className="px-2 py-1">Serial / IMEI</th>
+                    <th className="px-2 py-1 text-center">Qty</th>
+                    <th className="px-2 py-1 text-right">Total</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-200">
+                  {sale.items.map((it, idx) => (
+                    <tr key={`${it.productId}_${idx}`}>
+                      <td className="px-2 py-1 font-medium">{it.brand} {it.modelName}</td>
+                      <td className="px-2 py-1 font-mono text-[9px]">{it.serialNo || '—'}</td>
+                      <td className="px-2 py-1 text-center font-mono">{it.qty}</td>
+                      <td className="px-2 py-1 text-right font-mono">{formatBdt(it.lineTotal)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <div className="col-span-5 border border-slate-300 rounded overflow-hidden font-mono">
+              <div className="bg-slate-100 px-2.5 py-1 font-sans font-bold border-b border-slate-300">
+                EMI Terms Summary (হিসাব সারসংক্ষেপ)
+              </div>
+              <div className="p-2 space-y-1">
+                <div className="flex justify-between">
+                  <span className="font-sans">Total Value:</span>
+                  <span>{formatBdt(sale.grandTotal - sale.installmentPlan.serviceChargeAmount)}</span>
+                </div>
+                <div className="flex justify-between text-emerald-700">
+                  <span className="font-sans">Down Payment:</span>
+                  <span>{formatBdt(Math.max(0, sale.grandTotal - sale.installmentPlan.totalPayableDue))}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="font-sans">Financed Principal:</span>
+                  <span>{formatBdt(sale.installmentPlan.principalDue)}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="font-sans">
+                    Charge ({sale.installmentPlan.calcMode === 'reducing' ? 'Reducing EMI' : sale.installmentPlan.calcMode === 'fixed_fee' ? 'Fixed Fee' : sale.installmentPlan.calcMode === 'zero' ? '0%' : 'Flat'}):
+                  </span>
+                  <span>+{formatBdt(sale.installmentPlan.serviceChargeAmount)}</span>
+                </div>
+                <div className="flex justify-between font-bold border-t border-slate-300 pt-1">
+                  <span className="font-sans">Total Kisti Payable:</span>
+                  <span>{formatBdt(sale.installmentPlan.totalPayableDue)}</span>
+                </div>
+                <div className="flex justify-between font-bold text-slate-900">
+                  <span className="font-sans">Plan:</span>
+                  <span>{sale.installmentPlan.rows.length}× {sale.installmentPlan.frequency}</span>
+                </div>
+                {(sale.installmentPlan.graceDays || 0) > 0 || (sale.installmentPlan.lateFeeAmount || 0) > 0 ? (
+                  <div className="text-[9px] text-slate-600 pt-0.5 font-sans">
+                    Grace: {sale.installmentPlan.graceDays || 0} days · Late Fee: {formatBdt(sale.installmentPlan.lateFeeAmount || 0)}
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          </div>
+
+          {/* Kisti Collection Card Table with Signature Column */}
+          <div className="border border-slate-400 rounded overflow-hidden text-[10px]">
+            <div className="bg-slate-900 text-white px-3 py-1.5 font-bold flex justify-between">
+              <span>Installment Collection Ledger (কিস্তি আদায় সূচি)</span>
+              <span className="font-mono">Remaining Balance: {formatBdt(sale.dueAmount)}</span>
+            </div>
+            <table className="w-full text-left font-mono">
+              <thead className="bg-slate-100 border-b border-slate-300 text-slate-700">
+                <tr>
+                  <th className="px-2 py-1.5 w-8">#</th>
+                  <th className="px-2 py-1.5">Due Date</th>
+                  <th className="px-2 py-1.5 text-right">Due Amount</th>
+                  <th className="px-2 py-1.5 text-right">Paid Amount</th>
+                  <th className="px-2 py-1.5 text-center">Paid Date</th>
+                  <th className="px-2 py-1.5 text-center">Method</th>
+                  <th className="px-2 py-1.5 text-center">Collector Sign</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-300">
+                {sale.installmentPlan.rows.map((r) => {
+                  const isPaid = r.amount - r.paidAmount <= 0.01;
+                  return (
+                    <tr key={r.no} className={isPaid ? 'bg-emerald-50/40' : ''}>
+                      <td className="px-2 py-2 font-bold">{r.no}</td>
+                      <td className="px-2 py-2">{r.dueDate}</td>
+                      <td className="px-2 py-2 text-right font-semibold">{formatBdt(r.amount)}</td>
+                      <td className="px-2 py-2 text-right text-emerald-700">
+                        {r.paidAmount > 0 ? formatBdt(r.paidAmount) : '__________'}
+                      </td>
+                      <td className="px-2 py-2 text-center">{r.paidDate || '__________'}</td>
+                      <td className="px-2 py-2 text-center font-sans text-[9px]">
+                        {r.paymentMethod || '—'}
+                      </td>
+                      <td className="px-2 py-2 text-center text-slate-400">
+                        {isPaid ? 'PAID ✓' : '__________'}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Terms & 3 Signature Blocks */}
+          <div className="print-avoid-break space-y-2 pt-1">
+            <p className="text-[9px] text-slate-600 leading-relaxed border border-slate-200 bg-slate-50 rounded p-2">
+              <strong>শর্তাবলী / Terms:</strong> ক্রেতা নির্ধারিত তারিখের মধ্যে প্রতিটি কিস্তি পরিশোধে অঙ্গীকারাবদ্ধ। গ্রেস পিরিয়ড অতিক্রম করলে শর্তানুযায়ী লেট-ফি প্রযোজ্য হতে পারে। সম্পূর্ণ মূল্য পরিশোধ না হওয়া পর্যন্ত পণ্যের মালিকানা বিক্রেতা প্রতিষ্ঠানের কাছে সংরক্ষিত থাকবে। {settings.warrantyNotice || ''}
+            </p>
+            <div className="pt-8 grid grid-cols-3 gap-6 text-center text-[10px]">
+              <div className="border-t border-slate-500 pt-1 font-semibold">
+                Customer Signature<br />(ক্রেতার স্বাক্ষর)
+              </div>
+              <div className="border-t border-slate-500 pt-1 font-semibold">
+                Guarantor Signature<br />(জামিনদারের স্বাক্ষর)
+              </div>
+              <div className="border-t border-slate-500 pt-1 font-semibold">
+                Authorized Officer<br />(কর্তৃপক্ষের স্বাক্ষর)
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Printable Surface: A4 & A5 Wholesale / Retail Memo */}
       {(format === 'a4' || format === 'a5') && (

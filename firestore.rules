@@ -447,17 +447,25 @@ service cloud.firestore {
         && (!('installmentPlan' in data) || (
           data.installmentPlan is map
           && data.installmentPlan.keys().hasAll(['frequency', 'count', 'startDate', 'serviceChargePct', 'serviceChargeAmount', 'principalDue', 'totalPayableDue', 'rows'])
-          && data.installmentPlan.keys().hasOnly(['frequency', 'count', 'startDate', 'serviceChargePct', 'serviceChargeAmount', 'principalDue', 'totalPayableDue', 'guarantorName', 'guarantorPhone', 'customerNid', 'rows'])
+          && data.installmentPlan.keys().hasOnly(['frequency', 'calcMode', 'count', 'startDate', 'serviceChargePct', 'serviceChargeAmount', 'fixedFeeAmount', 'graceDays', 'lateFeeAmount', 'principalDue', 'totalPayableDue', 'agreementRef', 'customerNid', 'customerAddress', 'guarantorName', 'guarantorPhone', 'guarantorRelation', 'guarantorNid', 'rows'])
           && data.installmentPlan.frequency in ['weekly', 'biweekly', 'monthly']
+          && (!('calcMode' in data.installmentPlan) || data.installmentPlan.calcMode in ['zero', 'flat', 'reducing', 'fixed_fee'])
           && data.installmentPlan.count is int && data.installmentPlan.count >= 1 && data.installmentPlan.count <= 36
           && data.installmentPlan.startDate is string && data.installmentPlan.startDate.matches('^\\d{4}-\\d{2}-\\d{2}$')
           && data.installmentPlan.serviceChargePct is number && data.installmentPlan.serviceChargePct >= 0 && data.installmentPlan.serviceChargePct <= 100
           && data.installmentPlan.serviceChargeAmount is number && data.installmentPlan.serviceChargeAmount >= 0
+          && (!('fixedFeeAmount' in data.installmentPlan) || (data.installmentPlan.fixedFeeAmount is number && data.installmentPlan.fixedFeeAmount >= 0))
+          && (!('graceDays' in data.installmentPlan) || (data.installmentPlan.graceDays is int && data.installmentPlan.graceDays >= 0 && data.installmentPlan.graceDays <= 90))
+          && (!('lateFeeAmount' in data.installmentPlan) || (data.installmentPlan.lateFeeAmount is number && data.installmentPlan.lateFeeAmount >= 0))
           && data.installmentPlan.principalDue is number && data.installmentPlan.principalDue >= 0
           && data.installmentPlan.totalPayableDue is number && data.installmentPlan.totalPayableDue >= 0
+          && (!('agreementRef' in data.installmentPlan) || (data.installmentPlan.agreementRef is string && data.installmentPlan.agreementRef.size() <= 60))
+          && (!('customerNid' in data.installmentPlan) || (data.installmentPlan.customerNid is string && data.installmentPlan.customerNid.size() <= 40))
+          && (!('customerAddress' in data.installmentPlan) || (data.installmentPlan.customerAddress is string && data.installmentPlan.customerAddress.size() <= 200))
           && (!('guarantorName' in data.installmentPlan) || (data.installmentPlan.guarantorName is string && data.installmentPlan.guarantorName.size() <= 100))
           && (!('guarantorPhone' in data.installmentPlan) || (data.installmentPlan.guarantorPhone is string && data.installmentPlan.guarantorPhone.size() <= 30))
-          && (!('customerNid' in data.installmentPlan) || (data.installmentPlan.customerNid is string && data.installmentPlan.customerNid.size() <= 40))
+          && (!('guarantorRelation' in data.installmentPlan) || (data.installmentPlan.guarantorRelation is string && data.installmentPlan.guarantorRelation.size() <= 40))
+          && (!('guarantorNid' in data.installmentPlan) || (data.installmentPlan.guarantorNid is string && data.installmentPlan.guarantorNid.size() <= 40))
           && data.installmentPlan.rows is list && data.installmentPlan.rows.size() >= 1 && data.installmentPlan.rows.size() <= 36 && data.installmentPlan.rows[0] is map
         ))
         && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))

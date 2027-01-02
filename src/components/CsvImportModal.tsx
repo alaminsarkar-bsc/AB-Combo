@@ -217,11 +217,11 @@ export function CsvImportModal<T extends Record<string, unknown>>({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto no-print">
-      <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-4xl overflow-hidden my-8 shadow-xl max-h-[92vh] flex flex-col">
-        <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
+    <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[env(safe-area-inset-top,0px)] sm:pt-4 overflow-hidden no-print">
+      <div className="bg-white dark:bg-slate-900 border-0 sm:border border-slate-200 dark:border-slate-800 rounded-none sm:rounded-xl w-full max-w-4xl h-full max-h-full sm:h-auto sm:max-h-[92dvh] flex flex-col overflow-hidden shadow-xl">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
           <div className="min-w-0">
-            <h3 className="text-base font-semibold text-slate-900 dark:text-white truncate">
+            <h3 className="text-sm sm:text-base font-semibold text-slate-900 dark:text-white truncate">
               {title}
             </h3>
             {subtitle && (
@@ -231,13 +231,14 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           <button
             type="button"
             onClick={handleClose}
-            className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+            className="p-2 -me-1 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+            aria-label="Close"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+        <div className="p-4 sm:p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto overscroll-contain">
           {/* Step 1: Sample template download */}
           <div className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
             <div className="min-w-0 flex-1">
@@ -403,7 +404,7 @@ export function CsvImportModal<T extends Record<string, unknown>>({
           )}
         </div>
 
-        <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0">
+        <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-white dark:bg-slate-900 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:pb-4">
           <button
             type="button"
             onClick={handleClose}

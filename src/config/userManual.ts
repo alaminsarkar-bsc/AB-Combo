@@ -156,6 +156,14 @@ export const WORKFLOW_OUTCOMES: WorkflowOutcomeRow[] = [
     futureBenefitBn: 'অজান্তে লোকসানে বিক্রি পুরোপুরি বন্ধ হবে এবং বড় অর্ডারে স্বয়ংক্রিয়ভাবে সঠিক পাইকারি রেট পাবেন।',
     futureBenefitEn: 'Stops accidental margin loss while automating wholesale tier discounts.',
   },
+  {
+    actionBn: 'কিস্তি / EMI চুক্তি তৈরি ও আদায় করলে',
+    actionEn: 'Creating & Collecting EMI / Installments',
+    immediateBn: '০% সহজ কিস্তি, ফ্ল্যাট রেট %, রিডিউসিং ব্যালেন্স EMI (ব্যাংক ফর্মুলা) বা নির্দিষ্ট প্রসেসিং ফিসহ ডাউন পেমেন্ট, গ্রেস পিরিয়ড, লেট-ফি, NID, জামিনদার ও চেক রেফারেন্স সেভ হয়; আদায় করলে ক্যাশবুক ও বাকি অটো সমন্বয় হয়।',
+    immediateEn: 'Schedules installments with 0%, flat %, bank reducing-balance EMI, or fixed fee, grace days, late fee, KYC, guarantor & security cheque ref—auto-syncing collections to Cashbook and dealer dues.',
+    futureBenefitBn: 'আধুনিক ইলেকট্রনিক্স/মোবাইল শোরুমের মতো আনুষ্ঠানিক কিস্তি কার্ড প্রিন্ট, ১-ক্লিকে এককালীন পরিশোধ (Early Settlement), ওভারডিউ ট্র্যাকার ও WhatsApp রিমাইন্ডার পাবেন।',
+    futureBenefitEn: 'Enables printable Hire-Purchase Kisti Cards, 1-click full payoff settlement, overdue tracking & WhatsApp reminders.',
+  },
 ];
 
 export const TAB_MANUALS: Record<NavTab, TabManualEntry> = {
@@ -254,6 +262,14 @@ export const TAB_MANUALS: Record<NavTab, TabManualEntry> = {
         howToEn: 'Enter optional IMEI/Serial per cart row; printed A4 & 80mm slips include a scannable QR verification link.',
         benefitBn: 'ক্রেতা ফোন দিয়ে স্ক্যান করেই আসল ডিজিটাল মেমো, ওয়ারেন্টি ও সিরিয়াল যাচাই করতে পারেন—আস্থা ও মার্কেটিং দুটোই বাড়ে।',
         benefitEn: 'Customers verify authentic receipts and serials instantly by scanning the QR code.',
+      },
+      {
+        buttonBn: 'কিস্তি / EMI (Payment Terms & কিস্তি কার্ড)',
+        buttonEn: 'EMI / Installments & Kisti Card',
+        howToBn: 'বাকি থাকলে POS-এ "কিস্তি / পেমেন্ট শিডিউল" অন করুন → ডাউন পেমেন্ট %, হিসাবের ধরন (০% / ফ্ল্যাট / রিডিউসিং EMI / নির্দিষ্ট ফি), গ্রেস দিন, লেট-ফি, NID, জামিনদার ও তারিখ সাজিয়ে মেমো সেভ করুন। কিস্তি ট্যাব থেকে আদায়, এককালীন পরিশোধ, WhatsApp ও কিস্তি কার্ড প্রিন্ট করুন।',
+        howToEn: 'Turn on Installment / Payment Terms when a memo has a due balance, select down payment %, calc mode (0%, Flat %, Reducing EMI, Fixed Fee), grace days, late fee & optional KYC, then track, settle, remind & print Kisti Cards from the Installments tab.',
+        benefitBn: 'বাংলাদেশের আধুনিক শোরুম ও আন্তর্জাতিক ERP-র মতো স্বচ্ছ ও নির্ভুল কিস্তি ব্যবস্থাপনা পাবেন—কোনো টাকা মিস হবে না।',
+        benefitEn: 'Showroom-grade hire-purchase & B2B payment terms with zero missed collections.',
       },
       {
         buttonBn: 'রিটার্ন / রিভার্স (Reverse)',

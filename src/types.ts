@@ -336,12 +336,14 @@ export interface SaleMemo {
 }
 
 export type InstallmentFrequency = 'weekly' | 'biweekly' | 'monthly';
+export type InstallmentCalcMode = 'zero' | 'flat' | 'reducing' | 'fixed_fee';
 
 export interface InstallmentRow {
   no: number;
   dueDate: string; // YYYY-MM-DD
   amount: number;
   paidAmount: number;
+  lateFeePaid?: number;
   paidDate?: string; // YYYY-MM-DD
   paymentMethod?: LedgerPaymentMethod;
   note?: string;
@@ -349,15 +351,23 @@ export interface InstallmentRow {
 
 export interface SaleInstallmentPlan {
   frequency: InstallmentFrequency;
+  calcMode?: InstallmentCalcMode;
   count: number;
   startDate: string; // YYYY-MM-DD
   serviceChargePct: number;
   serviceChargeAmount: number;
+  fixedFeeAmount?: number;
+  graceDays?: number;
+  lateFeeAmount?: number;
   principalDue: number;
   totalPayableDue: number;
+  agreementRef?: string;
+  customerNid?: string;
+  customerAddress?: string;
   guarantorName?: string;
   guarantorPhone?: string;
-  customerNid?: string;
+  guarantorRelation?: string;
+  guarantorNid?: string;
   rows: InstallmentRow[];
 }
 

@@ -2256,24 +2256,25 @@ export function InventoryPage({
 
       {/* Add Branch / Godown Modal */}
       {branchModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[env(safe-area-inset-top,0px)] sm:pt-4 overflow-hidden">
           <form
             onSubmit={handleSaveBranch}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md overflow-hidden"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-full sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-xl"
           >
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-sm font-semibold">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-slate-900">
+              <h3 className="text-sm font-semibold truncate">
                 {L('নতুন ব্রাঞ্চ / গোডাউন যোগ করুন', 'Add Showroom / Godown', 'शोरूम / गोदाम जोड़ें', 'شوروم / گودام شامل کریں')}
               </h3>
               <button
                 type="button"
                 onClick={() => setBranchModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-2 -me-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-3 text-xs">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-3 text-xs">
               <div>
                 <label className="block font-medium mb-1">Branch / Godown Name *</label>
                 <input
@@ -2327,7 +2328,7 @@ export function InventoryPage({
                 </p>
               </div>
             </div>
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0 bg-white dark:bg-slate-900 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:pb-4">
               <button
                 type="button"
                 onClick={() => setBranchModalOpen(false)}
@@ -2349,13 +2350,13 @@ export function InventoryPage({
 
       {/* Add / Edit Product Modal */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[env(safe-area-inset-top,0px)] sm:pt-4 overflow-hidden">
           <form
             onSubmit={handleSave}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-2xl overflow-hidden my-8"
+            className="bg-white dark:bg-slate-900 border-0 sm:border border-slate-200 dark:border-slate-800 rounded-none sm:rounded-xl w-full max-w-2xl h-full max-h-full sm:h-auto sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-2xl"
           >
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-              <h3 className="text-base font-semibold">
+            <div className="px-4 sm:px-5 py-3 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-slate-900">
+              <h3 className="text-sm sm:text-base font-semibold truncate">
                 {editing
                   ? L('পণ্য সম্পাদনা করুন', 'Edit Product', 'उत्पाद संपादित करें', 'پروڈکٹ ترمیم کریں')
                   : t.addProduct}
@@ -2363,13 +2364,15 @@ export function InventoryPage({
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-2 -me-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                aria-label="Close"
               >
-                <X className="w-4 h-4" />
+                <X className="w-5 h-5 sm:w-4 sm:h-4" />
               </button>
             </div>
 
-            <div className="p-5 grid grid-cols-1 sm:grid-cols-2 gap-4 text-xs">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain">
+            <div className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3.5 sm:gap-4 text-xs">
               <div>
                 <label className="block font-medium mb-1">
                   {L(preset.brandLabelBn, preset.brandLabelEn, preset.brandLabelEn, preset.brandLabelEn)} *
@@ -2473,12 +2476,12 @@ export function InventoryPage({
                     required
                     value={barcode}
                     onChange={(e) => setBarcode(e.target.value)}
-                    className="flex-1 px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
+                    className="flex-1 min-w-0 px-3 py-2 font-mono border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-950"
                   />
                   <button
                     type="button"
                     onClick={() => setBarcode(generateBarcodeDigits())}
-                    className="px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
+                    className="shrink-0 px-3 py-2 border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
                   >
                     Gen
                   </button>
@@ -2726,19 +2729,20 @@ export function InventoryPage({
                 </div>
               </div>
             </div>
+            </div>
 
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+            <div className="px-4 sm:px-5 py-3 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-end gap-2 shrink-0 bg-white dark:bg-slate-900 pb-[max(0.75rem,env(safe-area-inset-bottom,0px))] sm:pb-4">
               <button
                 type="button"
                 onClick={() => setModalOpen(false)}
-                className="px-4 py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg"
+                className="flex-1 sm:flex-none px-4 py-2.5 sm:py-2 text-xs font-medium border border-slate-200 dark:border-slate-700 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800"
               >
                 {t.cancel}
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
+                className="flex-1 sm:flex-none px-5 py-2.5 sm:py-2 text-xs font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50"
               >
                 {saving ? t.loading : t.save}
               </button>
@@ -2749,29 +2753,30 @@ export function InventoryPage({
 
       {/* Quick Restock / Edit Modal when scanning an existing product */}
       {restockTarget && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[env(safe-area-inset-top,0px)] sm:pt-4 overflow-hidden">
           <form
             onSubmit={handleConfirmRestock}
-            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-md overflow-hidden shadow-xl"
+            className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-xl w-full max-w-md max-h-full sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-xl"
           >
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-slate-900">
               <div className="min-w-0">
                 <h3 className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                   {L('বারকোড পাওয়া গেছে — দ্রুত স্টক-ইন', 'Barcode Found — Quick Stock-In', 'बारकोड मिला — त्वरित स्टॉक-इन', 'بارکوڈ مل گیا — فوری اسٹاک ان')}
                 </h3>
-                <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+                <p className="text-[11px] font-mono text-slate-500 mt-0.5 truncate">
                   {restockTarget.barcode} · {restockTarget.sku}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setRestockTarget(null)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-2 -me-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="p-5 space-y-4 text-xs">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5 space-y-4 text-xs">
               <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                 <div className="font-semibold text-sm text-slate-900 dark:text-white">
                   {restockTarget.brand} {restockTarget.modelName}
@@ -2786,7 +2791,7 @@ export function InventoryPage({
                 <label className="block font-medium mb-1">
                   {L('কত পিস স্টকে যোগ করবেন?', 'Quantity to Add (+)', 'कितनी मात्रा जोड़नी है (+)', 'کتنی تعداد شامل کریں (+)')}
                 </label>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {[1, 5, 10, 25, 50].map((n) => (
                     <button
                       key={n}
@@ -2810,7 +2815,7 @@ export function InventoryPage({
                 />
               </div>
             </div>
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-white dark:bg-slate-900 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:pb-4">
               <button
                 type="button"
                 onClick={() => {
@@ -2870,10 +2875,10 @@ export function InventoryPage({
 
       {/* Low-Stock Supplier Reorder Sheet Modal */}
       {reorderOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-3xl overflow-hidden my-8">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3">
-              <div>
+        <div className="fixed inset-0 z-50 bg-slate-950/70 flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[env(safe-area-inset-top,0px)] sm:pt-4 overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-t-2xl sm:rounded-xl w-full max-w-3xl max-h-full sm:max-h-[90dvh] flex flex-col overflow-hidden shadow-xl">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
+              <div className="min-w-0">
                 <h3 className="text-base font-semibold flex items-center gap-2">
                   <AlertTriangle className="w-4 h-4 text-amber-600" />
                   {L(
@@ -2895,13 +2900,14 @@ export function InventoryPage({
               <button
                 type="button"
                 onClick={() => setReorderOpen(false)}
-                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+                className="p-2 -me-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 shrink-0"
+                aria-label="Close"
               >
                 <X className="w-4 h-4" />
               </button>
             </div>
 
-            <div className="max-h-[420px] overflow-y-auto">
+            <div className="flex-1 min-h-0 overflow-auto overscroll-contain">
               <table className="w-full text-xs">
                 <thead className="bg-slate-50 dark:bg-slate-950/60 text-slate-500 border-b border-slate-200 dark:border-slate-800">
                   <tr>
@@ -2948,7 +2954,7 @@ export function InventoryPage({
               </table>
             </div>
 
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0 bg-white dark:bg-slate-900 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:pb-4">
               <button
                 type="button"
                 onClick={() =>
@@ -2999,10 +3005,10 @@ export function InventoryPage({
 
       {/* Bulk CSV Import Modal — Universal Smart Column Mapper */}
       {csvModalOpen && (
-        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl w-full max-w-5xl overflow-hidden my-8 shadow-xl max-h-[92vh] flex flex-col">
-            <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0">
-              <div>
+        <div className="fixed inset-0 z-50 bg-slate-950/70 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4 pt-[env(safe-area-inset-top,0px)] sm:pt-4 overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 border-0 sm:border border-slate-200 dark:border-slate-800 rounded-none sm:rounded-xl w-full max-w-5xl h-full max-h-full sm:h-auto sm:max-h-[92dvh] flex flex-col overflow-hidden shadow-xl">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between gap-3 shrink-0 bg-white dark:bg-slate-900">
+              <div className="min-w-0">
                 <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {L(
                     'স্মার্ট CSV / Excel স্টক ইমপোর্ট (যেকোনো সফটওয়্যার থেকে)',
@@ -3029,7 +3035,7 @@ export function InventoryPage({
               </button>
             </div>
 
-            <div className="p-5 space-y-4 text-xs overflow-y-auto flex-1">
+            <div className="p-4 sm:p-5 space-y-4 text-xs flex-1 min-h-0 overflow-y-auto overscroll-contain">
               <div className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-lg bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-800">
                 <div>
                   <div className="font-semibold text-slate-900 dark:text-white">
@@ -3345,7 +3351,7 @@ export function InventoryPage({
               )}
             </div>
 
-            <div className="px-5 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0">
+            <div className="px-4 sm:px-5 py-3.5 sm:py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 shrink-0 bg-white dark:bg-slate-900 pb-[max(0.875rem,env(safe-area-inset-bottom,0px))] sm:pb-4">
               <button
                 type="button"
                 onClick={() => setCsvModalOpen(false)}

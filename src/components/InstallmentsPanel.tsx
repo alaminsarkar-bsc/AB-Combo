@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  CreditCard,
   MessageCircle,
   Printer,
   Search,
@@ -14,7 +15,7 @@ import {
 import { useMemo, useState } from 'react';
 import { useBackHandler } from '../hooks/useMobileBack';
 import { makeL } from '../i18n';
-import { collectInstallmentPayment } from '../services/erpService';
+import { collectInstallmentPayment, settleFullInstallmentPlan } from '../services/erpService';
 import type {
   InstallmentRow,
   LangCode,
@@ -26,8 +27,10 @@ import { buildWhatsAppUrl, formatBdt, getActiveCurrencySymbol } from '../utils/f
 import { formatUserError } from '../utils/friendlyError';
 import {
   buildInstallmentWhatsAppText,
+  formatCalcModeLabel,
   formatInstallmentFrequency,
   getInstallmentSummary,
+  getRowDaysOverdue,
   getTodayIsoLocal,
 } from '../utils/installments';
 
@@ -53,7 +56,7 @@ interface InstallmentsPanelProps {
   settings: StoreSettings;
   sales: SaleMemo[];
   onRefresh: () => Promise<void>;
-  onPrintSale: (sale: SaleMemo) => void;
+  onPrintSale: (sale: SaleMemo, format?: 'a4' | 'kisti') => void;
 }
 
 export function InstallmentsPanel({
@@ -79,15 +82,26 @@ export function InstallmentsPanel({
     sale: SaleMemo;
     row: InstallmentRow;
     rowDue: number;
+    daysLate: number;
+    suggestedLateFee: number;
   } | null>(null);
   const [collectAmount, setCollectAmount] = useState(0);
+  const [collectLateFee, setCollectLateFee] = useState(0);
   const [collectMethod, setCollectMethod] = useState<LedgerPaymentMethod>('Cash');
   const [collectRef, setCollectRef] = useState('');
   const [collectNote, setCollectNote] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [collectError, setCollectError] = useState('');
 
+  // Full Payoff / Early Settlement modal
+  const [payoffSale, setPayoffSale] = useState<{ sale: SaleMemo; remaining: number } | null>(null);
+  const [payoffMethod, setPayoffMethod] = useState<LedgerPaymentMethod>('Cash');
+  const [payoffRef, setPayoffRef] = useState('');
+  const [payoffNote, setPayoffNote] = useState('');
+  const [payoffError, setPayoffError] = useState('');
+
   useBackHandler(Boolean(collectTarget), () => setCollectTarget(null));
+  useBackHandler(Boolean(payoffSale), () => setPayoffSale(null));
 
   const installmentEntries = useMemo(() => {
     return sales
@@ -104,8 +118,10 @@ export function InstallmentsPanel({
     let overduePlans = 0;
     let dueTodayPlans = 0;
     let totalRemaining = 0;
+    let totalLateFeesCollected = 0;
 
     for (const { summary } of installmentEntries) {
+      totalLateFeesCollected += summary.totalLateFeePaid;
       if (summary.status !== 'completed') {
         activePlans += 1;
         totalRemaining += summary.remaining;
@@ -114,7 +130,7 @@ export function InstallmentsPanel({
       if (summary.status === 'due_today') dueTodayPlans += 1;
     }
 
-    return { activePlans, overduePlans, dueTodayPlans, totalRemaining };
+    return { activePlans, overduePlans, dueTodayPlans, totalRemaining, totalLateFeesCollected };
   }, [installmentEntries]);
 
   const filtered = useMemo(() => {
@@ -128,6 +144,7 @@ export function InstallmentsPanel({
           sale.customerName.toLowerCase().includes(q) ||
           (sale.customerShop || '').toLowerCase().includes(q) ||
           (sale.customerPhone || '').toLowerCase().includes(q) ||
+          (sale.installmentPlan?.agreementRef || '').toLowerCase().includes(q) ||
           (sale.installmentPlan?.guarantorName || '').toLowerCase().includes(q)
         );
       })
@@ -148,8 +165,14 @@ export function InstallmentsPanel({
 
   const openCollect = (sale: SaleMemo, row: InstallmentRow) => {
     const rowDue = Math.max(0, Math.round((row.amount - row.paidAmount) * 100) / 100);
-    setCollectTarget({ sale, row, rowDue });
+    const daysLate = getRowDaysOverdue(row.dueDate, todayIso, sale.installmentPlan?.graceDays || 0);
+    const suggestedLateFee =
+      daysLate > 0 && !(row.lateFeePaid && row.lateFeePaid > 0)
+        ? Math.max(0, sale.installmentPlan?.lateFeeAmount || 0)
+        : 0;
+    setCollectTarget({ sale, row, rowDue, daysLate, suggestedLateFee });
     setCollectAmount(rowDue);
+    setCollectLateFee(suggestedLateFee);
     setCollectMethod('Cash');
     setCollectRef('');
     setCollectNote('');
@@ -158,7 +181,7 @@ export function InstallmentsPanel({
 
   const handleConfirmCollect = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!collectTarget || collectAmount <= 0) return;
+    if (!collectTarget || (collectAmount <= 0 && collectLateFee <= 0)) return;
     setSubmitting(true);
     setCollectError('');
     try {
@@ -166,6 +189,7 @@ export function InstallmentsPanel({
         sale: collectTarget.sale,
         rowNo: collectTarget.row.no,
         amount: collectAmount,
+        lateFeeAmount: collectLateFee,
         paymentMethod: collectMethod,
         referenceNo: collectRef,
         note: collectNote,
@@ -181,12 +205,35 @@ export function InstallmentsPanel({
     }
   };
 
-  const statusBadge = (status: string) => {
+  const handleConfirmPayoff = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!payoffSale) return;
+    setSubmitting(true);
+    setPayoffError('');
+    try {
+      await settleFullInstallmentPlan(orgId, {
+        sale: payoffSale.sale,
+        paymentMethod: payoffMethod,
+        referenceNo: payoffRef,
+        note: payoffNote,
+        actorUid: uid,
+        actorName: userName,
+      });
+      setPayoffSale(null);
+      await onRefresh();
+    } catch (err) {
+      setPayoffError(formatUserError(err, lang));
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const statusBadge = (status: string, maxDaysOverdue = 0) => {
     if (status === 'overdue') {
       return (
         <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-red-100 dark:bg-red-950/60 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900">
           <AlertTriangle className="w-3 h-3" />
-          {L('ওভারডিউ', 'Overdue')}
+          {L(`ওভারডিউ (${maxDaysOverdue} দিন)`, `Overdue (${maxDaysOverdue}d)`)}
         </span>
       );
     }
@@ -248,6 +295,11 @@ export function InstallmentsPanel({
           <div className="mt-1 text-xl font-bold font-mono tabular-nums text-blue-600 dark:text-blue-400">
             {formatBdt(stats.totalRemaining)}
           </div>
+          {stats.totalLateFeesCollected > 0 && (
+            <div className="text-[10px] font-mono text-emerald-600 dark:text-emerald-400 mt-0.5">
+              +{formatBdt(stats.totalLateFeesCollected)} {L('লেট-ফি আদায়', 'late fees')}
+            </div>
+          )}
         </div>
       </div>
 
@@ -259,8 +311,8 @@ export function InstallmentsPanel({
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder={L(
-              'মেমো নং, কাস্টমার, ফোন বা জামিনদার খুঁজুন...',
-              'Search memo no, customer, phone, or guarantor...'
+              'মেমো নং, কাস্টমার, ফোন, চেক বা জামিনদার খুঁজুন...',
+              'Search memo no, customer, phone, cheque ref, or guarantor...'
             )}
             className="w-full ps-9 pe-3 py-2 text-xs bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-lg"
           />
@@ -297,12 +349,12 @@ export function InstallmentsPanel({
           <div className="bg-white dark:bg-slate-900 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-10 text-center space-y-2">
             <CalendarClock className="w-8 h-8 text-slate-400 mx-auto" />
             <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">
-              {L('কোনো কিস্তি / পেমেন্ট শিডিউল পাওয়া যায়নি', 'No installment plans found')}
+              {L('কোনো কিস্তি / EMI প্ল্যান পাওয়া যায়নি', 'No EMI / installment plans found')}
             </p>
             <p className="text-xs text-slate-500 dark:text-slate-400 max-w-md mx-auto">
               {L(
-                'নতুন POS মেমো করার সময় বাকি (Due) থাকলে নিচে "কিস্তি / Payment Terms" অন করে কিস্তি প্ল্যান তৈরি করতে পারবেন।',
-                'When creating a POS memo with a due balance, enable "Payment Terms / Installments" to schedule payments.'
+                'নতুন POS মেমো করার সময় বাকি (Due) থাকলে নিচে "কিস্তি / পেমেন্ট শিডিউল" অন করে ০%, ফ্ল্যাট %, রিডিউসিং EMI বা নির্দিষ্ট ফিসহ কিস্তি তৈরি করুন।',
+                'When creating a POS memo with a due balance, enable "Installment / Payment Terms" to configure 0%, flat %, reducing EMI, or fixed fee schedules.'
               )}
             </p>
           </div>
@@ -341,16 +393,13 @@ export function InstallmentsPanel({
                       <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">
                         {sale.memoNo}
                       </span>
-                      {statusBadge(summary.status)}
-                      <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                        {formatInstallmentFrequency(plan.frequency, lang)} · {plan.rows.length}{' '}
-                        {L('কিস্তি', 'installments')}
+                      {statusBadge(summary.status, summary.maxDaysOverdue)}
+                      <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                        {formatCalcModeLabel(plan.calcMode, lang)}
                       </span>
-                      {plan.serviceChargeAmount > 0 && (
-                        <span className="text-[10px] font-mono text-slate-500">
-                          (+{plan.serviceChargePct}% {L('সার্ভিস চার্জ', 'charge')})
-                        </span>
-                      )}
+                      <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                        · {formatInstallmentFrequency(plan.frequency, lang)} ({plan.rows.length})
+                      </span>
                     </div>
                     <div className="text-sm font-semibold text-slate-900 dark:text-white truncate">
                       {sale.customerShop || sale.customerName}
@@ -360,8 +409,14 @@ export function InstallmentsPanel({
                         </span>
                       )}
                     </div>
-                    {(plan.guarantorName || plan.customerNid) && (
-                      <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+                    {(plan.agreementRef || plan.guarantorName || plan.customerNid) && (
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                        {plan.agreementRef && (
+                          <span className="inline-flex items-center gap-1 font-mono">
+                            <CreditCard className="w-3 h-3" />
+                            Ref: {plan.agreementRef}
+                          </span>
+                        )}
                         {plan.customerNid && (
                           <span className="inline-flex items-center gap-1">
                             <ShieldCheck className="w-3 h-3" />
@@ -371,7 +426,8 @@ export function InstallmentsPanel({
                         {plan.guarantorName && (
                           <span>
                             {L('জামিনদার:', 'Guarantor:')} {plan.guarantorName}
-                            {plan.guarantorPhone ? ` (${plan.guarantorPhone})` : ''}
+                            {plan.guarantorRelation ? ` (${plan.guarantorRelation})` : ''}
+                            {plan.guarantorPhone ? ` · ${plan.guarantorPhone}` : ''}
                           </span>
                         )}
                       </div>
@@ -396,7 +452,7 @@ export function InstallmentsPanel({
                     </div>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
+                  <div className="flex flex-wrap items-center gap-2 sm:gap-2.5">
                     <div className="text-right me-1">
                       <div className="text-[10px] text-slate-500 dark:text-slate-400">
                         {L('অবশিষ্ট বাকি', 'Remaining')}
@@ -412,14 +468,31 @@ export function InstallmentsPanel({
                     </div>
 
                     {summary.nextRow && summary.status !== 'completed' && (
-                      <button
-                        type="button"
-                        onClick={() => openCollect(sale, summary.nextRow!)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors"
-                      >
-                        <Banknote className="w-3.5 h-3.5" />
-                        {L('কিস্তি নিন', 'Collect')}
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={() => openCollect(sale, summary.nextRow!)}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg transition-colors"
+                        >
+                          <Banknote className="w-3.5 h-3.5" />
+                          {L('কিস্তি নিন', 'Collect')}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setPayoffSale({ sale, remaining: summary.remaining });
+                            setPayoffMethod('Cash');
+                            setPayoffRef('');
+                            setPayoffNote('');
+                            setPayoffError('');
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 text-xs font-semibold rounded-lg hover:bg-blue-100 dark:hover:bg-blue-950/60"
+                          title={L('এককালীন সম্পূর্ণ পরিশোধ', 'Early Full Settlement')}
+                        >
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          <span className="hidden sm:inline">{L('ফুল সেটেল', 'Settle All')}</span>
+                        </button>
+                      </>
                     )}
 
                     {nextWaUrl && summary.status !== 'completed' && (
@@ -436,11 +509,12 @@ export function InstallmentsPanel({
 
                     <button
                       type="button"
-                      onClick={() => onPrintSale(sale)}
-                      title={L('কিস্তি কার্ড / মেমো প্রিন্ট', 'Print Memo / Schedule')}
+                      onClick={() => onPrintSale(sale, 'kisti')}
+                      title={L('আনুষ্ঠানিক কিস্তি কার্ড প্রিন্ট', 'Print Formal Kisti Card')}
                       className="inline-flex items-center gap-1 px-2.5 py-1.5 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-semibold rounded-lg"
                     >
                       <Printer className="w-3.5 h-3.5" />
+                      <span className="hidden sm:inline">{L('কিস্তি কার্ড', 'Card')}</span>
                     </button>
 
                     <button
@@ -472,8 +546,10 @@ export function InstallmentsPanel({
                         {summary.rows.map((r) => {
                           const bal = Math.max(0, Math.round((r.amount - r.paidAmount) * 100) / 100);
                           const isPaid = bal <= 0.01;
-                          const isLate = !isPaid && r.dueDate < todayIso;
-                          const isToday = !isPaid && r.dueDate === todayIso;
+                          const daysLate = !isPaid
+                            ? getRowDaysOverdue(r.dueDate, todayIso, plan.graceDays || 0)
+                            : 0;
+                          const isToday = !isPaid && daysLate === 0 && r.dueDate === todayIso;
                           const rowWa =
                             !isPaid && sale.customerPhone
                               ? buildWhatsAppUrl(
@@ -498,6 +574,7 @@ export function InstallmentsPanel({
                                 {r.paidDate && (
                                   <div className="text-[10px] text-emerald-600 dark:text-emerald-400">
                                     {L('জমা:', 'Paid:')} {r.paidDate} {r.paymentMethod ? `(${r.paymentMethod})` : ''}
+                                    {r.lateFeePaid ? ` · +${formatBdt(r.lateFeePaid)} LF` : ''}
                                   </div>
                                 )}
                               </td>
@@ -513,9 +590,9 @@ export function InstallmentsPanel({
                                   <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
                                     {L('পরিশোধিত', 'Paid')}
                                   </span>
-                                ) : isLate ? (
+                                ) : daysLate > 0 ? (
                                   <span className="text-red-600 dark:text-red-400 font-semibold">
-                                    {L('ওভারডিউ', 'Overdue')}
+                                    {L(`ওভারডিউ (${daysLate} দিন)`, `Overdue (${daysLate}d)`)}
                                   </span>
                                 ) : isToday ? (
                                   <span className="text-amber-600 dark:text-amber-400 font-semibold">
@@ -597,14 +674,23 @@ export function InstallmentsPanel({
                 </span>
               </div>
 
+              {collectTarget.daysLate > 0 && (
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-red-700 dark:text-red-300 text-[11px] font-medium">
+                  {L(
+                    `এই কিস্তিটি গ্রেস পিরিয়ডসহ ${collectTarget.daysLate} দিন অতিক্রম করেছে। চাইলে নিচে লেট-ফি যোগ বা ০ করে মাফ করতে পারেন।`,
+                    `This installment is ${collectTarget.daysLate} days overdue past grace period. You may apply or waive the late fee below.`
+                  )}
+                </div>
+              )}
+
               <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium mb-1">
-                    {L('আদায়ের পরিমাণ', 'Collected Amount')} ({curSym}) *
+                    {L('মূল কিস্তি আদায়', 'Installment Amount')} ({curSym}) *
                   </label>
                   <input
                     type="number"
-                    min={1}
+                    min={0}
                     max={Math.max(collectTarget.sale.dueAmount, collectTarget.rowDue)}
                     step="any"
                     required
@@ -616,6 +702,25 @@ export function InstallmentsPanel({
                     {L('বেশি দিলে পরের কিস্তিতে অটো সমন্বয় হবে।', 'Extra carries to the next row.')}
                   </p>
                 </div>
+                <div>
+                  <label className="block font-medium mb-1">
+                    {L('লেট-ফি / জরিমানা', 'Late Fee')} ({curSym})
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    step="any"
+                    value={collectLateFee}
+                    onChange={(e) => setCollectLateFee(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-full px-2.5 py-2 font-mono font-semibold border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('মাফ করতে চাইলে ০ রাখুন; নিলে আলাদা খাতে জমা হবে।', 'Set 0 to waive; logged separately.')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block font-medium mb-1">
                     {L('পেমেন্ট মাধ্যম', 'Payment Method')} *
@@ -635,21 +740,20 @@ export function InstallmentsPanel({
                     {L('ক্যাশবুকে এই খাতে অটো জমা হবে।', 'Auto-posted to cashbook wallet.')}
                   </p>
                 </div>
-              </div>
-
-              <div>
-                <label className="block font-medium mb-1">
-                  {L('রেফারেন্স / TrxID', 'Reference / TrxID')}
-                </label>
-                <input
-                  value={collectRef}
-                  onChange={(e) => setCollectRef(e.target.value)}
-                  placeholder="bKash TrxID / receipt no..."
-                  className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
-                />
-                <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
-                  {L('ঐচ্ছিক: বিকাশ/ব্যাংক ট্রানজেকশন নম্বর লিখুন।', 'Optional transaction reference.')}
-                </p>
+                <div>
+                  <label className="block font-medium mb-1">
+                    {L('রেফারেন্স / TrxID', 'Reference / TrxID')}
+                  </label>
+                  <input
+                    value={collectRef}
+                    onChange={(e) => setCollectRef(e.target.value)}
+                    placeholder="bKash TrxID / receipt..."
+                    className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                  <p className="mt-1 text-[10px] text-slate-500 dark:text-slate-400 leading-snug">
+                    {L('ঐচ্ছিক: বিকাশ/ব্যাংক ট্রানজেকশন নম্বর।', 'Optional payment ref.')}
+                  </p>
+                </div>
               </div>
 
               <div>
@@ -673,20 +777,127 @@ export function InstallmentsPanel({
                 </div>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
+                <span className="text-[11px] font-mono font-bold text-slate-700 dark:text-slate-200">
+                  {L('মোট জমা:', 'Total:')} {formatBdt(collectAmount + collectLateFee)}
+                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setCollectTarget(null)}
+                    className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  >
+                    {L('বাতিল', 'Cancel')}
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={submitting || (collectAmount <= 0 && collectLateFee <= 0)}
+                    className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold"
+                  >
+                    {submitting ? L('সেভ হচ্ছে...', 'Saving...') : L('কিস্তি জমা নিশ্চিত করুন', 'Confirm Collection')}
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* Early Full Settlement Modal */}
+      {payoffSale && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 backdrop-blur-[1px] p-4">
+          <div className="w-full max-w-md rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl overflow-hidden">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-slate-200 dark:border-slate-800">
+              <div>
+                <h3 className="text-sm font-bold text-slate-900 dark:text-white">
+                  {L('এককালীন সম্পূর্ণ পরিশোধ (Early Settlement)', 'Full Payoff Settlement')}
+                </h3>
+                <p className="text-[11px] text-slate-500">
+                  {payoffSale.sale.memoNo} · {payoffSale.sale.customerShop || payoffSale.sale.customerName}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPayoffSale(null)}
+                className="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <form onSubmit={handleConfirmPayoff} className="p-4 space-y-3 text-xs">
+              <div className="flex items-center justify-between p-3 rounded-lg bg-blue-50 dark:bg-blue-950/40 border border-blue-200 dark:border-blue-800">
+                <span className="text-blue-800 dark:text-blue-200 font-medium">
+                  {L('অবশিষ্ট সকল কিস্তির মোট পরিমাণ:', 'Total Remaining Balance:')}
+                </span>
+                <span className="font-mono font-bold text-base text-blue-700 dark:text-blue-300">
+                  {formatBdt(payoffSale.remaining)}
+                </span>
+              </div>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                {L(
+                  'নিশ্চিত করলে বাকি সব কিস্তি একসাথে "পরিশোধিত" হয়ে যাবে এবং পুরো টাকা ক্যাশবুক ও ডিলার বাকির খাতায় সমন্বয় হবে।',
+                  'Confirms full payment for all unpaid rows, closing the EMI plan and syncing Cashbook and dealer ledger.'
+                )}
+              </p>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block font-medium mb-1">
+                    {L('পেমেন্ট মাধ্যম', 'Payment Method')} *
+                  </label>
+                  <select
+                    value={payoffMethod}
+                    onChange={(e) => setPayoffMethod(e.target.value as LedgerPaymentMethod)}
+                    className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  >
+                    {PAYMENT_METHODS.map((m) => (
+                      <option key={m} value={m}>
+                        {m}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block font-medium mb-1">
+                    {L('রেফারেন্স / TrxID', 'Reference')}
+                  </label>
+                  <input
+                    value={payoffRef}
+                    onChange={(e) => setPayoffRef(e.target.value)}
+                    placeholder="Receipt / TrxID..."
+                    className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block font-medium mb-1">
+                  {L('নোট', 'Note')}
+                </label>
+                <input
+                  value={payoffNote}
+                  onChange={(e) => setPayoffNote(e.target.value)}
+                  placeholder={L('যেমন: এককালীন পরিশোধ', 'e.g. Early full payoff')}
+                  className="w-full px-2.5 py-2 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-950"
+                />
+              </div>
+              {payoffError && (
+                <div className="p-2.5 rounded-lg bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 text-red-700 dark:text-red-300">
+                  {payoffError}
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-2 border-t border-slate-200 dark:border-slate-800">
                 <button
                   type="button"
-                  onClick={() => setCollectTarget(null)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  onClick={() => setPayoffSale(null)}
+                  className="px-3.5 py-2 rounded-lg border border-slate-300 dark:border-slate-700 font-semibold"
                 >
                   {L('বাতিল', 'Cancel')}
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || collectAmount <= 0}
-                  className="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white font-semibold"
+                  disabled={submitting}
+                  className="px-4 py-2 rounded-lg bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-semibold"
                 >
-                  {submitting ? L('সেভ হচ্ছে...', 'Saving...') : L('কিস্তি জমা নিশ্চিত করুন', 'Confirm Collection')}
+                  {submitting ? L('সেভ হচ্ছে...', 'Processing...') : L('সম্পূর্ণ পরিশোধ নিশ্চিত করুন', 'Confirm Full Payoff')}
                 </button>
               </div>
             </form>

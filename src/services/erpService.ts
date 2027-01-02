@@ -2213,6 +2213,7 @@ export async function collectInstallmentPayment(
     sale: SaleMemo;
     rowNo: number;
     amount: number;
+    lateFeeAmount?: number;
     paymentMethod: LedgerPaymentMethod;
     referenceNo?: string;
     note?: string;
@@ -2226,7 +2227,8 @@ export async function collectInstallmentPayment(
     throw new Error('No installment plan found on this memo.');
   }
   const collectAmt = Math.max(0, Math.round((Number(params.amount) || 0) * 100) / 100);
-  if (collectAmt <= 0) {
+  const lateFeeAmt = Math.max(0, Math.round((Number(params.lateFeeAmount) || 0) * 100) / 100);
+  if (collectAmt <= 0 && lateFeeAmt <= 0) {
     throw new Error('Collection amount must be greater than zero.');
   }
 
@@ -2238,6 +2240,14 @@ export async function collectInstallmentPayment(
   const nextRows = plan.rows.map((r) => ({ ...r }));
   const targetIdx = nextRows.findIndex((r) => r.no === rowNo);
   const startIdx = targetIdx >= 0 ? targetIdx : 0;
+
+  if (lateFeeAmt > 0 && nextRows[startIdx]) {
+    nextRows[startIdx].lateFeePaid =
+      Math.round(((nextRows[startIdx].lateFeePaid || 0) + lateFeeAmt) * 100) / 100;
+    nextRows[startIdx].paidDate = paidDate;
+    nextRows[startIdx].paymentMethod = paymentMethod;
+    if (cleanNote) nextRows[startIdx].note = cleanNote;
+  }
 
   for (let i = startIdx; i < nextRows.length && remainingToApply > 0.009; i++) {
     const row = nextRows[i];
@@ -2258,6 +2268,7 @@ export async function collectInstallmentPayment(
     newDue <= 0.01 ? 'paid' : newPaid > 0 ? 'partial' : 'due';
 
   const ledgerId = makeId('led');
+  const lateFeeLedgerId = makeId('led');
   try {
     const batch = writeBatch(db);
     batch.update(doc(db, 'sales', sale.id), {
@@ -2268,9 +2279,124 @@ export async function collectInstallmentPayment(
       updatedAt: serverTimestamp(),
     });
 
-    if (sale.customerId) {
+    if (sale.customerId && collectAmt > 0) {
       batch.update(doc(db, 'dealers', sale.customerId), {
         currentDue: increment(-collectAmt),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (collectAmt > 0) {
+      batch.set(doc(db, 'ledger', ledgerId), {
+        orgId,
+        entryType: 'dealer_payment',
+        ...(sale.customerId ? { dealerId: sale.customerId } : {}),
+        dealerName: (sale.customerShop || sale.customerName).slice(0, 120),
+        category: 'Installment / Kisti Collection',
+        amount: collectAmt,
+        paymentMethod,
+        referenceNo: (referenceNo?.trim() || `${sale.memoNo} #${rowNo}`).slice(0, 80),
+        notes: (cleanNote || `Installment #${rowNo}/${plan.rows.length} · ${sale.memoNo}`).slice(0, 250),
+        createdBy: actorUid,
+        createdByName: (actorName || 'Store Staff').slice(0, 120),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    if (lateFeeAmt > 0) {
+      batch.set(doc(db, 'ledger', lateFeeLedgerId), {
+        orgId,
+        entryType: 'cash_adjustment',
+        ...(sale.customerId ? { dealerId: sale.customerId } : {}),
+        dealerName: (sale.customerShop || sale.customerName).slice(0, 120),
+        category: 'EMI Late Fee',
+        amount: lateFeeAmt,
+        paymentMethod,
+        referenceNo: (referenceNo?.trim() || `${sale.memoNo} #${rowNo} LF`).slice(0, 80),
+        notes: `Late fee on installment #${rowNo}/${plan.rows.length} · ${sale.memoNo}`.slice(0, 250),
+        createdBy: actorUid,
+        createdByName: (actorName || 'Store Staff').slice(0, 120),
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+
+    appendAuditToBatch(batch, {
+      orgId,
+      actorUid,
+      actorName: actorName || 'Store Staff',
+      action: 'INSTALLMENT_COLLECTED',
+      targetName: `${sale.memoNo} #${rowNo} (${sale.customerShop || sale.customerName})`,
+      details: `Collected ${getActiveCurrencySymbol()}${Math.round(collectAmt)}${
+        lateFeeAmt > 0 ? ` + Late Fee ${getActiveCurrencySymbol()}${Math.round(lateFeeAmt)}` : ''
+      } (${paymentMethod}) · Remaining due ${getActiveCurrencySymbol()}${Math.round(newDue)}`,
+    });
+
+    await commitBatchOfflineSafe(batch, {
+      kind: 'payment',
+      label: `Kisti ${sale.memoNo} #${rowNo}`,
+    });
+  } catch (err) {
+    handleFirestoreError(err, OperationType.WRITE, `sales/${sale.id}`);
+  }
+}
+
+export async function settleFullInstallmentPlan(
+  orgId: string,
+  params: {
+    sale: SaleMemo;
+    paymentMethod: LedgerPaymentMethod;
+    referenceNo?: string;
+    note?: string;
+    actorUid: string;
+    actorName?: string;
+  }
+): Promise<void> {
+  const { sale, paymentMethod, referenceNo, note, actorUid, actorName } = params;
+  const plan = sale.installmentPlan;
+  if (!plan || !Array.isArray(plan.rows) || plan.rows.length === 0) {
+    throw new Error('No installment plan found on this memo.');
+  }
+
+  const paidDate = getTodayIsoLocal();
+  const cleanNote = (note || 'Early full settlement').trim().slice(0, 120);
+  let totalRemaining = 0;
+
+  const nextRows = plan.rows.map((r) => {
+    const rowDue = Math.max(0, Math.round((r.amount - r.paidAmount) * 100) / 100);
+    if (rowDue <= 0.01) return { ...r };
+    totalRemaining = Math.round((totalRemaining + rowDue) * 100) / 100;
+    return {
+      ...r,
+      paidAmount: r.amount,
+      paidDate,
+      paymentMethod,
+      note: cleanNote,
+    };
+  });
+
+  if (totalRemaining <= 0.01) {
+    throw new Error('This installment plan is already fully settled.');
+  }
+
+  const sanitizedPlan = sanitizeInstallmentPlan({ ...plan, rows: nextRows });
+  const newPaid = Math.round((sale.paidAmount + totalRemaining) * 100) / 100;
+  const ledgerId = makeId('led');
+
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'sales', sale.id), {
+      installmentPlan: sanitizedPlan,
+      paidAmount: newPaid,
+      dueAmount: 0,
+      paymentStatus: 'paid',
+      updatedAt: serverTimestamp(),
+    });
+
+    if (sale.customerId) {
+      batch.update(doc(db, 'dealers', sale.customerId), {
+        currentDue: increment(-totalRemaining),
         updatedAt: serverTimestamp(),
       });
     }
@@ -2280,11 +2406,11 @@ export async function collectInstallmentPayment(
       entryType: 'dealer_payment',
       ...(sale.customerId ? { dealerId: sale.customerId } : {}),
       dealerName: (sale.customerShop || sale.customerName).slice(0, 120),
-      category: 'Installment / Kisti Collection',
-      amount: collectAmt,
+      category: 'Installment Full Settlement',
+      amount: totalRemaining,
       paymentMethod,
-      referenceNo: (referenceNo?.trim() || `${sale.memoNo} #${rowNo}`).slice(0, 80),
-      notes: (cleanNote || `Installment #${rowNo}/${plan.rows.length} · ${sale.memoNo}`).slice(0, 250),
+      referenceNo: (referenceNo?.trim() || `${sale.memoNo} FULL`).slice(0, 80),
+      notes: (cleanNote || `Early full payoff · ${sale.memoNo}`).slice(0, 250),
       createdBy: actorUid,
       createdByName: (actorName || 'Store Staff').slice(0, 120),
       createdAt: serverTimestamp(),
@@ -2295,14 +2421,14 @@ export async function collectInstallmentPayment(
       orgId,
       actorUid,
       actorName: actorName || 'Store Staff',
-      action: 'INSTALLMENT_COLLECTED',
-      targetName: `${sale.memoNo} #${rowNo} (${sale.customerShop || sale.customerName})`,
-      details: `Collected ${getActiveCurrencySymbol()}${Math.round(collectAmt)} (${paymentMethod}) · Remaining due ${getActiveCurrencySymbol()}${Math.round(newDue)}`,
+      action: 'INSTALLMENT_SETTLED_FULL',
+      targetName: `${sale.memoNo} (${sale.customerShop || sale.customerName})`,
+      details: `Full payoff ${getActiveCurrencySymbol()}${Math.round(totalRemaining)} (${paymentMethod}) · Plan closed`,
     });
 
     await commitBatchOfflineSafe(batch, {
       kind: 'payment',
-      label: `Kisti ${sale.memoNo} #${rowNo}`,
+      label: `Settle ${sale.memoNo}`,
     });
   } catch (err) {
     handleFirestoreError(err, OperationType.WRITE, `sales/${sale.id}`);
